@@ -445,12 +445,13 @@
         var reader = response.body.getReader();
         var decoder = new TextDecoder("utf-8");
         var botReply = "";
+        var pending = ""; // a network chunk can end mid-line; keep the tail
 
         while (true) {
           var { done, value } = await reader.read();
-          if (done) break;
-          var chunk = decoder.decode(value, { stream: true });
-          var lines = chunk.split('\n');
+          pending += done ? decoder.decode() + "\n" : decoder.decode(value, { stream: true });
+          var lines = pending.split('\n');
+          pending = lines.pop();
           for (var i = 0; i < lines.length; i++) {
             var line = lines[i].trim();
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
@@ -466,8 +467,9 @@
               } catch (e) {}
             }
           }
+          if (done) break;
         }
-        
+
         // Finalize (remove cursor and save to history)
         if (msgContainer) {
           msgContainer.innerHTML = formatReply(botReply);
