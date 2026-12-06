@@ -295,6 +295,25 @@
     cbApiModel.value = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
     cbApiKey.value = localStorage.getItem("labby_api_key") || "";
 
+    // Model output is untrusted: escape first, then apply the small markdown subset.
+    function formatReply(raw) {
+      var escaped = String(raw)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+      return escaped
+        .replace(/\n/g, "<br>")
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`(.*?)`/g, "<code>$1</code>")
+        .replace(/\[(.*?)\]\((.*?)\)/g, function (m, label, url) {
+          // Only http(s) or relative paths; blocks javascript:, data:, etc.
+          return /^(https?:\/\/\S+|[\w./#?=%-]+)$/i.test(url)
+            ? '<a class="course-link" href="' + url + '">' + label + "</a>"
+            : m;
+        });
+    }
+
     function addMessage(text, sender, html) {
       var msg = document.createElement("div");
       msg.className = "msg " + sender;
@@ -416,7 +435,7 @@
 
         if (!response.ok) {
           var errData = await response.json();
-          if (msgContainer) msgContainer.innerHTML = "Oops! API Error: " + (errData.error ? errData.error.message : response.statusText);
+          if (msgContainer) msgContainer.textContent = "Oops! API Error: " + (errData.error ? errData.error.message : response.statusText);
           chatHistory.pop();
           return;
         }
@@ -426,12 +445,13 @@
         var reader = response.body.getReader();
         var decoder = new TextDecoder("utf-8");
         var botReply = "";
+        var pending = ""; // a network chunk can end mid-line; keep the tail
 
         while (true) {
           var { done, value } = await reader.read();
-          if (done) break;
-          var chunk = decoder.decode(value, { stream: true });
-          var lines = chunk.split('\n');
+          pending += done ? decoder.decode() + "\n" : decoder.decode(value, { stream: true });
+          var lines = pending.split('\n');
+          pending = lines.pop();
           for (var i = 0; i < lines.length; i++) {
             var line = lines[i].trim();
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
@@ -440,28 +460,19 @@
                 if (parsed.choices && parsed.choices[0].delta && parsed.choices[0].delta.content) {
                   botReply += parsed.choices[0].delta.content;
                   if (msgContainer) {
-                    var formattedReply = botReply
-                      .replace(/\n/g, "<br>")
-                      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-                      .replace(/`(.*?)`/g, "<code>$1</code>")
-                      .replace(/\[(.*?)\]\((.*?)\)/g, '<a class="course-link" href="$2">$1</a>');
-                    msgContainer.innerHTML = formattedReply + '<span class="cb-cursor">|</span>';
+                    msgContainer.innerHTML = formatReply(botReply) + '<span class="cb-cursor">|</span>';
                     messagesEl.scrollTop = messagesEl.scrollHeight;
                   }
                 }
               } catch (e) {}
             }
           }
+          if (done) break;
         }
-        
+
         // Finalize (remove cursor and save to history)
         if (msgContainer) {
-          var formattedReply = botReply
-            .replace(/\n/g, "<br>")
-            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-            .replace(/`(.*?)`/g, "<code>$1</code>")
-            .replace(/\[(.*?)\]\((.*?)\)/g, '<a class="course-link" href="$2">$1</a>');
-          msgContainer.innerHTML = formattedReply;
+          msgContainer.innerHTML = formatReply(botReply);
         }
         chatHistory.push({ role: "assistant", content: botReply });
       } catch (err) {
