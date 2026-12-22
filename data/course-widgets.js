@@ -21,14 +21,14 @@
 window.COURSE_WIDGETS = {
   oop: {
     quiz: [
-      { q: "What is a class?", a: ["A running program", "A blueprint for creating objects", "A variable", "A function"], c: 1 },
-      { q: "What does self refer to?", a: ["The class itself", "The current object instance", "A global variable", "The parent class"], c: 1 },
+      { q: "What is a class?", a: ["A blueprint for creating objects", "A running program", "A variable", "A function"], c: 0 },
+      { q: "What does self refer to?", a: ["The class itself", "A global variable", "The parent class", "The current object instance"], c: 3 },
       { q: "Which method initializes a new object?", a: ["__new__", "__init__", "__start__", "__create__"], c: 1 },
-      { q: "Inheritance models which relationship?", a: ["has-a", "is-a", "uses-a", "makes-a"], c: 1 },
+      { q: "Inheritance models which relationship?", a: ["has-a", "uses-a", "is-a", "makes-a"], c: 2 },
       { q: "Composition models which relationship?", a: ["is-a", "has-a", "equals", "inherits"], c: 1 },
-      { q: "What does @property do?", a: ["Makes a method private", "Exposes a method as an attribute", "Creates a class", "Deletes an attribute"], c: 1 },
-      { q: "Which decorator creates an alternate constructor?", a: ["@staticmethod", "@classmethod", "@property", "@abstractmethod"], c: 1 },
-      { q: "What does @dataclass generate?", a: ["Only a docstring", "Boilerplate like __init__ and __repr__", "A database table", "A test suite"], c: 1 }
+      { q: "What does @property do?", a: ["Makes a method private", "Creates a class", "Deletes an attribute", "Exposes a method as an attribute"], c: 3 },
+      { q: "Which decorator creates an alternate constructor?", a: ["@classmethod", "@staticmethod", "@property", "@abstractmethod"], c: 0 },
+      { q: "What does @dataclass generate?", a: ["Only a docstring", "A database table", "Boilerplate like __init__ and __repr__", "A test suite"], c: 2 }
     ],
     risk: { highRiskCountries: ["XX", "YY"], bump: 20 }
   }
