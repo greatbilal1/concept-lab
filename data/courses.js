@@ -1001,7 +1001,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Keeping generated structure coherent over time: boundaries, naming, and stopping the drift.",
     chips: ["Boundaries", "Drift", "Coherence"], stageArt: "layers-orbit",
-    status: "live", draft: true, href: "courses/ai-generated-architecture/course.html",
+    status: "live", href: "courses/ai-generated-architecture/course.html",
     lessons: { href: "courses/ai-generated-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/ai-generated-architecture/reference/ai-generated-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

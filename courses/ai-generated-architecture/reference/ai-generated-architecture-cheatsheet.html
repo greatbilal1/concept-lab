@@ -33,53 +33,87 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Clean Inward Dependency Rule</a>
-    <a href="#sec-2">Strict Pydantic Contract</a>
-    <a href="#sec-3">Automated Architectural Fitness Check</a>
-    <a href="#sec-4">Production Hardening Checklist</a>
+    <a href="#sec-1">One rule, one home</a>
+    <a href="#sec-2">Imports point inward</a>
+    <a href="#sec-3">Merge only real copies</a>
+    <a href="#sec-4">Contract at the door</a>
+    <a href="#sec-5">Pure rules</a>
+    <a href="#sec-6">Safe retries</a>
+    <a href="#sec-7">Fitness functions</a>
+    <a href="#sec-8">Upkeep</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Clean Inward Dependency Rule</h2>
+  <h2 id="sec-1"><span class="n">1</span>One rule, one home</h2>
   <div class="snippet">
-    <div class="lbl">Architectural layer contract</div>
-    <pre><code># ALLOWED: Infrastructure -&gt; Application -&gt; Domain
-# FORBIDDEN: Domain importing SQLAlchemy, FastAPI, or Redis!
-# Rule: Domain models must be pure dataclasses / classes.</code></pre>
+    <div class="lbl">Before adding code, find who already changes that data</div>
+    <pre><code>def pick_up(book, member):
+    if reservations.get(book) != member:
+        return "not reserved"
+    return lend(book, member)   # the rule stays in lend</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-enforcing-module-boundaries.html">Lesson 02 — Enforcing Module Boundaries and Dependency Directions</a>.</p>
+  <p class="see">See <a href="../lessons/0001-how-ai-introduces-drift.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Strict Pydantic Contract</h2>
+  <h2 id="sec-2"><span class="n">2</span>Imports point inward</h2>
   <div class="snippet">
-    <div class="lbl">Guarding against hallucinated keys</div>
-    <pre><code>from pydantic import BaseModel, ConfigDict, Field
-
-class CreateOrderSchema(BaseModel):
-    model_config = ConfigDict(strict=True, extra='forbid')
-    sku: str = Field(min_length=3)
-    quantity: int = Field(gt=0)</code></pre>
+    <div class="lbl">outer -&gt; service -&gt; domain, never the reverse</div>
+    <pre><code># pyproject.toml   Needs: pip install import-linter
+[[tool.importlinter.contracts]]
+name = "Library layers"
+type = "layers"
+layers = ["library.outer", "library.service", "library.domain"]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-schema-and-contract-discipline.html">Lesson 04 — Schema and Contract Discipline</a>.</p>
+  <p class="see">See <a href="../lessons/0002-enforcing-module-boundaries.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Automated Architectural Fitness Check</h2>
+  <h2 id="sec-3"><span class="n">3</span>Merge only real copies</h2>
   <div class="snippet">
-    <div class="lbl">import-linter contract (.importlinter)</div>
-    <pre><code>[importlinter:contract:1]
-name = Pure Domain Boundary
-type = forbidden
-source_modules = src.domain
-forbidden_modules = src.infrastructure, src.api, sqlalchemy</code></pre>
+    <div class="lbl">Must they always change together?</div>
+    <pre><code>Yes: one function, in a file named after what it owns
+No:  leave them apart, even if they look alike</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-architectural-fitness-functions.html">Lesson 07 — Architectural Fitness Functions and Linting</a>.</p>
+  <p class="see">See <a href="../lessons/0003-avoiding-sprawling-files.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Production Hardening Checklist</h2>
+  <h2 id="sec-4"><span class="n">4</span>Contract at the door</h2>
   <div class="snippet">
-    <div class="lbl">Bridging prototype to production</div>
-    <pre><code>1. TIMEOUTS: Ensure all HTTP calls have timeout=5.0.
-2. CONFIG: Move magic numbers to environment variables.
-3. LOGS: Emit structured JSON logs with request_id.
-4. ERRORS: Replace generic except with explicit handlers.</code></pre>
+    <div class="lbl">Reject unknown fields</div>
+    <pre><code># Needs: pip install pydantic
+model_config = ConfigDict(extra="forbid", strict=True)
+# Shape only: range and business rules are separate.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-refactoring-prototypes-to-production.html">Lesson 06 — Refactoring AI Prototyped Code into Production Shape</a>.</p>
+  <p class="see">See <a href="../lessons/0004-schema-and-contract-discipline.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Pure rules</h2>
+  <div class="snippet">
+    <div class="lbl">Plain values in, plain answer out</div>
+    <pre><code>def days_late(due, today):
+    return max(0, (today - due).days)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-keeping-domain-models-pure.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Safe retries</h2>
+  <div class="snippet">
+    <div class="lbl">One id per intention, saved with the change</div>
+    <pre><code>if request_id in done:
+    return done[request_id]
+# Real system: id and change in one transaction.
+# Same id with different details: return an error.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-refactoring-prototypes-to-production.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Fitness functions</h2>
+  <div class="snippet">
+    <div class="lbl">A failure message names file, rule and repair</div>
+    <pre><code>loans.py: 912 lines, limit 300. Move one responsibility to a new module.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-architectural-fitness-functions.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Upkeep</h2>
+  <div class="snippet">
+    <div class="lbl">Does this change improve code health?</div>
+    <pre><code>Review design first, names last.
+Repeated mistake: write a check.
+Design choice: write two lines, what and why.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-long-term-maintainability.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
