@@ -33,5 +33,6 @@ Never rely on colour alone. Add a word, such as "found".
 
 - `stepAt(t, n)` gives the current step, `during(s, i)` gives a step's movement from 0 to 1, and
   `stepCaption(s, lines)` shows the caption.
-- Set `Scene.duration` in milliseconds and `Scene.still` (usually 1, the last frame).
+- Set `Scene.steps`, `Scene.duration` in milliseconds and `Scene.still` (usually 1, the last frame).
+  The Back and Next buttons move by step.
 - Add the scene to `ExplainerScenes`, then use `data-anim="Name"` in the lesson.

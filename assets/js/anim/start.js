@@ -37,6 +37,54 @@
     return "hub";
   }
 
+  /** Play, step and speed controls under an explainer. Plain buttons, so they work by keyboard. */
+  function addControls(stage) {
+    var bar = document.createElement("div");
+    bar.className = "xc";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Explainer controls");
+
+    function button(label, name, act) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.setAttribute("aria-label", name);
+      b.addEventListener("click", act);
+      bar.appendChild(b);
+      return b;
+    }
+
+    var ctl = null;
+    var playing = true;
+    button("↺ Replay", "Replay from the start", function () { ctl.replay(); });
+    button("← Back", "Previous step", function () { ctl.step(-1); });
+    var play = button("Pause", "Pause", function () { if (playing) ctl.pause(); else ctl.play(); });
+    button("Next →", "Next step", function () { ctl.step(1); });
+
+    var speed = document.createElement("select");
+    speed.setAttribute("aria-label", "Speed");
+    [["0.5", "0.5×"], ["1", "1×"], ["1.5", "1.5×"]].forEach(function (o) {
+      speed.add(new Option(o[1], o[0], o[0] === "1", o[0] === "1"));
+    });
+    speed.addEventListener("change", function () { ctl.setSpeed(Number(speed.value)); });
+    bar.appendChild(speed);
+
+    var where = document.createElement("span");
+    where.className = "xc-step";
+    bar.appendChild(where);
+    stage.insertAdjacentElement("afterend", bar);
+
+    return {
+      use: function (handle) { ctl = handle; },
+      update: function (s) {
+        playing = s.playing;
+        play.textContent = playing ? "Pause" : "Play";
+        play.setAttribute("aria-label", play.textContent);
+        where.textContent = (s.step + 1) + " / " + s.steps;
+      }
+    };
+  }
+
   /** Start every not-yet-started stage inside `root`. */
   function start(root) {
     if (!global.Explainer || !global.ExplainerScenes) return 0;
@@ -58,10 +106,13 @@
       if (isNaN(duration) || duration <= 0) duration = scene.duration || DEFAULT_DURATION;
 
       stage.dataset.started = "1";
-      global.Explainer.createStage(stage, [scene], {
+      var controls = stage.closest(".explainer") ? addControls(stage) : null;
+      var handle = global.Explainer.createStage(stage, [scene], {
         duration: duration,
         once: stage.hasAttribute("data-anim-once"),
+        onChange: controls && controls.update,
       });
+      if (controls) controls.use(handle);
       started++;
     }
     return started;
@@ -76,6 +127,8 @@
       if (stage.__xaStage && stage.__xaStage.destroy) {
         stage.__xaStage.destroy();
       }
+      var bar = stage.nextElementSibling;
+      if (bar && bar.className === "xc") bar.remove();
       delete stage.dataset.started;
       delete stage.__xaStage;
     }
