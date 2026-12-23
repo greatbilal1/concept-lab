@@ -12147,7 +12147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token",
-    "def": "A statistical subword fragment of text (roughly 4 characters or 0.75 words in English) processed by LLMs.",
+    "def": "A piece of text a model works with: a word, part of a word, a character or a byte. How much text one covers depends on the model and language.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12157,7 +12157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Fill Phase",
-    "def": "The parallel GPU forward pass that processes all input prompt tokens simultaneously before generation begins.",
+    "def": "The stage where the model processes the input prompt before it produces the first output token.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12167,7 +12167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoding Phase",
-    "def": "The sequential autoregressive generation of output tokens, requiring one GPU forward pass per token.",
+    "def": "The stage where the model writes its output, one token after another.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12177,7 +12177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Time-to-First-Token",
-    "def": "The elapsed duration from sending a request until the first generated token streams back from the model.",
+    "def": "The time from sending a prompt until the first piece of output appears.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12187,7 +12187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tokens-Per-Second",
-    "def": "The generation throughput speed measuring how many output tokens the model emits per second.",
+    "def": "How many output tokens arrive each second once writing has started.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12197,7 +12197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quadratic Attention",
-    "def": "The O(N^2) memory and compute scaling of self-attention where doubling sequence length quadruples cost.",
+    "def": "Full self-attention, whose time and memory grow with the square of the sequence length: double the length, about four times the work.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12207,7 +12207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "FlashAttention",
-    "def": "An exact, IO-aware tiled self-attention algorithm computing attention in GPU SRAM without HBM memory bottlenecks.",
+    "def": "An exact attention algorithm that splits the work into tiles to cut reads and writes between large GPU memory and fast on-chip memory.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12217,7 +12217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Needle-in-a-Haystack",
-    "def": "A benchmark evaluating retrieval accuracy when a specific fact is inserted at varying depths in long text.",
+    "def": "A test that plants a known fact at chosen depths in long filler text and checks whether the model can retrieve it.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12227,7 +12227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sliding Window Attention",
-    "def": "An attention pattern restricting attention to a local window of W tokens, converting complexity to linear O(N * W).",
+    "def": "Attention limited to nearby tokens, so work grows in a straight line with length. Distant tokens are not seen directly.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12237,7 +12237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Summarization Buffer",
-    "def": "A conversation management pattern condensing older evicted turns into a pinned summary block.",
+    "def": "A running summary of evicted turns, sent ahead of the recent turns.",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [
@@ -12247,7 +12247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Output Reserve",
-    "def": "Unused context window capacity intentionally reserved for the model's generated answer tokens.",
+    "def": "Room deliberately left in the context window for the reply.",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [
@@ -12257,7 +12257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Map-Reduce Summarization",
-    "def": "An architectural pattern summarizing large documents by processing chunks in parallel and reducing summaries.",
+    "def": "Processing chunks separately (map), then combining the partial results (reduce).",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [

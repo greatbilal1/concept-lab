@@ -33,55 +33,76 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Client-Side Token Counting with Tiktoken</a>
-    <a href="#sec-2">Defensive Output Reserve Calculation</a>
-    <a href="#sec-3">Map-Reduce Parallel Summarizer</a>
-    <a href="#sec-4">Summarization Buffer Pattern</a>
+    <a href="#sec-1">Apply BPE merge rules</a>
+    <a href="#sec-2">Price one request</a>
+    <a href="#sec-3">Does it fit?</a>
+    <a href="#sec-4">Keep the newest turns</a>
+    <a href="#sec-5">Pack chunks for map-reduce</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Client-Side Token Counting with Tiktoken</h2>
+  <h2 id="sec-1"><span class="n">1</span>Apply BPE merge rules</h2>
   <div class="snippet">
-    <div class="lbl">Exact local token calculation</div>
-    <pre><code>import tiktoken
-enc = tiktoken.get_encoding("cl100k_base")
-def count_tokens(text: str) -&gt; int:
-    return len(enc.encode(text))</code></pre>
+    <pre><code>def tokenize(word, rules):
+    symbols = list(word)
+    for a, b in rules:
+        out, i = [], 0
+        while i &lt; len(symbols):
+            if symbols[i:i+2] == [a, b]:
+                out.append(a + b); i += 2
+            else:
+                out.append(symbols[i]); i += 1
+        symbols = out
+    return symbols</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0001-characters-words-tokens.html">Lesson 01 — Characters vs Words vs Tokens: How BPE Slices Text</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Defensive Output Reserve Calculation</h2>
+  <h2 id="sec-2"><span class="n">2</span>Price one request</h2>
   <div class="snippet">
-    <div class="lbl">Preventing length crash</div>
-    <pre><code>MAX_CONTEXT = 128_000
-OUTPUT_RESERVE = 4_000
-# Cap input prompt budget strictly:
-MAX_INPUT_BUDGET = MAX_CONTEXT - OUTPUT_RESERVE  # 124,000 max input tokens</code></pre>
+    <pre><code># dollars per million tokens (Sonnet 5.6, 23 December 2026)
+def cost(input_tokens, output_tokens):
+    return (input_tokens * 2 + output_tokens * 10) / 1_000_000
+# wait = time to first token + output_tokens / tokens_per_second</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-token-costs-pricing-speeds.html">Lesson 02 — Token Costs, Pricing, and Token-Per-Second Speeds</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Does it fit?</h2>
+  <div class="snippet">
+    <pre><code>def plan(input_tokens, window, reserve):
+    room = window - input_tokens
+    if room &lt; 0:
+        return "reject"
+    return "trim" if room &lt; reserve else "send"
+# after the reply: check stop_reason is "end_turn"</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0007-handling-prompt-truncation-gracefully.html">Lesson 07 — Handling Prompt Truncation Gracefully</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Map-Reduce Parallel Summarizer</h2>
+  <h2 id="sec-4"><span class="n">4</span>Keep the newest turns</h2>
   <div class="snippet">
-    <div class="lbl">Scaling past context limits</div>
-    <pre><code>import asyncio
-# Map: Summarize 20 chunks concurrently
-summaries = await asyncio.gather(*[call_llm(f"Summarize: {c}") for c in chunks])
-# Reduce: Combine intermediate summaries into final report
-final_report = await call_llm(f"Synthesize these summaries:\n" + "\n".join(summaries))</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0008-designing-around-context-limits.html">Lesson 08 — Designing Architectures Around Context Limits</a>.</p>
-
-  <h2 id="sec-4"><span class="n">4</span>Summarization Buffer Pattern</h2>
-  <div class="snippet">
-    <div class="lbl">Rolling chat memory</div>
-    <pre><code># Prompt assembly:
-prompt = f"""System: {system_rules}
-Summary of previous conversation:
-{rolling_summary}
-Recent messages:
-{recent_turns_window}
-"""</code></pre>
+    <pre><code>def keep(turns, budget, size):
+    kept, used = [], 0
+    for turn in reversed(turns):
+        if used + size(turn) &gt; budget:
+            break
+        kept.insert(0, turn)
+        used += size(turn)
+    return kept</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-context-eviction-rolling-windows.html">Lesson 06 — Context Eviction and Rolling Windows in Chat Apps</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Pack chunks for map-reduce</h2>
+  <div class="snippet">
+    <pre><code>def chunk(lines, budget):
+    chunks, current, used = [], [], 0
+    for line in lines:
+        words = len(line.split())
+        if current and used + words &gt; budget:
+            chunks.append(current)
+            current, used = [], 0
+        current.append(line)
+        used += words
+    return chunks + [current] if current else chunks</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-designing-around-context-limits.html">Lesson 08 — Designing Architectures Around Context Limits</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

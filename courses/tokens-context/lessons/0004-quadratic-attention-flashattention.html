@@ -26,66 +26,67 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Attention Optimization</span>
 
   <h1 class="lesson-title">Quadratic Attention Cost vs FlashAttention and Sliding Windows</h1>
-  <p class="lesson-lede">
-    The memory physics of attention: O(N^2) quadratic scaling, GPU High-Bandwidth Memory (HBM), and FlashAttention IO-awareness.
-  </p>
+  <p class="lesson-lede">Doubling the library bot's history does much more than double the model's work inside attention. Why, and what have researchers done about it?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the O(N^2) memory physics of attention and how FlashAttention unlocks long sequences.</span>
-    <span><b>Mission link</b> Mastering quadratic attention cost vs flashattention and sliding windows across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Say how attention work grows with length, and what FlashAttention and sliding windows each change</span>
+    <span><b>Mission link</b> This explains why long context is costly and why models treat it differently</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Quadratic Attention Cost vs FlashAttention and Sliding Windows</h2>
-  <p>The fundamental physical constraint of the Transformer architecture is its <strong>Quadratic Scaling ($O(N^2)$)</strong>. If a sequence has $N$ tokens, the attention score matrix has $N \times N$ elements:</p>
+  <h2><span class="n">1</span>Everyone looks at everyone</h2>
+<p>Transformer models are built on <b>attention</b>: to process a token, the model scores how relevant other tokens are to it. In full self-attention, each token is compared with the tokens around it across the whole sequence. With n tokens there are about n times n such comparisons. The FlashAttention paper states it plainly: the time and memory complexity of self-attention are <b>quadratic</b> in sequence length.</p>
+<p>Quadratic means that doubling the input roughly quadruples this part of the work. A generating model only looks backwards, at earlier tokens, which halves the count, but halving does not change the shape of the curve. Real models also do other work that grows more gently, so do not read this as the whole bill.</p>
+<p>Here is the count for a full comparison, next to a version where each token may look at only the last 256.</p>
+  <pre><code data-lang="python">def full(n):
+    return n * n
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The memory physics of attention: O(N^2) quadratic scaling, GPU High-Bandwidth Memory (HBM), and FlashAttention IO-awareness.
-  </div>
+def windowed(n, w):
+    return sum(min(i + 1, w) for i in range(n))
 
+for n in (1_000, 2_000, 4_000):
+    print(n, full(n), windowed(n, 256))</code></pre>
+  <pre><code data-lang="text">1000 1000000 223360
+2000 4000000 479360
+4000 16000000 991360</code></pre>
+<p>Each time n doubles, the first column grows four times and the second about twice.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Quadratic Attention Matrix</h2>
-  <ul><li><strong>$1,000$ Tokens:</strong> $1,000 \times 1,000 = 1,000,000$ matrix cells (Easily fits in GPU memory).</li><li><strong>$32,000$ Tokens:</strong> $32,000 \times 32,000 = 1,024,000,000$ cells (1 Billion floating-point values!).</li><li><strong>$128,000$ Tokens:</strong> $128,000 \times 128,000 = 16,384,000,000$ cells (16 Billion values $\approx$ 32GB of VRAM just for one attention layer!).</li></ul>
+  <h2><span class="n">2</span>FlashAttention: move data less</h2>
+<p>A graphics processor has a large but slower memory (called HBM) and a small, fast memory on the chip (SRAM). The FlashAttention authors argued that a method must count the reads and writes between them, not only the arithmetic. Their algorithm splits the job into <b>tiles</b> that fit in the fast memory, so far fewer trips to the slow one are needed.</p>
+<p>The important word in the paper is <b>exact</b>. FlashAttention computes the same attention, not an approximation of it, so the comparisons still grow quadratically. What shrinks is the memory traffic. The paper reports, for example, about 3 times faster training for GPT-2 at sequence length 1,000, and a 15 percent end to end speedup for BERT-large at length 512. Those figures belong to those setups, not to every model.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>FlashAttention SRAM Tiling</h2>
-  <p>How did modern models scale past 8k tokens without running out of GPU memory? Through two breakthroughs:</p><ul><li><strong>1. FlashAttention (Dao et al., 2022):</strong> The real bottleneck was not compute; it was reading/writing the giant $N \times N$ matrix to slow GPU High-Bandwidth Memory (HBM). FlashAttention fuses operations into fast SRAM on-chip memory using tiling, computing exact attention without ever saving the $N \times N$ matrix to RAM!</li><li><strong>2. Sliding Window Attention (Mistral):</strong> Tokens only attend to the previous $W$ tokens (e.g. $W=4,096$), turning quadratic attention into linear $O(N \times W)$ compute.</li></ul><pre><code># The Quadratic Memory Reality:
-# Sequence N = 4k   -> Attention Matrix:  16 Million entries
-# Sequence N = 128k -> Attention Matrix: 16.3 BILLION entries (OOM Crash without FlashAttention!)
-# FlashAttention tiles computation in SRAM -> Exact math, ZERO OOM crash!</code></pre><div class="callout"><p><strong>Hardware Reality:</strong> FlashAttention made modern 128k+ long contexts physically possible by eliminating the memory-bandwidth bottleneck in GPU architectures.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the attention scaling sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Sliding windows: compare less</h2>
+<p>A <b>sliding window</b> takes the other route. Each token attends only to nearby tokens, a fixed window of size w. The work is then about n times w, which grows in a straight line with n. The Longformer paper combined such local windows with a few global tokens to reach linear scaling on long documents. Mistral 7B also used sliding window attention to reduce inference cost.</p>
+<p>The price is that this is a different computation. A token cannot directly look at something far outside its window. Information can still travel forward through the model's layers, one hop at a time, or through global tokens, but it is not the same as looking straight at it.</p>
+  <div id="trace2"></div>
+<p>After the third token, each new one adds the same three comparisons. That constant step is what linear growth looks like.</p>
+<p>So when someone says a method makes long context cheaper, ask which of the two they mean. One keeps the answer identical and runs it better. The other changes what the model can see.</p>
+<p>For you as a builder the practical lesson is modest. You do not choose the attention method of a hosted model, but you do choose how much text you send. Sending only what a question needs saves money whatever method runs underneath.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the O(N^2) memory physics of attention and how FlashAttention unlocks long sequences.</p>
+    <p>You can separate 'same result, less memory traffic' from 'fewer comparisons'</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where quadratic attention cost vs flashattention and sliding windows applies.</li>
-    <li>Author a unit test or verification script exercising quadratic attention cost vs flashattention and sliding windows.</li>
-    <li>Document team architectural conventions regarding quadratic attention cost vs flashattention and sliding windows.</li>
+    <li>Change the window from 256 to 1,024 and compare the two columns.</li>
+    <li>Go on to <a href="0005-needle-in-a-haystack-degradation.html">Lesson 05</a> to test whether the model actually uses long input.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Quadratic Attention Cost vs FlashAttention and Sliding Windows.
+    <a href="https://arxiv.org/abs/2205.14135">FlashAttention</a> (Dao and others, 2022). Sliding windows: <a href="https://arxiv.org/abs/2004.05150">Longformer</a> (2020) and <a href="https://arxiv.org/abs/2310.06825">Mistral 7B</a> (2023).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why does generation get slower in a long chat?", "what are global tokens?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,129 +104,158 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why does doubling the sequence length in a transformer quadruple the computational and memory cost of self-attention?",
-    a: ["Self-attention computes an N x N pairwise matrix: (2N)^2 = 4N^2 (quadratic scaling)","CPUs run at half speed on long text","Python multiplies memory by four","Transformers use square pixels"],
-    c: 0,
-    why: "Every token attends to every other token, producing an N x N matrix that scales quadratically."
-  });
+  "q": "Full attention on 1,000 tokens needs 1,000,000 comparisons. About how many for 10,000 tokens?",
+  "a": [
+    "10,000,000",
+    "100,000,000",
+    "20,000,000"
+  ],
+  "c": 1,
+  "why": "Ten times the length means ten squared, or one hundred times, the comparisons."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Sequence: 2,048 tokens",
-            "lines": [
-                  "Matrix: 2k x 2k = 4M elements",
-                  "Memory: ~8 MB VRAM (Trivial)"
-            ]
-      },
-      {
-            "title": "Sequence: 32,768 tokens",
-            "lines": [
-                  "Matrix: 32k x 32k = 1B elements",
-                  "Memory: ~2 GB VRAM per layer"
-            ]
-      },
-      {
-            "title": "Sequence: 128,000 tokens",
-            "lines": [
-                  "Matrix: 128k x 128k = 16.3B elements",
-                  "Memory: ~32 GB VRAM (Crashing without FlashAttn)"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Count with a window of 3",
+  "code": [
+    "total = 0",
+    "for i in range(5):",
+    "    looked_at = min(i + 1, 3)",
+    "    total += looked_at"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "total": "0"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Quadratic Attention Cost vs FlashAttention and Sliding Windows",
-      "def execute_flow():",
-      "    # The memory physics of attention: O(N^2) quadratic ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Quadratic Attention Cost vs FlashAttention and Sliding Windows"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Standard Attention"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "FlashAttention (Dao et al.)"
-            }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "0"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Standard self-attention scales {1} with sequence length, which FlashAttention optimizes by tiling computations inside GPU {2} memory."
-],
-    blanks: [
-      {
-            "a": [
-                  "quadratically"
-            ],
-            "why": "O(N^2) scaling factor"
-      },
-      {
-            "a": [
-                  "SRAM"
-            ],
-            "why": "Fast on-chip cache memory"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "looked_at": "1"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "1"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "looked_at": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "3"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "looked_at": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "6"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "9"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "4"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "12"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary GPU memory bottleneck that FlashAttention resolves?",
-      a: ["Memory bandwidth: repeatedly reading and writing the massive intermediate N x N attention matrix to slow High-Bandwidth Memory (HBM)","Running out of hard drive space","Slow internet connections","CPU fan failure"],
-      c: 0,
-      why: "FlashAttention fuses softmax and matrix multiplication directly in on-chip SRAM cache."
-    },
-    {
-      q: "How does Sliding Window Attention reduce computational complexity?",
-      a: ["By restricting each token's attention to a fixed local window (e.g. 4,096 tokens), converting complexity from O(N^2) to O(N * W)","By sliding the computer across a desk","By deleting half of the words","By using lower voltage"],
-      c: 0,
-      why: "Restricting attention to a fixed local window makes compute scale linearly with sequence length."
-    },
-    {
-      q: "Does FlashAttention produce approximate or exact mathematical results?",
-      a: ["Exact results: it computes the exact same mathematical attention formula without any lossy approximations","Approximate results with 50% accuracy loss","Random guesses","Zero results"],
-      c: 0,
-      why: "FlashAttention is an exact algorithmic reordering; it produces identical outputs to standard attention."
-    },
-    {
-      q: "What happens if you run standard un-tiled attention on a 128k token sequence on a standard GPU?",
-      a: ["CUDA Out-Of-Memory (OOM) error: the intermediate attention tensors exceed available GPU VRAM","The GPU catches fire","The text turns into numbers","The computer restarts"],
-      c: 0,
-      why: "Materializing the raw 16-billion-element matrix causes immediate VRAM exhaustion."
-    }
-  ]);
+  {
+    "q": "Sequence length doubles. Full attention comparisons become roughly...",
+    "a": [
+      "2 times",
+      "4 times",
+      "8 times",
+      "the same"
+    ],
+    "c": 1,
+    "why": "Two squared is four."
+  },
+  {
+    "q": "What does FlashAttention change?",
+    "a": [
+      "Which tokens are compared",
+      "Memory traffic",
+      "The model's vocabulary size",
+      "The price of output tokens"
+    ],
+    "c": 1,
+    "why": "It is an exact method, so the same pairs are compared."
+  },
+  {
+    "q": "What is the trade-off of a sliding window?",
+    "a": [
+      "Distant tokens are not seen directly",
+      "Training no longer needs any memory",
+      "The tokenizer must be replaced",
+      "Work grows faster as text gets longer"
+    ],
+    "c": 0,
+    "why": "Each token only attends nearby. The work grows more slowly, not faster."
+  },
+  {
+    "q": "Why is the quadratic rule not the whole cost of a request?",
+    "a": [
+      "Models do not use attention at all",
+      "Attention only runs on the first token of each reply",
+      "Other parts of the model grow differently",
+      "Providers skip long inputs"
+    ],
+    "c": 2,
+    "why": "It describes attention. Other computation and serving choices matter too."
+  }
+]);
 </script>
 </body>
 </html>

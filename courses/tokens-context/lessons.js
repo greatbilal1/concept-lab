@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "tokens", title: "Tokens & Pricing",
     terms: [
-      { term: "Token", def: "A statistical subword fragment of text (roughly 4 characters or 0.75 words in English) processed by LLMs.", lesson: 1, tags: ["tokens","nlp"] },
-      { term: "Pre-Fill Phase", def: "The parallel GPU forward pass that processes all input prompt tokens simultaneously before generation begins.", lesson: 2, tags: ["inference","gpu"] },
-      { term: "Decoding Phase", def: "The sequential autoregressive generation of output tokens, requiring one GPU forward pass per token.", lesson: 2, tags: ["inference","decoding"] }
+      { term: "Token", def: "A piece of text a model works with: a word, part of a word, a character or a byte. How much text one covers depends on the model and language.", lesson: 1, tags: ["tokens","nlp"] },
+      { term: "Pre-Fill Phase", def: "The stage where the model processes the input prompt before it produces the first output token.", lesson: 2, tags: ["inference","gpu"] },
+      { term: "Decoding Phase", def: "The stage where the model writes its output, one token after another.", lesson: 2, tags: ["inference","decoding"] }
     ]
   },
   {
     id: "latency", title: "Latency & Complexity",
     terms: [
-      { term: "Time-to-First-Token", def: "The elapsed duration from sending a request until the first generated token streams back from the model.", lesson: 2, tags: ["latency","metrics"] },
-      { term: "Tokens-Per-Second", def: "The generation throughput speed measuring how many output tokens the model emits per second.", lesson: 2, tags: ["performance","metrics"] },
-      { term: "Quadratic Attention", def: "The O(N^2) memory and compute scaling of self-attention where doubling sequence length quadruples cost.", lesson: 4, tags: ["math","complexity"] }
+      { term: "Time-to-First-Token", def: "The time from sending a prompt until the first piece of output appears.", lesson: 2, tags: ["latency","metrics"] },
+      { term: "Tokens-Per-Second", def: "How many output tokens arrive each second once writing has started.", lesson: 2, tags: ["performance","metrics"] },
+      { term: "Quadratic Attention", def: "Full self-attention, whose time and memory grow with the square of the sequence length: double the length, about four times the work.", lesson: 4, tags: ["math","complexity"] }
     ]
   },
   {
     id: "optimization", title: "Optimization & Evaluation",
     terms: [
-      { term: "FlashAttention", def: "An exact, IO-aware tiled self-attention algorithm computing attention in GPU SRAM without HBM memory bottlenecks.", lesson: 4, tags: ["hardware","cuda"] },
-      { term: "Needle-in-a-Haystack", def: "A benchmark evaluating retrieval accuracy when a specific fact is inserted at varying depths in long text.", lesson: 5, tags: ["benchmarks","evals"] },
-      { term: "Sliding Window Attention", def: "An attention pattern restricting attention to a local window of W tokens, converting complexity to linear O(N * W).", lesson: 4, tags: ["transformers","efficiency"] }
+      { term: "FlashAttention", def: "An exact attention algorithm that splits the work into tiles to cut reads and writes between large GPU memory and fast on-chip memory.", lesson: 4, tags: ["hardware","cuda"] },
+      { term: "Needle-in-a-Haystack", def: "A test that plants a known fact at chosen depths in long filler text and checks whether the model can retrieve it.", lesson: 5, tags: ["benchmarks","evals"] },
+      { term: "Sliding Window Attention", def: "Attention limited to nearby tokens, so work grows in a straight line with length. Distant tokens are not seen directly.", lesson: 4, tags: ["transformers","efficiency"] }
     ]
   },
   {
     id: "architecture", title: "Memory & Architecture",
     terms: [
-      { term: "Summarization Buffer", def: "A conversation management pattern condensing older evicted turns into a pinned summary block.", lesson: 6, tags: ["context","memory"] },
-      { term: "Output Reserve", def: "Unused context window capacity intentionally reserved for the model's generated answer tokens.", lesson: 7, tags: ["context","budget"] },
-      { term: "Map-Reduce Summarization", def: "An architectural pattern summarizing large documents by processing chunks in parallel and reducing summaries.", lesson: 8, tags: ["architecture","scale"] }
+      { term: "Summarization Buffer", def: "A running summary of evicted turns, sent ahead of the recent turns.", lesson: 6, tags: ["context","memory"] },
+      { term: "Output Reserve", def: "Room deliberately left in the context window for the reply.", lesson: 7, tags: ["context","budget"] },
+      { term: "Map-Reduce Summarization", def: "Processing chunks separately (map), then combining the partial results (reduce).", lesson: 8, tags: ["architecture","scale"] }
     ]
   }
 ];

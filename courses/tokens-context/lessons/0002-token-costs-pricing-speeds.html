@@ -26,68 +26,67 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Token Economics</span>
 
   <h1 class="lesson-title">Token Costs, Pricing, and Token-Per-Second Speeds</h1>
-  <p class="lesson-lede">
-    Inference economics: asymmetric input/output pricing, Time-to-First-Token (TTFT), and token-per-second (TPS) throughput.
-  </p>
+  <p class="lesson-lede">The library bot answers 10,000 questions a month. Your manager asks what that costs and why the answers feel slow. Both answers start with the same two numbers: tokens in and tokens out.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the economics, latency metrics, and GPU physics of token pricing.</span>
-    <span><b>Mission link</b> Mastering token costs, pricing, and token-per-second speeds across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Estimate the price and the waiting time of one request from its token counts</span>
+    <span><b>Mission link</b> You cannot control a budget you cannot calculate</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Token Costs, Pricing, and Token-Per-Second Speeds</h2>
-  <p>Commercial model APIs (OpenAI, Anthropic, Google, DeepSeek) bill users based on <strong>per-million token pricing</strong>. When examining pricing sheets, you will notice an immediate asymmetry: <strong>Output tokens cost 3x to 5x more than input tokens!</strong></p>
+  <h2><span class="n">1</span>Two prices, not one</h2>
+<p>API providers usually quote two rates, one for <b>input tokens</b> (everything you send) and one for <b>output tokens</b> (everything the model writes), per million tokens. On 23 December 2026, Anthropic listed Claude Sonnet 5.6 at 2 dollars per million input tokens and 10 dollars per million output tokens. Haiku 4.5 was 1 and 5, and Opus 5.6 was 4 and 20. Prices change, so check the pricing page before you promise anyone a figure.</p>
+<p>Notice that output costs five times as much as input in each of those three rows. A short question with a long answer can cost more than a long question with a short one. Thinking tokens, where a model produces them, are billed as output too.</p>
+<p>Suppose one library question sends 3,000 input tokens (instructions, a page of opening hours, the question) and receives 400 output tokens.</p>
+  <pre><code data-lang="python">IN_PRICE, OUT_PRICE = 2.00, 10.00   # dollars per million tokens
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Inference economics: asymmetric input/output pricing, Time-to-First-Token (TTFT), and token-per-second (TPS) throughput.
-  </div>
+def cost(input_tokens, output_tokens):
+    return (input_tokens * IN_PRICE + output_tokens * OUT_PRICE) / 1_000_000
 
+one = cost(3_000, 400)
+print(f"one question:  {one:.4f} dollars")
+print(f"10,000 a month: {one * 10_000:.2f} dollars")
+print(f"output share:  {400 * OUT_PRICE / (one * 1_000_000):.0%}")</code></pre>
+  <pre><code data-lang="text">one question:  0.0100 dollars
+10,000 a month: 100.00 dollars
+output share:  40%</code></pre>
+<p>The answer is only 400 tokens against 3,000 sent, yet it is a large part of the bill. That tells you where to look first. Asking for shorter answers is often the cheapest change, and trimming the pasted page is the next.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Input vs Output Computational Physics</h2>
-  <p>Why the price gap? It is a direct reflection of GPU physics:</p>
+  <h2><span class="n">2</span>Discounts you can ask for</h2>
+<p>Two features change the arithmetic. The <b>Batch API</b> processes many requests asynchronously at a 50 percent discount on input and output tokens. That suits work nobody is waiting for, such as tagging last month's questions overnight. It does not suit a person at a chat window.</p>
+<p><b>Prompt caching</b> lets a repeated beginning of a prompt be reused. Writing to the cache costs more than normal input, while reading from it costs much less. For Sonnet 5.6 a cache read is priced at 0.05 times the base input price. A bot that sends the same long instructions with every question is a natural candidate.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Latency Metrics: TTFT vs TPS</h2>
-  <ul><li><strong>Input Processing (Pre-Fill):</strong> When you send a 5,000-token prompt, the GPU processes all 5,000 tokens <strong>in parallel in a single forward pass</strong>. Highly efficient!</li><li><strong>Output Generation (Decoding):</strong> When the model generates text, it must run <strong>one full forward pass for every single token</strong> sequentially! Generating 1,000 output tokens requires 1,000 sequential passes.</li></ul><p>The two key latency metrics governing user experience are:</p><ul><li><strong>Time-to-First-Token (TTFT):</strong> How many milliseconds from sending the request until the first word streams back. Scales with prompt size.</li><li><strong>Tokens-Per-Second (TPS):</strong> Generation throughput (e.g. 50-100 tokens/sec). Dictates how fast text streams on screen.</li></ul><pre><code># The Economic Equation of an LLM Request:
-# Total Cost = (Input_Tokens / 1M * Input_Price) + (Output_Tokens / 1M * Output_Price)
-# Example (GPT-4o: $2.50/M input, $10.00/M output):
-# 10,000 input tokens:  $0.025
-# 1,000 output tokens:  $0.010
-# Total request cost:   $0.035</code></pre><div class="callout"><p><strong>The Architectural Rule:</strong> Design agents to be concise. Verbose outputs slow down TPS latency and quadruple your API billing!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token pricing sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Where the waiting goes</h2>
+<p>A reply has two parts you can feel. <b>Time to first token</b> (TTFT) is how long it takes, after you send the prompt, for the first piece of output to appear. After that, the rest arrives at some number of <b>tokens per second</b>. A rough model of the total wait is the first delay plus the output length divided by the speed.</p>
+<p>With streaming turned on, the reader sees words as soon as the first token arrives, so the wait feels much shorter even though the total is the same. Without streaming, the reader watches nothing until the whole answer is finished.</p>
+  <div id="trace2"></div>
+<p>The speed figures there are made up for the arithmetic. Yours depend on the model, the prompt and the load, so measure them. Anthropic's latency guide suggests the same levers you would guess: a faster model, fewer prompt and output tokens, and streaming.</p>
+<p>To get real figures for your own bot, log the input and output token counts that come back with each response, along with the time the request started, the time the first text arrived and the time it finished. A week of those records tells you the typical question, the unusually large one and where the money goes. Estimate from the typical case, but check that the large case is still affordable and fast enough.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the economics, latency metrics, and GPU physics of token pricing.</p>
+    <p>You can price a request and split its wait into first token and generation</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where token costs, pricing, and token-per-second speeds applies.</li>
-    <li>Author a unit test or verification script exercising token costs, pricing, and token-per-second speeds.</li>
-    <li>Document team architectural conventions regarding token costs, pricing, and token-per-second speeds.</li>
+    <li>Change the script to your own traffic and model prices.</li>
+    <li>Go on to <a href="0003-context-window-evolution.html">Lesson 03</a> to see how much fits in one request.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Token Costs, Pricing, and Token-Per-Second Speeds.
+    <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude pricing</a> (read 23 December 2026), for rates, batch discount and cache reads. TTFT is defined in the <a href="https://platform.claude.com/docs/en/about-claude/glossary">Claude glossary</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is prompt caching not worth it?", "why is output priced higher than input?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,124 +104,93 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why are Output Tokens significantly more expensive than Input Tokens across virtually all LLM API providers?",
-    a: ["Output tokens require sequential autoregressive generation (one GPU pass per token), while input tokens are processed in parallel in one pass","Output tokens use more bandwidth","Output tokens are legally copyrighted","Input tokens are subsidized by the government"],
-    c: 0,
-    why: "Input tokens are processed in parallel in a single matrix multiplication; output tokens require sequential serial forward passes."
-  });
+  "q": "You halve the answer from 400 to 200 tokens. Using the prices above, what happens to the cost of one question?",
+  "a": [
+    "It drops by 0.002 dollars",
+    "It drops by half",
+    "It drops by 0.0004 dollars"
+  ],
+  "c": 0,
+  "why": "200 output tokens at 10 dollars per million is 0.002 dollars. The input part, 0.006 dollars, is unchanged, so the total does not halve."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Input Tokens (Pre-Fill)",
-            "lines": [
-                  "All prompt tokens processed in parallel",
-                  "1 forward pass across GPU cores",
-                  "Cheap, fast, high throughput"
-            ]
-      },
-      {
-            "title": "Output Tokens (Decoding)",
-            "lines": [
-                  "Sequential autoregressive passes",
-                  "1 GPU forward pass PER TOKEN!",
-                  "High latency, 3x-5x higher cost"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Time one answer (assumed: 0.8 s to first token, 50 tokens per second)",
+  "code": [
+    "ttft = 0.8",
+    "speed = 50",
+    "output = 400",
+    "writing = output / speed",
+    "total = ttft + writing"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "ttft": "0.8"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Token Costs, Pricing, and Token-Per-Second Speeds",
-      "def execute_flow():",
-      "    # Inference economics: asymmetric input/output prici...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Token Costs, Pricing, and Token-Per-Second Speeds"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Time-to-First-Token (TTFT)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Tokens-Per-Second (TPS)"
-            }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "writing": "8.0"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Output tokens cost more than input tokens because generation is {1}, requiring one sequential GPU forward pass per {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "autoregressive"
-            ],
-            "why": "Serial token-by-token generation"
-      },
-      {
-            "a": [
-                  "token"
-            ],
-            "why": "Single emitted unit of text"
+    },
+    {
+      "line": 4,
+      "vars": {
+        "total": "8.8"
       }
-]
-  });
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is Time-to-First-Token (TTFT) and why is it critical for interactive apps?",
-      a: ["The latency between sending a prompt and receiving the first streamed token, defining perceived responsiveness","The time to download a model","The time to compile Python","The clock speed of the GPU"],
-      c: 0,
-      why: "Low TTFT makes interactive applications feel snappy and immediate to users."
-    },
-    {
-      q: "Why does a 100,000-token prompt exhibit a much higher TTFT than a 1,000-token prompt?",
-      a: ["The GPU must compute attention across all 100,000 input tokens in the pre-fill stage before emitting token #1","Large prompts get lost in internet cables","Language models read prompts with human eyes","Large prompts require manual approval"],
-      c: 0,
-      why: "Pre-fill computation scales with the volume of input tokens, delaying the first output token."
-    },
-    {
-      q: "How can engineering teams cut output token costs when using LLMs for data extraction?",
-      a: ["Instruct the model to return concise JSON with short keys and zero conversational filler text","Use temperature=2.0","Send the prompt in Latin","Ask the model to write poems"],
-      c: 0,
-      why: "Eliminating conversational fluff reduces billed output token volume directly."
-    },
-    {
-      q: "What is the Batch API offered by providers like OpenAI and Anthropic?",
-      a: ["A non-realtime API processing prompts within 24 hours at a 50% cost discount","An API that only runs on Saturdays","A tool for baking bread","An API with zero rate limits"],
-      c: 0,
-      why: "Batch APIs process asynchronous workloads during off-peak hours at half the standard pricing."
-    }
-  ]);
+  {
+    "q": "Which part of a request is billed at the higher rate here?",
+    "a": [
+      "The system instructions",
+      "The pasted documents",
+      "The output",
+      "The question"
+    ],
+    "c": 2,
+    "why": "Instructions, documents and question are all input. Only what the model writes is output."
+  },
+  {
+    "q": "Which job fits the Batch API?",
+    "a": [
+      "Tagging old questions overnight",
+      "Answering a visitor at the desk",
+      "Showing words as they appear",
+      "Counting tokens before sending"
+    ],
+    "c": 0,
+    "why": "Batch work is asynchronous and discounted. A waiting person needs an immediate reply."
+  },
+  {
+    "q": "What does streaming mainly improve?",
+    "a": [
+      "The price of each output token",
+      "How soon the reader sees something",
+      "The number of tokens the model writes",
+      "The accuracy of the final answer"
+    ],
+    "c": 1,
+    "why": "The same tokens are generated and billed. They are just shown as they arrive."
+  },
+  {
+    "q": "An answer is 600 tokens at 50 tokens per second, after 1 second to first token. How long in total?",
+    "a": [
+      "12 seconds",
+      "13 seconds",
+      "50 seconds",
+      "601 seconds"
+    ],
+    "c": 1,
+    "why": "600 divided by 50 is 12, plus the 1 second wait."
+  }
+]);
 </script>
 </body>
 </html>

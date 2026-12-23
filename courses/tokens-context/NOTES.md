@@ -1,3 +1,4 @@
 # Notes — Tokens, Context Windows & Context Limits
 
-Context is a finite, scarce budget. Design architectures that route, chunk, map, and reduce information rather than relying on brute-force prompt stuffing.
+Running example: a library help bot. Scripts use word counts as a stand-in for tokens and say so.
+Prices and window sizes (lessons 02, 03) were read on 23 December 2026 and need rechecking over time.
