@@ -52,7 +52,7 @@ SVGS = {
   <text x="520" y="185" font-family="system-ui, sans-serif" font-size="11" fill="#fbbf24" font-weight="600" text-anchor="middle">PII Redaction</text>
   
   <text x="400" y="75" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">CONTINUOUS AI GUARDRAIL GATEWAY</text>
-  <text x="400" y="380" font-family="monospace" font-size="13" fill="#64748b" text-anchor="middle">LATENCY: &lt;14ms  |  RECALL: 99.4%  |  ZERO PII EXPOSURE</text>
+  <text x="400" y="380" font-family="monospace" font-size="13" fill="#64748b" text-anchor="middle">CHECKS ON THE WAY IN AND ON THE WAY OUT</text>
 </svg>""",
 
     "multi-agent.svg": """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
@@ -159,11 +159,11 @@ SVGS = {
   <!-- Info Cards -->
   <rect x="70" y="50" width="180" height="60" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
   <text x="160" y="75" font-family="system-ui, sans-serif" font-size="12" fill="#e2e8f0" font-weight="bold" text-anchor="middle">HNSW GRAPH INDEX</text>
-  <text x="160" y="95" font-family="monospace" font-size="11" fill="#34d399" text-anchor="middle">Cosine Dist: d &lt; 0.082</text>
+  <text x="160" y="95" font-family="monospace" font-size="11" fill="#34d399" text-anchor="middle">Layered Graph Search</text>
 
   <rect x="550" y="50" width="180" height="60" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
   <text x="640" y="75" font-family="system-ui, sans-serif" font-size="12" fill="#e2e8f0" font-weight="bold" text-anchor="middle">DISKANN COMPRESSION</text>
-  <text x="640" y="95" font-family="monospace" font-size="11" fill="#38bdf8" text-anchor="middle">Billion Scale @ p99 &lt; 8ms</text>
+  <text x="640" y="95" font-family="monospace" font-size="11" fill="#38bdf8" text-anchor="middle">Index Kept on SSD</text>
 
   <text x="400" y="390" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1" text-anchor="middle">HIGH-DIMENSIONAL VECTOR INDEXING</text>
 </svg>""",
@@ -192,7 +192,7 @@ SVGS = {
   <g transform="translate(320, 225)">
     <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#a855f7" stroke-width="2.5"/>
     <text x="0" y="-3" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">REASON</text>
-    <text x="0" y="14" font-family="monospace" font-size="10" fill="#d8b4fe" text-anchor="middle">Chain-of-Thot</text>
+    <text x="0" y="14" font-family="monospace" font-size="10" fill="#d8b4fe" text-anchor="middle">Plan Next</text>
   </g>
 
   <!-- Step 3: Act/Tool -->
@@ -252,15 +252,15 @@ SVGS = {
   
   <!-- Badges -->
   <rect x="70" y="180" width="130" height="50" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
-  <text x="135" y="203" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">ZERO CLOUD</text>
-  <text x="135" y="219" font-family="monospace" font-size="10" fill="#6ee7b7" text-anchor="middle">100% Private</text>
+  <text x="135" y="203" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">LOCAL</text>
+  <text x="135" y="219" font-family="monospace" font-size="10" fill="#6ee7b7" text-anchor="middle">Runs on Device</text>
 
   <rect x="600" y="180" width="130" height="50" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-  <text x="665" y="203" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">128 GB/s</text>
-  <text x="665" y="219" font-family="monospace" font-size="10" fill="#7dd3fc" text-anchor="middle">Memory Bandwidth</text>
+  <text x="665" y="203" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">SHARED</text>
+  <text x="665" y="219" font-family="monospace" font-size="10" fill="#7dd3fc" text-anchor="middle">CPU + GPU Memory</text>
 
   <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">ON-DEVICE LOCAL MODEL ARCHITECTURE</text>
-  <text x="400" y="390" font-family="monospace" font-size="13" fill="#64748b" text-anchor="middle">SUB-5W POWER EFFICIENCY &amp; HIGH-THROUGHPUT METAL SHADERS</text>
+  <text x="400" y="390" font-family="monospace" font-size="13" fill="#64748b" text-anchor="middle">CPU AND GPU WORKING FROM THE SAME MEMORY</text>
 </svg>""",
 
     "prompt-engineering.svg": """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
@@ -278,7 +278,7 @@ SVGS = {
   <line x1="140" y1="165" x2="320" y2="165" stroke="#334155" stroke-width="1"/>
   <text x="145" y="190" font-family="monospace" font-size="11" fill="#94a3b8">class RAG(dspy.Module):</text>
   <text x="155" y="210" font-family="monospace" font-size="11" fill="#e2e8f0">  context = Output()</text>
-  <text x="155" y="230" font-family="monospace" font-size="11" fill="#e2e8f0">  reasoning = ChainOfThot()</text>
+  <text x="155" y="230" font-family="monospace" font-size="11" fill="#e2e8f0">  steps = ChainOfThought()</text>
   <text x="155" y="250" font-family="monospace" font-size="11" fill="#38bdf8">  answer = Output()</text>
 
   <!-- Arrow -->
@@ -291,15 +291,15 @@ SVGS = {
 
   <!-- Output Box -->
   <rect x="465" y="120" width="220" height="180" rx="12" fill="#0c1222" stroke="#10b981" stroke-width="2"/>
-  <text x="575" y="150" font-family="system-ui, sans-serif" font-size="14" fill="#34d399" font-weight="bold" text-anchor="middle">COMPILED PROMPT WEIGHTS</text>
+  <text x="575" y="150" font-family="system-ui, sans-serif" font-size="14" fill="#34d399" font-weight="bold" text-anchor="middle">COMPILED PROMPT</text>
   <line x1="485" y1="165" x2="665" y2="165" stroke="#334155" stroke-width="1"/>
   <text x="495" y="190" font-family="monospace" font-size="11" fill="#10b981">Optimal Few-Shot Demos [x4]</text>
-  <text x="495" y="210" font-family="monospace" font-size="11" fill="#94a3b8">Loss Gradient: 0.012</text>
-  <text x="495" y="230" font-family="monospace" font-size="11" fill="#e2e8f0">Accuracy: +38.6%</text>
-  <text x="495" y="250" font-family="monospace" font-size="11" fill="#38bdf8">Tokens: -28% compact</text>
+  <text x="495" y="210" font-family="monospace" font-size="11" fill="#94a3b8">Tuned Instructions</text>
+  <text x="495" y="230" font-family="monospace" font-size="11" fill="#e2e8f0">Chosen by Score</text>
+  <text x="495" y="250" font-family="monospace" font-size="11" fill="#38bdf8">Checked on a Test Set</text>
 
   <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">ALGORITHMIC PROMPT COMPILATION</text>
-  <text x="400" y="380" font-family="monospace" font-size="13" fill="#d97706" text-anchor="middle">DSPY TELEPROMPTERS REPLACING HAND-CRAFTED AD-HOC PROMPTING</text>
+  <text x="400" y="380" font-family="monospace" font-size="13" fill="#d97706" text-anchor="middle">PROMPTS OPTIMISED AGAINST A METRIC</text>
 </svg>""",
 
     "mcp-tools.svg": """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
@@ -382,7 +382,7 @@ SVGS = {
   <line x1="510" y1="185" x2="700" y2="185" stroke="#334155" stroke-width="1"/>
   <text x="520" y="210" font-family="monospace" font-size="11" fill="#10b981">Strict Data/Instruction Split</text>
   <text x="520" y="230" font-family="monospace" font-size="11" fill="#38bdf8">Tool Permissions Gated</text>
-  <text x="520" y="250" font-family="monospace" font-size="11" fill="#94a3b8">Exfiltration Payload Blocked</text>
+  <text x="520" y="250" font-family="monospace" font-size="11" fill="#94a3b8">Risky Actions Confirmed</text>
 
   <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">INDIRECT PROMPT INJECTION DEFENSE</text>
   <text x="400" y="390" font-family="monospace" font-size="13" fill="#b91c1c" text-anchor="middle">SECURING TOOL-CALLING AUTONOMOUS AGENTS IN HOSTILE WEB ENVIRONMENTS</text>
@@ -401,26 +401,26 @@ SVGS = {
   <rect x="100" y="120" width="600" height="30" rx="6" fill="#0f172a" stroke="#0891b2" stroke-width="1.5"/>
   <rect x="102" y="122" width="450" height="26" rx="4" fill="#0284c7" opacity="0.8"/>
   <rect x="552" y="122" width="146" height="26" rx="4" fill="#10b981" opacity="0.9"/>
-  <text x="325" y="140" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">CACHED PREFIX TOKENS (850k)</text>
-  <text x="625" y="140" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">NEW (50k)</text>
+  <text x="325" y="140" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">CACHED PREFIX</text>
+  <text x="625" y="140" font-family="system-ui, sans-serif" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">NEW</text>
 
   <!-- Metric Badges -->
   <g transform="translate(180, 240)">
     <circle cx="0" cy="0" r="45" fill="#0f172a" stroke="#06b6d4" stroke-width="2.5"/>
-    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#38bdf8" font-weight="bold" text-anchor="middle">-80%</text>
+    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#38bdf8" font-weight="bold" text-anchor="middle">LOWER</text>
     <text x="0" y="15" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">API Cost</text>
   </g>
 
   <g transform="translate(400, 240)">
     <circle cx="0" cy="0" r="45" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/>
-    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#34d399" font-weight="bold" text-anchor="middle">3.2x</text>
-    <text x="0" y="15" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">Faster TTFT</text>
+    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#34d399" font-weight="bold" text-anchor="middle">FASTER</text>
+    <text x="0" y="15" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">First Token</text>
   </g>
 
   <g transform="translate(620, 240)">
     <circle cx="0" cy="0" r="45" fill="#0f172a" stroke="#8b5cf6" stroke-width="2.5"/>
-    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#a78bfa" font-weight="bold" text-anchor="middle">100%</text>
-    <text x="0" y="15" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">Cache Hit</text>
+    <text x="0" y="-5" font-family="system-ui, sans-serif" font-size="16" fill="#a78bfa" font-weight="bold" text-anchor="middle">SAME</text>
+    <text x="0" y="15" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8" text-anchor="middle">Prefix Needed</text>
   </g>
 
   <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">PROMPT CONTEXT CACHING ARCHITECTURE</text>
@@ -438,7 +438,7 @@ SVGS = {
 
   <!-- Draft Model Row -->
   <rect x="80" y="130" width="160" height="60" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
-  <text x="160" y="157" font-family="system-ui, sans-serif" font-size="13" fill="#34d399" font-weight="bold" text-anchor="middle">DRAFT MODEL (3B)</text>
+  <text x="160" y="157" font-family="system-ui, sans-serif" font-size="13" fill="#34d399" font-weight="bold" text-anchor="middle">SMALL DRAFT MODEL</text>
   <text x="160" y="175" font-family="monospace" font-size="10" fill="#94a3b8" text-anchor="middle">Ultra-Fast Draft</text>
 
   <!-- Draft Tokens -->
@@ -462,7 +462,7 @@ SVGS = {
 
   <!-- Target Model Row -->
   <rect x="80" y="250" width="160" height="70" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
-  <text x="160" y="278" font-family="system-ui, sans-serif" font-size="13" fill="#38bdf8" font-weight="bold" text-anchor="middle">TARGET LLM (70B)</text>
+  <text x="160" y="278" font-family="system-ui, sans-serif" font-size="13" fill="#38bdf8" font-weight="bold" text-anchor="middle">LARGE MODEL</text>
   <text x="160" y="296" font-family="monospace" font-size="10" fill="#94a3b8" text-anchor="middle">Single Forward Pass</text>
 
   <!-- Verified Tokens -->
@@ -482,11 +482,11 @@ SVGS = {
 
   <!-- Latency badge -->
   <rect x="610" y="250" width="120" height="70" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
-  <text x="670" y="280" font-family="system-ui, sans-serif" font-size="18" fill="#10b981" font-weight="bold" text-anchor="middle">-65%</text>
-  <text x="670" y="300" font-family="monospace" font-size="11" fill="#a7f3d0" text-anchor="middle">LATENCY</text>
+  <text x="670" y="280" font-family="system-ui, sans-serif" font-size="18" fill="#10b981" font-weight="bold" text-anchor="middle">FASTER</text>
+  <text x="670" y="300" font-family="monospace" font-size="11" fill="#a7f3d0" text-anchor="middle">OUTPUT</text>
 
-  <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">SPECULATIVE DECODING LATENCY ACCELERATION</text>
-  <text x="400" y="390" font-family="monospace" font-size="13" fill="#059669" text-anchor="middle">VERIFYING CANDIDATE TOKENS CONCURRENTLY WITH ZERO ACCURACY LOSS</text>
+  <text x="400" y="65" font-family="system-ui, sans-serif" font-size="20" fill="#f8fafc" font-weight="bold" letter-spacing="1.5" text-anchor="middle">SPECULATIVE DECODING</text>
+  <text x="400" y="390" font-family="monospace" font-size="13" fill="#059669" text-anchor="middle">SEVERAL GUESSED TOKENS CHECKED IN ONE RUN</text>
 </svg>"""
 }
 
