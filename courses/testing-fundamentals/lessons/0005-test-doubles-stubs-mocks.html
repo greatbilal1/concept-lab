@@ -26,76 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Test Doubles</span>
 
   <h1 class="lesson-title">Test Doubles: Stubs, Fakes, and Mocks</h1>
-  <p class="lesson-lede">
-    Replacing external systems and slow I/O with test doubles: stubs, fakes, spies, and mocks.
-  </p>
+  <p class="lesson-lede">Checkout charges a card and sends a receipt. You want to test it a hundred times a day without charging anyone or filling an inbox.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You can choose the right test double for any architectural boundary.</span>
-    <span><b>Mission link</b> Mastering test doubles: stubs, fakes, and mocks across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Replace a real dependency with a stub, a fake or a mock, and say which you used</span>
+    <span><b>Mission link</b> Test code that talks to the outside world</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Test Doubles: Stubs, Fakes, and Mocks</h2>
-  <p>Real systems depend on external services: payment gateways, third-party REST APIs, email servers, and file systems. You cannot fire real credit card charges or send thousands of real emails during a local test run.</p>
+  <h2><span class="n">1</span>Pass the dependency in</h2>
+<p>A <b>test double</b> is any stand-in used in place of a real part during a test, as a stunt double stands in for an actor. To use one, your code has to accept the part from outside instead of creating it itself. Here checkout receives a payment gateway and a mailer as arguments.</p>
+<p>A <b>stub</b> gives prepared answers. The stubs below let us force a declined card, which is awkward to arrange with a real payment service but easy to write.</p>
+  <pre><code data-lang="python">def checkout(amount, gateway, mailer):
+    if not gateway.charge(amount):
+        return "declined"
+    mailer.send("receipt", amount)
+    return "paid"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Replacing external systems and slow I/O with test doubles: stubs, fakes, spies, and mocks.
-  </div>
+class DecliningGateway:          # stub
+    def charge(self, amount):
+        return False
 
-  <div id="predict1"></div>
+class ListMailer:                # records what was sent
+    def __init__(self):
+        self.sent = []
+    def send(self, subject, amount):
+        self.sent.append((subject, amount))
 
-  <h2><span class="n">2</span>Taxonomy of Test Doubles</h2>
-  <p>Gerard Meszaros classified <strong>Test Doubles</strong> into distinct categories:</p>
+mailer = ListMailer()
+print(checkout(2500, DecliningGateway(), mailer))
+print(mailer.sent)</code></pre>
+  <pre><code data-lang="text">declined
+[]</code></pre>
+<p>Both lines are facts worth asserting: the result says declined, and no receipt went out. The second object also records its calls, which makes it a <b>spy</b>.</p>
+  <div id="cards1"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>Mocks check the conversation</h2>
+<p>Python's <code>unittest.mock</code> builds doubles for you. A <code>Mock</code> accepts any call, returns what you tell it to, and remembers what happened, so afterwards you can ask how it was used. In practice one Python object can play stub, spy or mock depending on what you do with it.</p>
+  <pre><code data-lang="python">from unittest.mock import Mock
 
-  <h2><span class="n">3</span>Mock Verification Sequence</h2>
-  <ul><li><strong>Dummy:</strong> Objects passed around but never actually used (e.g., filler arguments).</li><li><strong>Stub:</strong> Provides hardcoded canned answers to calls made during the test.</li><li><strong>Spy:</strong> A stub that also records how many times and with what arguments it was called.</li><li><strong>Mock:</strong> Pre-programmed with expectations about calls it should receive; verifies behavior.</li><li><strong>Fake:</strong> A working implementation with a shortcut, such as an in-memory database or repository.</li></ul><pre><code># Mocking with unittest.mock in Python
-from unittest.mock import Mock
+def checkout(amount, gateway, mailer):
+    if not gateway.charge(amount):
+        return "declined"
+    mailer.send("receipt", amount)
+    return "paid"
 
-def test_send_welcome_email():
-    mock_mailer = Mock()
-    service = OnboardingService(mailer=mock_mailer)
+gateway = Mock()
+gateway.charge.return_value = True
+mailer = Mock()
 
-    service.register("alice@example.com")
+print(checkout(2500, gateway, mailer))
+gateway.charge.assert_called_once_with(2500)
+mailer.send.assert_called_once_with("receipt", 2500)
+print("charged once, one receipt")</code></pre>
+  <pre><code data-lang="text">paid
+charged once, one receipt</code></pre>
+  <div id="predict2"></div>
+  <div id="diagram3"></div>
 
-    # Verify interaction on the mock
-    mock_mailer.send_email.assert_called_once_with(
-        to="alice@example.com",
-        subject="Welcome!"
-    )</code></pre><div class="callout"><p><strong>Warning: Mocking Overkill.</strong> When you mock everything, you end up testing only your mock configurations instead of real code. Favor testing real code with Fakes over excessive mocking.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the test double classification</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Do not overdo it</h2>
+<p>A double is only your idea of how the real part behaves. If the real gateway renames <code>charge</code>, a plain <code>Mock</code> still accepts the old name and the test stays green. <code>create_autospec</code> copies the signatures of the real object, so a wrong call raises <code>TypeError</code>. Even then, keep a few tests that run against the real thing, or its sandbox.</p>
+<p>Checking every call also ties a test to how the code works inside. Reorganise the internals without changing any result and such tests fail for no useful reason. Assert on results where you can, and verify calls where the call is the point, as with charging a card or sending a message. Use real objects when they are quick and safe: there is no reason to fake a list of prices.</p>
+<p>Name your doubles after what they do, such as <code>DecliningGateway</code>, so the test reads as a sentence about the situation. A reader then knows why the order was refused without opening another file. Keep each double as small as the test needs: if it starts to contain rules of its own, those rules can be wrong too, and you are now maintaining a second version of the real service.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can choose the right test double for any architectural boundary.</p>
+    <p>You can swap a slow or risky dependency for a double and check the right thing.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where test doubles: stubs, fakes, and mocks applies.</li>
-    <li>Author a unit test or verification script exercising test doubles: stubs, fakes, and mocks.</li>
-    <li>Document team architectural conventions regarding test doubles: stubs, fakes, and mocks.</li>
+    <li>Find a function of yours that creates its own client inside, and pass the client in instead.</li>
+    <li>Go on to <a href="0006-code-coverage-and-test-quality.html">Lesson 06</a> to ask how good your tests are.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Test Doubles: Stubs, Fakes, and Mocks.
+    <a href="https://martinfowler.com/bliki/TestDouble.html">Test Double</a> (Martin Fowler), the five kinds. Python behaviour: <a href="https://docs.python.org/3/library/unittest.mock.html">unittest.mock</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What does patch do?", "Is a fake database good enough?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,136 +129,134 @@ def test_send_welcome_email():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What distinguishes a Fake from a Mock?",
-    a: ["A Fake is a working in-memory implementation (like SQLite for Postgres), while a Mock verifies interaction calls","A Fake cannot run in Python","A Mock always hits the real production API","There is no difference; they are exact synonyms"],
-    c: 0,
-    why: "Fakes have working business logic (e.g. an in-memory dictionary repository), while Mocks record calls and assert expectations."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Dummy",
+      "body": "Passed along but never used."
+    },
+    {
+      "title": "Stub",
+      "body": "Returns prepared answers."
+    },
+    {
+      "title": "Spy",
+      "body": "A stub that also records its calls."
+    },
+    {
+      "title": "Mock",
+      "body": "Set up with the calls it expects, then verified."
+    },
+    {
+      "title": "Fake",
+      "body": "Really works, with a shortcut unfit for production, such as an in-memory database."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Stub",
-            "lines": [
-                  "Returns canned data",
-                  "No call verification"
-            ]
-      },
-      {
-            "title": "Mock",
-            "lines": [
-                  "Pre-programmed expectations",
-                  "Asserts method calls & args"
-            ]
-      },
-      {
-            "title": "Fake",
-            "lines": [
-                  "Simplified working logic",
-                  "e.g., InMemoryUserRepository"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "checkout is changed so that it calls gateway.charge twice. Which line now fails?",
+  "a": [
+    "The print of the result",
+    "assert_called_once_with on charge",
+    "Nothing fails"
+  ],
+  "c": 1,
+  "why": "The result is still paid. Only the check on the calls sees the double charge."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Test Doubles: Stubs, Fakes, and Mocks",
-      "def execute_flow():",
-      "    # Replacing external systems and slow I/O with test ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Test Doubles: Stubs, Fakes, and Mocks"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Inject Mock"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Trigger Behavior"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Verify Interaction"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "Real gateway",
+      "lines": [
+        "network, money"
+      ]
+    },
+    {
+      "title": "checkout",
+      "lines": [
+        "does not care",
+        "which it got"
+      ]
+    },
+    {
+      "title": "Double",
+      "lines": [
+        "instant, free",
+        "you control it"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A {1} returns canned data without checking calls, while a {2} verifies that expected method calls occurred."
-],
-    blanks: [
-      {
-            "a": [
-                  "stub"
-            ],
-            "why": "Provides pre-set canned responses"
-      },
-      {
-            "a": [
-                  "mock"
-            ],
-            "why": "Verifies interactions and invocations"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Write a stub",
+  "task": "Give test_paid a gateway that accepts the charge, so that checkout returns paid. Then the mailer should hold one receipt.",
+  "starter": "def checkout(amount, gateway, mailer):\n    if not gateway.charge(amount):\n        return \"declined\"\n    mailer.append(amount)\n    return \"paid\"\n\nclass AcceptingGateway:\n    def charge(self, amount):\n        pass\n\nmailer = []\nprint(checkout(2500, AcceptingGateway(), mailer))\n",
+  "solution": "def checkout(amount, gateway, mailer):\n    if not gateway.charge(amount):\n        return \"declined\"\n    mailer.append(amount)\n    return \"paid\"\n\nclass AcceptingGateway:\n    def charge(self, amount):\n        return True\n\nmailer = []\nprint(checkout(2500, AcceptingGateway(), mailer))\n",
+  "tests": [
+    {
+      "code": "assert AcceptingGateway().charge(100) is True",
+      "message": "The stub answers True"
+    },
+    {
+      "code": "m = []\nassert checkout(700, AcceptingGateway(), m) == \"paid\" and m == [700]",
+      "message": "A paid order produces one receipt"
+    }
+  ],
+  "hints": [
+    "A function without return gives None, which counts as false.",
+    "return True"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary danger of over-using mocks in test suites?",
-      a: ["Tests become tightly coupled to implementation details and pass even when real integrations are broken","Mocks increase cloud compute bills significantly","Mocks require compiled C extensions","Python disables garbage collection when mocks exist"],
-      c: 0,
-      why: "Mocks verify internal interactions rather than external behavior, making tests brittle during refactoring."
-    },
-    {
-      q: "What is an in-memory database or dictionary repository an example of?",
-      a: ["A Fake","A Stub","A Dummy","A Spy"],
-      c: 0,
-      why: "A Fake is a genuine, working implementation tailored for fast, isolated test execution."
-    },
-    {
-      q: "When is it essential to use a test double?",
-      a: ["When interacting with non-deterministic or destructive systems like payment gateways or SMS providers","When adding two integer variables together","When checking an if-statement condition","When reading a local immutable string constant"],
-      c: 0,
-      why: "External networks, third-party rate limits, and financial APIs require test doubles for safety and speed."
-    },
-    {
-      q: "What does mock.assert_called_once_with(...) verify?",
-      a: ["That the mock method was invoked exactly once with the specified argument values","That the function was executed in parallel","That the function never threw an exception","That the return value was a string"],
-      c: 0,
-      why: "It asserts both the exact invocation count (1) and the parameter payload match expectations."
-    }
-  ]);
+  {
+    "q": "What does a stub do?",
+    "a": [
+      "Gives prepared answers to the calls made in a test",
+      "Runs the real service, only more slowly, so that each call can be watched",
+      "Counts lines",
+      "Deletes test data"
+    ],
+    "c": 0,
+    "why": "Its job is to steer the code under test. It does not contact the real service."
+  },
+  {
+    "q": "An in-memory stand-in that really stores and returns orders is a",
+    "a": [
+      "Dummy",
+      "Fake",
+      "Mock with a long list of expected calls",
+      "Stub"
+    ],
+    "c": 1,
+    "why": "It has a working implementation with a shortcut. A stub only returns prepared answers."
+  },
+  {
+    "q": "Why can a test with a plain Mock stay green after the real method is renamed?",
+    "a": [
+      "Mocks update themselves",
+      "Python keeps the old method name as a hidden alias after you rename it",
+      "The mock accepts any method name you call on it, old or new",
+      "Tests are cached"
+    ],
+    "c": 2,
+    "why": "A plain Mock creates attributes on demand. An autospec copies the real ones."
+  },
+  {
+    "q": "When is verifying a call most justified?",
+    "a": [
+      "For every internal helper function in the module",
+      "Never",
+      "When reading a price from a list",
+      "When the call is the effect, such as charging a card"
+    ],
+    "c": 3,
+    "why": "No return value shows a double charge. Internal helpers are free to change."
+  }
+]);
 </script>
 </body>
 </html>

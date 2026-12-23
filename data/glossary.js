@@ -9747,7 +9747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression",
-    "def": "A software bug introduced into previously working features by a recent code modification.",
+    "def": "Behaviour that used to work and stopped working after a change.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9757,7 +9757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Automated Testing",
-    "def": "The practice of running software to verify that code satisfies requirements without manual intervention.",
+    "def": "Code that runs your code and compares the result with what you expected.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9767,7 +9767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Living Documentation",
-    "def": "Test suites that describe system behavior accurately because failing tests halt the build.",
+    "def": "Tests read as examples of behaviour; running them shows when an example is no longer true.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9777,7 +9777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arrange-Act-Assert",
-    "def": "The universal 3-phase test structure: setting up preconditions, triggering behavior, and asserting outcomes.",
+    "def": "A test shape: prepare the situation, perform one behaviour, check the result.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9787,7 +9787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Assertion",
-    "def": "A boolean check in a test that verifies the actual output matches expected specifications.",
+    "def": "A check that fails the test when an expectation is not met.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9797,7 +9797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fixture",
-    "def": "A reproducible environment or data dependency prepared before a test and cleaned up afterward.",
+    "def": "What a test needs before it runs, together with any cleanup afterwards.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9807,7 +9807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Double",
-    "def": "A generic term for any object that replaces a real production component during automated testing.",
+    "def": "Any stand-in used in place of a real part during a test.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9817,7 +9817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mock",
-    "def": "A test double configured with pre-programmed expectations that verifies method invocations.",
+    "def": "A double set up with the calls it expects, which are then verified.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9827,7 +9827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Code Coverage",
-    "def": "The percentage of production code statements or branches executed during a test suite run.",
+    "def": "A record of which lines or branches ran during the tests. It does not show they were checked.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9837,7 +9837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flaky Test",
-    "def": "A non-deterministic test that produces different results on the same commit without code changes.",
+    "def": "A test that passes and fails on the same code.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
@@ -9847,7 +9847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutation Testing",
-    "def": "A technique that injects deliberate bugs into source code to verify that tests catch them.",
+    "def": "Making small deliberate changes to the code to see whether any test fails.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
@@ -9857,7 +9857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Pyramid",
-    "def": "A model advocating many fast unit tests, fewer integration tests, and very few end-to-end tests.",
+    "def": "A balance of many unit tests, fewer integration tests and very few end-to-end tests.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
