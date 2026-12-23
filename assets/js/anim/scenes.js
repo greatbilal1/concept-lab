@@ -1279,6 +1279,7 @@
   }
   HcwBits.duration = 14000;
   HcwBits.still = 1;
+  HcwBits.steps = 5;
 
   function HcwGates(t) {
     const cycle = loop(t, 2);
@@ -1645,6 +1646,7 @@
   }
   AlgBinary.duration = 19000;
   AlgBinary.still = 1;
+  AlgBinary.steps = 7;
 
   function AlgSortBasic(t) {
     const swap = easeInOut(span(t, 0.2, 0.8));
@@ -1736,6 +1738,7 @@
   }
   DsStacks.duration = 16000;
   DsStacks.still = 1;
+  DsStacks.steps = 6;
 
   function DsQueues(t) {
     const push = easeInOut(span(t, 0.1, 0.4));

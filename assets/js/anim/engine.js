@@ -83,7 +83,10 @@
 
     let nodes = new Map(); // key -> DOM node
     let sceneIndex = -1;
-    let start = 0;
+    let elapsed = 0; // ms played so far
+    let last = 0; // time of the previous frame
+    let speed = 1;
+    let held = reduce.matches; // the learner paused, or asked for less motion
     let raf = 0;
     let visible = false;
     let lastT = -1;
@@ -151,84 +154,114 @@
       lastT = -1;
     }
 
-    function tick(now) {
-      if (!visible) return;
-      if (!start) start = now;
-      const elapsed = now - start;
+    const total = duration * scenes.length;
 
-      // `once`: run through every scene a single time, then stop on
-      // the final frame instead of looping back to the start.
-      if (once) {
-        const total = duration * scenes.length;
-        if (elapsed >= total) {
-          sceneIndex = scenes.length - 1;
-          draw(1);
-          visible = false;
-          return;
-        }
-        const idx = Math.floor(elapsed / duration);
-        if (idx !== sceneIndex) {
-          sceneIndex = idx;
-          clear();
-        }
-        draw((elapsed % duration) / duration);
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-
-      const idx = Math.floor(elapsed / duration) % scenes.length;
+    /** Draw the moment `ms` into the run. */
+    function show(ms) {
+      const x = Math.min(ms, total - 0.001);
+      const idx = Math.floor(x / duration);
       if (idx !== sceneIndex) {
         sceneIndex = idx;
         clear();
       }
-      draw((elapsed % duration) / duration);
+      draw(ms >= total ? 1 : (x % duration) / duration);
+    }
+
+    function tick(now) {
+      if (!visible || held) return;
+      if (last) elapsed += (now - last) * speed;
+      last = now;
+
+      // `once`: stop on the final frame instead of looping.
+      if (once && elapsed >= total) {
+        elapsed = total;
+        held = true;
+        show(total);
+        changed();
+        return;
+      }
+      elapsed %= total;
+      show(elapsed);
+      changed();
       raf = requestAnimationFrame(tick);
     }
 
-    function play() {
-      if (visible) return;
-      visible = true;
-      start = 0;
-      raf = requestAnimationFrame(tick);
-    }
-
-    function pause() {
-      visible = false;
+    function run() {
       cancelAnimationFrame(raf);
+      last = 0;
+      if (visible && !held) raf = requestAnimationFrame(tick);
     }
 
-    // Reduced motion: draw one representative frame and stop.
-    if (reduce.matches) {
-      sceneIndex = 0;
-      draw(scenes[0].still == null ? 0.5 : scenes[0].still);
-      const still = {
-        play() {},
-        pause() {},
-        destroy() { clear(); layer.remove(); },
-      };
-      host.__xaStage = still;
-      return still;
+    /* ---------- steps: a scene can say how many it has ---------- */
+
+    const steps = scenes.reduce((n, s) => n + (s.steps || 4), 0);
+    let shown = "";
+
+    const stepNow = () => Math.min(steps - 1, Math.floor((elapsed / total) * steps));
+
+    /** Tell the controls, but only when something they show is different. */
+    function changed() {
+      const key = stepNow() + "|" + held;
+      if (key === shown) return;
+      shown = key;
+      if (opts.onChange) opts.onChange({ step: stepNow(), steps, playing: !held });
+    }
+
+    /** Jump to a step and hold it, at a point where its movement has settled. */
+    function goTo(step) {
+      held = true;
+      cancelAnimationFrame(raf);
+      elapsed = ((Math.max(0, Math.min(steps - 1, step)) + 0.7) / steps) * total;
+      show(elapsed);
+      changed();
     }
 
     const io = new IntersectionObserver(
       (entries) => {
-        entries.forEach((e) => (e.isIntersecting ? play() : pause()));
+        entries.forEach((e) => {
+          visible = e.isIntersecting;
+          run();
+        });
       },
       { threshold: 0.2 }
     );
     io.observe(host);
 
+    // Reduced motion: hold one frame that shows the result. Play still works if asked.
+    if (held) {
+      const still = scenes[0].still == null ? 0.5 : scenes[0].still;
+      elapsed = still * duration;
+      show(elapsed);
+    }
+
     const handle = {
-      play,
-      pause,
+      play() {
+        if (once && elapsed >= total) elapsed = 0;
+        held = false;
+        run();
+        changed();
+      },
+      pause() {
+        held = true;
+        run();
+        changed();
+      },
+      replay() {
+        elapsed = 0;
+        handle.play();
+      },
+      step(by) { goTo(stepNow() + by); },
+      setSpeed(x) { speed = x; },
       destroy() {
-        pause();
+        visible = false;
+        cancelAnimationFrame(raf);
         io.disconnect();
         clear();
         layer.remove();
       },
     };
     host.__xaStage = handle;
+    changed();
     return handle;
   }
 
