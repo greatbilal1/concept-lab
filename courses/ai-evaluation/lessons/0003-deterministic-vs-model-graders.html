@@ -26,75 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Graders</span>
 
   <h1 class="lesson-title">Deterministic vs Model-Based Graders</h1>
-  <p class="lesson-lede">
-    Grading methodologies: Deterministic Code Graders (exact match, regex, schemas) vs Model-Based Graders (LLM-as-a-Judge).
-  </p>
+  <p class="lesson-lede">The test wants "30 days". The bot writes "You have a month to bring it back". The test fails, and a customer would have been perfectly happy.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know when and how to deploy deterministic assertions versus model-based judges.</span>
-    <span><b>Mission link</b> Mastering deterministic vs model-based graders across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Choose code, a model or a person for each thing you need to grade, and write a code grader that is not fooled by wording</span>
+    <span><b>Mission link</b> Every score is only as good as the thing that hands it out</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Deterministic vs Model-Based Graders</h2>
-  <p>Once your model generates a response on an eval dataset, how do you grade it? Evaluation engineering uses two complementary grader families:</p>
+  <h2><span class="n">1</span>Three kinds of grader</h2>
+<p>A <b>grader</b> takes a reply and decides how good it is. A <b>deterministic</b> grader is ordinary code: an exact match, a regular expression, a JSON parse, a length limit. The same input always gets the same verdict. A <b>model grader</b> asks another model to judge the reply against instructions you write. A <b>human grader</b> is you or a colleague reading it.</p>
+<p>Anthropic's guide says to choose the fastest, most reliable and most scalable method that does the job. It describes code grading as fastest and most reliable but lacking nuance, human grading as flexible and high quality but slow and expensive, and model grading as fast and flexible, to be tested for reliability before you scale it. So start with code and move up only when code cannot express the rule.</p>
+<p>More of your checks fit code than you might expect. Did the reply contain valid JSON? Is the order number copied exactly? Is it under 80 words? Does it avoid promising a refund? These are facts about a string. Whether the reply is kind to an upset customer is not, and no regular expression will tell you.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Grading methodologies: Deterministic Code Graders (exact match, regex, schemas) vs Model-Based Graders (LLM-as-a-Judge).
-  </div>
+  <h2><span class="n">2</span>Code graders that cope with wording</h2>
+<p>The naive test compares the whole reply with one expected string, so any rewording fails. Test the smallest thing that must be true instead. Normalise case, allow the forms you accept, and name each check so a failure explains itself.</p>
+  <pre><code data-lang="python">import re
 
-  <div id="predict1"></div>
+def grade(reply):
+    text = reply.lower()
+    return {
+        "states_window": bool(re.search(r"\b(30[ -]days?|thirty days)\b", text)),
+        "no_promise": "guaranteed refund" not in text,
+        "short": len(text.split()) &lt;= 20,
+    }
 
-  <h2><span class="n">2</span>Deterministic vs Model Graders</h2>
-  <ul><li><strong>1. Deterministic Code Graders (Fast, Free, Objective):</strong> Pure code assertions. Does the output parse as valid JSON? Does `result["status"] == "approved"`? Does the email match regex? Did the tool execution exit with code 0? <em>Advantages:</em> Runs in 1ms, costs $0.00, 100% reproducible. <em>Limitation:</em> Cannot evaluate subjective tone or semantic prose.</li><li><strong>2. Model-Based Graders (LLM-as-a-Judge - Nuanced & Semantic):</strong> A powerful frontier model (GPT-4o, Claude 3.5 Sonnet) grades the response based on a detailed qualitative rubric (e.g. 1-5 scale for helpfulness, tone, safety). <em>Advantages:</em> Evaluates fuzzy natural language, summary quality, and reasoning. <em>Limitation:</em> Slower, costs API tokens, and subject to minor judge variance.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Hybrid Grading Pipeline</h2>
-  <pre><code># The Two Grader Types in Code:
-# 1. Deterministic Code Grader (Binary PASS/FAIL):
-def grade_schema_pass(output_text):
-    try:
-        InvoiceSchema.model_validate_json(output_text)
-        return 1.0 # 100% objective PASS!
-    except ValidationError:
-        return 0.0 # FAIL!
-
-# 2. Model-Based Grader (Semantic Score 1-5):
-def grade_helpfulness(user_query, model_response):
-    judge_prompt = f"Score helpfulness from 1 to 5 for:\nQuery: {user_query}\nResponse: {model_response}"
-    return call_judge_llm(judge_prompt) # Evaluates nuance!</code></pre><div class="callout"><p><strong>The Evaluation Hierarchy:</strong> Always use deterministic code graders for everything you can mathematically assert (schemas, status codes, math). Reserve expensive LLM judges strictly for subjective semantic qualities.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the grader sentence</p>
-
-  <div id="fill1"></div>
+for reply in [
+    "Returns are accepted within 30 days.",
+    "We have a 30-day return policy, guaranteed refund!",
+    "You have a month to bring it back.",
+]:
+    print(grade(reply))</code></pre>
+  <pre><code data-lang="text">{'states_window': True, 'no_promise': True, 'short': True}
+{'states_window': True, 'no_promise': False, 'short': True}
+{'states_window': False, 'no_promise': True, 'short': True}</code></pre>
+<p>The second reply states the window and also makes a promise the shop never made. Separate checks catch that; one combined verdict would only say something is wrong. The third reply fails <code>states_window</code>. A month is not exactly 30 days, so whether to accept it is a decision for the shop, not for the regex. If they accept it, add it to the pattern. If they want the exact number, the failure is correct and the bot needs fixing.</p>
+<p>Code graders have their own traps. A pattern that looks for "30" also matches "300" and an order number containing 30. A check for the word "refund" fails a reply that correctly says no refund is possible. Test every grader on a few replies you have judged yourself, both good and bad, before you believe its numbers.</p>
+  <div id="predict2"></div>
+<p>When the rule truly needs judgement, such as whether a reply answers what was asked, use a model grader. That costs a model call per case and can be wrong, so keep the code checks in front of it. There is no point asking a judge about the tone of a reply that already failed to parse. Lesson 04 covers how to write that judge and check it.</p>
+  <div id="lab3"></div>
+<p>Write checks as positive rules where you can. A list of forbidden phrases only catches the wording you thought of: the bot can promise money back in a dozen ways that never say "guaranteed refund". A required fact, a fixed output format or a length limit is easier to state completely. Where a forbidden behaviour really matters, pair the code check with a model or human check that reads for meaning.</p>
+<p>It also pays to ask the system for output that code can read. If the bot's reply includes a small JSON object naming the action it wants to take, such as answer, hand over to staff or refuse, a two line parse checks the decision exactly, while the friendly text around it stays free to vary. You then need judgement only for the part that is truly a matter of judgement.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know when and how to deploy deterministic assertions versus model-based judges.</p>
+    <p>You can write small code graders and say when a question needs judgement instead.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where deterministic vs model-based graders applies.</li>
-    <li>Author a unit test or verification script exercising deterministic vs model-based graders.</li>
-    <li>Document team architectural conventions regarding deterministic vs model-based graders.</li>
+    <li>Write one code grader for your own case and try it on a reply that should fail.</li>
+    <li>Go on to <a href="0004-llm-as-a-judge-rubrics-biases.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Deterministic vs Model-Based Graders.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Anthropic: Define success criteria and build evaluations</a>, on code, human and model grading and when to choose each.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is a regex not enough?", "can I combine graders into one score?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,125 +108,109 @@ def grade_helpfulness(user_query, model_response):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "When should an engineer prefer a Deterministic Code Grader over an LLM-as-a-Judge grader?",
-    a: ["When testing tasks with objective, unambiguous criteria like JSON schema validity, exact status codes, or regex patterns","When grading poetry","When evaluating conversational tone","Deterministic graders should never be used"],
-    c: 0,
-    why: "Deterministic code graders are fast, free, and 100% reproducible for objective criteria like schemas and status codes."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Code",
+      "body": "Required facts, format, length, forbidden phrases."
+    },
+    {
+      "title": "Model",
+      "body": "Tone, faithfulness, whether the question was actually answered."
+    },
+    {
+      "title": "Person",
+      "body": "Building trusted examples and checking the other two."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Deterministic Grader (Code)",
-            "lines": [
-                  "JSON schema parsing, regex, exit codes",
-                  "Time: 1ms, Cost: $0.00, 100% objective",
-                  "Best for: Formats, numbers, code"
-            ]
-      },
-      {
-            "title": "Model-Based Grader (LLM)",
-            "lines": [
-                  "Evaluates tone, clarity, helpfulness",
-                  "Time: 1s, Cost: Token billed, Nuanced",
-                  "Best for: Summaries, chat, explanations"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A grader checks <code>\"30\" in reply<\/code>. Which reply passes although it is wrong?",
+  "a": [
+    "Returns close after 14 days.",
+    "Call us on 555-3014 about returns.",
+    "You have thirty days."
+  ],
+  "c": 1,
+  "why": "The phone number contains 30. The third reply is correct but fails this grader, which is the opposite mistake."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Deterministic vs Model-Based Graders",
-      "def execute_flow():",
-      "    # Grading methodologies: Deterministic Code Graders ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Deterministic vs Model-Based Graders"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Stage 1: Deterministic Filter"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Stage 2: LLM Judge"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Deterministic code graders evaluate objective {1} validity at zero cost, while model-based graders evaluate subjective {2} and tone."
-],
-    blanks: [
-      {
-            "a": [
-                  "schema"
-            ],
-            "why": "Data formatting and structural syntax"
-      },
-      {
-            "a": [
-                  "quality"
-            ],
-            "why": "Semantic nuances and helpfulness"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This grader accepts any reply containing 3. Make <code>states_repair_time<\/code> pass only for 3 days, written as \"3 days\" or \"three days\", in any capitals.",
+  "starter": "def states_repair_time(reply):\n    return \"3\" in reply\n\nprint(states_repair_time(\"Repairs take 3 days.\"))\n",
+  "solution": "import re\n\ndef states_repair_time(reply):\n    return bool(re.search(r\"\\b(3|three) days\\b\", reply.lower()))\n\nprint(states_repair_time(\"Repairs take 3 days.\"))\n",
+  "tests": [
+    {
+      "code": "assert states_repair_time(\"Three days, usually.\")",
+      "message": "\"Three days\" passes"
+    },
+    {
+      "code": "assert states_repair_time(\"About 3 days.\")",
+      "message": "\"3 days\" passes"
+    },
+    {
+      "code": "assert not states_repair_time(\"Repairs take 13 days.\")",
+      "message": "13 days does not pass"
+    },
+    {
+      "code": "assert not states_repair_time(\"Call 555-0123.\")",
+      "message": "A phone number does not pass"
+    }
+  ],
+  "hints": [
+    "Lower the text first.",
+    "\\b marks a word boundary, so 13 does not count as 3."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is evaluating JSON output with a deterministic code assertion (Pydantic) superior to asking an LLM judge 'Is this JSON valid?'",
-      a: ["Code parsers (like json.loads) are 100% mathematically exact, execute in microseconds, and cost zero API tokens","LLM judges refuse to read JSON","Pydantic is an AI model","Code assertions take too much memory"],
-      c: 0,
-      why: "Deterministic parsers provide immediate, infallible verification of syntax without token costs."
-    },
-    {
-      q: "What is an ideal use case for a model-based LLM judge?",
-      a: ["Evaluating whether an article summary captures the core themes of a 50-page document accurately and concisely","Checking if an integer is even or odd","Verifying if a URL starts with https","Testing database port connectivity"],
-      c: 0,
-      why: "Qualitative synthesis and thematic summary evaluation require linguistic reasoning."
-    },
-    {
-      q: "How can you minimize API costs when using LLM-as-a-Judge in CI pipelines?",
-      a: ["Run deterministic assertions first to filter out obvious format failures, and sample a representative subset of qualitative tests","Use a slower internet connection","Delete test cases","Grade tests manually by eye"],
-      c: 0,
-      why: "Pre-filtering with deterministic assertions saves expensive model judge calls for worthy candidates."
-    },
-    {
-      q: "Can a deterministic grader evaluate semantic similarity without calling an LLM?",
-      a: ["Yes; using embedding cosine similarity or string overlap algorithms (BLEU/ROUGE) computed locally","No; math cannot measure similarity","Only on paper","Only in C++"],
-      c: 0,
-      why: "Local embedding distance and n-gram overlap algorithms evaluate semantic proximity deterministically."
-    }
-  ]);
+  {
+    "q": "Which check suits a code grader?",
+    "a": [
+      "Whether the reply is valid JSON",
+      "Whether the tone soothes an angry customer",
+      "Whether the advice is wise",
+      "Whether the joke lands"
+    ],
+    "c": 0,
+    "why": "Parsing gives a yes or no from the text alone. The others need judgement."
+  },
+  {
+    "q": "Why give each check its own name?",
+    "a": [
+      "It runs faster",
+      "A failure then says which rule broke",
+      "Models require named checks",
+      "It removes the need for a dataset"
+    ],
+    "c": 1,
+    "why": "Named results point at the fix. They do not change speed."
+  },
+  {
+    "q": "Your grader rejects a reply you consider correct. What should you do?",
+    "a": [
+      "Delete the case",
+      "Lower the pass threshold for the whole suite",
+      "Decide the rule, then fix the grader or the bot",
+      "Ignore it, since code graders are always right"
+    ],
+    "c": 2,
+    "why": "The grader encodes a rule somebody chose. Lowering the threshold hides real failures too."
+  },
+  {
+    "q": "What does the guide advise about model graders before scaling them?",
+    "a": [
+      "Use the same model that wrote the reply",
+      "Skip rubrics to keep prompts short",
+      "Replace all code checks with them",
+      "Test that they are reliable first"
+    ],
+    "c": 3,
+    "why": "A judge is a model and can be wrong. The guide generally advises a different model from the one being graded."
+  }
+]);
 </script>
 </body>
 </html>

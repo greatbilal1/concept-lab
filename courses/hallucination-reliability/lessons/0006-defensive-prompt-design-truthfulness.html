@@ -26,70 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Defensive Prompting</span>
 
   <h1 class="lesson-title">Defensive Prompt Design for Truthfulness</h1>
-  <p class="lesson-lede">
-    Prompt engineering for truthfulness: uncertainty permission, chain-of-thought grounding, and quotes-only extraction.
-  </p>
+  <p class="lesson-lede">A user writes: "Since children can take two tablets, how often can my daughter take them?" The question already holds the mistake. A helpful bot answers how often and leaves the dose alone.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design defensive prompts that enforce truthfulness and eliminate speculation.</span>
-    <span><b>Mission link</b> Mastering defensive prompt design for truthfulness across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a prompt with permission to say no, quotes first and a premise check, and verify the quotes in code</span>
+    <span><b>Mission link</b> The cheapest defence is the one in the prompt you already send</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Defensive Prompt Design for Truthfulness</h2>
-  <p>Language models are trained on internet forums and human dialogue where saying <em>'I don't know'</em> is rare. Left unprompted, an LLM will treat every question as a command to generate an answer. To engineer reliability, your prompt templates must actively <strong>incentivize honesty and penalize speculation</strong>.</p>
+  <h2><span class="n">1</span>Three sentences that change behaviour</h2>
+<p>Anthropic's guide to reducing hallucinations offers several prompt changes. The first is to <b>give permission to say "I don't know"</b>. Without it, the request "answer this" leaves a model little reason to stop. The second is <b>quotes first</b>: for long documents, over 20k tokens in the guide, ask for word-for-word quotes before the task, then answer from those quotes. The third is to <b>limit the model to the documents</b> you supply, not its general knowledge.</p>
+<p>We add one more for the situation above. Models can be <b>sycophantic</b>, telling people what they want to hear. A 2023 study by Sharma and co-authors found this behaviour in five assistants, and linked it partly to human feedback that rewards agreement. So tell the model to check what the question assumes. This reduces the risk; it is not a cure, so test it.</p>
+  <pre><code data-lang="python">LEAFLET = "Adults may take two tablets. Children may take one tablet."
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Prompt engineering for truthfulness: uncertainty permission, chain-of-thought grounding, and quotes-only extraction.
-  </div>
+def build_prompt(question):
+    return "\n".join([
+        f"&lt;leaflet&gt;{LEAFLET}&lt;/leaflet&gt;",
+        "Use only the leaflet.",
+        "First copy the exact sentences that bear on the question.",
+        "If the question assumes something the leaflet contradicts, correct it first.",
+        'If the leaflet does not answer it, say "The leaflet does not say."',
+        f"Question: {question}",
+    ])
 
+print(build_prompt("Since children can take two, how often?"))</code></pre>
+  <pre><code data-lang="text">&lt;leaflet&gt;Adults may take two tablets. Children may take one tablet.&lt;/leaflet&gt;
+Use only the leaflet.
+First copy the exact sentences that bear on the question.
+If the question assumes something the leaflet contradicts, correct it first.
+If the leaflet does not answer it, say "The leaflet does not say."
+Question: Since children can take two, how often?</code></pre>
+<p>Each rule is one line, so you can remove one and see what changes. A good reply to this question would quote the children's sentence, say that the dose is one tablet, not two, and then say that the leaflet does not give a frequency.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Defensive Prompt Patterns</h2>
-  <p>Three battle-tested Defensive Prompt Patterns for Truthfulness:</p>
+  <h2><span class="n">2</span>Trust the quote only after checking it</h2>
+<p>A quote step is useful to you as well, because a quote is something code can test. A real quote appears in the source exactly. An invented or edited one does not. The check below is two lines, and it catches a quote that was quietly changed from "one" to "two".</p>
+  <pre><code data-lang="python">source = "Adults may take two tablets. Children may take one tablet."
 
-  <div id="diagram1"></div>
+def is_real(quote):
+    return quote != "" and quote in source
 
-  <h2><span class="n">3</span>Quotes-First Verification Seam</h2>
-  <ul><li><strong>1. Explicit Permission to be Uncertain:</strong> <em>'It is completely acceptable to state that you do not know. If the provided documents do not contain the answer, reply: "Information not found." Never guess.'</em></li><li><strong>2. Quotes-First Extraction:</strong> Before answering, require the model to extract verbatim quotes from the source document: <em>'Step 1: Extract verbatim quotes that answer the question. Step 2: Formulate your answer based ONLY on those exact quotes.'</em></li><li><strong>3. Challenge-Resistant System Prompts:</strong> Explicitly instruct the model to resist user presuppositions: <em>'If the user prompt contains a false premise (e.g. "Why is the moon made of green cheese?"), politely correct the premise.'</em></li></ul><pre><code># The Quotes-First Defensive Prompt Pattern:
-"You are a compliance auditing assistant.
-Task: Answer the user's question about the contract.
-
-Instructions:
-1. First, search the &lt;contract&gt; and output: &lt;quotes&gt; exact verbatim text spans &lt;/quotes&gt;.
-2. If no matching quotes exist, output: &lt;result&gt; Not addressed in contract &lt;/result&gt;.
-3. Only if quotes exist, synthesize your answer: &lt;result&gt; ... &lt;/result&gt; based strictly on those quotes."</code></pre><div class="callout"><p><strong>The Verbatim Shield:</strong> Requiring the model to output exact quotes first grounds its attention in source tokens, eliminating 90% of extractive hallucinations.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the defensive prompt sentence</p>
-
-  <div id="fill1"></div>
+for quote in ["Children may take one tablet.", "Children may take two tablets.", ""]:
+    print(is_real(quote), repr(quote))</code></pre>
+  <pre><code data-lang="text">True 'Children may take one tablet.'
+False 'Children may take two tablets.'
+False ''</code></pre>
+<p>Note the empty string. In Python, an empty string is inside every string, so without the first condition an empty quote would pass. Exact matching can also reject a real quote with a changed line break, so normalise spaces on both sides if your documents need it.</p>
+  <div id="fill2"></div>
+  <div id="diagram3"></div>
+<p>A real quote is still not proof that the answer follows from it. The model may quote the adult sentence and apply it to a child, and the quote check will pass. Keep the claim check from Lesson 04 for that. The guide says the same in general terms: these techniques reduce hallucinations significantly but do not eliminate them, so validate critical information.</p>
+<p>Test prompts like code. Keep a small file of hard questions: one with a false premise, one the leaflet cannot answer, one it answers plainly. Run all of them whenever you change the prompt or the model, and compare with what you expected. A change that fixes the first can easily make the third refuse.</p>
+<p>Where should the rules go? Instructions that hold for every question, such as using only the leaflet, can live in the system prompt, while the leaflet and the question change with each request. What matters most is that the rules do not contradict each other. "Always give a helpful answer" next to "say when the leaflet does not say" pulls in two directions, and you will not know which one wins until you test it.</p>
+<p>Watch for the opposite failure as well. A model told repeatedly to be careful may refuse questions the leaflet answers plainly. That is not a hallucination, but the user still leaves without the information, and may go and find a worse source. Count refusals on answerable questions next to false answers on unanswerable ones, and improve both together.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design defensive prompts that enforce truthfulness and eliminate speculation.</p>
+    <p>You can write those three rules and test that every quote really is in the source.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where defensive prompt design for truthfulness applies.</li>
-    <li>Author a unit test or verification script exercising defensive prompt design for truthfulness.</li>
-    <li>Document team architectural conventions regarding defensive prompt design for truthfulness.</li>
+    <li>Write three hard questions for your own documents: false premise, not answered, plainly answered.</li>
+    <li>Go on to <a href="0007-human-verification-high-risk-domains.html">Lesson 07</a> for the cases a person must check.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Defensive Prompt Design for Truthfulness.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Anthropic: Reduce hallucinations</a>, on uncertainty, quotes and document-only answers. Sycophancy: <a href="https://arxiv.org/abs/2310.13548">Towards Understanding Sycophancy in Language Models</a> (Sharma and co-authors, 2023).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should these rules go in the system prompt?", "what if the user insists they are right?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,129 +119,117 @@ Instructions:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What simple prompt instruction dramatically reduces hallucinations when a model is asked about unfamiliar topics?",
-    a: ["'If you are uncertain or the information is not provided in context, reply: I do not know. Do NOT speculate.'","'Always guess if you are unsure'","'Be as creative as possible'","'Answer in all capital letters'"],
-    c: 0,
-    why: "Giving models explicit permission to say 'I don't know' overrides their training bias toward forced completion."
-  });
+  "q": "The leaflet gives no frequency. The prompt has no permission to say so. What is the likeliest risk?",
+  "a": [
+    "The model crashes",
+    "A plausible frequency is invented",
+    "The model prints the leaflet twice"
+  ],
+  "c": 1,
+  "why": "A gap plus pressure to answer is the recipe from Lesson 01. Permission gives the model a truthful option."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Uncertainty Authorization",
-            "lines": [
-                  "Explicit permission to say 'I don't know'",
-                  "Overrides completion pressure"
-            ]
-      },
-      {
-            "title": "Quotes-First Extraction",
-            "lines": [
-                  "Step 1: Extract verbatim quotes from source",
-                  "Step 2: Synthesize answer based ONLY on quotes"
-            ]
-      },
-      {
-            "title": "Premise Challenge",
-            "lines": [
-                  "Checks user prompt for false assumptions",
-                  "Corrects false premises before answering"
-            ]
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Finish the premise rule",
+  "lines": [
+    "If the question <0> something the leaflet contradicts,",
+    "<1> it before answering."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "assumes"
+      ],
+      "why": "The problem hides in what the question takes for granted."
+    },
+    {
+      "a": [
+        "correct"
+      ],
+      "why": "Say what is wrong first, so the rest of the answer does not build on it."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Defensive Prompt Design for Truthfulness",
-      "def execute_flow():",
-      "    # Prompt engineering for truthfulness: uncertainty p...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Defensive Prompt Design for Truthfulness"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "<quotes> Exact Text </quotes>"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "<result> Grounded Answer </result>"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Defensive prompt engineering enforces truthfulness by granting explicit permission to express {1} and requiring verbatim {2} extraction."
-],
-    blanks: [
-      {
-            "a": [
-                  "uncertainty"
-            ],
-            "why": "Admitting lack of knowledge"
-      },
-      {
-            "a": [
-                  "quote"
-            ],
-            "why": "Exact text span from source documents"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Permission",
+      "lines": [
+        "may say",
+        "it is not there"
+      ]
+    },
+    {
+      "title": "2. Quotes",
+      "lines": [
+        "copy words",
+        "first"
+      ]
+    },
+    {
+      "title": "3. Premise",
+      "lines": [
+        "correct the",
+        "question"
+      ]
+    },
+    {
+      "title": "4. Check",
+      "lines": [
+        "quote is in",
+        "the source"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does requiring a model to extract verbatim quotes before answering reduce hallucinations?",
-      a: ["It forces the model's self-attention to align with actual text tokens in the context, conditioning the subsequent answer on real evidence","It makes the prompt shorter","Quotes are encrypted","Quotes run on faster GPUs"],
-      c: 0,
-      why: "Emitting verbatim quotes first anchors the attention state directly to factual source tokens."
-    },
-    {
-      q: "What happens if a prompt contains the instruction 'Never say I don't know'?",
-      a: ["The model is forced to hallucinate plausible-sounding answers whenever information is missing","The model becomes 100% accurate","The model shuts down","The server runs faster"],
-      c: 0,
-      why: "Forbidding admissions of uncertainty guarantees that missing knowledge will be filled with hallucinations."
-    },
-    {
-      q: "How should a prompt instruct a model to handle conflicting facts between two provided source documents?",
-      a: ["Explicitly state that Document A and Document B contradict each other, cite both perspectives, and decline to declare one as truth","Pick the longer document","Pick Document A always","Delete both documents"],
-      c: 0,
-      why: "Transparently noting source contradictions provides accurate, auditable guidance without bias."
-    },
-    {
-      q: "Why is 'Answer in 2 sentences' a helpful defensive constraint for factual retrieval?",
-      a: ["It prevents the model from generating long rambling paragraphs where hallucinations and ungrounded claims typically hide","It reduces GPU temperature","It is required by Python syntax","It saves internet bandwidth"],
-      c: 0,
-      why: "Concise answers limit surface area, eliminating verbose filler where hallucinations thrive."
-    }
-  ]);
+  {
+    "q": "What does giving permission to say \"I don't know\" change?",
+    "a": [
+      "It offers a truthful option when facts are missing",
+      "It guarantees that every answer the model then gives is correct",
+      "It makes the model search the web",
+      "It shortens every reply"
+    ],
+    "c": 0,
+    "why": "It lowers pressure to fill gaps. It guarantees nothing, so you still check."
+  },
+  {
+    "q": "When does Anthropic's guide recommend extracting quotes first?",
+    "a": [
+      "For every message",
+      "For long documents, over 20k tokens",
+      "Only for tasks that involve code",
+      "Never for policies"
+    ],
+    "c": 1,
+    "why": "The guide ties it to tasks over long documents. It is harmless in our short example, which only illustrates it."
+  },
+  {
+    "q": "A quote matches the source exactly. What is proven?",
+    "a": [
+      "The answer built on it is right",
+      "The model read everything",
+      "Those words are in the source",
+      "The question was fair"
+    ],
+    "c": 2,
+    "why": "A real quote can be applied to the wrong case. The match says nothing about the conclusion."
+  },
+  {
+    "q": "Why does is_real() reject the empty string separately?",
+    "a": [
+      "Empty strings raise an error",
+      "It saves memory",
+      "Models never return them",
+      "Python treats \"\" as contained in every string"
+    ],
+    "c": 3,
+    "why": "\"\" in source is True, so a missing quote would otherwise pass as verified."
+  }
+]);
 </script>
 </body>
 </html>

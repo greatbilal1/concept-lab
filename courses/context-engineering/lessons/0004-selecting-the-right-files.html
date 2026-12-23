@@ -26,67 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Working Set</span>
 
   <h1 class="lesson-title">Selecting the Right Files for the Task</h1>
-  <p class="lesson-lede">
-    Curating the optimal working set: the target file, immediate interfaces, relevant test, and nothing else.
-  </p>
+  <p class="lesson-lede">The project has 300 files. The discount bug probably involves three. If you attach all 300, the three drown. If you attach the wrong three, the model confidently fixes something else.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to curate tight, high-signal working sets for any coding task.</span>
-    <span><b>Mission link</b> Mastering selecting the right files for the task across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Pick a small working set by following evidence from a failing test</span>
+    <span><b>Mission link</b> Choosing files is the biggest lever on what the model sees</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Selecting the Right Files for the Task</h2>
-  <p>When an engineer opens an IDE, they don't open 150 tabs. They open three or four tabs: the implementation file, the interface or model it depends on, and the unit test file. This is the <strong>working set</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Curating the optimal working set: the target file, immediate interfaces, relevant test, and nothing else.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Rule of Three Working Set</h2>
-  <p>AI agents require the exact same discipline. If you dump 40 files into an agent's context because you aren't sure which one matters, the agent's attention wanders across unrelated logic. It will hallucinate dependencies on files it never needed to touch.</p>
-
+  <h2><span class="n">1</span>A working set</h2>
+<p>The <b>working set</b> is the group of files a task needs right now. A practical starting point for a bug fix is three kinds of file: the code you expect to change, the thing that defines the contract it must keep, such as a schema or an interface, and the test that shows whether it works. This is a rule of thumb from this course, not a law. Some bugs need one file and some need ten.</p>
   <div id="diagram1"></div>
+<p>The difficulty is that you do not know the suspect in advance. Guessing from file names is tempting: <code>discount.py</code> sounds right. In our shop it is an old, unused module. The way out is to follow evidence. Start from something that is known to be wrong, then walk outwards.</p>
+<p>The set is allowed to change while you work. Start small, and add a file when something you read points to it: an unknown function, a surprising value, a configuration key. Also remove files that turned out to be irrelevant when you start a fresh session. A set that only grows slowly turns back into the whole project, and you are again paying to send files that no longer matter.</p>
 
-  <h2><span class="n">3</span>Working Set Comparison</h2>
-  <p>A disciplined working set for a coding task follows the <strong>Rule of Three</strong>:</p><ul><li><strong>1. The Target File:</strong> The file being created or modified (e.g. `src/billing/service.py`).</li><li><strong>2. The Interface Seam:</strong> The schema or interface definition it must satisfy (e.g. `src/billing/models.py`).</li><li><strong>3. The Verification File:</strong> The test file that proves correctness (e.g. `tests/test_billing.py`).</li></ul><pre><code># The Lean Working Set in Agent Context:
-1. src/billing/service.py      (Lines 1-80)   -> Edit site
-2. src/billing/schemas.py      (Interface)    -> Contract definition
-3. tests/test_billing.py       (Full file)    -> Verification harness
-# Total context: ~1,800 tokens. Zero distractions!</code></pre><div class="callout"><p><strong>Negative Selection:</strong> If a file is not being read to understand a contract or being edited, REMOVE it from context. Irrelevant files are pure cognitive poison for language models.</p></div>
+  <h2><span class="n">2</span>Follow the imports</h2>
+<p>The failing test names what it imports. Those files import others. Following that chain gives the code that actually runs, and leaves out files that merely sound related. The script uses a tiny dictionary in place of a project.</p>
+  <pre><code data-lang="python">imports = {
+    "test_checkout.py": ["checkout.py"],
+    "checkout.py": ["cart.py", "pricing.py"],
+    "cart.py": ["pricing.py"],
+    "pricing.py": [],
+    "discount.py": [],
+    "emails.py": ["pricing.py"],
+}
 
-  <div id="trace1"></div>
+found, queue = [], ["test_checkout.py"]
+while queue:
+    name = queue.pop(0)
+    if name not in found:
+        found.append(name)
+        queue += imports[name]
+print(found)
+print("not reached:", sorted(set(imports) - set(found)))</code></pre>
+  <pre><code data-lang="text">['test_checkout.py', 'checkout.py', 'cart.py', 'pricing.py']
+not reached: ['discount.py', 'emails.py']</code></pre>
+<p>Both <code>discount.py</code> and <code>emails.py</code> are left out. The first is dead code and the second only uses pricing for receipts. But an import chain has blind spots. It misses configuration files, database triggers, code loaded by name at run time and anything called over a network. Treat the list as candidates, not as proof.</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the working set sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Search, then read</h2>
+<p>A second kind of evidence is a text search for the exact symptom: the code <code>SAVE10</code>, the function name, the error message. A search returns a few lines and costs very little. Reading a file costs its whole length. So search first, then open only what the hits point to.</p>
+  <pre><code data-lang="python">files = {
+    "pricing.py": "def apply_code(total, code): ...",
+    "cart.py": "total = apply_code(total, code)",
+    "checkout.py": "return apply_code(cart.total(), code)",
+    "discount.py": "def old_discount(total): ...",
+}
+for name, text in files.items():
+    if "apply_code(" in text:
+        print(f"{name:12} {text}")</code></pre>
+  <pre><code data-lang="text">pricing.py   def apply_code(total, code): ...
+cart.py      total = apply_code(total, code)
+checkout.py  return apply_code(cart.total(), code)</code></pre>
+<p>Three hits, and the bug is visible: one is the definition and two are calls. <code>cart.py</code> applies the code, then <code>checkout.py</code> applies it again. No whole file had to be read to see that.</p>
+  <div id="predict3"></div>
+<p>Anthropic's article on context engineering describes agents doing this themselves: they keep lightweight identifiers such as file paths and load the contents when needed, using search commands instead of loading everything. Your job when working with such an agent is to give it a good starting clue. "SAVE10 is taken off twice, see the failing checkout test" beats "fix the discounts".</p>
+<p>Also say what not to touch. A sentence such as "the receipt emails are correct, leave them" prevents exploration that costs tokens and changes that cost you review time. Then check the diff: if the model edited a file outside your working set, find out why before accepting it. Sometimes it found a real dependency you missed, and sometimes it wandered.</p>
+<p>When there is no failing test, make one observation first: run the checkout with the code and write down the wrong total. That number gives you something to search from and something to check against.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to curate tight, high-signal working sets for any coding task.</p>
+    <p>You can start from the failing test, follow imports and searches, and stop when the path is covered.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where selecting the right files for the task applies.</li>
-    <li>Author a unit test or verification script exercising selecting the right files for the task.</li>
-    <li>Document team architectural conventions regarding selecting the right files for the task.</li>
+    <li>Before your next AI task, write the working set down and note why each file is in it.</li>
+    <li>Go on to <a href="0005-token-economics-signal-noise.html">Lesson 05</a> to see what the extra files cost.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Selecting the Right Files for the Task.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on keeping identifiers and loading data just in time.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if there is no failing test?", "how big should a working set be?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,130 +123,167 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What constitutes the optimal 'working set' of files for an agent implementing a new feature?",
-    a: ["The file being edited, its direct interface contracts, the corresponding test file, and zero unrelated files","Every single file in the repository","Only the README.md file","All files modified in the past year"],
-    c: 0,
-    why: "A tight working set contains only the direct change site, its interfaces, and its test suite."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Target File",
-            "lines": [
-                  "Site of code modification",
-                  "Focused line slice"
-            ]
-      },
-      {
-            "title": "2. Interface Seam",
-            "lines": [
-                  "Contract & schema definitions",
-                  "AST skeleton or types"
-            ]
-      },
-      {
-            "title": "3. Verification Harness",
-            "lines": [
-                  "Unit / integration test",
-                  "Defines acceptance criteria"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Change",
+      "lines": [
+        "pricing.py",
+        "the suspect"
+      ]
+    },
+    {
+      "title": "Contract",
+      "lines": [
+        "schema.sql",
+        "what must hold"
+      ]
+    },
+    {
+      "title": "Check",
+      "lines": [
+        "test_pricing.py",
+        "did it work?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Selecting the Right Files for the Task",
-      "def execute_flow():",
-      "    # Curating the optimal working set: the target file,...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Selecting the Right Files for the Task"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Bloated Working Set"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Lean Working Set"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Walk from the test",
+  "code": [
+    "imports = {\"test\": [\"checkout\"], \"checkout\": [\"cart\"], \"cart\": [], \"discount\": []}",
+    "queue = [\"test\"]",
+    "found = []",
+    "while queue:",
+    "    name = queue.pop(0)",
+    "    found.append(name)",
+    "    queue += imports[name]"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "queue": "['test']"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "found": "[]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "name": "'test'",
+        "queue": "[]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "found": "['test']"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "queue": "['checkout']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "name": "'checkout'",
+        "queue": "[]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "found": "['test', 'checkout']"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "queue": "['cart']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "name": "'cart'",
+        "queue": "[]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "found": "['test', 'checkout', 'cart']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A disciplined working set contains the target edit file, its direct {1} contracts, and the {2} suite that verifies it."
-],
-    blanks: [
-      {
-            "a": [
-                  "interface"
-            ],
-            "why": "Type and schema definitions"
-      },
-      {
-            "a": [
-                  "test"
-            ],
-            "why": "Automated verification file"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Which set would you send for the fix?",
+  "a": [
+    "Every file that mentions discount",
+    "cart.py, checkout.py, pricing.py and the checkout test",
+    "Only pricing.py, since it defines the function"
+  ],
+  "c": 1,
+  "why": "Both callers, the definition and the check are on the path. The definition alone cannot show the double call."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does loading unrelated files into an agent's context increase bug rates?",
-      a: ["The model may attempt to refactor or borrow code from unrelated modules, creating unnecessary cross-module coupling","It deletes the unrelated files","It causes git merge conflicts automatically","The compiler blocks files from opening"],
-      c: 0,
-      why: "Extraneous context leads models to make unnecessary edits and introduce spurious dependencies."
-    },
-    {
-      q: "What is the primary indicator that your agent working set is too large?",
-      a: ["The agent makes edits in files you never asked it to touch, or gets confused by variable names in other modules","The test runner runs 5x faster","The terminal prints green text","The computer battery lasts longer"],
-      c: 0,
-      why: "Unsolicited edits in outside files are a classic symptom of context pollution."
-    },
-    {
-      q: "How should an agent handle a task that spans 15 different files?",
-      a: ["Decompose the task into smaller subtasks, loading only the 2-3 files relevant to each subtask sequentially","Dump all 15 files into one prompt and hope for the best","Ask the user to do the work manually","Delete 12 of the files"],
-      c: 0,
-      why: "Sequential decomposition keeps the working set small and focused during each step."
-    },
-    {
-      q: "What role does the test file play in the agent's working set?",
-      a: ["It establishes the unambiguous behavioral contract that the implementation file must satisfy","It provides styling rules for CSS","It compiles the project to WebAssembly","It stores database passwords"],
-      c: 0,
-      why: "The test file acts as an executable specification and verification harness."
-    }
-  ]);
+  {
+    "q": "Where is the best place to start choosing files for a bug?",
+    "a": [
+      "The largest file in the project",
+      "A file whose name matches the feature",
+      "A failing test",
+      "The oldest file"
+    ],
+    "c": 2,
+    "why": "A failure is evidence about what runs. A matching name can point at dead code."
+  },
+  {
+    "q": "What can following imports miss?",
+    "a": [
+      "Triggers and code loaded at run time, among other things",
+      "Any file imported twice",
+      "The test you started from",
+      "Files with long names"
+    ],
+    "c": 0,
+    "why": "Those links are not written as import statements, so check them separately."
+  },
+  {
+    "q": "Why search before reading?",
+    "a": [
+      "Searching always finds the bug, so no file ever needs reading",
+      "Hits are cheap to read",
+      "Reading is not allowed for agents",
+      "Search results are never wrong"
+    ],
+    "c": 1,
+    "why": "Search narrows where to look. It can still miss things, so it does not replace reading the hits' surroundings."
+  },
+  {
+    "q": "The model changed a file outside your working set. What now?",
+    "a": [
+      "Accept it, since the model saw more than you",
+      "Always revert it without looking",
+      "Delete the file",
+      "Find out why before accepting"
+    ],
+    "c": 3,
+    "why": "It may be a real dependency or unwanted wandering. Only reading the change tells you."
+  }
+]);
 </script>
 </body>
 </html>

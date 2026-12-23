@@ -26,71 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · OpenTelemetry</span>
 
   <h1 class="lesson-title">Traces, Spans, and OpenTelemetry for AI (OpenInference)</h1>
-  <p class="lesson-lede">
-    Standardized telemetry: OpenTelemetry (OTel), the OpenInference semantic convention standard, and distributed tracing.
-  </p>
+  <p class="lesson-lede">Your bot calls the model field <code>model</code>. The search team calls it <code>llm</code>. A third library calls it <code>engine</code>. Now ask a dashboard for "tokens by model".</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to instrument AI applications using OpenTelemetry and OpenInference semantic standards.</span>
-    <span><b>Mission link</b> Mastering traces, spans, and opentelemetry for ai (openinference) across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Name a model call span the way OpenTelemetry's GenAI conventions do</span>
+    <span><b>Mission link</b> Shared names let any tool read your traces</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Traces, Spans, and OpenTelemetry for AI (OpenInference)</h2>
-  <p>In the early days of AI observability, every monitoring tool (Langfuse, Arize Phoenix, Helicone, Weights & Biases) created its own proprietary logging SDK. If you wanted to switch monitoring dashboards, you had to re-instrument your entire codebase.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Standardized telemetry: OpenTelemetry (OTel), the OpenInference semantic convention standard, and distributed tracing.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>OpenInference Semantic Attributes</h2>
-  <p>Today, the industry has converged on <strong>OpenTelemetry (OTel)</strong> and the <strong>OpenInference Semantic Conventions</strong>:</p>
-
+  <h2><span class="n">1</span>One format, many tools</h2>
+<p><b>OpenTelemetry</b> is an open standard and set of libraries for producing traces, metrics and logs. Your program creates spans, an <b>exporter</b> sends them somewhere, and any tool that accepts the format can show them. You are not tied to one vendor's library.</p>
+<p>A span carries a context (trace ID and span ID), a parent ID, start and end times, attributes, events, a <b>status</b> and a <b>kind</b>. Status is <code>Unset</code> by default, which means no error was recorded, and <code>Error</code> when the operation failed. <code>Ok</code> exists for a developer to mark success explicitly, and is rarely needed.</p>
+<p>Kind describes the span's role. <code>CLIENT</code> is an outgoing call that you wait for, such as your request to a model. <code>SERVER</code> is an incoming one. <code>INTERNAL</code> is work inside one program, and is the default. There are two more, for producing and consuming queued jobs.</p>
+<p>When a request crosses from one service to another, the trace ID and span ID travel with it. This is called <b>context propagation</b>. It is what lets the help bot's web server and its separate search service appear in one tree.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Vendor-Neutral Architecture</h2>
-  <ul><li><strong>Vendor-Neutral Instrumentation:</strong> You instrument your application using standard OpenTelemetry tracers. Data can be exported to Langfuse, Phoenix, Datadog, Honeycomb, or New Relic with zero code changes!</li><li><strong>Standardized Semantic Attributes:</strong> Defines exact attribute names across all AI spans: <code>llm.model_name</code>, <code>llm.token_count.prompt</code>, <code>llm.token_count.completion</code>, <code>input.value</code>, <code>output.value</code>.</li><li><strong>Automated SDK Monkey-Patching:</strong> Libraries like `openinference-instrumentation-openai` automatically wrap OpenAI and Anthropic SDK calls, capturing traces with zero manual boilerplate!</li></ul><pre><code># Automatic Zero-Code OTel Instrumentation in Python:
-from openinference.instrumentation.openai import OpenAIInstrumentor
-from opentelemetry import trace
+  <h2><span class="n">2</span>The GenAI names</h2>
+<p>OpenTelemetry has <b>semantic conventions</b> for generative AI: agreed attribute names, all starting with <code>gen_ai.</code>. For a model call, two are required: <code>gen_ai.operation.name</code>, for example <code>chat</code>, and <code>gen_ai.provider.name</code>. The span name should be the operation followed by the requested model, and the span kind should be <code>CLIENT</code>.</p>
+<p>These conventions are marked <b>Development</b> at the time of writing (December 2026), so names can still change. Check the page before you build dashboards on them.</p>
+  <pre><code data-lang="python">def model_span(provider, asked, served, tokens_in, tokens_out):
+    return {
+        "name": f"chat {asked}",
+        "kind": "CLIENT",
+        "attributes": {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.provider.name": provider,
+            "gen_ai.request.model": asked,
+            "gen_ai.response.model": served,
+            "gen_ai.usage.input_tokens": tokens_in,
+            "gen_ai.usage.output_tokens": tokens_out,
+            "gen_ai.response.finish_reasons": ["end_turn"],
+        },
+    }
 
-# Instrument all OpenAI calls automatically across the entire app!
-OpenAIInstrumentor().instrument()
+span = model_span("anthropic", "claude-sonnet-5-6", "claude-sonnet-5-6", 812, 41)
+print(span["name"], span["kind"])
+for key, value in span["attributes"].items():
+    print(f"  {key} = {value}")</code></pre>
+  <pre><code data-lang="text">chat claude-sonnet-5-6 CLIENT
+  gen_ai.operation.name = chat
+  gen_ai.provider.name = anthropic
+  gen_ai.request.model = claude-sonnet-5-6
+  gen_ai.response.model = claude-sonnet-5-6
+  gen_ai.usage.input_tokens = 812
+  gen_ai.usage.output_tokens = 41
+  gen_ai.response.finish_reasons = ['end_turn']</code></pre>
+<p>Note the two model fields. The model you <b>asked for</b> and the model that <b>answered</b> can differ, and lesson 6 uses that difference. Message text also has attributes, <code>gen_ai.input.messages</code> and <code>gen_ai.output.messages</code>, but they are <b>opt-in</b>: they are not meant to be recorded unless you turn them on.</p>
+  <div id="fill2"></div>
 
-# Every client.chat.completions.create() now automatically emits
-# OpenTelemetry spans with full token counts, latency, and prompt metadata!</code></pre><div class="callout"><p><strong>The Open Standard Rule:</strong> Never bind your codebase to proprietary logging APIs. Instrument with OpenTelemetry/OpenInference to remain portable and future-proof.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the OpenTelemetry sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>OpenInference, the other vocabulary</h2>
+<p><b>OpenInference</b> is a naming scheme from Arize, used by its Phoenix tool, that also works with OpenTelemetry style spans. It marks each span with <code>openinference.span.kind</code>, which says what the step is: <code>LLM</code>, <code>RETRIEVER</code>, <code>TOOL</code>, <code>CHAIN</code>, <code>AGENT</code> and others. A model call records <code>llm.model_name</code>, <code>llm.token_count.prompt</code> and <code>llm.token_count.completion</code>.</p>
+<p>This is not the same thing as OpenTelemetry's span kind. One says "this is an outgoing call", the other says "this is a retrieval". A span can carry both.</p>
+  <div id="cards3"></div>
+<p>Which should you use? Look at what your tracing tool and your instrumentation library emit, then stay with one. Some tools read both. Mixing them by hand in one service is how the three-names problem from the top of this page comes back.</p>
+  <div id="trace4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to instrument AI applications using OpenTelemetry and OpenInference semantic standards.</p>
+    <p>You can write a model call span with standard names, and you know that OpenInference is a second naming scheme for the same job.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where traces, spans, and opentelemetry for ai (openinference) applies.</li>
-    <li>Author a unit test or verification script exercising traces, spans, and opentelemetry for ai (openinference).</li>
-    <li>Document team architectural conventions regarding traces, spans, and opentelemetry for ai (openinference).</li>
+    <li>Add a retrieval span for the handbook search to the code above.</li>
+    <li>Open the conventions page and find the attribute for cache read tokens.</li>
+    <li>Go on to <a href="0003-token-accounting-cost-tracking-quotas.html">Lesson 03</a> to turn token counts into money.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Traces, Spans, and OpenTelemetry for AI (OpenInference).
+    <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/registry/spans/gen_ai.client.inference.md">OpenTelemetry GenAI conventions: inference span</a>, for the names, span kind and status. OpenInference names come from its <a href="https://github.com/Arize-ai/openinference/tree/main/spec">specification</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How does context propagation work between two services?", "Can one span carry both naming schemes?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +121,166 @@ OpenAIInstrumentor().instrument()
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'OpenInference' in modern AI observability?",
-    a: ["An open semantic convention extending OpenTelemetry to standardize attributes for LLM calls, prompts, tokens, and tools","An open-source language model","A Python compiler","A GPU hardware driver"],
-    c: 0,
-    why: "OpenInference standardizes OTel span attributes (llm.model_name, llm.token_count) across all observability platforms."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "llm.model_name",
-            "lines": [
-                  "e.g. 'gpt-4o-mini', 'claude-3-5-sonnet'",
-                  "Tracks model version and provider"
-            ]
-      },
-      {
-            "title": "llm.token_count.prompt",
-            "lines": [
-                  "Exact integer count of input tokens",
-                  "Used for pre-fill cost accounting"
-            ]
-      },
-      {
-            "title": "llm.token_count.completion",
-            "lines": [
-                  "Exact integer count of output tokens",
-                  "Used for generation cost accounting"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Your code",
+      "lines": [
+        "starts a span,",
+        "sets attributes"
+      ]
+    },
+    {
+      "title": "2. SDK",
+      "lines": [
+        "collects finished",
+        "spans in batches"
+      ]
+    },
+    {
+      "title": "3. Exporter",
+      "lines": [
+        "sends them over",
+        "the network"
+      ]
+    },
+    {
+      "title": "4. Backend",
+      "lines": [
+        "stores and draws",
+        "the trace tree"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Traces, Spans, and OpenTelemetry for AI (OpenInference)",
-      "def execute_flow():",
-      "    # Standardized telemetry: OpenTelemetry (OTel), the ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Traces, Spans, and OpenTelemetry for AI (OpenInference)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Your Application Code"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Standard OTLP Exporter"
-            }
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Name the attributes",
+  "lines": [
+    "Model you requested: gen_ai.<0>.model",
+    "Tokens the model wrote: gen_ai.usage.<1>_tokens"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "request"
+      ],
+      "why": "request is what you asked for, response is what served it."
+    },
+    {
+      "a": [
+        "output"
+      ],
+      "why": "Input tokens are what you sent, output tokens what was generated."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "OpenInference standardizes OpenTelemetry attributes for AI systems, enabling vendor-neutral {1} across tools, prompts, and {2} counts."
-],
-    blanks: [
-      {
-            "a": [
-                  "tracing"
-            ],
-            "why": "Recording execution trees across services"
-      },
-      {
-            "a": [
-                  "token"
-            ],
-            "why": "Input and output token volume"
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "OpenTelemetry GenAI",
+      "body": "gen_ai.request.model, gen_ai.usage.input_tokens"
+    },
+    {
+      "title": "OpenInference",
+      "body": "llm.model_name, llm.token_count.prompt"
+    }
+  ]
+});
+
+  TeachWidgets.trace("#trace4", {
+  "label": "Translate one scheme to the other",
+  "code": [
+    "old = {\"llm.model_name\": \"claude-sonnet-5-6\", \"llm.token_count.prompt\": 812}",
+    "names = {\"llm.model_name\": \"gen_ai.response.model\",",
+    "         \"llm.token_count.prompt\": \"gen_ai.usage.input_tokens\"}",
+    "new = {}",
+    "for key, value in old.items():",
+    "    new[names[key]] = value"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "new": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "key": "'llm.model_name'",
+        "value": "'claude-sonnet-5-6'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "new": "{'gen_ai.response.model': 'claude-sonnet-5-6'}"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "key": "'llm.token_count.prompt'",
+        "value": "812"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "new": "{'gen_ai.response.model': 'claude-sonnet-5-6', 'gen_ai.usage.input_tokens': 812}"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of instrumenting an AI service with OpenTelemetry over proprietary monitoring SDKs?",
-      a: ["You can switch or export data to any observability backend (Langfuse, Datadog, Phoenix) without modifying application code","It makes the model run 10x faster","It eliminates all API costs","It writes unit tests automatically"],
-      c: 0,
-      why: "OpenTelemetry prevents vendor lock-in by standardizing telemetry collection and export protocols."
-    },
-    {
-      q: "What does the attribute 'llm.invocation_parameters' typically record in an OpenInference span?",
-      a: ["Sampling settings like temperature, top_p, max_tokens, and presence penalties used for that specific call","The developer's password","The computer processor clock speed","The price of bitcoin"],
-      c: 0,
-      why: "Recording invocation parameters ensures full auditability of the sampling configuration that produced the output."
-    },
-    {
-      q: "How does automatic instrumentation (like OpenAIInstrumentor) save engineering time?",
-      a: ["It automatically wraps all SDK method calls with tracing spans without requiring developers to write manual logging code","It writes the application code","It translates Python to C","It deletes old files"],
-      c: 0,
-      why: "Auto-instrumentation injects tracing transparently across standard SDK clients."
-    },
-    {
-      q: "What open standard transport protocol does OpenTelemetry use to ship traces to collection servers?",
-      a: ["OTLP (OpenTelemetry Protocol) over gRPC or HTTP","SMTP email","FTP file transfer","Raw audio signals"],
-      c: 0,
-      why: "OTLP is the official standard protocol for transmitting telemetry data to collectors and backends."
-    }
-  ]);
+  {
+    "q": "Why use standard attribute names?",
+    "a": [
+      "Spans get smaller",
+      "Tools and dashboards can read them without a custom mapping",
+      "They encrypt the values before export to the backend",
+      "Models run faster"
+    ],
+    "c": 1,
+    "why": "Shared names are a shared language. They change nothing about size, secrecy or model speed."
+  },
+  {
+    "q": "Your request to a model is which OpenTelemetry span kind?",
+    "a": [
+      "SERVER, because a model server handles it",
+      "PRODUCER",
+      "CLIENT",
+      "INTERNAL, because your code wrote the prompt"
+    ],
+    "c": 2,
+    "why": "You are the caller waiting for a reply. The provider would see it as SERVER."
+  },
+  {
+    "q": "What does a span status of Unset mean?",
+    "a": [
+      "The span has not finished yet",
+      "The data was lost on the way to the backend",
+      "Success was verified by a person",
+      "No error was recorded"
+    ],
+    "c": 3,
+    "why": "Unset is the default. It is not a claim that the answer was good."
+  },
+  {
+    "q": "Are prompts and replies recorded by default under the GenAI conventions?",
+    "a": [
+      "No, message content is opt-in, so you must choose to record it",
+      "Yes, always",
+      "Only when the request fails",
+      "Only the reply"
+    ],
+    "c": 0,
+    "why": "The message attributes are Opt-In. Check what your instrumentation library actually does, too."
+  }
+]);
 </script>
 </body>
 </html>

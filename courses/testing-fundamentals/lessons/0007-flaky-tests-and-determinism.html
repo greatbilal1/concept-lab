@@ -26,76 +26,89 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Determinism</span>
 
   <h1 class="lesson-title">Flaky Tests and Non-Determinism</h1>
-  <p class="lesson-lede">
-    Rooting out flaky tests: eliminating time dependencies, network calls, race conditions, and uncontrolled randomness.
-  </p>
+  <p class="lesson-lede">The test failed this morning and passed when you ran it again. Nobody changed anything. Do you trust it the next time it fails?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to diagnose and eradicate non-deterministic and flaky tests.</span>
-    <span><b>Mission link</b> Mastering flaky tests and non-determinism across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Remove the clock and randomness from a test so it gives the same answer every run</span>
+    <span><b>Mission link</b> A red result must mean something</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Flaky Tests and Non-Determinism</h2>
-  <p>A <strong>flaky test</strong> is a test that can pass or fail on the exact same commit without any code changes. Flakiness destroys team productivity and trust. When CI turns red, developers shrug and click 'Rerun' instead of investigating the failure.</p>
+  <h2><span class="n">1</span>Same code, different result</h2>
+<p>A <b>flaky</b> test passes and fails on the same code. It is worse than a missing test in one way: it teaches people to rerun and ignore. Soon a real failure gets the same shrug. The cause is always something that varies between runs while the test assumes it is fixed.</p>
+<p>The bookshop gives free delivery on Fridays. The first version reads today's date itself.</p>
+  <pre><code data-lang="python">from datetime import date
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Rooting out flaky tests: eliminating time dependencies, network calls, race conditions, and uncontrolled randomness.
-  </div>
+def shipping_today(amount):
+    if date.today().weekday() == 4:   # Friday
+        return 0
+    return 495
 
+def shipping(amount, today):
+    return 0 if today.weekday() == 4 else 495
+
+print(shipping(100, date(2026, 12, 24)))   # a Thursday
+print(shipping(100, date(2026, 12, 25)))   # a Friday</code></pre>
+  <pre><code data-lang="text">495
+0</code></pre>
+<p>A test that expects 495 from <code>shipping_today</code> passes six days a week. The second function takes the date as a value, so a test chooses the day and gets the same answer whenever it runs. This also lets you test Friday on a Monday. The same idea works for a whole clock object: pass in something that tells the time, and hand the test a frozen one.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Sources of Flakiness</h2>
-  <p>The most common root causes of flakiness are:</p>
+  <h2><span class="n">2</span>Randomness, order and waiting</h2>
+<p>Random numbers vary by design. Pass the generator in, and give the test one with a fixed seed, or a stub that returns the value you want. A seed repeats the same sequence, which helps you reproduce a failure.</p>
+  <pre><code data-lang="python">import random
 
-  <div id="diagram1"></div>
+def pick_free_book(books, rng):
+    return rng.choice(books)
 
-  <h2><span class="n">3</span>Time Freezing Strategy</h2>
-  <ul><li><strong>Real-time clocks:</strong> Calling `datetime.now()` or using `time.sleep()`.</li><li><strong>Uncontrolled randomness:</strong> Using `random.randint()` without a fixed seed.</li><li><strong>Unordered collections:</strong> Asserting on list order from database queries without `ORDER BY`.</li><li><strong>Shared state / test leaks:</strong> Tests modifying shared database rows or global singletons.</li><li><strong>Network I/O:</strong> Tests calling real internet endpoints that occasionally time out.</li></ul><pre><code># BAD: Flaky timing dependency
-def test_cache_expiration():
-    cache.set("key", "val", ttl=1)
-    time.sleep(1.05)  # Fragile! Under CI CPU load, sleep might not be enough
-    assert cache.get("key") is None
+books = ["Dune", "Emma", "Ivanhoe"]
+first = pick_free_book(books, random.Random(7))
+second = pick_free_book(books, random.Random(7))
+print(first == second)
+print(first in books)</code></pre>
+  <pre><code data-lang="text">True
+True</code></pre>
+<p>Often the best assertion does not depend on the choice at all: the picked book is one of the list. Seeds are for reproducing, not for writing down whichever answer came out.</p>
+<p>Order is another source. Tests that share files, rows or global variables pass in one order and fail in another, as you saw in Lesson 04. Give each test its own data.</p>
+<p>Waiting is the third. A test starts background work, sleeps for a second and checks. On a busy machine the work needs longer and the test fails; a longer sleep makes every run slow. Wait for the thing itself instead: join the thread, use the callback, or poll often with a generous time limit.</p>
+  <pre><code data-lang="python">import threading
 
-# GOOD: Deterministic frozen time with freezegun or time-machine
-from freezegun import freeze_time
+sent = []
+worker = threading.Thread(target=lambda: sent.append("receipt"))
+worker.start()
+worker.join(timeout=5)     # returns as soon as the work is done
+print(sent)</code></pre>
+  <pre><code data-lang="text">['receipt']</code></pre>
+  <div id="diagram2"></div>
 
-def test_cache_expiration_deterministic():
-    with freeze_time("2026-01-01 12:00:00") as frozen_time:
-        cache.set("key", "val", ttl=60)
-        frozen_time.tick(delta=timedelta(seconds=61))
-        assert cache.get("key") is None</code></pre><div class="callout"><p><strong>Zero Tolerance:</strong> When a test is identified as flaky, quarantine it immediately. Either fix the non-determinism or delete the test. Never leave flaky tests in CI.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the sentence on flaky test remedies</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>When one appears</h2>
+<p>Do not delete it, and do not just add automatic reruns, which hide the cause. Martin Fowler suggests moving a flaky test to a separate quarantine group so that the main run stays trustworthy, then fixing it soon, with a limit on how many may wait there. A quarantine that nobody empties is a slow way of deleting tests.</p>
+<p>Network calls to services you do not control belong on the list too: replace them with a double, as in Lesson 05.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to diagnose and eradicate non-deterministic and flaky tests.</p>
+    <p>You can find what varies between runs and put it under the test's control.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where flaky tests and non-determinism applies.</li>
-    <li>Author a unit test or verification script exercising flaky tests and non-determinism.</li>
-    <li>Document team architectural conventions regarding flaky tests and non-determinism.</li>
+    <li>Search your tests for now(), today(), random and sleep.</li>
+    <li>Go on to <a href="0008-testing-strategy-and-roi.html">Lesson 08</a> to decide where tests are worth writing.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Flaky Tests and Non-Determinism.
+    <a href="https://martinfowler.com/articles/nonDeterminism.html">Eradicating Non-Determinism in Tests</a> (Martin Fowler), on isolation, waiting, clocks and quarantine.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How do I reproduce a flaky failure?", "Are retries ever acceptable?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,135 +126,112 @@ def test_cache_expiration_deterministic():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why are flaky tests considered toxic to engineering teams?",
-    a: ["They erode trust in the build; developers ignore test failures and merge broken code","They cause hard drives to corrupt data","They change the syntax of Python files","They disable git pull requests permanently"],
-    c: 0,
-    why: "When tests fail intermittently, developers stop trusting CI failures, allowing real regressions into production."
-  });
+  "q": "A test asserts shipping_today(100) == 495. When does it fail?",
+  "a": [
+    "Never",
+    "On Fridays",
+    "On the first run only"
+  ],
+  "c": 1,
+  "why": "The function reads the real date, so the calendar decides the result."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Timing / Sleep",
-            "lines": [
-                  "Using time.sleep()",
-                  "Fails under high CI CPU load"
-            ]
-      },
-      {
-            "title": "Unordered Data",
-            "lines": [
-                  "Query without ORDER BY",
-                  "Dictionary / set iteration shifts"
-            ]
-      },
-      {
-            "title": "Shared State",
-            "lines": [
-                  "Uncleaned DB records",
-                  "Order-dependent execution"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Clock",
+      "lines": [
+        "pass the date in"
+      ]
+    },
+    {
+      "title": "Randomness",
+      "lines": [
+        "pass the rng in"
+      ]
+    },
+    {
+      "title": "Shared state",
+      "lines": [
+        "fresh per test"
+      ]
+    },
+    {
+      "title": "Waiting",
+      "lines": [
+        "no fixed sleep"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Flaky Tests and Non-Determinism",
-      "def execute_flow():",
-      "    # Rooting out flaky tests: eliminating time dependen...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Flaky Tests and Non-Determinism"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Freeze Time"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Step Forward"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Immediate Assert"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To prevent timing flakiness, replace sleep calls with {1} and enforce strict {2} on database queries."
-],
-    blanks: [
-      {
-            "a": [
-                  "frozen clocks"
-            ],
-            "why": "Controlling the passage of virtual time"
-      },
-      {
-            "a": [
-                  "ordering"
-            ],
-            "why": "Deterministic query sorting"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Remove the clock",
+  "task": "greeting reads the current hour. Change it to accept the hour as an argument, returning 'Good morning' before 12 and 'Hello' otherwise.",
+  "starter": "from datetime import datetime\n\ndef greeting():\n    return \"Good morning\" if datetime.now().hour < 12 else \"Hello\"\n\nprint(greeting())\n",
+  "solution": "def greeting(hour):\n    return \"Good morning\" if hour < 12 else \"Hello\"\n\nprint(greeting(9))\n",
+  "tests": [
+    {
+      "code": "assert greeting(9) == \"Good morning\"",
+      "message": "9 o'clock is morning"
+    },
+    {
+      "code": "assert greeting(12) == \"Hello\" and greeting(11) == \"Good morning\"",
+      "message": "The change happens at 12"
+    }
+  ],
+  "hints": [
+    "Add a parameter called hour.",
+    "Compare hour with 12."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is 'time.sleep(2)' an anti-pattern in automated tests?",
-      a: ["It slows the test suite down and still fails under heavy CI resource contention","Python limits sleep to 1 second in test files","Operating systems terminate processes that sleep","Sleep invalidates SSL certificates"],
-      c: 0,
-      why: "Arbitrary sleeps waste execution time and remain vulnerable to CPU throttling on CI runners."
-    },
-    {
-      q: "How does freezing time with libraries like freezegun eliminate flakiness?",
-      a: ["It controls the return value of system time calls without waiting in real time","It pauses the entire operating system kernel","It disables internet access temporarily","It compiles Python to machine code"],
-      c: 0,
-      why: "Freezing time provides complete, instant control over timestamps and timeouts."
-    },
-    {
-      q: "What should an engineering team do when a flaky test is discovered in CI?",
-      a: ["Quarantine or fix it immediately so developers maintain trust in test results","Click rerun until it turns green and ignore it","Disable the entire CI pipeline","Delete the production feature"],
-      c: 0,
-      why: "Leaving flaky tests in the pipeline erodes confidence in the entire testing system."
-    },
-    {
-      q: "Why can querying a SQL database without 'ORDER BY' cause flaky assertions?",
-      a: ["Relational databases do not guarantee row order without explicit ORDER BY clauses","SQL requires ORDER BY for all SELECT queries","Database drivers shuffle rows to save bandwidth","Indexes are always random"],
-      c: 0,
-      why: "SQL tables are unordered sets; without explicit ORDER BY, row return sequence is non-deterministic."
-    }
-  ]);
+  {
+    "q": "What makes a test flaky?",
+    "a": [
+      "It fails after a real bug is added",
+      "Its result changes while the code stays the same",
+      "It takes a long time",
+      "It has several assertions about one result"
+    ],
+    "c": 1,
+    "why": "Failing on a real bug is the test doing its job."
+  },
+  {
+    "q": "How do you test Friday behaviour on a Monday?",
+    "a": [
+      "Wait until Friday",
+      "Change the computer's clock before each run",
+      "Pass the date in as a value",
+      "Skip it"
+    ],
+    "c": 2,
+    "why": "Changing the machine clock affects everything else on it."
+  },
+  {
+    "q": "Why is a fixed sleep a poor way to wait?",
+    "a": [
+      "It can be too short on a slow machine and wasteful on a fast one",
+      "Python forbids it in tests",
+      "It changes the result of the work being waited for",
+      "It uses random numbers"
+    ],
+    "c": 0,
+    "why": "The work has no fixed duration. Wait for completion itself."
+  },
+  {
+    "q": "What should you do with a flaky test you cannot fix today?",
+    "a": [
+      "Delete it",
+      "Rerun until green",
+      "Leave it failing in the main run and tell everyone to ignore it",
+      "Quarantine it and set a limit for fixing it"
+    ],
+    "c": 3,
+    "why": "The main run stays meaningful and the test is not forgotten."
+  }
+]);
 </script>
 </body>
 </html>

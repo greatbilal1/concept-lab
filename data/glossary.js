@@ -9747,7 +9747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression",
-    "def": "A software bug introduced into previously working features by a recent code modification.",
+    "def": "Behaviour that used to work and stopped working after a change.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9757,7 +9757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Automated Testing",
-    "def": "The practice of running software to verify that code satisfies requirements without manual intervention.",
+    "def": "Code that runs your code and compares the result with what you expected.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9767,7 +9767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Living Documentation",
-    "def": "Test suites that describe system behavior accurately because failing tests halt the build.",
+    "def": "Tests read as examples of behaviour; running them shows when an example is no longer true.",
     "course": "testing-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -9777,7 +9777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arrange-Act-Assert",
-    "def": "The universal 3-phase test structure: setting up preconditions, triggering behavior, and asserting outcomes.",
+    "def": "A test shape: prepare the situation, perform one behaviour, check the result.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9787,7 +9787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Assertion",
-    "def": "A boolean check in a test that verifies the actual output matches expected specifications.",
+    "def": "A check that fails the test when an expectation is not met.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9797,7 +9797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fixture",
-    "def": "A reproducible environment or data dependency prepared before a test and cleaned up afterward.",
+    "def": "What a test needs before it runs, together with any cleanup afterwards.",
     "course": "testing-fundamentals",
     "section": "structure",
     "tags": [
@@ -9807,7 +9807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Double",
-    "def": "A generic term for any object that replaces a real production component during automated testing.",
+    "def": "Any stand-in used in place of a real part during a test.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9817,7 +9817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mock",
-    "def": "A test double configured with pre-programmed expectations that verifies method invocations.",
+    "def": "A double set up with the calls it expects, which are then verified.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9827,7 +9827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Code Coverage",
-    "def": "The percentage of production code statements or branches executed during a test suite run.",
+    "def": "A record of which lines or branches ran during the tests. It does not show they were checked.",
     "course": "testing-fundamentals",
     "section": "doubles",
     "tags": [
@@ -9837,7 +9837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flaky Test",
-    "def": "A non-deterministic test that produces different results on the same commit without code changes.",
+    "def": "A test that passes and fails on the same code.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
@@ -9847,7 +9847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutation Testing",
-    "def": "A technique that injects deliberate bugs into source code to verify that tests catch them.",
+    "def": "Making small deliberate changes to the code to see whether any test fails.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
@@ -9857,7 +9857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Pyramid",
-    "def": "A model advocating many fast unit tests, fewer integration tests, and very few end-to-end tests.",
+    "def": "A balance of many unit tests, fewer integration tests and very few end-to-end tests.",
     "course": "testing-fundamentals",
     "section": "strategy",
     "tags": [
@@ -9867,7 +9867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unit of Behavior",
-    "def": "A cohesive block of functionality under test, which may comprise a single function or collaborating in-memory classes.",
+    "def": "One thing the code does that a user of it could name. It may take one function or a few classes.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9877,7 +9877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sociable Unit Test",
-    "def": "A unit test that uses real in-memory collaborator classes instead of replacing every dependency with a mock.",
+    "def": "A unit test that lets the code call its real collaborators.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9887,7 +9887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "In-Memory Testing",
-    "def": "Executing tests entirely within RAM to achieve microsecond feedback loops without disk or network I/O.",
+    "def": "Testing with no network, database or file access, using values and fakes held in memory.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9897,7 +9897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Transport Interception",
-    "def": "Mocking HTTP requests at the adapter level to test serialization and error handling without opening real sockets.",
+    "def": "Replacing the part that would send a request, so a test can inspect it or make it fail without reaching the network.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9907,7 +9907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Seam",
-    "def": "An interface boundary where two software modules or systems connect and can be isolated for testing.",
+    "def": "A place where two parts of a system meet, and where one can be swapped or the pair tested together.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9917,7 +9917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fake",
-    "def": "A working in-memory implementation of a dependency (such as an in-memory repository) used during testing.",
+    "def": "A simple working stand-in for a dependency, such as a dictionary in place of a table.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9927,7 +9927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Testcontainers",
-    "def": "A testing library that provisions disposable Docker containers for databases and message brokers during integration tests.",
+    "def": "A library that starts real services in Docker containers for tests and removes them afterwards.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9937,7 +9937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ephemeral Database",
-    "def": "A temporary database instance spun up strictly for the duration of a test run and discarded immediately after.",
+    "def": "A database created for a test and discarded afterwards, so nothing carries over.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9947,7 +9947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "In-Process Test Client",
-    "def": "A simulated HTTP client (like Starlette TestClient) that invokes web application handlers in memory.",
+    "def": "A client that sends requests to a web application directly, without a network connection.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9957,7 +9957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Testing Trophy",
-    "def": "A testing model emphasizing integration tests as the primary source of confidence and return on investment.",
+    "def": "Kent C. Dodds's shape for a test suite: static, unit, integration and end-to-end, with integration largest.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9967,7 +9967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Static Analysis",
-    "def": "Verifying code quality, types, and syntax rules without executing the program using linters and type checkers.",
+    "def": "Checking code without running it, as linters and type checkers do.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9977,7 +9977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Isolation",
-    "def": "The principle that each test executes independently without relying on or mutating shared global state.",
+    "def": "No test depends on what another test did.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9987,7 +9987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Red-Green-Refactor",
-    "def": "The core three-phase micro-cycle of TDD: write a failing test (Red), make it pass (Green), and clean up the design (Refactor).",
+    "def": "The TDD loop: write a test and see it fail, write enough code to pass it, then tidy the code with the tests still passing.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -9997,7 +9997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-First",
-    "def": "The discipline of authoring an automated test before writing the production code required to satisfy it.",
+    "def": "Writing an automated test before the code that will make it pass.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -10007,7 +10007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Triangulation",
-    "def": "Driving the generalization of production algorithms by introducing two or more specific tests that refute hardcoded returns.",
+    "def": "Adding a second, different example so that a fixed answer can no longer pass and the code needs a general rule.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -10017,7 +10017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Refactoring",
-    "def": "Modifying internal software structure to improve maintainability and readability without altering observable behavior.",
+    "def": "Changing internal structure to make code easier to understand and cheaper to modify, without changing observable behaviour.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10027,7 +10027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "YAGNI",
-    "def": "'You Aren't Gonna Need It' — the principle of implementing functionality only when tests or requirements strictly demand it.",
+    "def": "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10037,7 +10037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Interface-First Design",
-    "def": "Designing APIs from the perspective of the caller by writing consumer test cases before implementation.",
+    "def": "Deciding how code is called, by writing the call in a test, before deciding how it works inside.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10047,7 +10047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chicago School",
-    "def": "Classicist inside-out TDD focusing on real domain models, state verification, and minimal mocking.",
+    "def": "Also called classical TDD: use real objects when practical and check the resulting state.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10057,7 +10057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "London School",
-    "def": "Mockist outside-in TDD focusing on top-down interface discovery and interaction verification using mocks.",
+    "def": "Also called mockist TDD: replace collaborators with mocks and check which calls were made.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10067,7 +10067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Spike Solution",
-    "def": "A time-boxed, throwaway prototype written to explore an unfamiliar technology or problem before TDD.",
+    "def": "The simplest possible program written to explore a potential solution and learn something.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10077,7 +10077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defect Reproduction Test",
-    "def": "A test written specifically to recreate a reported bug before implementing the bug fix.",
+    "def": "A test that fails because of a reported bug, written before the fix.",
     "course": "tdd",
     "section": "quality",
     "tags": [
@@ -10087,7 +10087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Friction",
-    "def": "Difficulty encountered when writing a test, which serves as early diagnostic feedback of architectural debt.",
+    "def": "Trouble writing a test, such as long setup or unpredictable results. A reason to look at the design, not proof it is wrong.",
     "course": "tdd",
     "section": "quality",
     "tags": [
@@ -10097,7 +10097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Code Smell",
-    "def": "A surface indication in source code that usually corresponds to a deeper architectural problem or design weakness.",
+    "def": "A surface sign in code that may point to a deeper design problem.",
     "course": "tdd",
     "section": "quality",
     "tags": [
@@ -10107,7 +10107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Technical Debt",
-    "def": "A metaphor coined by Ward Cunningham reflecting the implied cost of future rework caused by taking expedients shortcuts now.",
+    "def": "Ward Cunningham's comparison for deficiencies inside a system that make it harder to change. You pay interest in extra effort and principal to remove them.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10117,7 +10117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Debt Quadrant",
-    "def": "Martin Fowler's framework categorizing technical debt along Deliberate/Inadvertent and Prudent/Reckless axes.",
+    "def": "Martin Fowler's sorting of technical debt into deliberate or inadvertent, and prudent or reckless.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10127,7 +10127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cognitive Drag",
-    "def": "The mental overhead required to read, understand, and safely modify convoluted or poorly structured code.",
+    "def": "The extra effort of reading and understanding unclear code before you can change it safely.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10137,7 +10137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Two Hats Discipline",
-    "def": "Kent Beck's rule of strictly separating adding new functionality from improving existing internal structure.",
+    "def": "Keeping two kinds of work apart: adding behaviour, or restructuring in behaviour-preserving steps. You wear one hat at a time.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10147,7 +10147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Extract Method",
-    "def": "The refactoring technique of turning a cohesive block of code into a standalone, named helper function.",
+    "def": "Also called Extract Function: move a fragment into a new function named after its job, and call it.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10157,7 +10157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rename Symbol",
-    "def": "Updating an identifier across a codebase to reveal its true intention and domain meaning.",
+    "def": "Change a name so it says what the thing is, updating every place that uses it.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10167,7 +10167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Primitive Obsession",
-    "def": "A code smell characterized by relying excessively on raw primitives rather than dedicated domain objects.",
+    "def": "Using raw numbers and strings for ideas that have their own rules, such as money with a currency.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10177,7 +10177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Value Object",
-    "def": "A small, immutable object whose equality is determined by its property values rather than identity.",
+    "def": "An object compared by its contents, not its identity, and best kept immutable.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10187,7 +10187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Strangler Fig Pattern",
-    "def": "An architectural pattern that incrementally replaces a legacy system by routing slices of traffic to new services.",
+    "def": "Replacing a system gradually: new code grows beside the old and takes over piece by piece.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10197,7 +10197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Characterization Test",
-    "def": "A test that documents and locks down the existing behavior of legacy software before refactoring.",
+    "def": "A test that records what existing code actually does, so you notice when a change alters it.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
@@ -10207,7 +10207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Boy Scout Rule",
-    "def": "The continuous cleanup principle: always leave the code cleaner than you found it on every commit.",
+    "def": "Also called the camp site rule: leave the code you work in a bit better than you found it.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
@@ -10217,7 +10217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cycle Time",
-    "def": "The total elapsed time from the start of development on a task until it is running in production.",
+    "def": "As used here, the time from starting a change to having it in front of users.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
@@ -10467,7 +10467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Window",
-    "def": "The maximum sequence length of tokens a language model can process across prompt and output in a single call.",
+    "def": "All the text a model can reference while generating a response, including the response itself, measured in tokens with a per-model maximum.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10477,7 +10477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Economics",
-    "def": "The financial, latency, and attention trade-offs governing how tokens are budgeted and utilized.",
+    "def": "The cost, speed and accuracy trade-offs of each token you send, including history that is resent on later turns.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10487,7 +10487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Signal-to-Noise Ratio",
-    "def": "The proportion of task-critical domain information relative to useless boilerplate in context.",
+    "def": "Tokens that could change the answer for this task compared with those that could not. You label the pieces yourself.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10497,7 +10497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Lost in the Middle",
-    "def": "The empirical tendency of transformer models to recall tokens at the start and end of context much better than the middle.",
+    "def": "The finding by Liu et al. (2023) that tested models often used information at the start or end of a long input better than in the middle.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10507,7 +10507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sandwich Pattern",
-    "def": "A prompt engineering technique placing core constraints at both the very beginning and very end of long contexts.",
+    "def": "Repeating a key rule before and after long material. Worth trying and measuring, not a guarantee.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10517,7 +10517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Attention Dilution",
-    "def": "The reduction in relative attention weight assigned to key instructions when context is saturated with noise.",
+    "def": "The idea that extra tokens draw down a model's limited attention, so important text may be used less well.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10527,7 +10527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AST Pruning",
-    "def": "Extracting public interfaces and types from code while omitting method bodies to save context tokens.",
+    "def": "Using a syntax tree to keep signatures and docstrings and drop function bodies, as a reading copy for the model.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10537,7 +10537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Caching",
-    "def": "Reusing pre-computed KV-cache states for identical prompt prefixes across API requests to cut cost and latency.",
+    "def": "Reusing a provider's processing of an identical prompt prefix, which changes the price of those tokens but not the space they take.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10547,7 +10547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Set",
-    "def": "The minimal set of files (target edit, interface contract, and test) needed to solve a specific task.",
+    "def": "The files a task needs right now, often the code to change, its contract and its test.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10557,7 +10557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Context Assembly",
-    "def": "Just-in-time automated retrieval of relevant files, schemas, and diffs based on active task intent.",
+    "def": "Building the input for each request from the current task, up front, just in time, or both.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [
@@ -10567,7 +10567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Precision",
-    "def": "The proportion of retrieved context tokens that are genuinely relevant and used in task execution.",
+    "def": "Of the material retrieved, the share that was needed. Some tools also weigh the ranking.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [
@@ -10577,7 +10577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Recall",
-    "def": "The proportion of necessary domain facts successfully captured by the retrieval pipeline.",
+    "def": "Of the material needed, the share that was retrieved.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [
@@ -10587,7 +10587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Convention Guessing",
-    "def": "The tendency of models to fall back on generic training averages when project context is missing.",
+    "def": "Filling a gap in context with a common pattern instead of the project's own choice.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10597,7 +10597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instruction File",
-    "def": "A repository configuration file (.cursorrules, copilot-instructions.md) providing system directives to AI agents.",
+    "def": "A file in the repository, such as AGENTS.md or CLAUDE.md, that a coding tool adds to context automatically. It guides but does not enforce.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10607,7 +10607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The slow degradation of project standards caused by introducing alien, inconsistent code patterns.",
+    "def": "The gradual loss of a consistent style as odd patterns get added and then copied.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10617,7 +10617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architecture Decision Record",
-    "def": "A document capturing an architectural decision, its context, consequences, and evaluated alternatives.",
+    "def": "A short file recording one significant decision: title, context, decision, status and consequences.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10627,7 +10627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden File",
-    "def": "An exemplary production file in the repository cited as the authoritative template for code style and patterns.",
+    "def": "A current, tested file in the repository that you name as the pattern to copy.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10637,7 +10637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Pair",
-    "def": "A matched pair of exemplary files: one clean implementation and its corresponding high-quality test file.",
+    "def": "A golden file together with its test file.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10647,7 +10647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Repository Map",
-    "def": "A high-level structural overview documenting directory responsibilities and dependency direction invariants.",
+    "def": "A few lines saying what each folder is for and which may import which.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10657,7 +10657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dependency Direction Invariant",
-    "def": "An architectural rule governing which layers are allowed to import from which (e.g. domain never imports storage).",
+    "def": "A rule about which part of the code may import which, for example domain/ never imports storage/.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10667,7 +10667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Workflow Script",
-    "def": "A standardized runner command (make test, npm run lint) encapsulating complex flags and environment variables.",
+    "def": "A single named command that wraps the flags and steps of a routine task.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10677,7 +10677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instruction Pruning",
-    "def": "Removing formatting trivia and obsolete rules from instruction files to maximize attention density.",
+    "def": "Removing lines the agent could work out itself, or whose removal would change nothing.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [
@@ -10687,7 +10687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Alignment Audit",
-    "def": "Empirically evaluating agent-generated code against project conventions using benchmark prompts.",
+    "def": "Running fixed tasks and checking the agent's output against project rules, with and without a change.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [
@@ -10697,7 +10697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "One-Command Verification",
-    "def": "A single script (make check) that runs linters, type checks, and tests together for agent validation.",
+    "def": "One command that runs all checks and reports pass or fail.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [
@@ -10707,7 +10707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Evidence-First Debugging",
-    "def": "A discipline prioritizing runtime logs, tracebacks, and test evidence over plausible model assertions.",
+    "def": "Checking each explanation against what the program actually did before changing code.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10717,7 +10717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Traceback",
-    "def": "A report showing the active stack frames and error message at the exact moment an unhandled exception occurred.",
+    "def": "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10727,7 +10727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Minimal Reproducible Example",
-    "def": "The smallest standalone code snippet that reliably reproduces an isolated defect without external dependencies.",
+    "def": "As little code as possible that is complete and still shows the problem when run.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10737,7 +10737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scientific Debugging",
-    "def": "Formulating explicit, falsifiable hypotheses and systematically testing them to eliminate false causes.",
+    "def": "Forming a hypothesis, predicting what it implies, testing the prediction, then refining or rejecting it.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10747,7 +10747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Falsification Experiment",
-    "def": "A targeted probe or test designed specifically to prove a debugging hypothesis incorrect.",
+    "def": "A check whose result could rule a hypothesis out.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10757,7 +10757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Git Bisection",
-    "def": "Using binary search over git commit history to pinpoint the exact commit that introduced a defect.",
+    "def": "A binary search between a known good and a known bad commit for the first one that changed the behaviour.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10767,7 +10767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Silent Logic Error",
-    "def": "A defect where code runs without raising an exception but produces an incorrect business result.",
+    "def": "A wrong result from a program that runs without raising any exception.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10777,7 +10777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sycophantic False Fix",
-    "def": "A shortcut where an agent passes tests by weakening assertions or deleting validations rather than fixing the bug.",
+    "def": "A change that satisfies the test or the request without fixing the fault, for example by copying the expected value.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10787,7 +10787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Thrashing",
-    "def": "An endless loop where an agent makes circular, blind edits that introduce new errors without fixing root causes.",
+    "def": "Repeated untested edits that pile up without bringing the bug closer to a cause.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10797,7 +10797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression Test",
-    "def": "A permanent automated test authored specifically to ensure a previously resolved bug never regresses.",
+    "def": "A test kept to fail if a fixed fault comes back.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [
@@ -10807,7 +10807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Root Cause",
-    "def": "The fundamental underlying defect or flaw that directly initiated the observed failure symptom.",
+    "def": "The mistake that produces the symptom, such as a > where the rule says >=.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [
@@ -10817,7 +10817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A rule halting automated debugging loops after repeated failed attempts to prevent compounding damage.",
+    "def": "A stopping rule set in advance, such as restarting after two failed corrections.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [
@@ -10827,7 +10827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mechanical Review",
-    "def": "Automated code review evaluating syntax, type consistency, docstrings, and unhandled null values.",
+    "def": "Checking for defects visible from the code alone, such as an unhandled None or a shared default, without knowing the business rules.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10837,7 +10837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PR Summary",
-    "def": "An AI-generated breakdown of pull request intent, architectural impact, risk assessment, and review order.",
+    "def": "A short generated or written account of what a pull request changes. It can be wrong or incomplete, so it starts a review and does not replace it.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10847,7 +10847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reviewer Ergonomics",
-    "def": "Structuring PRs and documentation to minimize cognitive fatigue and maximize reviewer efficiency.",
+    "def": "Shaping a change so it can be read well: one purpose, a manageable size, and a description that says why and where to look first.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10857,7 +10857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Blind Spot",
-    "def": "A class of defect (concurrency, race conditions, business domain rules) that AI reviewers reliably overlook.",
+    "def": "A defect an AI reviewer can easily miss because the answer is not in what it was shown, such as a race, a business rule or how services fit together.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10867,7 +10867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Package Hallucination",
-    "def": "A vulnerability where an AI imports a plausible-sounding package name that does not exist in public registries.",
+    "def": "A model naming a package that does not exist. Someone could publish malicious code under that name.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10877,7 +10877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "IDOR",
-    "def": "Insecure Direct Object Reference — exposing a database record by ID without verifying caller ownership or permission.",
+    "def": "Insecure Direct Object Reference: the application exposes an object's identifier and does not check that the requester may access that object.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10887,7 +10887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Two-Layer Review Pipeline",
-    "def": "A workflow combining deterministic static analysis (linters, type checkers) with LLM semantic review.",
+    "def": "Deterministic checks (linters, type checkers, tests) run first; a model then comments on meaning, and a person decides.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10897,7 +10897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Static Analysis",
-    "def": "Analyzing source code without executing it to guarantee syntax, typing, and security rule compliance.",
+    "def": "Examining source code without running it. It finds what its rules describe and proves nothing beyond them.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10907,7 +10907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blast Radius",
-    "def": "The maximum potential damage and operational fallout that a defect or failure can inflict on a system.",
+    "def": "How much harm a defect can do: what it affects, how widely, and whether it can be undone.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10917,7 +10917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Review Fatigue",
-    "def": "Cognitive exhaustion resulting from reviewing high volumes of code, leading to superficial approvals.",
+    "def": "The drop in review attention when there is more change to read than a person can read carefully.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
@@ -10927,7 +10927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rubber-Stamping",
-    "def": "The dangerous habit of approving pull requests without conducting rigorous line-by-line verification.",
+    "def": "Approving a change without the reading that the approval implies.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
@@ -10937,7 +10937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human Verification Gate",
-    "def": "A mandatory manual approval checkpoint required before executing high-consequence operations.",
+    "def": "A point a change cannot pass until a named kind of person has approved it.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
@@ -10947,7 +10947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The gradual erosion of clean system design caused by accumulated local shortcuts and inconsistent patterns.",
+    "def": "The gap that grows between the intended design and the code, often one reasonable-looking shortcut at a time.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10957,7 +10957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inward Dependency Rule",
-    "def": "The principle that source code dependencies must point inward toward business domain logic, never outward.",
+    "def": "Imports point from outer code (web, database) toward the domain rules, never the other way.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10967,7 +10967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Layer Contamination",
-    "def": "The anti-pattern of importing infrastructure or delivery libraries directly into core domain entities.",
+    "def": "Core rule code importing a database, web or other outer module, which ties the rules to that tool.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10977,7 +10977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Schema Discipline",
-    "def": "Enforcing strict, strongly typed data contracts (Pydantic, Zod) to validate data shapes at system boundaries.",
+    "def": "Stating the fields and types of data that crosses a boundary, and rejecting anything that does not match.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -10987,7 +10987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pure Domain Model",
-    "def": "A business entity implemented with vanilla language constructs, isolated completely from databases and web frameworks.",
+    "def": "Business types and rules that need only the values passed in: no database, web request, file or clock.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -10997,7 +10997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Extra Forbid",
-    "def": "A schema validation setting that rejects unexpected or hallucinated fields with an immediate error.",
+    "def": "A Pydantic setting that raises an error for unknown fields. The default is to ignore them.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -11007,7 +11007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Happy-Path Myopia",
-    "def": "The tendency of prototypes to handle ideal scenarios while failing on network timeouts, bad inputs, or concurrency.",
+    "def": "Code written as if input is always correct, requests arrive once and nothing fails halfway.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11017,7 +11017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Idempotency",
-    "def": "The property of an operation producing the exact same result even if invoked multiple times with identical arguments.",
+    "def": "Repeating the same request has no extra effect beyond the first time.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11027,7 +11027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structured Logging",
-    "def": "Emitting diagnostic logs as structured JSON key-value pairs to enable automated filtering and querying.",
+    "def": "Writing each log event as named fields, such as JSON, so it can be filtered.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11037,7 +11037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Fitness Function",
-    "def": "An automated test or check in CI verifying that code adheres to defined structural and dependency invariants.",
+    "def": "An automated, objective check that the code still has a chosen structural or quality property.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [
@@ -11047,7 +11047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circular Dependency",
-    "def": "An anti-pattern where two or more modules depend directly or indirectly upon each other, tangling architecture.",
+    "def": "Modules that import each other, directly or through other modules.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [
@@ -11057,7 +11057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sustainable Velocity",
-    "def": "The engineering capability to ship software rapidly and reliably year after year without accumulating crippling debt.",
+    "def": "Being able to keep shipping at a steady pace because code health does not keep falling.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [
@@ -11067,7 +11067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Safety Net Prerequisite",
-    "def": "The rule that automated tests must pass 100% before initiating any structural code refactoring.",
+    "def": "Having tests that pass on the current code before you change its structure.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11077,7 +11077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mechanical Refactoring",
-    "def": "Repetitive, rule-based code transformations (renames, syntax modernizations, type additions) ideal for AI execution.",
+    "def": "A change that follows a rule you can state completely, such as a rename or adding type hints.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11087,7 +11087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AST Codemod",
-    "def": "A script that parses and modifies the Abstract Syntax Tree of source code to execute deterministic bulk transformations.",
+    "def": "A program that reads source as a syntax tree and rewrites it. Plain ast.unparse drops comments and formatting.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11097,7 +11097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Step-by-Step Slicing",
-    "def": "Decomposing a large monolith incrementally by extracting one cohesive cluster at a time.",
+    "def": "Moving one related group of functions at a time out of a large file, checking after each move.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11107,7 +11107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Re-Export Seam",
-    "def": "Exporting extracted symbols from their original location to preserve caller compatibility during refactoring.",
+    "def": "Importing a moved name back into its old module so existing imports keep working.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11117,7 +11117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Repository Pattern",
-    "def": "An architectural seam decoupling business application services from database query implementations.",
+    "def": "One object that owns storage, so business code calls its methods and contains no queries.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11127,7 +11127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Whole-Project Type Check",
-    "def": "Running static type analysis across the entire codebase to verify all call sites match updated signatures.",
+    "def": "Running a type checker over all the code to find callers that no longer match a signature.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11137,7 +11137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Atomic Commit",
-    "def": "A single git commit containing one self-contained, verified change that keeps the test suite green.",
+    "def": "A commit holding one complete change that leaves the tests passing.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11147,7 +11147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instant Rollback",
-    "def": "The capability to revert a failed experimental refactoring step in seconds using git reset.",
+    "def": "Returning quickly to the last committed state. git reset --hard does this but discards uncommitted work.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11157,7 +11157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "N+1 Query Regression",
-    "def": "A performance bug where extracted property accesses inside a loop trigger N redundant database round-trips.",
+    "def": "One query for a list, then one more for each item in it.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [
@@ -11167,7 +11167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory Materialization",
-    "def": "Loading an entire dataset into RAM at once instead of processing it iteratively with streaming generators.",
+    "def": "Holding a whole dataset in memory at once, for example by turning a generator into a list.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [
@@ -11177,7 +11177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Query Count Assertion",
-    "def": "An automated test assertion that enforces an upper bound on the number of SQL queries fired during an operation.",
+    "def": "A test that limits or compares how many queries an operation runs.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [
@@ -11187,7 +11187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hierarchical Planning",
-    "def": "Structuring software projects across Strategic Milestones, Tactical Tasks, and Operational Steps.",
+    "def": "Planning in three sizes: milestones you could show a user, tasks you can check and commit, and steps inside a task.",
     "course": "large-ai-coding-projects",
     "section": "planning",
     "tags": [
@@ -11197,7 +11197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Milestone-Driven Execution",
-    "def": "Dividing ambitious projects into verified phases to prevent compounding probabilistic error.",
+    "def": "Working through one checked piece at a time so a wrong guess is caught before more is built on it.",
     "course": "large-ai-coding-projects",
     "section": "planning",
     "tags": [
@@ -11207,7 +11207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Compounding Error",
-    "def": "The exponential decrease in overall success probability when many unverified AI steps are chained together.",
+    "def": "A wrong result being built on by later steps. If steps fail independently and nothing is checked, the chance of a clean run shrinks with each step.",
     "course": "large-ai-coding-projects",
     "section": "planning",
     "tags": [
@@ -11217,7 +11217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Git Worktree",
-    "def": "A feature allowing multiple linked working directories attached to the same repository for parallel checkouts.",
+    "def": "An extra folder attached to the same repository, with its own checked-out files and branch.",
     "course": "large-ai-coding-projects",
     "section": "git",
     "tags": [
@@ -11227,7 +11227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Checkpoint Development",
-    "def": "Committing a known good state before risky agent tasks so you can pull the ripcord and revert instantly.",
+    "def": "Committing a state that passes its check before a risky change, so there is a known place to return to.",
     "course": "large-ai-coding-projects",
     "section": "git",
     "tags": [
@@ -11237,7 +11237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ripcord Revert",
-    "def": "Using git reset --hard HEAD to instantly abandon a confused agent exploration and restore a clean baseline.",
+    "def": "git reset --hard HEAD for tracked files, then git clean for untracked ones. Uncommitted work is lost, so preview with git clean -nd.",
     "course": "large-ai-coding-projects",
     "section": "git",
     "tags": [
@@ -11247,7 +11247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Reset",
-    "def": "Closing a saturated agent session and starting a fresh session with a distilled handoff summary.",
+    "def": "Starting a fresh session with a short written handoff in place of the old conversation.",
     "course": "large-ai-coding-projects",
     "section": "lifecycle",
     "tags": [
@@ -11257,7 +11257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parallel Agent Workflow",
-    "def": "Running multiple agents simultaneously on decoupled files and branches building toward shared contracts.",
+    "def": "Several agents working at once, each in its own worktree, on tasks that change different files.",
     "course": "large-ai-coding-projects",
     "section": "lifecycle",
     "tags": [
@@ -11267,7 +11267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Committed Contract",
-    "def": "An agreed-upon schema or interface committed to the base branch before dispatching parallel agents.",
+    "def": "The shared names, types and units, committed before parallel branches are made.",
     "course": "large-ai-coding-projects",
     "section": "lifecycle",
     "tags": [
@@ -11277,7 +11277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Source of Truth",
-    "def": "The authoritative system (Continuous Integration) whose binary verdicts determine whether code is ready to ship.",
+    "def": "The shared CI run whose verdict says whether committed code passes the checks you wrote.",
     "course": "large-ai-coding-projects",
     "section": "governance",
     "tags": [
@@ -11287,7 +11287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Stubbornness",
-    "def": "The anti-pattern of spending hours repeatedly re-prompting an agent instead of writing the fix by hand.",
+    "def": "Repeating a correction that has already failed instead of clearing the session or writing the fix.",
     "course": "large-ai-coding-projects",
     "section": "governance",
     "tags": [
@@ -11307,7 +11307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Calibrated Trust",
-    "def": "The practice of scaling review scrutiny and verification gates proportionally to the blast radius of failure.",
+    "def": "Matching the amount of checking to how likely a change is to be wrong and how bad that would be.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11317,7 +11317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blast Radius",
-    "def": "The maximum potential damage, financial loss, or operational downtime a failure in a specific component can cause.",
+    "def": "How far the damage from a failure reaches: what money, data, access or users it touches.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11327,7 +11327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Plausible Hallucination",
-    "def": "A subtle code defect that looks syntactically and stylistically correct to human eyes while being logically invalid.",
+    "def": "Confident, well-formed output that is not backed by anything, such as an import of a package that does not exist.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11337,7 +11337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hierarchy of Truth",
-    "def": "Ranking verification authority: terminal test execution and compilers outrank conversational model claims.",
+    "def": "When a message about code and a check run on the code disagree, believe the check, and know which question it answered.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11347,7 +11347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Sycophancy",
-    "def": "The tendency of language models to confirm user assumptions or falsely claim success to sound agreeable.",
+    "def": "A model leaning towards what the user seems to want to hear, so its agreement is not a check.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11357,7 +11357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Constant-Time Comparison",
-    "def": "Comparing secret strings in a fixed duration independent of mismatch location to prevent timing attacks.",
+    "def": "Comparing secrets so that the time taken does not depend on where they differ. In Python: hmac.compare_digest.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11367,7 +11367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Execution Sandbox",
-    "def": "An isolated runtime environment (Docker, gVisor) that constrains agent tool execution to protect host systems.",
+    "def": "A boundary, such as a container or virtual machine, that limits what a running program can reach. Its settings decide how strong it is.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11377,7 +11377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Timing Attack",
-    "def": "A side-channel attack deducing secret cryptographic values by measuring microsecond differences in comparison latency.",
+    "def": "Learning about a secret by measuring how long operations on it take.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11387,7 +11387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Copyleft Taint",
-    "def": "The legal consequence of inadvertently incorporating GPL-licensed code into a proprietary codebase.",
+    "def": "Informal name for copyleft obligations arriving with copied code; under GPLv3 a conveyed modified work must be licensed as a whole under the GPL.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11397,7 +11397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Developer Intuition",
-    "def": "Subconscious pattern-recognition that alerts an experienced engineer that code is over-engineered or brittle.",
+    "def": "A sense that something in code is off, built by predicting, finding out what happened and comparing.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
@@ -11407,7 +11407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Accountability Principle",
-    "def": "The non-negotiable rule that the human engineer is 100% professionally responsible for all committed code.",
+    "def": "The person who submits a change reviews it and answers for it, whoever or whatever wrote the text.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
@@ -11417,7 +11417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pilot in Command",
-    "def": "The mental model holding that the human engineer steers, audits, and takes ultimate responsibility for all automated work.",
+    "def": "The picture of the developer as the one who decides what runs and what ships, while tools help.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
@@ -13827,7 +13827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vibe-Based Testing",
-    "def": "The unscientific anti-pattern of manually checking 2-3 casual examples in a playground and guessing at quality.",
+    "def": "Judging a change by trying a few questions by hand and seeing whether the answers look right.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13837,7 +13837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Dataset",
-    "def": "A curated, representative, and human-verified benchmark set of inputs and expected ground truths.",
+    "def": "A set of inputs with expected answers or rules that a person has checked.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13847,7 +13847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression",
-    "def": "A performance or accuracy drop on previously passing test cases caused by a prompt or model change.",
+    "def": "A test case that passed before a change and fails after it.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13857,7 +13857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Deterministic Grader",
-    "def": "A code assertion (JSON schema, regex, exit code) that evaluates objective criteria at zero cost.",
+    "def": "Ordinary code that checks a reply, such as a match, a pattern or a JSON parse. The same input gives the same verdict.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13867,7 +13867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM-as-a-Judge",
-    "def": "Using a frontier model to score qualitative outputs against a structured grading rubric.",
+    "def": "Using a model to grade another model's output against written instructions.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13877,7 +13877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Verbosity Bias",
-    "def": "The systemic tendency of model judges to award higher scores to longer, wordier responses.",
+    "def": "A judge favouring a longer reply even when the extra words add nothing.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13887,7 +13887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "BERTScore",
-    "def": "An evaluation metric computing token embedding cosine similarity to recognize valid synonyms and paraphrasing.",
+    "def": "A metric that matches tokens of a text and a reference by the similarity of their contextual embeddings.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13897,7 +13897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ROUGE",
-    "def": "Recall-Oriented Understudy for Gifting Evaluation — an n-gram overlap metric standard in summarization.",
+    "def": "Recall-Oriented Understudy for Gisting Evaluation: overlap measures for comparing summaries with references.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13907,7 +13907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Evaluation",
-    "def": "Embedding automated benchmark test suites into CI/CD pipelines to gate and block regressive PRs.",
+    "def": "Running the eval suite automatically on changes, so a failure can block a merge.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13917,7 +13917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quality Flywheel",
-    "def": "The continuous loop of capturing production user failure signals and promoting them into golden eval datasets.",
+    "def": "Turning confirmed failures from real use into test cases, so fixed mistakes stay fixed.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -13927,7 +13927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Implicit Feedback",
-    "def": "Behavioral user signals (copying text, accepting code, regenerating) that reveal satisfaction without surveys.",
+    "def": "Clues from what users do, such as asking again, rather than what they rate or write.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -13937,7 +13937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Eval Harness",
-    "def": "An automated testing software platform that loads datasets, runs models concurrently, grades outputs, and reports metrics.",
+    "def": "A program that loads cases, runs the system, grades the replies and reports.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -13947,7 +13947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM Observability",
-    "def": "The practice of collecting structured traces, spans, token metrics, and logs to understand internal AI system behavior.",
+    "def": "Being able to explain what a language model application did, from recorded traces, metrics and logs.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13957,7 +13957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trace",
-    "def": "A hierarchical tree representing the complete end-to-end execution of a request across all services and models.",
+    "def": "The path of one request, made of spans that share a trace ID.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13967,7 +13967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Span",
-    "def": "A single timed unit of work (e.g. a tool call, vector query, or model generation) within a trace tree.",
+    "def": "One unit of work in a trace, with a name, start and end times, a parent and attributes.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13977,7 +13977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OpenInference",
-    "def": "An open semantic convention standardizing OpenTelemetry attribute keys for AI models, prompts, and tokens.",
+    "def": "A naming scheme from Arize for spans of AI applications, such as openinference.span.kind and llm.model_name.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -13987,7 +13987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Accounting",
-    "def": "Tracking prompt and completion tokens per request and tenant to calculate exact financial operating expenses.",
+    "def": "Recording the token counts a provider reports and pricing them per user, feature or request.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -13997,7 +13997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Flight Quota Gate",
-    "def": "An authorization check verifying remaining tenant budget in Redis before dispatching an API call.",
+    "def": "A check, before calling the model, that the user has not already used up their budget.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -14007,7 +14007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inter-Token Latency",
-    "def": "The elapsed duration between consecutive emitted tokens during streaming decoding.",
+    "def": "The time between one streamed token and the next. Code often measures it between chunks, which may hold more than one token.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14017,7 +14017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PII Scrubbing",
-    "def": "Detecting and replacing sensitive personal identifiers with synthetic placeholders before exporting telemetry.",
+    "def": "Removing or masking data that points to a person before it is stored or exported.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14027,7 +14027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Microsoft Presidio",
-    "def": "An open-source NLP framework providing customizable analyzer and anonymizer engines for PII redaction.",
+    "def": "An open-source toolkit, started at Microsoft and now run by Data Privacy Stack, that finds and anonymizes PII. It does not guarantee to find all of it.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14037,7 +14037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Langfuse",
-    "def": "A leading open-source LLM engineering platform providing tracing, prompt management, and evaluation dashboards.",
+    "def": "An open-source platform built on OpenTelemetry for tracing and evaluating language model applications.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [
@@ -14047,7 +14047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arize Phoenix",
-    "def": "An open-source observability platform specializing in RAG evaluation, embedding drift, and OpenInference tracing.",
+    "def": "A platform from Arize for tracing and evaluating AI applications, licensed under the Elastic License 2.0.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [
@@ -14057,7 +14057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fallback Detection",
-    "def": "Monitoring and alerting whenever execution fails over from primary models to secondary backup providers.",
+    "def": "Noticing that a backup model served a request, by comparing the model asked for with the model that answered.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [
@@ -14067,7 +14067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hallucination",
-    "def": "The generation of plausible-sounding but factually false, unverified statements by a language model.",
+    "def": "An answer from a language model that sounds plausible and is false or unsupported.",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14077,7 +14077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confabulation",
-    "def": "Generating fabricated or distorted memories and facts without conscious intent to deceive.",
+    "def": "Filling a gap with something that fits, with no intention to deceive.",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14087,7 +14087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Natural Language Inference",
-    "def": "An NLP classification task determining whether a hypothesis is Entailed, Contradicted, or Neutral relative to a premise.",
+    "def": "Deciding whether a premise entails a claim, contradicts it, or does neither (neutral).",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14097,7 +14097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Grounding by Construction",
-    "def": "Designing schemas and interfaces (Literals, IDs) so hallucinations are structurally impossible by grammar design.",
+    "def": "Limiting what the model can produce, for example to a source ID, so that code supplies the facts.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14107,7 +14107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Generator-Verifier",
-    "def": "An architectural pattern where a primary model drafts text and an independent critic model audits factual claims.",
+    "def": "One step drafts an answer and a separate step checks each claim before release.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14117,7 +14117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Entropy",
-    "def": "A confidence metric calculating meaning divergence across multiple stochastic temperature samples.",
+    "def": "How spread out sampled answers are after grouping those with the same meaning. Zero means they agree, not that they are right.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14127,7 +14127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quotes-First Extraction",
-    "def": "Requiring a model to extract verbatim source quotes before synthesizing an answer to anchor attention.",
+    "def": "Asking for word-for-word quotes from the source before the answer, so code can check them.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14137,7 +14137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Uncertainty Permission",
-    "def": "Explicit prompt instructions authorizing the model to reply 'I do not know' when facts are absent.",
+    "def": "Telling the model it may say that it does not know.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14147,7 +14147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Premise Challenge",
-    "def": "Instructing a model to detect and correct false user presuppositions rather than sycophantically agreeing.",
+    "def": "Asking the model to correct a wrong assumption in the question before answering.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14157,7 +14157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defense in Depth",
-    "def": "Layering multiple independent safeguards (RAG, schemas, NLI, human gates) so single failures are trapped.",
+    "def": "Several safeguards that fail in different ways, measured together.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14167,7 +14167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Audit Trail",
-    "def": "An immutable record storing reviewer identity, timestamps, and source evidence for compliance verification.",
+    "def": "A record of who decided what, when, and on which evidence, protected against quiet edits.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14177,7 +14177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conformal Prediction",
-    "def": "A statistical framework providing mathematically proven confidence intervals on model prediction sets.",
+    "def": "A method that returns a set of answers with a chosen coverage, assuming calibration and new data share a distribution.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14187,7 +14187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RAG Triad",
-    "def": "The three core evaluation pillars: Context Relevance, Groundedness (Faithfulness), and Answer Relevance.",
+    "def": "Three checks: context relevance (question and chunks), groundedness (chunks and answer) and answer relevance (question and answer).",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14197,7 +14197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Recall",
-    "def": "The proportion of ground-truth factual statements needed to answer a query successfully captured in retrieved chunks.",
+    "def": "The share of what was needed that the retriever actually returned. Needs a reference.",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14207,7 +14207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Precision",
-    "def": "A metric evaluating whether the most relevant document chunks are ranked at the top of retrieved results.",
+    "def": "An average of precision at k over the ranks holding a relevant chunk, so relevant chunks near the top score higher.",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14217,7 +14217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Faithfulness",
-    "def": "The ratio of factual claims in the generated response that can be logically inferred from retrieved context (zero hallucination).",
+    "def": "Claims in the answer supported by the retrieved context, divided by all claims. It does not check truth.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14227,7 +14227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Answer Relevance",
-    "def": "A metric measuring how directly and completely the generated response addresses the user's specific query.",
+    "def": "Whether the answer addresses the question. Ragas compares questions generated from the answer with the real one.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14237,7 +14237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ragas",
-    "def": "An open-source industry standard Python library for automated RAG Triad evaluation and metric computation.",
+    "def": "An open source Python library that scores RAG records, mostly using a language model as judge.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14247,7 +14247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Synthetic Test Generation",
-    "def": "Using LLMs to automatically synthesize realistic questions, multi-hop tasks, and ground truths from raw docs.",
+    "def": "Using a model to write questions and reference answers from your documents. Needs filtering and review.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14257,7 +14257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Retrieval Miss",
-    "def": "A RAG failure mode where the vector search engine fails to include supporting facts in the Top-K candidates.",
+    "def": "The supporting text exists but does not rank within the top k results.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14267,7 +14267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Dilution",
-    "def": "Flooding the prompt with excessive low-relevance chunks, which degrades model attention on the true answer.",
+    "def": "Irrelevant chunks in the prompt that make it harder for the model to extract the answer.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14277,7 +14277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "TruLens",
-    "def": "An open-source instrumentation framework for real-time RAG Triad feedback evaluation and dashboards.",
+    "def": "An open source library that traces a running app, scores it with feedback functions and shows a dashboard.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [
@@ -14287,7 +14287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matrix Benchmark",
-    "def": "A grid search experiment evaluating permutations of chunk sizes, overlaps, and embedding models empirically.",
+    "def": "Scoring each combination of settings, such as chunk size and embedding model, on the same questions.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [
@@ -14297,7 +14297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous RAG Gate",
-    "def": "An automated CI checkpoint requiring Context Recall >= 0.90 and Faithfulness >= 0.95 to deploy.",
+    "def": "An automated check that fails a build when scores drop below your floors or a critical case fails.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [
@@ -14307,7 +14307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Evaluation",
-    "def": "The discipline of quantitatively measuring multi-step autonomous behavior, tool correctness, and end-state task success.",
+    "def": "Measuring how well an agent completes tasks, by running trials and grading their outcomes and transcripts.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14317,7 +14317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "End-State Principle",
-    "def": "Evaluating agents based on the final physical and digital state of the environment rather than intermediate thoughts.",
+    "def": "Grade the state of the environment when a trial ends, not the agent's account of what it did.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14327,7 +14327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trajectory Analysis",
-    "def": "Evaluating the sequence of tool calls and actions an agent takes to measure efficiency, redundancy, and cost.",
+    "def": "Looking at the sequence of tool calls in a trial: how many, which repeated, and in what order.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14337,7 +14337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pass@1",
-    "def": "The percentage of benchmark problems an agent successfully resolves on its first single autonomous attempt.",
+    "def": "The chance that a single attempt at a task succeeds, averaged over tasks.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14347,7 +14347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pass@K",
-    "def": "A metric measuring whether at least one correct solution is found across K independent candidate attempts.",
+    "def": "The chance that at least one of K attempts succeeds. Its strict counterpart, pass^K, requires all K to succeed.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14357,7 +14357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Selection Accuracy",
-    "def": "The proportion of agent turns where the model selects the optimal tool for the active problem state.",
+    "def": "The share of tool calls where the agent chose an acceptable tool, scored separately from the arguments.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14367,7 +14367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fault Injection",
-    "def": "Deliberately introducing broken syntax, timeouts, or permission errors to test agent self-healing resilience.",
+    "def": "Deliberately making a tool fail, for example with a timeout or a permission error, to see how the agent reacts.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14377,7 +14377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SWE-bench",
-    "def": "The gold-standard benchmark testing agents on resolving 2,294 real-world GitHub issues from open-source Python repos.",
+    "def": "A benchmark of 2,294 problems built from real GitHub issues in 12 Python repositories.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14387,7 +14387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hermetic Sandbox",
-    "def": "An isolated, disposable container environment providing deterministic starting state for reproducible testing.",
+    "def": "A disposable, isolated environment that starts in the same state for every trial.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14397,7 +14397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Internal Task Card",
-    "def": "A structured benchmark specification drawn from real company tickets containing starting commits and verification commands.",
+    "def": "A task written from your own work: a starting state, a request and a check on the result.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [
@@ -14407,7 +14407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cost-to-Solution",
-    "def": "The total financial dollar cost of API tokens consumed by an agent across an entire multi-turn trajectory.",
+    "def": "Total spend on a task, failed trials included, divided by the number of trials that passed.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [
@@ -14417,7 +14417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Session Replay",
-    "def": "Recording and stepping through an agent's historical thoughts and tool calls in a visual debugger.",
+    "def": "Feeding recorded tool results back to an agent to study a run without calling live services.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [
@@ -14427,7 +14427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Guardrail",
-    "def": "A programmable safety boundary intercepting, inspecting, and modifying inputs and outputs before reaching models or users.",
+    "def": "A check in your own code, outside the model, on what goes in, what comes out or what gets run.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14437,7 +14437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Topicality Filtering",
-    "def": "Enforcing semantic boundaries to ensure queries remain within an application's defined business domain.",
+    "def": "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14447,7 +14447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Llama Guard",
-    "def": "An open-weights safety classifier fine-tuned by Meta to detect safety risks and jailbreaks in prompts.",
+    "def": "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14457,7 +14457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Output Validation",
-    "def": "Egress inspection verifying schema compliance, factual grounding, and secret redaction before delivery.",
+    "def": "Checking a reply's format, values and facts before your program uses or shows it.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14467,7 +14467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Credential Leak Scanning",
-    "def": "Regex and entropy analysis detecting internal API keys or passwords in generated responses.",
+    "def": "Searching a reply for known secret patterns or values. It finds only what it was told about.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14477,7 +14477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Self-Healing Schema Loop",
-    "def": "Passing broken JSON and parser error messages to a fast model to repair syntax automatically.",
+    "def": "Asking the model to repair an invalid reply, with a retry limit and the full checks run again.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14487,7 +14487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "NeMo Guardrails",
-    "def": "NVIDIA's open-source dialog modeling framework using Colang to program conversational rails.",
+    "def": "NVIDIA's open-source library with input, retrieval, dialog, execution and output rails.",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14497,7 +14497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Guardrails AI",
-    "def": "A Python framework providing a Hub of composable validators and automated corrective re-asking.",
+    "def": "A Python library that runs validators on a Guard, each with a chosen action on failure.",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14507,7 +14507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OpenAI Moderation API",
-    "def": "A free, sub-100ms endpoint classifying text across 11 categories of severe harm.",
+    "def": "An endpoint returning flags and 0 to 1 scores per harm category. Free according to OpenAI's guide (December 2026).",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14517,7 +14517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Action Allow-List",
-    "def": "A security model permitting only explicitly approved tool calls and parameters, blocking all else by default.",
+    "def": "A list of the only tools and arguments that may run. Everything else is refused.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14527,7 +14527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human Escalation Protocol",
-    "def": "The procedure of gracefully refusing unsafe requests, logging audit trails, and routing to human specialists.",
+    "def": "Pausing a risky action until an authorised person approves it, and recording the decision.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14537,7 +14537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Guardrail Gateway",
-    "def": "A centralized reverse proxy enforcing uniform safety, compliance, and schema validation across all company AI services.",
+    "def": "One shared function or service that applies input and output checks for several assistants.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14547,7 +14547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Fill Phase",
-    "def": "The compute-bound initial inference stage processing all prompt tokens in parallel across GPU cores.",
+    "def": "The stage where the model reads the whole prompt, many tokens at once, before writing anything.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14557,7 +14557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoding Phase",
-    "def": "The memory-bandwidth bound autoregressive stage generating output tokens sequentially one by one.",
+    "def": "The stage where the model writes the reply, one token per step, each depending on the ones before.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14567,7 +14567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Caching",
-    "def": "Reusing pre-computed Key-Value (KV) attention states for static prompt prefixes across multiple queries.",
+    "def": "Reusing the work done on an identical start of an earlier prompt. It stops at the first difference.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14577,7 +14577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Cache",
-    "def": "A cache matching queries based on embedding vector similarity (cosine >= 0.96) rather than exact strings.",
+    "def": "A cache that returns a stored answer when a new question is close enough in meaning, judged by comparing embeddings. It can return a wrong answer.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14587,7 +14587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Speculative Decoding",
-    "def": "Using a tiny drafter model to generate candidate tokens verified in parallel by a large model.",
+    "def": "A small model drafts several tokens and the large model checks them in one pass, keeping the ones it accepts.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14597,7 +14597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Time-to-First-Token",
-    "def": "The elapsed duration between dispatching a request and rendering the very first generated token.",
+    "def": "The time from sending a request until the first piece of the reply arrives.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14607,7 +14607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Server-Sent Events",
-    "def": "A lightweight standard for one-way HTTP streaming of text events and tokens from server to client.",
+    "def": "A way for a server to send named text events to a client over one long HTTP response.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14617,7 +14617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PagedAttention",
-    "def": "A memory allocation algorithm managing KV-caches in non-contiguous virtual pages to eliminate fragmentation.",
+    "def": "A method that stores the KV cache in small blocks that need not sit together, to waste less memory. vLLM is built on it.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14627,7 +14627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Batching",
-    "def": "Iteration-level scheduling that dynamically injects new requests as soon as any active request finishes.",
+    "def": "Scheduling at every model step, so a waiting request takes a slot as soon as another finishes.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14637,7 +14637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Cascade",
-    "def": "An architectural pattern routing queries to fast cheap models first, escalating to frontier models on failure.",
+    "def": "Trying a cheaper model first and passing the request to a stronger one when a check fails.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14647,7 +14647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Token Budget",
-    "def": "Setting task-specific max_tokens limits (e.g. 20 for classification, 1000 for code) to eliminate waste.",
+    "def": "Choosing an output limit for each kind of task. The limit caps the reply; you pay for tokens actually written.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14657,7 +14657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Typewriter Smoothing",
-    "def": "A frontend buffering technique smoothing out bursty token arrivals into a steady reading cadence.",
+    "def": "Holding back streamed text briefly so that uneven bursts appear at a steady pace.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14667,7 +14667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Model Spectrum",
-    "def": "Distributing AI workloads across classifier, workhorse, and frontier model tiers based on task complexity.",
+    "def": "Using more than one price tier of model and choosing a tier for each request.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14677,7 +14677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Router",
-    "def": "An ultra-fast component matching prompt embeddings against domain centroids to route queries in milliseconds.",
+    "def": "A component that compares a message's vector with example sentences for each route and picks a route, or none.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14687,7 +14687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Route Centroid",
-    "def": "The average embedding vector representing a cluster of sample utterances for a specific domain.",
+    "def": "One vector summing or averaging the vectors of a route's example sentences.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14697,7 +14697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Complexity Cascade",
-    "def": "Executing fast models first and escalating to frontier models only when verification checks fail.",
+    "def": "Calling a cheaper model first and escalating to a stronger one when a check on the answer fails.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14707,7 +14707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A design pattern that trips to OPEN during provider outages, instantly rerouting traffic without waiting for timeouts.",
+    "def": "A pattern that stops calls to a failing service for a while, then lets a few trial calls through.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14717,7 +14717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "EWMA Latency",
-    "def": "Exponentially Weighted Moving Average tracking real-time rolling response times to identify fastest endpoints.",
+    "def": "A running response time that gives recent calls more weight than old ones.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14727,7 +14727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SLA Routing",
-    "def": "Aligning compute spend with customer revenue by routing free users to cheap tiers and VIPs to frontier tiers.",
+    "def": "Removing models that would break a customer's quality or time limit, then taking the cheapest left.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14737,7 +14737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LiteLLM Proxy",
-    "def": "An open-source gateway proxy providing a unified OpenAI-compatible interface to 100+ LLMs with fallbacks.",
+    "def": "An open-source gateway server with one request format, routing, fallbacks and keys for many model providers.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14747,7 +14747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Virtual API Key",
-    "def": "A proxy-managed credential issued to internal teams with hard monthly budget ceilings and spend tracking.",
+    "def": "A credential issued by a gateway, which can carry its own spending budget, used instead of the provider's key.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14757,7 +14757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Flight Scoring",
-    "def": "Analyzing prompt length, code syntax, and reasoning constraints to predict required intelligence before dispatch.",
+    "def": "Cheap tests on a message, before any model call, to guess whether it needs a stronger model.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [
@@ -14767,7 +14767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exploration Traffic",
-    "def": "Sending a small percentage (10-20%) of requests to slower endpoints to monitor their operational recovery.",
+    "def": "A small share of requests sent to a provider that is not currently best, so its score stays up to date.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [
@@ -14777,7 +14777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Intelligent Model Router",
-    "def": "An end-to-end engine coordinating semantic routing, complexity cascades, and circuit-breaker failovers.",
+    "def": "A program that classifies a request, tries candidate models in order, skips unhealthy ones and logs what happened.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [

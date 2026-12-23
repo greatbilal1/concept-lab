@@ -26,79 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Database Testing</span>
 
   <h1 class="lesson-title">Testing with Ephemeral Databases and Testcontainers</h1>
-  <p class="lesson-lede">
-    Using ephemeral databases, SQLite in-memory, and Docker Testcontainers for realistic, isolated integration testing.
-  </p>
+  <p class="lesson-lede">The tests pass on your laptop and fail on your colleague's. Yours use a database you have been filling by hand for three months. Theirs is empty.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to run realistic integration tests against ephemeral databases.</span>
-    <span><b>Mission link</b> Mastering testing with ephemeral databases and testcontainers across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Give every test a database that starts empty, and know when SQLite is not a close enough copy</span>
+    <span><b>Mission link</b> A database test you cannot repeat tells you about your data, not your code</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Testing with Ephemeral Databases and Testcontainers</h2>
-  <p>For years, developers tested database code by swapping their production PostgreSQL engine for an in-memory SQLite database. While SQLite is fast, it differs from PostgreSQL in crucial ways: different date/time functions, no native `JSONB` support, and lenient type checking.</p>
+  <h2><span class="n">1</span>A database that lives for one test</h2>
+<p>An <b>ephemeral</b> database is one you create for testing and throw away afterwards. Nothing is left over, so no test can depend on what an earlier run happened to leave behind. With SQLite this costs one line. The special name <code>:memory:</code> creates the database purely in memory, and it disappears when the connection closes. Each <code>:memory:</code> connection gets its own database.</p>
+  <pre><code data-lang="python">import sqlite3
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Using ephemeral databases, SQLite in-memory, and Docker Testcontainers for realistic, isolated integration testing.
-  </div>
+def fresh_db():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE loans (book TEXT PRIMARY KEY, member TEXT)")
+    return con
 
-  <div id="predict1"></div>
+first = fresh_db()
+first.execute("INSERT INTO loans VALUES ('Dune', 'ana')")
+second = fresh_db()
 
-  <h2><span class="n">2</span>Database Isolation Strategies</h2>
-  <p>Today, the gold standard for integration testing is <strong>Testcontainers</strong>. Testcontainers allows your test runner to spin up a genuine, throwaway Docker container running the exact version of PostgreSQL, Redis, or Kafka used in production.</p>
-
+for name, con in (("first", first), ("second", second)):
+    print(name, con.execute("SELECT COUNT(*) FROM loans").fetchone()[0])
+    con.close()</code></pre>
+  <pre><code data-lang="text">first 1
+second 0</code></pre>
+<p>The second database knows nothing about Dune. That is <b>isolation</b>: one test's writes cannot reach another test. Close what you open. The <code>with</code> statement on a sqlite3 connection commits or rolls back a transaction but does not close the connection, so use <code>addCleanup</code>, <code>tearDown</code> or <code>contextlib.closing</code>.</p>
+<p>Build the tables with the same scripts your real program uses. A hand-typed copy of the schema inside the test drifts, and then the test checks a database that exists nowhere else.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Transaction Rollback Trick</h2>
-  <pre><code># Integration testing with Testcontainers (Python)
-import pytest
-from testcontainers.postgres import PostgresContainer
-import psycopg2
+  <h2><span class="n">2</span>Defaults that surprise, and the real engine</h2>
+<p>A test database is only useful if it refuses what production would refuse. SQLite has a default that catches many people: foreign key constraints are <b>disabled</b>, for backwards compatibility, and must be switched on for each connection.</p>
+  <pre><code data-lang="python">import sqlite3
 
-@pytest.fixture(scope="session")
-def postgres_container():
-    # Spin up ephemeral container on Docker
-    with PostgresContainer("postgres:16-alpine") as postgres:
-        yield postgres
+for switch_on in (False, True):
+    con = sqlite3.connect(":memory:")
+    if switch_on:
+        con.execute("PRAGMA foreign_keys = ON")
+    con.execute("CREATE TABLE members (name TEXT PRIMARY KEY)")
+    con.execute("CREATE TABLE loans (book TEXT, member TEXT REFERENCES members(name))")
+    try:
+        con.execute("INSERT INTO loans VALUES ('Dune', 'nobody')")
+        print(switch_on, "stored a loan for a member who does not exist")
+    except sqlite3.IntegrityError as error:
+        print(switch_on, error)
+    con.close()</code></pre>
+  <pre><code data-lang="text">False stored a loan for a member who does not exist
+True FOREIGN KEY constraint failed</code></pre>
+  <div id="predict2"></div>
+<p>If your program runs on PostgreSQL, SQLite is a stand-in with different rules, and a passing test says less than you would like. <b>Testcontainers</b> is a library that starts a real service in a Docker container for your test and removes it when you are done. The Python version documents this pattern for PostgreSQL. It needs Docker running, so this sample is not run here.</p>
+  <pre><code data-lang="python"># Needs: pip install "testcontainers[postgres]" sqlalchemy psycopg2-binary, and Docker running
+from testcontainers.community.postgres import PostgresContainer
+import sqlalchemy
 
-@pytest.fixture
-def db_connection(postgres_container):
-    conn = psycopg2.connect(postgres_container.get_connection_url())
-    # Run migrations...
-    yield conn
-    conn.close()</code></pre><p>When the test session finishes, the container is destroyed automatically. Every test run starts with a pristine database instance, eliminating state leakage across machines and continuous integration runners.</p><div class="callout"><p><strong>Optimization:</strong> Spin up the container once per test session (session scope), and wrap each test in a database transaction that rolls back at teardown. This gives you native PostgreSQL realism in milliseconds per test!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the ephemeral database sentence</p>
-
-  <div id="fill1"></div>
+with PostgresContainer("postgres:16") as postgres:
+    engine = sqlalchemy.create_engine(postgres.get_connection_url())
+    with engine.begin() as con:
+        print(con.execute(sqlalchemy.text("select version()")).fetchone())</code></pre>
+<p>Starting a container takes noticeably longer than opening a memory database, so teams commonly start one for the whole test run and reset the data between tests. Choose the reset on purpose: recreate the tables, or roll each test back. Whatever you choose, every test should still begin from a known state.</p>
+<p>So pick by the question you are asking. To check that your program handles a refused loan, SQLite in memory may be enough. To check SQL, types or migrations that will run on PostgreSQL, run them on PostgreSQL. Version matters too: the image tag above pins a major version, and yours should match production.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to run realistic integration tests against ephemeral databases.</p>
+    <p>You can create a throwaway database per test, switch on the checks it skips by default, and decide when you need the real engine</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where testing with ephemeral databases and testcontainers applies.</li>
-    <li>Author a unit test or verification script exercising testing with ephemeral databases and testcontainers.</li>
-    <li>Document team architectural conventions regarding testing with ephemeral databases and testcontainers.</li>
+    <li>Check which PRAGMA or session settings your program sets on connect, and make sure your test connection sets them too.</li>
+    <li>Go on to <a href="0006-testing-http-apis-pipelines.html">Lesson 06, Testing HTTP APIs and Request Pipelines</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Testing with Ephemeral Databases and Testcontainers.
+    <a href="https://testcontainers-python.readthedocs.io/en/latest/">testcontainers-python documentation</a>. SQLite's behaviour is from <a href="https://www.sqlite.org/inmemorydb.html">In-Memory Databases</a> and <a href="https://www.sqlite.org/foreignkeys.html">Foreign Key Support</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I reset a database between tests?", "do I need Docker for integration tests?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,136 +127,110 @@ def db_connection(postgres_container):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is testing PostgreSQL code against an in-memory SQLite database potentially risky?",
-    a: ["SQLite lacks PostgreSQL-specific features like JSONB, specific concurrency locks, and array column types","SQLite is too slow for automated tests","SQLite only runs on mobile devices","SQLite does not support SQL SELECT statements"],
-    c: 0,
-    why: "Database engines have subtle differences in dialects, constraints, and data types that can mask bugs."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "SQLite In-Memory",
-            "lines": [
-                  "Ultra-fast (RAM)",
-                  "Risk of dialect & feature mismatches"
-            ]
-      },
-      {
-            "title": "Shared Test DB",
-            "lines": [
-                  "Real PostgreSQL",
-                  "Risk of state collision across test runs"
-            ]
-      },
-      {
-            "title": "Testcontainers",
-            "lines": [
-                  "Real PostgreSQL container",
-                  "Pristine, disposable, 100% parity"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Create",
+      "lines": [
+        "new database",
+        "run the schema"
+      ]
+    },
+    {
+      "title": "2. Use",
+      "lines": [
+        "insert what this",
+        "test needs"
+      ]
+    },
+    {
+      "title": "3. Discard",
+      "lines": [
+        "close it",
+        "nothing remains"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Testing with Ephemeral Databases and Testcontainers",
-      "def execute_flow():",
-      "    # Using ephemeral databases, SQLite in-memory, and D...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Testing with Ephemeral Databases and Testcontainers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Begin Transaction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Run Test Logic"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Rollback Teardown"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Your program switches foreign keys on. Your test helper opens its own connection and does not. What can happen?",
+  "a": [
+    "The test fails where the program works",
+    "The test passes where the program fails",
+    "Nothing, the setting is stored in the file"
+  ],
+  "c": 1,
+  "why": "The test connection accepts rows the program's connection would reject. The setting belongs to the connection, not to the database."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Using {1} provides exact production engine parity by running disposable {2} containers during tests."
-],
-    blanks: [
-      {
-            "a": [
-                  "testcontainers"
-            ],
-            "why": "Framework for containerized test dependencies"
-      },
-      {
-            "a": [
-                  "docker"
-            ],
-            "why": "Containerization platform"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Every call to make_library should give an empty library, but the loans from one test show up in the next. Fix make_library.",
+  "starter": "SHARED = {}\n\ndef make_library():\n    return SHARED\n\na = make_library()\na[\"Dune\"] = \"ana\"\nprint(make_library())\n",
+  "solution": "def make_library():\n    return {}\n\na = make_library()\na[\"Dune\"] = \"ana\"\nprint(make_library())\n",
+  "tests": [
+    {
+      "code": "x = make_library()\nx['Emma'] = 'bo'\nassert make_library() == {}",
+      "message": "A new library starts empty"
+    },
+    {
+      "code": "x = make_library()\ny = make_library()\nx['Dune'] = 'ana'\nassert y == {}",
+      "message": "Two libraries do not share loans"
+    }
+  ],
+  "hints": [
+    "SHARED is created once, when the file loads.",
+    "Create the dictionary inside the function."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of Testcontainers over mocking databases?",
-      a: ["It runs tests against the genuine production database engine inside a throwaway container","It eliminates the need to write test assertions","It makes tests run without Docker","It converts SQL to Python automatically"],
-      c: 0,
-      why: "Testcontainers provides 100% engine fidelity, verifying real SQL features like JSONB and indexes."
-    },
-    {
-      q: "How does wrapping test operations in a transaction rollback speed up database tests?",
-      a: ["It reverts all changes instantly without dropping and recreating tables between tests","It saves queries to disk asynchronously","It disables foreign key constraint checks","It runs tests in parallel without threads"],
-      c: 0,
-      why: "Transaction rollbacks clean up test mutations in milliseconds without expensive schema rebuilding."
-    },
-    {
-      q: "Why is a shared staging database an anti-pattern for automated CI test suites?",
-      a: ["Concurrent CI runs collide and overwrite each other's data, causing intermittent test failures","Staging databases are illegal under software licenses","Staging databases only accept read-only queries","Staging databases cannot store passwords"],
-      c: 0,
-      why: "Shared databases introduce cross-test coupling and race conditions across concurrent CI pipelines."
-    },
-    {
-      q: "What happens to a Testcontainer when the test session completes?",
-      a: ["The container and its volumes are automatically stopped and removed","It continues running forever on the host machine","It is pushed to Docker Hub","It is converted into a virtual machine image"],
-      c: 0,
-      why: "Testcontainers lifecycle managers guarantee container termination upon process exit."
-    }
-  ]);
+  {
+    "q": "What happens to a :memory: database when its connection closes?",
+    "a": [
+      "It is saved to a file",
+      "It ceases to exist",
+      "The next connection gets it",
+      "It is kept until the computer restarts"
+    ],
+    "c": 1,
+    "why": "It lives in memory and ends with the connection. Another :memory: connection gets a separate, empty database."
+  },
+  {
+    "q": "By default, what does SQLite do with foreign key constraints?",
+    "a": [
+      "Enforces them",
+      "Refuses to create them",
+      "Does not enforce them",
+      "Enforces them only for tables stored in files"
+    ],
+    "c": 2,
+    "why": "They are off unless the connection runs PRAGMA foreign_keys = ON. The table definition is still accepted."
+  },
+  {
+    "q": "What does Testcontainers provide?",
+    "a": [
+      "A real service in a throwaway container",
+      "A faster SQLite",
+      "A mock of the PostgreSQL protocol",
+      "A hosted database that every developer on the team shares"
+    ],
+    "c": 0,
+    "why": "It runs the actual server in Docker and removes it after. It is not a simulation, and it is not shared."
+  },
+  {
+    "q": "Tests share one container. What still needs doing?",
+    "a": [
+      "Nothing, containers reset themselves",
+      "Resetting the data so each test starts from a known state",
+      "Restarting Docker",
+      "Running the tests in a fixed order so that data carries over correctly"
+    ],
+    "c": 1,
+    "why": "A container keeps its data while it runs. Relying on order is the dependency you are trying to remove."
+  }
+]);
 </script>
 </body>
 </html>

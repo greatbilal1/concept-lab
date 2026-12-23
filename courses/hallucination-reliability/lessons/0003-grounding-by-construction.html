@@ -26,69 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Grounding Design</span>
 
   <h1 class="lesson-title">Grounding by Construction: Constraining Search Spaces</h1>
-  <p class="lesson-lede">
-    Eliminating hallucination vectors through architectural design: constrained search spaces, extractive selectors, and structured enums.
-  </p>
+  <p class="lesson-lede">Your bot cites "Section 9.4 of the leaflet". The leaflet has three sections. The reference looks careful and leads nowhere.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design architectures that make hallucinations structurally impossible.</span>
-    <span><b>Mission link</b> Mastering grounding by construction: constraining search spaces across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Make invented source IDs impossible to accept, by letting the model choose instead of write</span>
+    <span><b>Mission link</b> An error that cannot be expressed needs no detector</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Grounding by Construction: Constraining Search Spaces</h2>
-  <p>The most effective way to eliminate hallucinations is not to detect them after they happen; it is to <strong>make hallucinations structurally impossible</strong>. If you ask a model: <em>'What category does this transaction belong to?'</em> and let it emit free-form text, it will invent 50 creative new categories.</p>
+  <h2><span class="n">1</span>Let the model point, not type</h2>
+<p>Lessons 01 and 02 dealt with free text, where any sentence can be produced. <b>Grounding by construction</b> narrows what can be produced. Instead of asking the model to write the source and the quote, ask it to return the ID of a passage. Your code owns the passages, so your code prints the words. The model cannot misquote text that it never types.</p>
+  <pre><code data-lang="python">LEAFLET = {
+    "DOSE": "Adults may take two tablets. Children may take one tablet.",
+    "ALCOHOL": "You may take Examplol with alcohol in moderation.",
+    "STORE": "Store below 25 degrees.",
+}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Eliminating hallucination vectors through architectural design: constrained search spaces, extractive selectors, and structured enums.
-  </div>
+def render(choice):
+    if choice not in LEAFLET:
+        return "No answer: unknown section " + repr(choice)
+    return f'{LEAFLET[choice]} [{choice}]'
 
+print(render("DOSE"))
+print(render("9.4"))</code></pre>
+  <pre><code data-lang="text">Adults may take two tablets. Children may take one tablet. [DOSE]
+No answer: unknown section '9.4'</code></pre>
+<p>The second call shows the point. A made-up ID never reaches the user as a citation, because the lookup fails and the program says so. This check is ordinary code. It does not depend on the model behaving well.</p>
   <div id="predict1"></div>
+<p>Include a way out in the list itself. If the only options are three passages, a question about driving forces the model to pick one of them. Add a value such as <code>NOT_FOUND</code> and handle it in code.</p>
 
-  <h2><span class="n">2</span>Free Generation vs Grounding by Construction</h2>
-  <p><strong>Grounding by Construction</strong> forces the model into bounded selection spaces:</p>
+  <h2><span class="n">2</span>Ask the API to enforce the list</h2>
+<p>You can also push the list into the request. Claude's <b>structured outputs</b> take a JSON schema and return JSON that follows it, including <code>enum</code> values, which list the only strings allowed in a field. Other providers offer similar features with their own parameters.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import json, anthropic
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>ID-Based Selection Pattern</h2>
-  <ul><li><strong>1. Constrained Enums (Pydantic / Zod):</strong> Never ask for a category as a raw string. Force the output into an enum: `category: Literal["travel", "meals", "software"]`. The constrained decoding grammar will physically block any other word from being generated!</li><li><strong>2. Extractive Reference IDs:</strong> When an agent selects a document or entity, provide valid IDs (`[ID_1, ID_2, ID_3]`) and require the model to return the ID: `selected_id: Literal["ID_1", "ID_2", "ID_3"]`. It cannot invent a nonexistent document!</li><li><strong>3. Masked Multiple-Choice Extraction:</strong> Turn open-ended generation into closed-vocabulary classification.</li></ul><pre><code># Grounding by Construction in Pydantic:
-class TransactionClassification(BaseModel):
-    # The model CANNOT hallucinate a category; it must choose from this exact list!
-    category: Literal["travel", "software_subscriptions", "office_supplies", "meals"]
-    # The model must select from the exact invoice IDs provided in context!
-    matched_invoice_id: Literal["INV-001", "INV-002", "INV-003", "NONE"]
-    confidence_score: float = Field(ge=0.0, le=1.0)</code></pre><div class="callout"><p><strong>The Architectural Triumph:</strong> When your output schemas enforce Literals and pre-validated IDs, the hallucination rate on entity references drops to <strong>EXACTLY ZERO PERCENT</strong>.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the grounding design sentence</p>
-
-  <div id="fill1"></div>
+schema = {
+    "type": "object",
+    "properties": {"section": {"type": "string", "enum": ["DOSE", "ALCOHOL", "STORE", "NOT_FOUND"]}},
+    "required": ["section"],
+    "additionalProperties": False,
+}
+response = anthropic.Anthropic().messages.create(
+    model="claude-opus-5-6",   # check the docs for current model names
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Which leaflet section answers: how many for a child?"}],
+    output_config={"format": {"type": "json_schema", "schema": schema}},
+)
+if response.stop_reason == "end_turn":
+    text = next(b.text for b in response.content if b.type == "text")
+    print(json.loads(text)["section"])</code></pre>
+<p>Anthropic's documentation is clear about the limits. A refusal or the token limit can end a response early, so check the stop reason before parsing. In rare cases a response might not match the schema. Some rules, such as string lengths, are not enforced. And a schema describes the shape of an answer, not whether it is right. Keep the check in your own code as a second layer.</p>
+  <div id="fill2"></div>
+  <div id="diagram3"></div>
+<p>This design costs you something. Answers are limited to passages you prepared, and they read less like conversation. That is often a good trade where a wrong sentence is expensive. For looser questions, you can let the model write a short explanation beside the quoted passage, but then that explanation needs the checks from Lesson 02, because it is free text again.</p>
+<p>The same trick works wherever the right values are known in advance: product codes, order statuses, the names of pages in a help centre, the buttons an assistant may press. Each time, ask which parts of the output your program could supply itself. Every part you take back from the model is a part that can no longer be invented.</p>
+<p>It helps to see which mistakes remain, so you know what to test. The model can pick a real section that does not answer the question. It can pick NOT_FOUND when an answer was there, which is safe but unhelpful. And the passage itself can be out of date or wrong, in which case the program repeats the error faithfully. Construction only guarantees where the words came from.</p>
+<p>You can measure the first two with a short table of questions and the section you expect for each. Run the questions through the model, compare the returned ID with your column, and count the misses. Because the output is one value from a fixed list, scoring needs no judge model and no human reading: two strings are equal or they are not. That is a second benefit of narrowing the output, besides blocking invented sources. Rerun the table whenever you add a section, since a new choice can draw answers away from an old one.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design architectures that make hallucinations structurally impossible.</p>
+    <p>You can have the model pick an ID from a fixed list and let your code supply the quoted text.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where grounding by construction: constraining search spaces applies.</li>
-    <li>Author a unit test or verification script exercising grounding by construction: constraining search spaces.</li>
-    <li>Document team architectural conventions regarding grounding by construction: constraining search spaces.</li>
+    <li>Add a WARNING section to the dictionary and the enum from one shared list, so they cannot drift apart.</li>
+    <li>Go on to <a href="0004-fact-checking-loops-verifier-models.html">Lesson 04</a> to check free text before it is sent.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Grounding by Construction: Constraining Search Spaces.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">Anthropic: Structured outputs</a> (read December 2026), on JSON schemas, their stop reasons and limits.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if the answer needs two sections?", "can IDs come from search results?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,124 +123,115 @@ class TransactionClassification(BaseModel):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Grounding by Construction' in software architecture?",
-    a: ["Designing system interfaces so the model is structurally constrained to selecting from valid existing entities rather than generating raw text","Constructing physical buildings for computers","Grounding electrical wires in data centers","Compiling code to machine language"],
-    c: 0,
-    why: "Grounding by construction eliminates hallucinations by restricting model outputs to pre-validated choices and IDs."
-  });
+  "q": "The model picks \"STORE\" for the question \"How many tablets for a child?\" What happens?",
+  "a": [
+    "The code rejects it",
+    "A real but irrelevant passage is shown",
+    "The code writes a new answer"
+  ],
+  "c": 1,
+  "why": "STORE is a valid ID, so the check passes. Constraining the choices stops invented sources, not wrong choices."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Free Generation (Vulnerable)",
-            "lines": [
-                  "category: str",
-                  "Model invents: 'work_lunch_snack'",
-                  "Downstream database crashes on invalid key"
-            ]
-      },
-      {
-            "title": "Grounding by Construction",
-            "lines": [
-                  "category: Literal['meals', 'travel']",
-                  "Grammar enforces approved enum",
-                  "Zero invalid values, 100% reliable"
-            ]
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Complete the guard",
+  "lines": [
+    "if choice not in <0>:",
+    "    return <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "LEAFLET"
+      ],
+      "why": "The dictionary of real passages is the list of allowed IDs."
+    },
+    {
+      "a": [
+        "None"
+      ],
+      "why": "Return no answer for an unknown ID, never a guessed passage."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Grounding by Construction: Constraining Search Spaces",
-      "def execute_flow():",
-      "    # Eliminating hallucination vectors through architec...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Grounding by Construction: Constraining Search Spaces"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Provided Options"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Constrained Model Response"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Grounding by construction eliminates hallucinations by replacing open-ended generation with constrained {1} and pre-validated reference {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "enums"
-            ],
-            "why": "Fixed categorical Literal choices"
-      },
-      {
-            "a": [
-                  "IDs"
-            ],
-            "why": "Specific reference identifiers like DOC_1"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Question",
+      "lines": [
+        "from the user"
+      ]
+    },
+    {
+      "title": "2. Model",
+      "lines": [
+        "returns one ID",
+        "from a list"
+      ]
+    },
+    {
+      "title": "3. Your code",
+      "lines": [
+        "checks the ID"
+      ]
+    },
+    {
+      "title": "4. Answer",
+      "lines": [
+        "your own text",
+        "of that section"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does using Pydantic's Literal['A', 'B', 'C'] eliminate hallucinations for categorical attributes?",
-      a: ["Constrained decoding masks out all vocabulary tokens that do not match the exact strings 'A', 'B', or 'C'","It speeds up Python","It deletes the other options","It runs without a CPU"],
-      c: 0,
-      why: "Grammar constraints enforce that only the specified literal tokens can be sampled."
-    },
-    {
-      q: "How can you prevent a customer support bot from inventing fake refund policy numbers?",
-      a: ["Provide candidate policies as numbered options and instruct the model to select the matching policy ID rather than reciting policy numbers","Ask the bot to be honest","Tell the bot not to lie","Turn off temperature"],
-      c: 0,
-      why: "Constraining the model to select pre-verified policy IDs eliminates fabricated policy numbers."
-    },
-    {
-      q: "What is an 'Extractive Selector' pattern in RAG?",
-      a: ["An architecture where the model selects the exact substring index or document ID from provided context rather than generating text from scratch","A tool for mining gold","A database query optimizer","An image extraction tool"],
-      c: 0,
-      why: "Extractive selection binds answers directly to verbatim spans in source documents."
-    },
-    {
-      q: "Can grounding by construction be applied to numerical calculations?",
-      a: ["Yes; require the model to emit function calls to a Python calculator tool rather than generating calculated numbers directly","No; math cannot be constrained","Only on Linux","Only if numbers are under 10"],
-      c: 0,
-      why: "Delegating calculations to tools guarantees exact deterministic math without hallucinations."
-    }
-  ]);
+  {
+    "q": "Why can the quoted text not be hallucinated in this design?",
+    "a": [
+      "The model is told to be honest",
+      "Your code, not the model, supplies it",
+      "The passages are short enough to memorise exactly",
+      "An NLI model rewrites it"
+    ],
+    "c": 1,
+    "why": "The model only returns an ID. The words come from your dictionary. An instruction to be honest would be a request, not a guarantee."
+  },
+  {
+    "q": "What does an enum in a schema NOT protect against?",
+    "a": [
+      "An invented section name",
+      "An ID that is misspelt by one or two letters",
+      "An extra allowed field",
+      "Choosing the wrong section from the list"
+    ],
+    "c": 3,
+    "why": "Every listed value is valid to the schema. Whether it is the right one is a separate question, which you have to test."
+  },
+  {
+    "q": "Why add NOT_FOUND to the list?",
+    "a": [
+      "So the model has a truthful option when no passage fits",
+      "To make the schema larger",
+      "Because enums need four values",
+      "To speed up parsing"
+    ],
+    "c": 0,
+    "why": "A forced choice among passages invites a wrong one. Enums have no required size."
+  },
+  {
+    "q": "The response stopped at the token limit. What should your code do?",
+    "a": [
+      "Parse whatever text arrived and show it to the user",
+      "Pick the first section",
+      "Treat it as no answer and not parse it as complete",
+      "Ignore the stop reason"
+    ],
+    "c": 2,
+    "why": "The documentation says to check the stop reason, because output can end early. Guessing a section would reintroduce the problem."
+  }
+]);
 </script>
 </body>
 </html>

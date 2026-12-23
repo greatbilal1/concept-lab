@@ -26,81 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Mocking Boundaries</span>
 
   <h1 class="lesson-title">Mocking External I/O and Network Boundaries</h1>
-  <p class="lesson-lede">
-    Isolating code from third-party APIs and network latency using responses and unittest.mock.
-  </p>
+  <p class="lesson-lede">The test says the reminder email was sent. In production no email ever leaves. The code calls a method that does not exist, and the stand-in in the test accepted it without complaint.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You can isolate network seams and test HTTP integrations reliably.</span>
-    <span><b>Mission link</b> Mastering mocking external i/o and network boundaries across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Replace an outside service with a mock that checks method names, and test what happens when it fails</span>
+    <span><b>Mission link</b> Email, payments and web APIs are where tests need doubles most, and where doubles mislead most</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Mocking External I/O and Network Boundaries</h2>
-  <p>When your code talks to Stripe, GitHub, or an SMS gateway, you cannot execute real HTTP requests in unit tests. Real requests introduce latency, require secret production API keys, and fail whenever the external server experiences downtime.</p>
+  <h2><span class="n">1</span>What to replace</h2>
+<p>When a book is overdue, the library emails the member. You do not want a test run to send real mail, and you cannot wait for a real mail server to be down to see what your code does then. This is a good place for a double: the collaborator is remote, has side effects and fails in ways you cannot arrange.</p>
+<p>Python ships <code>unittest.mock</code>. A <code>Mock</code> object accepts any attribute and any call, records what happened, and lets you ask about it afterwards. That flexibility is convenient and also the trap, as the next sample shows. The code has a typo: it calls <code>sned</code> where the real class has <code>send</code>.</p>
+  <pre><code data-lang="python">from unittest.mock import Mock, create_autospec
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Isolating code from third-party APIs and network latency using responses and unittest.mock.
-  </div>
+class Mailer:
+    def send(self, to, text):
+        raise RuntimeError("talks to a real server")
 
+def remind(mailer, member):
+    mailer.sned(member, "Your book is overdue")   # typo
+
+loose = Mock()
+remind(loose, "ana@example.com")
+print("plain Mock: no error")
+
+strict = create_autospec(Mailer, instance=True)
+try:
+    remind(strict, "ana@example.com")
+except AttributeError as error:
+    print("autospec:", error)</code></pre>
+  <pre><code data-lang="text">plain Mock: no error
+autospec: Mock object has no attribute 'sned'</code></pre>
+<p><code>create_autospec</code> builds a mock with the same attributes and methods as the real class, and its methods have the same call signatures. A wrong name or a wrong number of arguments now fails in the test. The documentation calls this auto-speccing. Use it unless you have a reason not to.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>HTTP Transport Interception</h2>
-  <p>Libraries like `responses` (for `requests`) or `httpx_mock` (for `httpx`) intercept HTTP calls at the transport adapter level, returning predefined status codes and JSON payloads without opening network sockets.</p>
+  <h2><span class="n">2</span>Check what was sent, and make it fail</h2>
+<p>A double lets you check the outgoing message. That is worth doing when the message <i>is</i> the behaviour: a reminder that goes to the wrong person is a bug even if nothing crashes. <code>assert_called_once_with</code> passes only if there was exactly one call with those arguments.</p>
+<p>The other half is failure. Setting <code>side_effect</code> to an exception makes the mock raise it when called. Given a list, it returns or raises the items one per call, which lets you act out "down once, then back". The library should not crash a whole nightly run because one email failed; it should report that member and carry on.</p>
+  <pre><code data-lang="python">from unittest.mock import create_autospec
 
-  <div id="diagram1"></div>
+class Mailer:
+    def send(self, to, text):
+        raise RuntimeError("talks to a real server")
 
-  <h2><span class="n">3</span>Testing Error Paths</h2>
-  <pre><code># Mocking HTTP requests with responses
-import responses
-import requests
+def remind_all(mailer, members):
+    failed = []
+    for member in members:
+        try:
+            mailer.send(member, "Your book is overdue")
+        except ConnectionError:
+            failed.append(member)
+    return failed
 
-@responses.activate
-def test_fetch_user_profile_success():
-    # Register mocked endpoint
-    responses.add(
-        responses.GET,
-        "https://api.example.com/users/42",
-        json={"id": 42, "name": "Alice", "role": "admin"},
-        status=200
-    )
-
-    client = APIClient(base_url="https://api.example.com")
-    profile = client.get_user(42)
-
-    assert profile.name == "Alice"
-    assert profile.role == "admin"</code></pre><p>Notice that the code under test uses the genuine `requests` library. We did not monkey-patch internal client functions; we intercepted the network layer itself. This ensures our serialization, header parsing, and error-handling code runs exactly as it would in production.</p><div class="callout"><p><strong>Best Practice:</strong> Always test how your code handles network errors! Test what happens when the API returns 401 Unauthorized, 429 Rate Limited, or 500 Server Error.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the sentence on HTTP mocking</p>
-
-  <div id="fill1"></div>
+mailer = create_autospec(Mailer, instance=True)
+mailer.send.side_effect = [ConnectionError("down"), None]
+print(remind_all(mailer, ["ana", "bo"]))
+print(mailer.send.call_count)</code></pre>
+  <pre><code data-lang="text">['ana']
+2</code></pre>
+<p>The first call raised, the second worked, and the loop reached both members. Try removing the <code>try</code> in your head: the exception would escape on the first member and the second would never hear from the library.</p>
+  <div id="diagram2"></div>
+<p>One more rule matters when you use <code>patch</code>, which swaps a name in a module for the length of a test. The documentation says to patch the name where it is <b>looked up</b>, which is not always where it was defined. If <code>library.py</code> does <code>from mail import send</code>, the name your code uses lives in <code>library</code>, so patch <code>library.send</code>. Patching <code>mail.send</code> changes a name nobody is reading, and the real function runs. Passing the mailer in as an argument, as above, avoids the question altogether.</p>
+<p>What a mock cannot tell you is whether the real mail service accepts your message. It does not know the service's rules about addresses, sizes or logins. You still need a few tests or checks that reach something closer to the real thing.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can isolate network seams and test HTTP integrations reliably.</p>
+    <p>You can mock an outside service with its real shape, make it fail on purpose, and assert what your code sent</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where mocking external i/o and network boundaries applies.</li>
-    <li>Author a unit test or verification script exercising mocking external i/o and network boundaries.</li>
-    <li>Document team architectural conventions regarding mocking external i/o and network boundaries.</li>
+    <li>Find a plain Mock() in your tests and replace it with create_autospec of the real class. See whether anything fails.</li>
+    <li>Go on to <a href="0004-what-integration-tests-verify.html">Lesson 04, What Integration Tests Actually Verify</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Mocking External I/O and Network Boundaries.
+    <a href="https://docs.python.org/3/library/unittest.mock.html">Python docs: unittest.mock</a>, on side_effect, auto-speccing and where to patch.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is mocking a mistake?", "how do I mock an HTTP library?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -118,135 +130,113 @@ def test_fetch_user_profile_success():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What happens if an automated test suite calls real external third-party APIs during CI runs?",
-    a: ["Tests fail intermittently due to rate limits, network outages, and credential issues","The third-party API provides free enterprise accounts","Tests execute faster because cloud servers are used","The test runner automatically caches API tokens"],
-    c: 0,
-    why: "Real network calls cause rate-limiting, flakiness, credential leaks, and severe CI delays."
-  });
+  "q": "With the autospec mock, the code calls mailer.send(member) and leaves out the text. What happens?",
+  "a": [
+    "The call is recorded as normal",
+    "A TypeError, as the real method would raise",
+    "The text is filled in with None"
+  ],
+  "c": 1,
+  "why": "An autospecced method keeps the real signature, so a missing argument is rejected just as Python would reject it on the real class."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Application Code",
-            "lines": [
-                  "requests.get('/users/42')",
-                  "Constructs real HTTP call"
-            ]
-      },
-      {
-            "title": "Adapter Interceptor",
-            "lines": [
-                  "Match URL & Method",
-                  "Short-circuit before socket"
-            ]
-      },
-      {
-            "title": "Mocked Response",
-            "lines": [
-                  "Return JSON & status 200",
-                  "Zero network traffic"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Your code",
+      "lines": [
+        "remind_all",
+        "runs for real"
+      ]
+    },
+    {
+      "title": "2. The seam",
+      "lines": [
+        "mailer.send",
+        "replaced here"
+      ]
+    },
+    {
+      "title": "3. Outside",
+      "lines": [
+        "mail server",
+        "never reached"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Mocking External I/O and Network Boundaries",
-      "def execute_flow():",
-      "    # Isolating code from third-party APIs and network l...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Mocking External I/O and Network Boundaries"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Simulate 429"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Client Logic"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Assertion"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Intercepting HTTP traffic with tools like responses allows testing serialization and error handling without {1} calls or {2} leaks."
-],
-    blanks: [
-      {
-            "a": [
-                  "network"
-            ],
-            "why": "External internet transmission"
-      },
-      {
-            "a": [
-                  "credential"
-            ],
-            "why": "Secret API tokens and passwords"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "remind_all stops at the first failed email. Make it return the list of members who could not be reached, and still try everyone.",
+  "starter": "from unittest.mock import Mock\n\ndef remind_all(mailer, members):\n    for member in members:\n        mailer.send(member, \"Your book is overdue\")\n    return []\n\nmailer = Mock()\nprint(remind_all(mailer, [\"ana\", \"bo\"]))\n",
+  "solution": "from unittest.mock import Mock\n\ndef remind_all(mailer, members):\n    failed = []\n    for member in members:\n        try:\n            mailer.send(member, \"Your book is overdue\")\n        except ConnectionError:\n            failed.append(member)\n    return failed\n\nmailer = Mock()\nprint(remind_all(mailer, [\"ana\", \"bo\"]))\n",
+  "tests": [
+    {
+      "code": "m = Mock()\nm.send.side_effect = [ConnectionError(), None]\nassert remind_all(m, ['ana','bo']) == ['ana']",
+      "message": "The member whose email failed is returned"
+    },
+    {
+      "code": "m = Mock()\nm.send.side_effect = [ConnectionError(), None]\nremind_all(m, ['ana','bo'])\nassert m.send.call_count == 2",
+      "message": "Every member is still tried"
+    },
+    {
+      "code": "m = Mock()\nassert remind_all(m, ['ana']) == []",
+      "message": "Nobody is reported when all emails work"
+    }
+  ],
+  "hints": [
+    "Put try and except inside the loop, not around it.",
+    "Catch ConnectionError and append the member."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the advantage of intercepting HTTP at the adapter level over mocking your own client function?",
-      a: ["It exercises the real HTTP client serialization, headers, and error parsing logic","It makes the network run faster","It requires no Python libraries","It works without writing test code"],
-      c: 0,
-      why: "Adapter interception exercises the real serialization and deserialization code."
-    },
-    {
-      q: "Why is testing HTTP error codes (like 500 and 429) just as important as testing 200 OK?",
-      a: ["To ensure client software handles failures, retries, and errors gracefully without crashing","To verify that cloud servers never fail","Because HTTP 500 is the most common status code","To increase test execution time"],
-      c: 0,
-      why: "Production systems inevitably experience upstream errors; client resilience must be tested."
-    },
-    {
-      q: "What library is commonly used in Python to mock HTTP calls made with the requests library?",
-      a: ["responses","pytest-html","unittest.dom","virtualenv"],
-      c: 0,
-      why: "The `responses` library intercepts requests HTTP transport adapters."
-    },
-    {
-      q: "What security risk occurs when tests connect to real third-party services in CI?",
-      a: ["API secrets and authentication credentials must be exposed in CI environment variables","Python files become unencrypted","Tests delete local SSH keys","Browsers block git commits"],
-      c: 0,
-      why: "Calling real APIs requires storing sensitive secrets in CI runner environments."
-    }
-  ]);
+  {
+    "q": "Why did the plain Mock accept the typo?",
+    "a": [
+      "It creates any attribute you ask for",
+      "It corrects spelling",
+      "It only checks calls made at the end of a test",
+      "It runs the real method"
+    ],
+    "c": 0,
+    "why": "A plain Mock has no idea what the real class offers. It never runs real code."
+  },
+  {
+    "q": "What does create_autospec add?",
+    "a": [
+      "A connection to the real service",
+      "The real class's method names and signatures",
+      "Automatic assertions on every call that is made",
+      "Faster calls"
+    ],
+    "c": 1,
+    "why": "The mock takes the shape of the real class. You still write the assertions yourself."
+  },
+  {
+    "q": "How do you make a mocked send raise an error?",
+    "a": [
+      "Set return_value to the error",
+      "Call assert_called",
+      "Set side_effect to the exception",
+      "Delete the method"
+    ],
+    "c": 2,
+    "why": "An exception in side_effect is raised on call. In return_value it would just be handed back as an ordinary object."
+  },
+  {
+    "q": "library.py does from mail import send. Which name should patch replace?",
+    "a": [
+      "mail.send",
+      "library.send",
+      "Both, always",
+      "The mail module"
+    ],
+    "c": 1,
+    "why": "Patch where the name is looked up. library already holds its own reference, so changing mail.send does not affect it."
+  }
+]);
 </script>
 </body>
 </html>

@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "telemetry-core", title: "Tracing & Spans",
     terms: [
-      { term: "LLM Observability", def: "The practice of collecting structured traces, spans, token metrics, and logs to understand internal AI system behavior.", lesson: 1, tags: ["observability","mlops"] },
-      { term: "Trace", def: "A hierarchical tree representing the complete end-to-end execution of a request across all services and models.", lesson: 1, tags: ["telemetry","opentelemetry"] },
-      { term: "Span", def: "A single timed unit of work (e.g. a tool call, vector query, or model generation) within a trace tree.", lesson: 1, tags: ["telemetry","spans"] }
+      { term: "LLM Observability", def: "Being able to explain what a language model application did, from recorded traces, metrics and logs.", lesson: 1, tags: ["observability","mlops"] },
+      { term: "Trace", def: "The path of one request, made of spans that share a trace ID.", lesson: 1, tags: ["telemetry","opentelemetry"] },
+      { term: "Span", def: "One unit of work in a trace, with a name, start and end times, a parent and attributes.", lesson: 1, tags: ["telemetry","spans"] }
     ]
   },
   {
     id: "standards-costs", title: "Standards & Accounting",
     terms: [
-      { term: "OpenInference", def: "An open semantic convention standardizing OpenTelemetry attribute keys for AI models, prompts, and tokens.", lesson: 2, tags: ["standards","opentelemetry"] },
-      { term: "Token Accounting", def: "Tracking prompt and completion tokens per request and tenant to calculate exact financial operating expenses.", lesson: 3, tags: ["economics","billing"] },
-      { term: "Pre-Flight Quota Gate", def: "An authorization check verifying remaining tenant budget in Redis before dispatching an API call.", lesson: 3, tags: ["saas","quotas"] }
+      { term: "OpenInference", def: "A naming scheme from Arize for spans of AI applications, such as openinference.span.kind and llm.model_name.", lesson: 2, tags: ["standards","opentelemetry"] },
+      { term: "Token Accounting", def: "Recording the token counts a provider reports and pricing them per user, feature or request.", lesson: 3, tags: ["economics","billing"] },
+      { term: "Pre-Flight Quota Gate", def: "A check, before calling the model, that the user has not already used up their budget.", lesson: 3, tags: ["saas","quotas"] }
     ]
   },
   {
     id: "latency-privacy", title: "Latency & Privacy",
     terms: [
-      { term: "Inter-Token Latency", def: "The elapsed duration between consecutive emitted tokens during streaming decoding.", lesson: 4, tags: ["latency","metrics"] },
-      { term: "PII Scrubbing", def: "Detecting and replacing sensitive personal identifiers with synthetic placeholders before exporting telemetry.", lesson: 5, tags: ["privacy","security"] },
-      { term: "Microsoft Presidio", def: "An open-source NLP framework providing customizable analyzer and anonymizer engines for PII redaction.", lesson: 5, tags: ["tools","privacy"] }
+      { term: "Inter-Token Latency", def: "The time between one streamed token and the next. Code often measures it between chunks, which may hold more than one token.", lesson: 4, tags: ["latency","metrics"] },
+      { term: "PII Scrubbing", def: "Removing or masking data that points to a person before it is stored or exported.", lesson: 5, tags: ["privacy","security"] },
+      { term: "Microsoft Presidio", def: "An open-source toolkit, started at Microsoft and now run by Data Privacy Stack, that finds and anonymizes PII. It does not guarantee to find all of it.", lesson: 5, tags: ["tools","privacy"] }
     ]
   },
   {
     id: "platforms", title: "Platforms & Alerting",
     terms: [
-      { term: "Langfuse", def: "A leading open-source LLM engineering platform providing tracing, prompt management, and evaluation dashboards.", lesson: 7, tags: ["tools","platforms"] },
-      { term: "Arize Phoenix", def: "An open-source observability platform specializing in RAG evaluation, embedding drift, and OpenInference tracing.", lesson: 7, tags: ["tools","rag"] },
-      { term: "Fallback Detection", def: "Monitoring and alerting whenever execution fails over from primary models to secondary backup providers.", lesson: 6, tags: ["resilience","alerting"] }
+      { term: "Langfuse", def: "An open-source platform built on OpenTelemetry for tracing and evaluating language model applications.", lesson: 7, tags: ["tools","platforms"] },
+      { term: "Arize Phoenix", def: "A platform from Arize for tracing and evaluating AI applications, licensed under the Elastic License 2.0.", lesson: 7, tags: ["tools","rag"] },
+      { term: "Fallback Detection", def: "Noticing that a backup model served a request, by comparing the model asked for with the model that answered.", lesson: 6, tags: ["resilience","alerting"] }
     ]
   }
 ];

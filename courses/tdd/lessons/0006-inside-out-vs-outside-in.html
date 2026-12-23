@@ -26,74 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · TDD Styles</span>
 
   <h1 class="lesson-title">Inside-Out vs Outside-In TDD</h1>
-  <p class="lesson-lede">
-    Exploring the two primary flavors of TDD: Chicago School (Inside-Out) and London School (Outside-In).
-  </p>
+  <p class="lesson-lede">The next feature is: when a book comes back late, email the reader the fee. Do you start with the fee rule in the middle, or with the return desk at the edge, whose helpers do not exist yet?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know when and how to apply both Inside-Out and Outside-In TDD.</span>
-    <span><b>Mission link</b> Mastering inside-out vs outside-in tdd across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Tell the two starting points and the two ways of checking apart, and choose one</span>
+    <span><b>Mission link</b> The choice affects what your tests survive</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Inside-Out vs Outside-In TDD</h2>
-  <p>Over the years, two distinct schools of TDD thought emerged, each with different philosophies regarding design direction and mocking:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Exploring the two primary flavors of TDD: Chicago School (Inside-Out) and London School (Outside-In).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>TDD Schools Compared</h2>
-  <ul><li><strong>Chicago School (Classicist / Inside-Out):</strong> You start by building the core domain logic first (e.g. `Money`, `OrderItem`, `TaxCalculator`) using real objects and state verification. Once core domain units work, you build outward toward controllers and APIs. Mocks are used sparingly.</li><li><strong>London School (Mockist / Outside-In):</strong> You start at the outermost boundary (e.g. HTTP controller or CLI command) and work inward. You mock immediate collaborators, discovering the interfaces you need as you go, and then implement the collaborators in subsequent steps.</li></ul>
-
+  <h2><span class="n">1</span>Two directions</h2>
+<p>Working <em>inside-out</em>, you build the domain rules first, such as the fee, and then wrap the layers that use them. Working <em>outside-in</em>, you start with a test at the edge of the system, stand in fake neighbours for the parts not yet written, and move inward one layer at a time.</p>
   <div id="diagram1"></div>
+<p>Martin Fowler's essay on mocks describes two related habits of testing. The <em>classical</em> style uses real objects when practical and stand-ins only where the real thing is awkward. The <em>mockist</em> style replaces every collaborator that has interesting behaviour. They are often called the Chicago and London schools. The mockist style pairs naturally with outside-in work. Classicists, Fowler says, often work from the middle outwards, starting with the domain.</p>
 
-  <h2><span class="n">3</span>Design Flow Direction</h2>
-  <pre><code># Chicago School (Inside-Out): State-based, real collaborators
-def test_cart_total():
-    item = Item(price=10)
-    cart = Cart([item])
-    assert cart.total() == 10  # Verifies real object state
+  <h2><span class="n">2</span>Check the result, or check the call</h2>
+<p>A classical test looks at state: after the action, what is true? We cannot send real email in a test, so we use a small stand-in that records what it was given.</p>
+  <pre><code data-lang="python">class Outbox:
+    def __init__(self):
+        self.sent = []
+    def send(self, to, text):
+        self.sent.append((to, text))
 
-# London School (Outside-In): Interaction-based, mock collaborators
-def test_order_controller():
-    mock_order_service = Mock()
-    controller = OrderController(order_service=mock_order_service)
-    controller.post({"item": "Widget"})
-    mock_order_service.create.assert_called_once()  # Verifies protocol</code></pre><p>Experienced engineers use both styles: Outside-In to discover system seams and user workflows, and Inside-Out for intricate mathematical algorithms and domain state machines.</p><div class="callout"><p><strong>Pragmatic Hybrid:</strong> Use Outside-In acceptance tests to drive the overall feature, then drop into Inside-Out unit tests to flesh out complex business logic.</p></div>
+def return_book(reader, days_late, mail):
+    fee = min(days_late * 50, 500)
+    if fee:
+        mail.send(reader, f"You owe {fee} cents")
 
-  <div id="trace1"></div>
+box = Outbox()
+return_book("ana@example.org", 2, box)
+print(box.sent)</code></pre>
+  <pre><code data-lang="text">[('ana@example.org', 'You owe 100 cents')]</code></pre>
+<p>A mockist test verifies behaviour: which calls were made. Python's <code>unittest.mock</code> can do this without writing a class.</p>
+  <pre><code data-lang="python">from unittest.mock import Mock
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the TDD schools comparison</p>
+def return_book(reader, days_late, mail):
+    fee = min(days_late * 50, 500)
+    if fee:
+        mail.send(reader, f"You owe {fee} cents")
 
-  <div id="fill1"></div>
+mail = Mock()
+return_book("ana@example.org", 2, mail)
+mail.send.assert_called_once_with("ana@example.org", "You owe 100 cents")
+print("call verified")</code></pre>
+  <pre><code data-lang="text">call verified</code></pre>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>What each one costs</h2>
+<p>Fowler lays out the trade. Mock-based tests need less setup, and when one fails it points closely at the faulty object. They also name the calls the code makes, so changing how objects talk to each other can break tests although users see no difference. Tests with real objects focus on outcomes and catch mistakes in how the parts fit together, but one bug can make many of them fail at once, and building the objects may take work.</p>
+<p>Fowler says he stays with the classical style, mainly because of that coupling to implementation. It is a preference, not a law. A call is a fair thing to verify when the call is the behaviour, such as an email that must be sent once and never for an on-time return. For the fee itself, check the number.</p>
+<p>You can also combine them: one test at the edge to say what the feature must do, then ordinary state tests for the rules inside.</p>
+  <div id="trace3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know when and how to apply both Inside-Out and Outside-In TDD.</p>
+    <p>You can say what a mock-based and a state-based test each protect</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where inside-out vs outside-in tdd applies.</li>
-    <li>Author a unit test or verification script exercising inside-out vs outside-in tdd.</li>
-    <li>Document team architectural conventions regarding inside-out vs outside-in tdd.</li>
+    <li>Add a state test that an on-time return sends nothing.</li>
+    <li>Go on to <a href="0007-tdd-traps-and-dogmatism.html">Lesson 07</a>: tests that pass and prove little.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Inside-Out vs Outside-In TDD.
+    <a href="https://martinfowler.com/articles/mocksArentStubs.html">Mocks Aren't Stubs</a> (Martin Fowler), on classical and mockist styles, outside-in work and their trade-offs.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is Outbox a mock or a fake?", "can I mix both styles?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,132 +116,137 @@ def test_order_controller():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What distinguishes London School (Outside-In) TDD from Chicago School (Inside-Out) TDD?",
-    a: ["London School starts at user-facing boundaries and mocks collaborators downwards; Chicago School starts at core domain models and builds outwards","London School is only used in the UK","Chicago School does not use assertions","London School does not allow refactoring"],
-    c: 0,
-    why: "London school drives design top-down using mocks; Chicago school builds bottom-up using real collaborator state."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "London (Outside-In)",
-            "lines": [
-                  "Start at UI / Controller",
-                  "Mock collaborators downwards",
-                  "Interaction & protocol focus"
-            ]
-      },
-      {
-            "title": "Chicago (Inside-Out)",
-            "lines": [
-                  "Start at Core Domain / Model",
-                  "Use real objects & state",
-                  "Algorithmic & state focus"
-            ]
-      },
-      {
-            "title": "Synthesis",
-            "lines": [
-                  "Outside-In for seams & flows",
-                  "Inside-Out for domain rules"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Return desk",
+      "lines": [
+        "outside-in",
+        "starts here"
+      ]
+    },
+    {
+      "title": "Fee rule",
+      "lines": [
+        "inside-out",
+        "starts here"
+      ]
+    },
+    {
+      "title": "Mail sender",
+      "lines": [
+        "slow, external"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Inside-Out vs Outside-In TDD",
-      "def execute_flow():",
-      "    # Exploring the two primary flavors of TDD: Chicago ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Inside-Out vs Outside-In TDD"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Top-Down (London)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Bottom-Up (Chicago)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "return_book is changed to call mail.send_later(reader, text), and Outbox gains send_later that stores the same pair. Which test still passes?",
+  "a": [
+    "The Outbox test",
+    "The Mock test",
+    "Both"
+  ],
+  "c": 0,
+  "why": "The message still ends up in the box. The mock test insists on send() being called, so it fails."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The {1} school builds top-down using mocks, while the {2} school builds bottom-up using real domain objects."
-],
-    blanks: [
-      {
-            "a": [
-                  "London"
-            ],
-            "why": "Mockist outside-in style"
-      },
-      {
-            "a": [
-                  "Chicago"
-            ],
-            "why": "Classicist inside-out style"
+  TeachWidgets.trace("#trace3", {
+  "label": "Two returns, one message",
+  "code": [
+    "sent = []",
+    "for days_late in [0, 3]:",
+    "    fee = min(days_late * 50, 500)",
+    "    if fee:",
+    "        sent.append(fee)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "sent": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days_late": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "fee": "0"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days_late": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "fee": "150"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "sent": "[150]"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary strength of London School (Outside-In) TDD?",
-      a: ["It prevents building functionality that is never actually needed by the outer application or user","It completely eliminates the need for test assertions","It makes tests run in parallel automatically","It guarantees zero memory allocations"],
-      c: 0,
-      why: "Starting at the entry point ensures every lower-level collaborator is built to satisfy a real consumer requirement."
-    },
-    {
-      q: "What is the primary danger of dogmatic London School TDD?",
-      a: ["Heavy mocking can couple tests to exact method call sequences, making tests brittle when internals change","Tests become too fast to measure","Code coverage is capped at 50%","Mocks cannot be run on Linux"],
-      c: 0,
-      why: "Verifying interactions rather than outcomes can make tests sensitive to trivial internal implementation details."
-    },
-    {
-      q: "Why do many teams prefer Chicago School for core domain logic?",
-      a: ["Domain models are rich in state and calculations; verifying real outputs without mocks is straightforward and resilient","Chicago School is required by Python","Domain models cannot be mocked","It requires no knowledge of testing"],
-      c: 0,
-      why: "State-based testing of real domain models produces robust tests that survive refactoring."
-    },
-    {
-      q: "How does a pragmatic team combine both schools?",
-      a: ["Use Outside-In tests for top-level user journeys, and Inside-Out tests for core domain algorithms","Alternate schools on odd and even days of the week","Assign London to junior developers and Chicago to seniors","Use London for CSS and Chicago for HTML"],
-      c: 0,
-      why: "A hybrid approach leverages the interface discovery of Outside-In with the resilience of Inside-Out."
-    }
-  ]);
+  {
+    "q": "What does outside-in start with?",
+    "a": [
+      "The database schema",
+      "A test at the edge of the system",
+      "A list of every private helper method",
+      "The lowest rule"
+    ],
+    "c": 1,
+    "why": "You begin where a user touches the system and discover the inner parts from there."
+  },
+  {
+    "q": "What does the Outbox test check?",
+    "a": [
+      "What was stored after the action",
+      "The exact order of every method call made",
+      "How fast it ran",
+      "That send is private"
+    ],
+    "c": 0,
+    "why": "That is state verification. It does not care how the message arrived in the box."
+  },
+  {
+    "q": "A drawback of mock-based tests is that they:",
+    "a": [
+      "Cannot fail",
+      "Require a real mail server",
+      "Can break when calls change but results do not",
+      "Need huge setups"
+    ],
+    "c": 2,
+    "why": "They are tied to the conversation between objects. Their setups are usually smaller, not larger."
+  },
+  {
+    "q": "For which is verifying a call most fitting?",
+    "a": [
+      "Adding two fees",
+      "Formatting a date as text for a report",
+      "Rounding cents",
+      "An email that must be sent exactly once"
+    ],
+    "c": 3,
+    "why": "Sending is the effect you care about. The others return values you can check directly."
+  }
+]);
 </script>
 </body>
 </html>

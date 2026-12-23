@@ -26,75 +26,102 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Integration Testing</span>
 
   <h1 class="lesson-title">What Integration Tests Actually Verify</h1>
-  <p class="lesson-lede">
-    Understanding the purpose of integration tests: testing real seams, contracts, and cross-boundary communication.
-  </p>
+  <p class="lesson-lede">Every unit test is green. Then two members borrow the same copy of Dune on the same afternoon, and the program that passed all its tests crashes on the second one.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the vital role of integration testing across real architectural seams.</span>
-    <span><b>Mission link</b> Mastering what integration tests actually verify across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a test that runs your code against a real database, and name the seam it checks</span>
+    <span><b>Mission link</b> Bugs that live between two correct parts are invisible to tests of either part alone</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of What Integration Tests Actually Verify</h2>
-  <p>There is a classic software engineering joke: <em>2 unit tests, 0 integration tests</em>, accompanied by a picture of a sliding door that works perfectly until someone installs a trash can directly in its path. Individual units can pass with 100% test coverage while the system as a whole is completely broken.</p>
+  <h2><span class="n">1</span>Two correct halves, one broken whole</h2>
+<p>Fowler describes integration tests as the tests that determine whether independently developed units of software work correctly when they are connected to each other. The place where two parts meet is often called a <b>seam</b>. In the library, one seam lies between the lending rules and the database that records loans.</p>
+<p>In Lesson 2 the storage was a dictionary. A dictionary lets you write the same key twice and keeps the latest value. A database table with a primary key does not. Both halves can be perfectly reasonable on their own. The trouble is that they disagree about what a second loan of the same book means.</p>
+  <pre><code data-lang="python">import sqlite3
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Understanding the purpose of integration tests: testing real seams, contracts, and cross-boundary communication.
-  </div>
+class MemoryLoans:
+    def __init__(self):
+        self.rows = {}
+    def add(self, book, member):
+        self.rows[book] = member
 
+class SqlLoans:
+    def __init__(self, con):
+        self.con = con
+        con.execute("CREATE TABLE loans (book TEXT PRIMARY KEY, member TEXT)")
+    def add(self, book, member):
+        self.con.execute("INSERT INTO loans VALUES (?, ?)", (book, member))
+
+def lend(loans, book, member):
+    loans.add(book, member)
+    return "ok"
+
+for loans in (MemoryLoans(), SqlLoans(sqlite3.connect(":memory:"))):
+    lend(loans, "Dune", "ana")
+    try:
+        print(type(loans).__name__, lend(loans, "Dune", "bo"))
+    except sqlite3.IntegrityError as error:
+        print(type(loans).__name__, error)</code></pre>
+  <pre><code data-lang="text">MemoryLoans ok
+SqlLoans UNIQUE constraint failed: loans.book</code></pre>
+<p>Same rule, same calls, two different outcomes. The unit test with the fake says the second loan is fine. The real table refuses it, and the program has no code to handle the refusal. The fix is a decision about behaviour: lending a book that is out should give the member a clear answer. But you only learn that the decision is needed when both sides run for real.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Unit vs Integration Focus</h2>
-  <p><strong>Integration tests</strong> verify the seams where two or more subsystems meet:</p>
+  <h2><span class="n">2</span>What the test is for</h2>
+<p>An integration test at this seam should ask questions only the real database can answer: does my SQL run, do the column names match, are constraints enforced, does the value I read back have the type I expect? It should not repeat every fee calculation. Those are already covered, faster, by unit tests.</p>
+<p>The test has the same shape as any other: set up, act, check. Here it uses <code>unittest</code>, with <code>setUp</code> running before each test method so that each one gets its own empty database.</p>
+  <pre><code data-lang="python">import sqlite3
+import unittest
 
-  <div id="diagram1"></div>
+def lend(con, book, member):
+    try:
+        con.execute("INSERT INTO loans VALUES (?, ?)", (book, member))
+    except sqlite3.IntegrityError:
+        return "already on loan"
+    return "ok"
 
-  <h2><span class="n">3</span>Database Seam Verification</h2>
-  <ul><li>Does our ORM query match the actual PostgreSQL database schema?</li><li>Does our JSON serializer format timestamps in the exact ISO format expected by the frontend?</li><li>Does our queue consumer handle serialized messages published by the background worker?</li></ul><pre><code># Integration test: Verifying real database insertion and constraints
-def test_create_order_persists_to_database(db_session):
-    service = OrderService(db_session)
-    order = service.create_order(customer_id="cust_123", amount=99.50)
+class LendTest(unittest.TestCase):
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+        self.con.execute("CREATE TABLE loans (book TEXT PRIMARY KEY, member TEXT)")
+        self.addCleanup(self.con.close)
 
-    # Verify record was physically written to SQL table
-    saved = db_session.execute(
-        "SELECT customer_id, amount FROM orders WHERE id = :id",
-        {"id": order.id}
-    ).fetchone()
+    def test_second_loan_is_refused(self):
+        self.assertEqual(lend(self.con, "Dune", "ana"), "ok")
+        self.assertEqual(lend(self.con, "Dune", "bo"), "already on loan")
 
-    assert saved.customer_id == "cust_123"
-    assert float(saved.amount) == 99.50</code></pre><p>Notice that we did not mock the database session. We verified that our SQL syntax, foreign keys, and column data types succeed against a real database instance.</p><div class="callout"><p><strong>Focus:</strong> Integration tests should focus on boundaries and contracts, not business edge cases. Let unit tests handle 20 algorithmic permutations; let integration tests verify that the pipeline connects.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the integration testing sentence</p>
-
-  <div id="fill1"></div>
+result = unittest.TestResult()
+unittest.defaultTestLoader.loadTestsFromTestCase(LendTest).run(result)
+print("run", result.testsRun, "failures", len(result.failures), "errors", len(result.errors))</code></pre>
+  <pre><code data-lang="text">run 1 failures 0 errors 0</code></pre>
+  <div id="diagram2"></div>
+<p>The word <i>integration</i> means different things to different teams, and Fowler suggests splitting it in two. A <b>narrow</b> integration test exercises only the code in your service that talks to another service, using a double of that other side, in the same process or remote. A <b>broad</b> integration test needs live versions of all the services and exercises paths through all of them. Narrow ones are quicker to run and easier to debug. Broad ones need a whole environment. When a colleague says "we need integration tests", ask which of the two they mean.</p>
+<p>By that definition the test above is a narrow one with an unusually faithful other side: a real database engine, inside the test process. Whether to call it an integration test matters less than knowing what it can catch. It catches disagreements between your SQL and your schema. It says nothing about the mail server, and nothing about a different database engine in production, which is the subject of the next lesson.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the vital role of integration testing across real architectural seams.</p>
+    <p>You can point at a seam, run both sides of it for real, and see disagreements a fake hides</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where what integration tests actually verify applies.</li>
-    <li>Author a unit test or verification script exercising what integration tests actually verify.</li>
-    <li>Document team architectural conventions regarding what integration tests actually verify.</li>
+    <li>Draw your program as boxes and mark each line between two boxes. For each line, ask which test would notice if the two sides disagreed.</li>
+    <li>Go on to <a href="0005-ephemeral-databases-testcontainers.html">Lesson 05, Testing with Ephemeral Databases and Testcontainers</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for What Integration Tests Actually Verify.
+    <a href="https://martinfowler.com/bliki/IntegrationTest.html">Martin Fowler: IntegrationTest</a> (2018), on narrow and broad integration tests.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a test with SQLite a unit or an integration test?", "what are contract tests?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,135 +139,106 @@ def test_create_order_persists_to_database(db_session):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What critical bugs do integration tests catch that unit tests are blind to?",
-    a: ["Schema mismatches, incorrect SQL queries, and broken contracts between cooperating components","Syntax errors caught by the compiler","Code formatting and variable naming inconsistencies","Missing docstrings in function signatures"],
-    c: 0,
-    why: "Integration tests verify that components actually interact correctly across real interfaces and databases."
-  });
+  "q": "The PRIMARY KEY is removed from the table. What does the second lend call do with the SQL version?",
+  "a": [
+    "It raises the same error",
+    "It stores a second row, so one copy is on loan twice",
+    "It overwrites the first member"
+  ],
+  "c": 1,
+  "why": "Without the constraint an INSERT just adds a row. It does not overwrite; that would need an update or a replace."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unit Tests",
-            "lines": [
-                  "Test 15 edge cases & algorithms",
-                  "Run in microseconds in RAM"
-            ]
-      },
-      {
-            "title": "The Seam / Boundary",
-            "lines": [
-                  "SQL syntax, foreign keys, schema",
-                  "JSON serialization & headers"
-            ]
-      },
-      {
-            "title": "Integration Tests",
-            "lines": [
-                  "Test the seam with 1-2 happy paths",
-                  "Verify cross-layer communication"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Rules",
+      "lines": [
+        "lend()",
+        "your code"
+      ]
+    },
+    {
+      "title": "2. Seam",
+      "lines": [
+        "SQL text and",
+        "parameters"
+      ]
+    },
+    {
+      "title": "3. Database",
+      "lines": [
+        "real engine",
+        "real constraints"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing What Integration Tests Actually Verify",
-      "def execute_flow():",
-      "    # Understanding the purpose of integration tests: te...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "What Integration Tests Actually Verify"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Write Operation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Database Engine"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Direct Query Assert"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While unit tests exhaustively check algorithmic permutations, integration tests verify that {1} communicate across real {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "components"
-            ],
-            "why": "Subsystems and services"
-      },
-      {
-            "a": [
-                  "boundaries"
-            ],
-            "why": "Seams between databases, networks, and layers"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Turn the database error into an answer",
+  "lines": [
+    "try:",
+    "    con.execute(\"INSERT INTO loans VALUES (?, ?)\", (book, member))",
+    "except sqlite3.<0>:",
+    "    return \"already on loan\""
+  ],
+  "blanks": [
+    {
+      "a": [
+        "IntegrityError"
+      ],
+      "why": "sqlite3 raises IntegrityError when a constraint is violated."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is testing against a real database better than mocking database queries?",
-      a: ["Mocks cannot validate SQL syntax, table constraints, triggers, or transaction semantics","Mocking databases requires root permissions","Real databases execute in zero milliseconds","SQL queries cannot be tested in Python"],
-      c: 0,
-      why: "Mocks return whatever canned data you tell them to return; they cannot validate real SQL rules."
-    },
-    {
-      q: "How many variations should typically be tested in an integration test compared to a unit test?",
-      a: ["Fewer: verify the happy path and critical boundary errors; leave algorithmic permutations to unit tests","More: test every possible if-statement condition against the real database","Zero: integration tests should not assert outcomes","Exactly the same number"],
-      c: 0,
-      why: "Integration tests are slower; use them to verify connection and contracts, not algorithmic permutations."
-    },
-    {
-      q: "What is an architectural 'seam'?",
-      a: ["A place where you can alter behavior without editing code in that place, such as an interface or network boundary","A line of code with a syntax error","The end of a Python file","A git merge conflict"],
-      c: 0,
-      why: "Michael Feathers defines a seam as an interface boundary where components meet and can be isolated or tested."
-    },
-    {
-      q: "What happens if a database column is renamed in production but tests only use mocks?",
-      a: ["The mock tests pass green, but production crashes with a column not found database error","The tests fail with a syntax warning","The database automatically updates its schema","The git repository reverts the commit"],
-      c: 0,
-      why: "Mocks do not know about real database schemas, creating dangerous false confidence."
-    }
-  ]);
+  {
+    "q": "What does an integration test determine, in Fowler's description?",
+    "a": [
+      "That each function is short",
+      "That separate units work when connected",
+      "That the whole user interface looks right on screen",
+      "That no doubles are used"
+    ],
+    "c": 1,
+    "why": "The point is the connection between units. A narrow integration test may still use a double for the far side."
+  },
+  {
+    "q": "Why did the fake miss the double loan?",
+    "a": [
+      "A dictionary overwrites a repeated key",
+      "The fake was too slow",
+      "The test never called it twice",
+      "SQLite was not installed"
+    ],
+    "c": 0,
+    "why": "The fake silently replaced ana with bo. The second call did happen; nothing objected to it."
+  },
+  {
+    "q": "Which check belongs in the database integration test?",
+    "a": [
+      "Every late-fee amount from 0 to 500",
+      "The wording of the reminder email",
+      "That the constraint rejects a second loan",
+      "That the fee function uses min"
+    ],
+    "c": 2,
+    "why": "Only the real engine can show how a constraint behaves. Fee amounts are cheaper to check in unit tests."
+  },
+  {
+    "q": "What does a broad integration test need?",
+    "a": [
+      "Only the code that talks to one service",
+      "Live versions of all the services",
+      "No setup at all",
+      "A mock for each dependency"
+    ],
+    "c": 1,
+    "why": "That is Fowler's broad kind. Testing just the talking code against doubles is the narrow kind."
+  }
+]);
 </script>
 </body>
 </html>

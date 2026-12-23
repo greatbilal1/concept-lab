@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "guardrail-core", title: "Guardrails & Perimeter",
     terms: [
-      { term: "AI Guardrail", def: "A programmable safety boundary intercepting, inspecting, and modifying inputs and outputs before reaching models or users.", lesson: 1, tags: ["guardrails","security"] },
-      { term: "Topicality Filtering", def: "Enforcing semantic boundaries to ensure queries remain within an application's defined business domain.", lesson: 2, tags: ["filtering","topicality"] },
-      { term: "Llama Guard", def: "An open-weights safety classifier fine-tuned by Meta to detect safety risks and jailbreaks in prompts.", lesson: 2, tags: ["models","safety"] }
+      { term: "AI Guardrail", def: "A check in your own code, outside the model, on what goes in, what comes out or what gets run.", lesson: 1, tags: ["guardrails","security"] },
+      { term: "Topicality Filtering", def: "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.", lesson: 2, tags: ["filtering","topicality"] },
+      { term: "Llama Guard", def: "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.", lesson: 2, tags: ["models","safety"] }
     ]
   },
   {
     id: "validation-output", title: "Validation & Secrets",
     terms: [
-      { term: "Output Validation", def: "Egress inspection verifying schema compliance, factual grounding, and secret redaction before delivery.", lesson: 3, tags: ["validation","schemas"] },
-      { term: "Credential Leak Scanning", def: "Regex and entropy analysis detecting internal API keys or passwords in generated responses.", lesson: 3, tags: ["security","secrets"] },
-      { term: "Self-Healing Schema Loop", def: "Passing broken JSON and parser error messages to a fast model to repair syntax automatically.", lesson: 3, tags: ["patterns","schemas"] }
+      { term: "Output Validation", def: "Checking a reply's format, values and facts before your program uses or shows it.", lesson: 3, tags: ["validation","schemas"] },
+      { term: "Credential Leak Scanning", def: "Searching a reply for known secret patterns or values. It finds only what it was told about.", lesson: 3, tags: ["security","secrets"] },
+      { term: "Self-Healing Schema Loop", def: "Asking the model to repair an invalid reply, with a retry limit and the full checks run again.", lesson: 3, tags: ["patterns","schemas"] }
     ]
   },
   {
     id: "frameworks", title: "Frameworks & Moderation",
     terms: [
-      { term: "NeMo Guardrails", def: "NVIDIA's open-source dialog modeling framework using Colang to program conversational rails.", lesson: 4, tags: ["tools","frameworks"] },
-      { term: "Guardrails AI", def: "A Python framework providing a Hub of composable validators and automated corrective re-asking.", lesson: 4, tags: ["tools","frameworks"] },
-      { term: "OpenAI Moderation API", def: "A free, sub-100ms endpoint classifying text across 11 categories of severe harm.", lesson: 5, tags: ["apis","moderation"] }
+      { term: "NeMo Guardrails", def: "NVIDIA's open-source library with input, retrieval, dialog, execution and output rails.", lesson: 4, tags: ["tools","frameworks"] },
+      { term: "Guardrails AI", def: "A Python library that runs validators on a Guard, each with a chosen action on failure.", lesson: 4, tags: ["tools","frameworks"] },
+      { term: "OpenAI Moderation API", def: "An endpoint returning flags and 0 to 1 scores per harm category. Free according to OpenAI's guide (December 2026).", lesson: 5, tags: ["apis","moderation"] }
     ]
   },
   {
     id: "architecture-ops", title: "Architecture & Operations",
     terms: [
-      { term: "Action Allow-List", def: "A security model permitting only explicitly approved tool calls and parameters, blocking all else by default.", lesson: 6, tags: ["security","rbac"] },
-      { term: "Human Escalation Protocol", def: "The procedure of gracefully refusing unsafe requests, logging audit trails, and routing to human specialists.", lesson: 7, tags: ["operations","human"] },
-      { term: "Guardrail Gateway", def: "A centralized reverse proxy enforcing uniform safety, compliance, and schema validation across all company AI services.", lesson: 8, tags: ["architecture","gateways"] }
+      { term: "Action Allow-List", def: "A list of the only tools and arguments that may run. Everything else is refused.", lesson: 6, tags: ["security","rbac"] },
+      { term: "Human Escalation Protocol", def: "Pausing a risky action until an authorised person approves it, and recording the decision.", lesson: 7, tags: ["operations","human"] },
+      { term: "Guardrail Gateway", def: "One shared function or service that applies input and output checks for several assistants.", lesson: 8, tags: ["architecture","gateways"] }
     ]
   }
 ];

@@ -26,75 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · ADRs</span>
 
   <h1 class="lesson-title">Architecture Decision Records (ADRs) as Agent Context</h1>
-  <p class="lesson-lede">
-    Using Architecture Decision Records (ADRs) to give agents the historical reasoning and trade-offs behind designs.
-  </p>
+  <p class="lesson-lede">The agent finds your fee code, decides that cents are clumsy, and helpfully converts everything to <code>Decimal</code> euros. It had the rule's words nowhere and its reason nowhere.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use Architecture Decision Records to ground AI agents in design history.</span>
-    <span><b>Mission link</b> Mastering architecture decision records (adrs) as agent context across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a four-part decision record and pick out which records are still in force</span>
+    <span><b>Mission link</b> Rules say what; records say why</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Architecture Decision Records (ADRs) as Agent Context</h2>
-  <p>Code tells you <em>how</em> a system works, and tests tell you <em>what</em> it does. But neither tells you <strong>why</strong> a particular design was chosen over another. Without understanding the <em>why</em>, an AI agent will frequently suggest 'simplifications' that undo months of careful architectural deliberation.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Using Architecture Decision Records (ADRs) to give agents the historical reasoning and trade-offs behind designs.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Anatomy of an ADR</h2>
-  <p><strong>Architecture Decision Records (ADRs)</strong> are lightweight Markdown files (usually stored in `docs/decisions/` or `docs/adr/`) that capture decisions:</p>
-
+  <h2><span class="n">1</span>A rule without a reason</h2>
+<p>Code shows what was built. It rarely shows what was rejected, or why. Michael Nygard, who popularised the format, describes a newcomer facing a past decision with two bad choices: accept it blindly, or change it blindly. An agent is that newcomer in every session.</p>
+<p>An <b>Architecture Decision Record</b> (ADR) is a short text file that captures one significant decision. Nygard suggests keeping them in the repository, numbered in order, for example <code>doc/arch/adr-001.md</code>. Numbers are not reused. Each record has a title, context, decision, status and consequences.</p>
   <div id="diagram1"></div>
+<p>When should you write the record? Ideally at the moment of deciding, while the alternatives are still fresh. In practice, many teams write them late, the first time someone proposes undoing a choice. That is still worthwhile. The proposal tells you that the reason is not visible from the code, which is exactly the gap a record fills. If nobody remembers the reason, say so honestly in the context section and record what is known: that the choice exists, what depends on it, and what would need checking before changing it.</p>
+<p>Notice also how the record and the instruction file share the work. The instruction file carries the short, always-needed sentence: money is an int of cents. The record carries the story, the rejected option and the costs. If you copied the story into the instruction file, every task would pay for it, including tasks that never touch money. If you kept only the rule, a capable agent might argue itself out of it. The pointer between them gives you both at a small price.</p>
+<p>A record does not stop anyone from changing the code. It changes what a careful reader does first: read the reason, then decide whether it still holds. That is the behaviour you want from a new colleague, and it is the behaviour you are asking of the agent.</p>
 
-  <h2><span class="n">3</span>Preventing Architectural Regression</h2>
-  <ul><li><strong>Title & Status:</strong> e.g. `ADR-004: Use SQLite for local caching` (Accepted).</li><li><strong>Context:</strong> The technical problem or constraint faced.</li><li><strong>Decision:</strong> What we decided to do.</li><li><strong>Consequences:</strong> Trade-offs accepted (positive and negative).</li></ul><pre><code># docs/adr/003-use-argon2id-for-passwords.md
-# Status: Accepted
+  <h2><span class="n">2</span>The library's record</h2>
+<p>Here is the record behind the cents rule. It takes a minute to read, and it answers the question the agent would otherwise answer for you.</p>
+  <pre><code data-lang="markdown"># 2. Store money as integer cents
+
+Status: accepted
 
 ## Context
-We need to hash user passwords. bcrypt is popular, but NIST guidelines recommend
-Argon2id for memory-hard resistance against GPU-based cracking attacks.
+Fees are added up over many days. Float totals drifted in testing
+(three days at 0.1 did not equal 0.3).
 
 ## Decision
-Use `argon2-cffi` with default parameters for all password hashing.
+We will store and add money as an int of cents.
 
 ## Consequences
-- Positive: Superior resistance to hardware attacks.
-- Negative: Higher CPU memory consumption during authentication benchmarks.</code></pre><p>When an agent is pointed to your ADR folder, it instantly respects your architectural history instead of speculatively suggesting bcrypt or MD5.</p><div class="callout"><p><strong>Agent Ingestion:</strong> Keep ADRs short (1-2 pages). When an agent is working in a specific domain (e.g. auth), point it directly to the relevant ADR.</p></div>
+Totals are exact. Display code must convert to euros.
+Decimal was considered; cents need no extra type at the database edge.</code></pre>
+<p>The consequences list the cost too. Nygard is explicit that all consequences belong there, not only the positive ones. The line about the rejected option matters for agents: it tells them that the obvious improvement was already weighed.</p>
+<p>ADRs are not automatically loaded. Link to them from your instruction file with a line such as <i>before changing how money is stored, read doc/arch/adr-002.md</i>. The short rule stays in every session, and the long reason is read only when it is relevant.</p>
+  <div id="predict2"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Only current decisions count</h2>
+<p>A folder of records contains old and new decisions side by side. An agent that reads a superseded one may follow it faithfully, which is worse than not reading it. So the status line has to be clear and easy to filter. The script picks out the records still in force:</p>
+  <pre><code data-lang="python">records = {
+    "001 keep loans in SQLite": "accepted",
+    "002 store money as cents": "accepted",
+    "003 return None on failure": "superseded by 004",
+    "004 raise LoanError": "accepted",
+}
+for title, status in records.items():
+    if status == "accepted":
+        print(title)</code></pre>
+  <pre><code data-lang="text">001 keep loans in SQLite
+002 store money as cents
+004 raise LoanError</code></pre>
+  <div id="trace3"></div>
+<p>Do not write a record for every choice. Nygard's test is that it describes a significant decision that affects how the rest of the project will run. A variable name does not qualify; the choice of money type, error style or database does. Keep each one to a page or two, in full sentences, so that a reader (human or model) gets the reasoning and not a pile of fragments.</p>
+<p>You can also have an agent draft a record after a discussion, but read it before committing. A record that states a reason nobody actually had is worse than none, because the next reader will trust it.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the ADR sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: fill a record</h2>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use Architecture Decision Records to ground AI agents in design history.</p>
+    <p>An ADR keeps the reason with the decision, so it is not undone by someone who never heard it.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where architecture decision records (adrs) as agent context applies.</li>
-    <li>Author a unit test or verification script exercising architecture decision records (adrs) as agent context.</li>
-    <li>Document team architectural conventions regarding architecture decision records (adrs) as agent context.</li>
+    <li>Write one record for a decision in your project that someone has already tried to undo.</li>
+    <li>Go on to <a href="0004-providing-golden-code-examples.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Architecture Decision Records (ADRs) as Agent Context.
+    <a href="https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions">Documenting Architecture Decisions</a> (Michael Nygard, 2011), the record's parts, numbering and superseding.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should context be?", "what if nobody remembers the reason?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,130 +122,157 @@ Use `argon2-cffi` with default parameters for all password hashing.
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is an Architecture Decision Record (ADR)?",
-    a: ["A short text document capturing an architectural decision, its context, consequences, and alternatives considered","A legal contract with cloud providers","An employee review document","A financial tax filing for software companies"],
-    c: 0,
-    why: "ADRs document the 'why' behind architectural choices so future engineers and agents understand trade-offs."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Context",
-            "lines": [
-                  "Problem description",
-                  "Forces & constraints"
-            ]
-      },
-      {
-            "title": "2. Decision",
-            "lines": [
-                  "Chosen pattern or tool",
-                  "Implementation direction"
-            ]
-      },
-      {
-            "title": "3. Consequences",
-            "lines": [
-                  "Benefits gained",
-                  "Trade-offs accepted"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Context",
+      "lines": [
+        "the forces",
+        "at work"
+      ]
+    },
+    {
+      "title": "2. Decision",
+      "lines": [
+        "\"We will ...\""
+      ]
+    },
+    {
+      "title": "3. Status",
+      "lines": [
+        "proposed, accepted",
+        "or superseded"
+      ]
+    },
+    {
+      "title": "4. Consequences",
+      "lines": [
+        "good, bad",
+        "and neutral"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Architecture Decision Records (ADRs) as Agent Context",
-      "def execute_flow():",
-      "    # Using Architecture Decision Records (ADRs) to give...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Architecture Decision Records (ADRs) as Agent Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Without ADRs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "With ADRs"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The team later moves to Decimal. What should happen to record 2?",
+  "a": [
+    "Delete it",
+    "Edit its decision to say Decimal",
+    "Keep it, mark it superseded and add a new record"
+  ],
+  "c": 2,
+  "why": "The history of why it was once right still helps. Editing it in place hides that a change happened."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Architecture Decision Records document the historical {1} and trade-offs behind designs, preventing agents from undoing critical architectural {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "reasoning"
-            ],
-            "why": "The 'why' behind choices"
-      },
-      {
-            "a": [
-                  "decisions"
-            ],
-            "why": "Chosen patterns and tools"
+  TeachWidgets.trace("#trace3", {
+  "label": "Filter by status",
+  "code": [
+    "records = [(\"003\", \"superseded\"), (\"004\", \"accepted\")]",
+    "current = []",
+    "for number, status in records:",
+    "    if status == \"accepted\":",
+    "        current.append(number)",
+    "print(current)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "current": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "number": "'003'",
+        "status": "'superseded'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "number": "'004'",
+        "status": "'accepted'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "current": "['004']"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete record 4",
+  "lines": [
+    "Status: <0>",
+    "We will <1> LoanError when a loan does not exist."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "accepted"
+      ],
+      "why": "It is the decision in force."
+    },
+    {
+      "a": [
+        "raise"
+      ],
+      "why": "Active voice, and testable."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What critical information does an ADR provide that source code alone cannot convey?",
-      a: ["The historical reasoning, evaluated alternatives, and accepted trade-offs behind a design choice","The compiler version used to build it","The exact line count of the file","The git commit author's email"],
-      c: 0,
-      why: "Source code shows what exists; ADRs capture the intent and rejected alternatives."
-    },
-    {
-      q: "Why is an agent without ADR context prone to suggesting bad refactorings?",
-      a: ["It may mistake intentional complexity (like security hardening or concurrency locks) for accidental messiness and try to simplify it","It cannot read Python files","It runs 10x slower","It crashes the operating system"],
-      c: 0,
-      why: "Without context on why complexity exists, agents often strip intentional safeguards."
-    },
-    {
-      q: "Where in a repository are ADRs typically stored?",
-      a: ["In a dedicated documentation directory like docs/adr/ or docs/decisions/","Inside the git configuration folder","In the /tmp/ directory","In the database schema"],
-      c: 0,
-      why: "Standard practice places version-controlled markdown ADRs under `docs/adr/`."
-    },
-    {
-      q: "How long should a standard ADR be?",
-      a: ["Short and focused: typically 1 to 2 pages capturing a single architectural choice","At least 100 pages","Exactly one sentence","An ADR must be an executable binary"],
-      c: 0,
-      why: "Concise ADRs are easy for both humans and AI agents to digest quickly."
-    }
-  ]);
+  {
+    "q": "What does an ADR add that code usually lacks?",
+    "a": [
+      "The reasons and trade-offs behind a choice",
+      "Faster execution",
+      "Type checking",
+      "A guarantee that the agent cannot change it"
+    ],
+    "c": 0,
+    "why": "Code shows the result. A record explains it, though it still cannot stop an edit by itself."
+  },
+  {
+    "q": "A decision is reversed. What do you do?",
+    "a": [
+      "Delete the old file",
+      "Reuse its number for the new decision so the numbering stays tidy",
+      "Mark it superseded and add a new record",
+      "Leave both as accepted"
+    ],
+    "c": 2,
+    "why": "Numbers are not reused and the history is kept. Two accepted records would contradict each other."
+  },
+  {
+    "q": "Which deserves a record?",
+    "a": [
+      "Renaming a local variable",
+      "Choosing how money is stored",
+      "Fixing a typo",
+      "Adding a blank line"
+    ],
+    "c": 1,
+    "why": "It shapes much of the later code. The others have no lasting effect on how the project runs."
+  },
+  {
+    "q": "How can an agent learn a record exists without loading all of them?",
+    "a": [
+      "It remembers last week's session",
+      "ADRs load by default",
+      "It guesses the file name",
+      "A short pointer in the instruction file says when to read it"
+    ],
+    "c": 3,
+    "why": "The pointer is cheap and always present. Records are ordinary files and are not loaded just for existing."
+  }
+]);
 </script>
 </body>
 </html>

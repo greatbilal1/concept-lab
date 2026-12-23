@@ -26,66 +26,103 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Module Boundaries</span>
 
   <h1 class="lesson-title">Enforcing Module Boundaries and Dependency Directions</h1>
-  <p class="lesson-lede">
-    Establishing rigid dependency directions: domain core, application services, and infrastructure adapters.
-  </p>
+  <p class="lesson-lede">You want to test the lending rule. The test will not start, because the file holding the rule imports the database, and the database wants a server.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce clean module boundaries and inward dependency directions.</span>
-    <span><b>Mission link</b> Mastering enforcing module boundaries and dependency directions across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a check that fails when core code imports outer code</span>
+    <span><b>Mission link</b> A boundary only holds if something checks it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Enforcing Module Boundaries and Dependency Directions</h2>
-  <p>The foundational principle of durable software architecture is the <strong>Dependency Inversion Principle</strong>, formalized in Hexagonal (Ports & Adapters) and Clean Architecture: <em>high-level business policies must not depend on low-level implementation details. Both should depend on abstractions.</em></p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Establishing rigid dependency directions: domain core, application services, and infrastructure adapters.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Clean Architecture Rings</h2>
-  <p>When directing AI agents, you must enforce a strict <strong>Inward Dependency Direction</strong>:</p>
-
+  <h2><span class="n">1</span>Which way should imports point?</h2>
+<p>Split the library into three layers. The <b>domain</b> holds rules such as who may borrow. The <b>service</b> layer carries out a task by using those rules. The <b>outer</b> layer talks to the world: the database, the web framework, the email sender.</p>
+<p>The arrows point inward. Outer code may import the service and the domain. The domain imports neither. The reason is practical: rules change when the library changes its policy, while database and web code change when tools change. If the rule file imports the database, a tool upgrade can break the rules, and you cannot run the rules without the tool.</p>
   <div id="diagram1"></div>
+<p>A quick way to decide where a file belongs is to ask what would make you edit it. If the answer is a new library policy, it is domain. If the answer is a new screen, a new database or a new email provider, it is outer. A file with both answers is two files that have not been separated yet, and an agent will keep adding to whichever half it happens to read.</p>
 
-  <h2><span class="n">3</span>Preventing Dependency Inversion Leaks</h2>
-  <ul><li><strong>Domain Core (Center):</strong> Entities, value objects, and business calculations. Zero imports from frameworks, databases, or HTTP libraries! Pure Python/TypeScript.</li><li><strong>Application Services (Middle):</strong> Orchestrates workflows, coordinates domain objects, and defines interfaces (Ports).</li><li><strong>Infrastructure & Adapters (Outer Ring):</strong> PostgreSQL repositories, FastAPI routes, Stripe clients, and Redis caches. These implement the interfaces defined by the inner layers.</li></ul><pre><code># The Inward Dependency Hierarchy:
-# [Outer] src/infrastructure/postgres_repo.py -> Implements UserRepository
-# [Middle] src/application/user_service.py     -> Calls UserRepository interface
-# [Center] src/domain/user.py                 -> PURE DOMAIN (No framework imports!)</code></pre><p>If an agent attempts to import `from src.infrastructure.db import Session` inside `src/domain/user.py`, reject the change immediately. That is an outward dependency leak!</p><div class="callout"><p><strong>Boundary Constraint:</strong> State in your instructions: <em>'Files in src/domain/ must NEVER import from src/api/ or src/infrastructure/.'</em></p></div>
+  <h2><span class="n">2</span>Agents cross boundaries quietly</h2>
+<p>An agent asked to stop lending to members with unpaid fines needs the fine total. The shortest path is to import the database module into the rule file and query it there. The feature works. The boundary is gone, and nothing told you, because Python allows any file to import any other.</p>
+<p>A sentence in the instructions such as <em>keep the domain clean</em> helps, but it is a request, not a guarantee. A check that runs on every change is the part that cannot be forgotten. Python can read its own source into a tree with the standard <code>ast</code> module, so the check is short.</p>
+  <pre><code data-lang="python">import ast
 
-  <div id="trace1"></div>
+def bad_imports(source, banned):
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""]
+        else:
+            continue
+        for name in names:
+            if name.split(".")[0] in banned:
+                found.append(name)
+    return found
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the module boundary sentence</p>
+good = "from dataclasses import dataclass"
+bad = "import sqlite3" + chr(10) + "from database import fines"
 
-  <div id="fill1"></div>
+print(bad_imports(good, {"sqlite3", "database"}))
+print(bad_imports(bad, {"sqlite3", "database"}))</code></pre>
+  <pre><code data-lang="text">[]
+['sqlite3', 'database']</code></pre>
+<p>The function looks at both import forms and compares the first part of each name, so <code>database.queries</code> is caught by banning <code>database</code>. It reads source text and never runs it, so it needs no server. In a real project you would loop over the files in the domain folder and fail the build if any list is not empty.</p>
+  <div id="predict2"></div>
+<p>Decide the banned list by looking at what your outer layer really uses. A list that names only the database will let a web framework into the rules without complaint. It is also worth running the check once before you trust it, with a deliberately bad import, so you have seen it fail.</p>
+
+  <h2><span class="n">3</span>Give the rule what it needs</h2>
+<p>If the domain may not fetch the fine total, someone must hand it over. The service layer reads it and passes a plain number in. The rule then depends on a number, not on where numbers come from.</p>
+  <pre><code data-lang="python">def may_borrow(unpaid_fines):
+    return unpaid_fines == 0
+
+def lend(member, book, get_fines):
+    if not may_borrow(get_fines(member)):
+        return "blocked"
+    return "ok"
+
+fake = {"Ana": 0, "Ben": 4}
+print(lend("Ana", "Dune", fake.get))
+print(lend("Ben", "Dune", fake.get))</code></pre>
+  <pre><code data-lang="text">ok
+blocked</code></pre>
+<p>In production <code>get_fines</code> is a database query. In a test it is a dictionary lookup. Neither the rule nor the service has to change.</p>
+<p>For a larger codebase, the Import Linter tool lets you declare the layers in order and reports imports that point the wrong way, including indirect ones.</p>
+  <pre><code data-lang="toml"># Needs: pip install import-linter   (pyproject.toml)
+[[tool.importlinter.contracts]]
+name = "Library layers"
+type = "layers"
+layers = [
+    "library.outer",
+    "library.service",
+    "library.domain",
+]</code></pre>
+  <div id="lab3"></div>
+<p>This simple check has limits. It does not follow a chain where the domain imports a helper that imports the database, and it ignores imports made by calling a function at run time. It still stops the most common slip.</p>
+<p>Passing the function in has a second benefit: the signature of <code>lend</code> now says what it needs. A reader, or an agent asked to change it, can see that lending depends on fines without opening the database module.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce clean module boundaries and inward dependency directions.</p>
+    <p>You can state which way imports may point and test it in a few lines</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where enforcing module boundaries and dependency directions applies.</li>
-    <li>Author a unit test or verification script exercising enforcing module boundaries and dependency directions.</li>
-    <li>Document team architectural conventions regarding enforcing module boundaries and dependency directions.</li>
+    <li>Run the check over one folder of a project of yours.</li>
+    <li>Go on to <a href="0003-avoiding-sprawling-files.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Enforcing Module Boundaries and Dependency Directions.
+    <a href="https://import-linter.readthedocs.io/en/stable/contract_types/layers/">Import Linter: layers contract</a>, on declaring layer order and catching indirect imports.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Where do shared helpers belong?", "What if a rule really needs the clock?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,130 +139,114 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "In Clean / Hexagonal Architecture, which direction should module dependencies always point?",
-    a: ["Inward toward the core domain model; outer layers depend on inner layers, never the reverse","Outward toward the database","In circular loops between all files","Dependencies should be random"],
-    c: 0,
-    why: "The Dependency Rule states that source code dependencies must only point inward toward domain business rules."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Infrastructure (Outer)",
-            "lines": [
-                  "FastAPI, PostgreSQL, Redis",
-                  "Depends inward on Application"
-            ]
-      },
-      {
-            "title": "Application Services",
-            "lines": [
-                  "Use case orchestration",
-                  "Defines repository interfaces"
-            ]
-      },
-      {
-            "title": "Domain Core (Center)",
-            "lines": [
-                  "Pure business rules & entities",
-                  "Zero external dependencies"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "outer",
+      "lines": [
+        "web, database",
+        "may import inward"
+      ]
+    },
+    {
+      "title": "service",
+      "lines": [
+        "lend a book",
+        "imports domain"
+      ]
+    },
+    {
+      "title": "domain",
+      "lines": [
+        "the rules",
+        "imports neither"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Enforcing Module Boundaries and Dependency Directions",
-      "def execute_flow():",
-      "    # Establishing rigid dependency directions: domain c...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Enforcing Module Boundaries and Dependency Directions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Contaminated Domain"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pure Domain Model"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The rule file says from database.queries import fine_total. Banned: {\"database\"}. What is found?",
+  "a": [
+    "Nothing, the name differs",
+    "['database.queries']",
+    "['fine_total']"
+  ],
+  "c": 1,
+  "why": "For a from-import the check takes the module, database.queries, and compares its first part with the banned set."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In clean architecture, source code dependencies must point {1} toward the pure {2} model."
-],
-    blanks: [
-      {
-            "a": [
-                  "inward"
-            ],
-            "why": "Toward the architectural center"
-      },
-      {
-            "a": [
-                  "domain"
-            ],
-            "why": "Core business logic entities"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Catch both import styles",
+  "task": "This check misses from-imports, so an agent can slip past it. Make bad_imports report them too.",
+  "starter": "import ast\n\ndef bad_imports(source, banned):\n    found = []\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for a in node.names:\n                if a.name.split(\".\")[0] in banned:\n                    found.append(a.name)\n    return found\n\nprint(bad_imports(\"from database import fines\", {\"database\"}))\n",
+  "solution": "import ast\n\ndef bad_imports(source, banned):\n    found = []\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            names = [a.name for a in node.names]\n        elif isinstance(node, ast.ImportFrom):\n            names = [node.module or \"\"]\n        else:\n            continue\n        for name in names:\n            if name.split(\".\")[0] in banned:\n                found.append(name)\n    return found\n\nprint(bad_imports(\"from database import fines\", {\"database\"}))\n",
+  "tests": [
+    {
+      "code": "assert bad_imports(\"import sqlite3\", {\"sqlite3\"}) == [\"sqlite3\"]",
+      "message": "Plain imports are still caught"
+    },
+    {
+      "code": "assert bad_imports(\"from database.queries import x\", {\"database\"}) == [\"database.queries\"]",
+      "message": "from-imports are caught"
+    },
+    {
+      "code": "assert bad_imports(\"from dataclasses import dataclass\", {\"database\"}) == []",
+      "message": "Allowed imports are not reported"
+    }
+  ],
+  "hints": [
+    "The other node type is ast.ImportFrom.",
+    "Its module name is node.module, which can be None for relative imports."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why must the domain layer contain zero imports from database or HTTP frameworks?",
-      a: ["To ensure business logic can be tested in memory without dependencies and remains immune to framework changes","Because Python forbids importing external packages in classes","To make files smaller on disk","Because databases cannot store pure objects"],
-      c: 0,
-      why: "Decoupled domain models are testable, reusable, and resilient against technology churn."
-    },
-    {
-      q: "What is a 'Port' in Hexagonal Architecture?",
-      a: ["An abstract interface or protocol defined by the application layer that infrastructure adapters must implement","A TCP network socket like 8080","A USB connector on a laptop","A git remote URL"],
-      c: 0,
-      why: "Ports are abstract interface seams that decouple core logic from external systems."
-    },
-    {
-      q: "What should an agent do when domain logic needs to persist data to a database?",
-      a: ["Call an abstract repository interface defined in the application layer, without knowing about SQL or ORMs","Write a raw SQL query inside the domain entity","Connect to PostgreSQL via a socket directly","Save data to a text file in /tmp/"],
-      c: 0,
-      why: "The domain communicates through abstract interfaces; concrete persistence lives in adapters."
-    },
-    {
-      q: "How can dependency direction rules be enforced automatically in CI?",
-      a: ["Using architecture linters like import-linter in Python or dependency-cruiser in JavaScript","Running unit tests with -v","Rebooting the build runner","Checking git commit author names"],
-      c: 0,
-      why: "Architecture linters analyze the import AST graph and fail CI if forbidden imports occur."
-    }
-  ]);
+  {
+    "q": "Which import breaks the rule?",
+    "a": [
+      "Outer code, such as the web layer, imports the domain",
+      "The service imports the domain",
+      "The domain imports the database module",
+      "The web code imports the service"
+    ],
+    "c": 2,
+    "why": "Imports may point inward only. The other three all point inward."
+  },
+  {
+    "q": "Why check imports with code instead of only asking the agent?",
+    "a": [
+      "The check runs on each change and does not rely on anyone remembering",
+      "Agents cannot read instructions",
+      "It makes the program faster",
+      "It removes the need for tests"
+    ],
+    "c": 0,
+    "why": "Instructions shape behaviour but do not enforce it. The check says nothing about whether the rules are correct, so tests are still needed."
+  },
+  {
+    "q": "How does the rule get the fine total without importing the database?",
+    "a": [
+      "It opens its own connection",
+      "It is passed in by the caller",
+      "It reads a global variable set by the database",
+      "It guesses zero"
+    ],
+    "c": 1,
+    "why": "Passing the value or a function keeps the dependency outside. A global set by the database is the same coupling, only hidden."
+  },
+  {
+    "q": "What does the short ast check miss?",
+    "a": [
+      "Plain import lines that name a banned module",
+      "Both forms of import in the same file",
+      "Files with no functions",
+      "An indirect import through a helper module"
+    ],
+    "c": 3,
+    "why": "It reads one file at a time and does not follow what that file's imports import. Both import forms are handled."
+  }
+]);
 </script>
 </body>
 </html>

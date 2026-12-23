@@ -26,81 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Service Extraction</span>
 
   <h1 class="lesson-title">Extracting Services and Modules with Agent Guidance</h1>
-  <p class="lesson-lede">
-    Extracting services and repositories: defining interfaces, injecting dependencies, and maintaining encapsulation.
-  </p>
+  <p class="lesson-lede">You want to test checkout without a database. But the SQL is written inside <code>checkout</code>, so every test needs one.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to extract services and repositories using clean dependency injection seams.</span>
-    <span><b>Mission link</b> Mastering extracting services and modules with agent guidance across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Put an interface between business code and storage, then swap implementations</span>
+    <span><b>Mission link</b> A clear boundary gives the assistant, and you, a smaller thing to check</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Extracting Services and Modules with Agent Guidance</h2>
-  <p>When codebases grow organically, application services often become tightly coupled to database queries, third-party APIs, and file systems. You cannot test your user registration logic without sending real emails or writing to a real database.</p>
+  <h2><span class="n">1</span>Name the boundary first</h2>
+<p>Extracting a service or module means deciding what the rest of the program is allowed to know about it. That decision is design, and it is the part to make yourself. "Extract a service" leaves it to chance. An assistant will produce something that looks tidy, perhaps a class that still receives a database connection and returns raw rows, so nothing is actually hidden.</p>
+<p>State the interface in the request: <i>"Checkout needs two operations, save(order) returning an id, and get(id). No SQL or connection objects outside the repository."</i> A <b>repository</b> here simply means the object that owns storage. With the interface written down, checkout no longer cares what is behind it.</p>
+  <pre><code data-lang="python">class MemoryOrders:
+    def __init__(self):
+        self.rows = {}
+    def save(self, order):
+        order_id = len(self.rows) + 1
+        self.rows[order_id] = order
+        return order_id
+    def get(self, order_id):
+        return self.rows[order_id]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Extracting services and repositories: defining interfaces, injecting dependencies, and maintaining encapsulation.
-  </div>
+def checkout(cents, orders):
+    total = cents if cents &gt;= 5000 else cents + 499
+    return orders.save({"total": total})
 
-  <div id="predict1"></div>
+orders = MemoryOrders()
+new_id = checkout(1200, orders)
+print(new_id, orders.get(new_id))</code></pre>
+  <pre><code data-lang="text">1 {'total': 1699}</code></pre>
+<p>No database, and the shipping rule is fully testable. A second class with the same two methods can use SQL in production.</p>
 
-  <h2><span class="n">2</span>Service Extraction Flow</h2>
-  <p>Refactoring with an AI agent allows you to cleanly introduce <strong>Architectural Seams</strong>:</p>
-
+  <h2><span class="n">2</span>Change in place, one caller at a time</h2>
+<p>Martin Fowler calls the safe way to do this <b>branch by abstraction</b>. Create an abstraction over how one part of the code uses the old component and route that part through it. Move the other callers over. Build the replacement behind the same abstraction, switch callers when it is ready, then delete the old one. The system keeps building and running the whole way.</p>
   <div id="diagram1"></div>
+<p>Each box is a separate request and a separate commit. The first one changes no behaviour at all: the old SQL moves into a class unchanged. Say so explicitly, because an assistant may take the chance to "improve" a query while moving it, and then you are debugging two changes as one.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Dependency Injection Seam</h2>
-  <ul><li><strong>1. Extract Repository Interface:</strong> Define an abstract interface (`UserRepository`) specifying required queries (`get_by_id`, `save`).</li><li><strong>2. Implement Concrete Adapter:</strong> Move the raw SQLAlchemy or SQL queries into `PostgresUserRepository`.</li><li><strong>3. Inject Dependency:</strong> Pass the repository into the service constructor via Dependency Injection.</li></ul><pre><code># The Service Extraction Pattern
-# 1. Abstract Port (Interface)
-class UserRepository(Protocol):
-    def get_by_email(self, email: str) -> User | None: ...
-    def save(self, user: User) -> None: ...
-
-# 2. Pure Application Service (Decoupled!)
-class RegistrationService:
-    def __init__(self, users: UserRepository, mailer: Mailer):
-        self.users = users
-        self.mailer = mailer
-
-    def register(self, email: str, password: str) -> User:
-        if self.users.get_by_email(email):
-            raise UserAlreadyExistsError()
-        user = User(email=email, password_hash=hash(password))
-        self.users.save(user)
-        self.mailer.send_welcome(user)
-        return user</code></pre><div class="callout"><p><strong>The Payoff:</strong> `RegistrationService` is now 100% decoupled from PostgreSQL and SendGrid! It can be tested in-memory in 2 milliseconds using mock or fake repositories.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the service extraction sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make both sides agree</h2>
+<p>A fake used in tests is only useful if it behaves like the real one. Here the two can drift: what happens when an id does not exist? Ask the assistant to write one set of checks that both implementations must pass, and run it against each. The memory version above raises <code>KeyError</code>; a database version that returns <code>None</code> would fail that shared check, which is exactly what you want to learn early.</p>
+<p>Put those shared checks in one function that takes a repository as its argument. Save an order, read it back, and compare. Ask for a missing id and expect one agreed behaviour. Then call the function once with the memory class and once with the database class. When an assistant later changes either class, the same checks tell you whether the two still keep the same promise.</p>
+  <div id="trace3"></div>
+<p>Finally, check the boundary held. Search the business code for <code>SELECT</code>, <code>cursor</code> and the database module name. Each hit outside the repository is a leak. This search is a better acceptance check than the assistant's own statement that the layers are now separated, because anyone can run it again next month.</p>
+<p>Resist extracting more than you need. A second process talking over a network adds failures that a function call does not have. A module with a clear interface inside the same program gives you most of the testing benefit, and you can move it out later if there is a reason.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to extract services and repositories using clean dependency injection seams.</p>
+    <p>You can guide an assistant through branch by abstraction, one caller at a time.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where extracting services and modules with agent guidance applies.</li>
-    <li>Author a unit test or verification script exercising extracting services and modules with agent guidance.</li>
-    <li>Document team architectural conventions regarding extracting services and modules with agent guidance.</li>
+    <li>Write the two or three method names your own storage code really needs, before asking for any change.</li>
+    <li>Go on to <a href="0006-verifying-invariants-multi-file-diffs.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Extracting Services and Modules with Agent Guidance.
+    <a href="https://martinfowler.com/bliki/BranchByAbstraction.html">Martin Fowler: Branch By Abstraction</a>, on the steps used here.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a small script need a repository?", "how do I test the SQL version?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,130 +109,133 @@ class RegistrationService:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What architectural pattern should you introduce when extracting database persistence logic from an application service?",
-    a: ["The Repository pattern, decoupling business workflows from SQL and ORM queries","The Singleton pattern","The Global Variable pattern","The Raw Socket pattern"],
-    c: 0,
-    why: "The Repository pattern decouples business services from storage mechanisms, enabling test isolation."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Coupled Monolith",
-            "lines": [
-                  "Service contains raw SQL & SMTP calls",
-                  "Impossible to test in isolation"
-            ]
-      },
-      {
-            "title": "Define Interfaces",
-            "lines": [
-                  "UserRepository & Mailer Protocols",
-                  "Abstract contracts in application layer"
-            ]
-      },
-      {
-            "title": "Decoupled Service",
-            "lines": [
-                  "Receives dependencies in constructor",
-                  "Blazing fast, 100% testable in RAM"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Wrap",
+      "lines": [
+        "orders object",
+        "around old SQL"
+      ]
+    },
+    {
+      "title": "2. Route",
+      "lines": [
+        "move callers",
+        "one by one"
+      ]
+    },
+    {
+      "title": "3. Replace",
+      "lines": [
+        "new class, same",
+        "methods"
+      ]
+    },
+    {
+      "title": "4. Remove",
+      "lines": [
+        "delete the old",
+        "code"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Extracting Services and Modules with Agent Guidance",
-      "def execute_flow():",
-      "    # Extracting services and repositories: defining int...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Extracting Services and Modules with Agent Guidance"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Production Config"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Test Config"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In step 1 the assistant also changed ORDER BY in a query it moved. Tests pass. What do you do?",
+  "a": [
+    "Keep it, since tests pass",
+    "Ask for that change to be reverted or split out",
+    "Delete the tests for ordering"
+  ],
+  "c": 1,
+  "why": "Step 1 is meant to preserve behaviour. Passing tests may simply not check the order."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Extracting services introduces abstract {1} to decouple business logic from database and network {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "interfaces"
-            ],
-            "why": "Protocols and abstract contracts"
-      },
-      {
-            "a": [
-                  "infrastructure"
-            ],
-            "why": "Databases, emailers, and external APIs"
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow one order through checkout",
+  "code": [
+    "rows = {}",
+    "cents = 1200",
+    "total = cents if cents >= 5000 else cents + 499",
+    "order_id = len(rows) + 1",
+    "rows[order_id] = total"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "rows": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "total": "1699"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "order_id": "1"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "rows": "{1: 1699}"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of the Repository pattern in modern architecture?",
-      a: ["It isolates domain and application services from database query details, allowing easy testing with in-memory fakes","It automatically backs up the database to tape","It makes SQL queries run 10x faster","It eliminates the need for primary keys"],
-      c: 0,
-      why: "Repositories encapsulate persistence mechanisms behind clean domain interfaces."
-    },
-    {
-      q: "How does Dependency Injection facilitate unit testing of extracted services?",
-      a: ["Tests can pass fast in-memory fakes or mocks instead of real databases and network clients","It compiles Python to machine code","It removes the need for test assertions","It turns off the internet"],
-      c: 0,
-      why: "Passing dependencies into constructors makes swapping real implementations for test doubles trivial."
-    },
-    {
-      q: "What is a 'Protocol' in Python typing?",
-      a: ["A structural subtyping mechanism (duck typing) that defines an interface contract without requiring explicit inheritance","An internet networking standard like HTTP","A security encryption key","A git commit hook"],
-      c: 0,
-      why: "typing.Protocol enables clean interface definitions matching Go and TypeScript interfaces."
-    },
-    {
-      q: "What should an agent do when extracting a service from an existing controller?",
-      a: ["Move the business rules to the new service and leave the controller responsible only for HTTP request parsing and response formatting","Delete the controller","Move all HTML into the service","Create a new database table"],
-      c: 0,
-      why: "Controllers should handle HTTP delivery concerns, delegating business orchestration to services."
-    }
-  ]);
+  {
+    "q": "What should you decide before asking for an extraction?",
+    "a": [
+      "The interface callers will use",
+      "The number of lines per file",
+      "Which model to use",
+      "The folder names only"
+    ],
+    "c": 0,
+    "why": "The interface is what hides the details. Without it you may get the same coupling spread over more files."
+  },
+  {
+    "q": "In branch by abstraction, what comes right after wrapping the old code?",
+    "a": [
+      "Delete the old code",
+      "Route callers through the abstraction",
+      "Start a long-lived branch and rewrite there",
+      "Deploy a new service"
+    ],
+    "c": 1,
+    "why": "Callers move to the interface while the old code still works behind it. The technique avoids a big separate branch."
+  },
+  {
+    "q": "Why run the same checks against the fake and the real repository?",
+    "a": [
+      "To make tests slower but safer",
+      "To avoid writing SQL",
+      "So the fake cannot drift from reality",
+      "Because Python requires it for classes"
+    ],
+    "c": 2,
+    "why": "Tests using a fake prove little if the fake answers differently from the database."
+  },
+  {
+    "q": "Which is good evidence that the boundary holds?",
+    "a": [
+      "The assistant says so",
+      "The diff is large",
+      "The class is named Repository",
+      "No SQL appears outside it"
+    ],
+    "c": 3,
+    "why": "A search is repeatable and specific. A name or a summary does not show where queries live."
+  }
+]);
 </script>
 </body>
 </html>

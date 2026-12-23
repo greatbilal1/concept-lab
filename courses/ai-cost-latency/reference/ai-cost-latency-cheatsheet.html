@@ -33,61 +33,80 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">FastAPI Server-Sent Events Streaming</a>
-    <a href="#sec-2">Two-Tier Model Cascade Pattern</a>
-    <a href="#sec-3">Semantic Vector Cache Lookup</a>
-    <a href="#sec-4">vLLM OpenAI Server Launch</a>
+    <a href="#sec-1">Price one request</a>
+    <a href="#sec-2">Order a prompt for caching</a>
+    <a href="#sec-3">Semantic cache</a>
+    <a href="#sec-4">Speculative decoding</a>
+    <a href="#sec-5">Streaming</a>
+    <a href="#sec-6">Serving</a>
+    <a href="#sec-7">Budgets and cascades</a>
+    <a href="#sec-8">Pipeline</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>FastAPI Server-Sent Events Streaming</h2>
+  <h2 id="sec-1"><span class="n">1</span>Price one request</h2>
   <div class="snippet">
-    <div class="lbl">Low-latency token streaming</div>
-    <pre><code>from fastapi.responses import StreamingResponse
-@app.post("/chat/stream")
-async def stream(prompt: str):
-    async def gen():
-        stream = await client.chat.completions.create(model="gpt-4o-mini", messages=[...], stream=True)
-        async for chunk in stream:
-            yield f"data: {json.dumps({'token': chunk.choices[0].delta.content or ''})}\n\n"
-    return StreamingResponse(gen(), media_type="text/event-stream")</code></pre>
+    <pre><code>cost = (input_tokens * input_price + output_tokens * output_price) / 1_000_000
+total_time = time_to_first_token + output_tokens / tokens_per_second</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-streaming-architectures-optimistic-ui.html">Lesson 05 — Streaming Architectures and Optimistic UI Rendering</a>.</p>
+  <p class="see">See <a href="../lessons/0001-token-economics-cost-latency-tradeoffs.html">Lesson 01, The Economics of Tokens</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Two-Tier Model Cascade Pattern</h2>
+  <h2 id="sec-2"><span class="n">2</span>Order a prompt for caching</h2>
   <div class="snippet">
-    <div class="lbl">Cost-optimized routing fallback</div>
-    <pre><code># 1. Try fast cheap tier ($0.15/1M):
-res = await call_fast_model(prompt, max_tokens=150)
-if res.confidence &gt;= 0.90 and not res.expressed_doubt:
-    return res.text # 80% resolved here!
-# 2. Escalate remaining 20% to frontier tier ($5.00/1M):
-return await call_frontier_model(prompt, max_tokens=600)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0007-dynamic-token-budgets-model-cascades.html">Lesson 07 — Dynamic Token Budgets and Model Cascades</a>.</p>
+    <pre><code>tools, then system, then messages
+stable text -> cache breakpoint -> changing text
 
-  <h2 id="sec-3"><span class="n">3</span>Semantic Vector Cache Lookup</h2>
-  <div class="snippet">
-    <div class="lbl">15ms sub-cent response reuse</div>
-    <pre><code>vector = embed(query)
-match = await redis_vector.find_nearest(vector, threshold=0.96)
-if match:
-    return match.cached_response # 15ms cache hit!
-answer = await call_llm(query)
-await redis_vector.save(vector, answer, ttl=86400)
-return answer</code></pre>
+check: usage.cache_read_input_tokens &gt; 0</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-semantic-caching-vector-databases.html">Lesson 03 — Semantic Caching with Vector Databases (GPTCache)</a>.</p>
+  <p class="see">See <a href="../lessons/0002-prompt-caching-kv-cache-reuse.html">Lesson 02, Prompt Caching</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>vLLM OpenAI Server Launch</h2>
+  <h2 id="sec-3"><span class="n">3</span>Semantic cache</h2>
   <div class="snippet">
-    <div class="lbl">Continuous batching high-throughput serving</div>
-    <pre><code>python -m vllm.entrypoints.openai.api_server \
-    --model meta-llama/Llama-3.1-8B-Instruct \
-    --max-model-len 8192 \
-    --gpu-memory-utilization 0.95 \
-    --port 8000</code></pre>
+    <pre><code>if similarity(new, stored) &gt;= threshold:  reuse
+else:                                    call the model
+
+test the threshold on near-opposite pairs
+never share answers that depend on who asks</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-request-batching-vllm-serving.html">Lesson 06 — Request Batching and High-Throughput Serving (vLLM)</a>.</p>
+  <p class="see">See <a href="../lessons/0003-semantic-caching-vector-databases.html">Lesson 03, Semantic Caching</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Speculative decoding</h2>
+  <div class="snippet">
+    <pre><code>drafter guesses k tokens
+target checks them in one pass
+keep matches, add the target's own token, repeat</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-speculative-decoding-drafter-models.html">Lesson 04, Speculative Decoding</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Streaming</h2>
+  <div class="snippet">
+    <pre><code>message_start -&gt; content blocks (deltas) -&gt; message_delta -&gt; message_stop
+no message_stop = unfinished reply</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-streaming-architectures-optimistic-ui.html">Lesson 05, Streaming</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Serving</h2>
+  <div class="snippet">
+    <pre><code># Needs: pip install vllm, and a supported GPU
+vllm serve NousResearch/Meta-Llama-3-8B-Instruct</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-request-batching-vllm-serving.html">Lesson 06, Batching and vLLM</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Budgets and cascades</h2>
+  <div class="snippet">
+    <pre><code>text, ok = cheap(question)
+if not ok:
+    text = strong(question)
+
+cascade cost = cheap + share_escalated * strong</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-dynamic-token-budgets-model-cascades.html">Lesson 07, Budgets and Cascades</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Pipeline</h2>
+  <div class="snippet">
+    <pre><code>exact cache -&gt; semantic cache -&gt; route -&gt; model (stable prefix) -&gt; stream
+work that can wait -&gt; batch API, match on custom_id</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-engineering-low-latency-cost-pipeline.html">Lesson 08, The Pipeline</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

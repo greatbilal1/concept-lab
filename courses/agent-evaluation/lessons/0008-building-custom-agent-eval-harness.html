@@ -26,71 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Custom Agent Evals</span>
 
   <h1 class="lesson-title">Building an Agent Evaluation Harness for Your Repository</h1>
-  <p class="lesson-lede">
-    Synthesizing agent evaluation: building an internal evaluation harness for your own codebase with task cards, sandboxes, and metrics.
-  </p>
+  <p class="lesson-lede">You changed one line of the system prompt to make the agent friendlier. Is it still as good at refunds? Without a harness, the only answer is to try a few chats and hope.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Agent Evaluation course.</span>
-    <span><b>Mission link</b> Mastering building an agent evaluation harness for your repository across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a small harness that runs your tasks for several trials and reports regressions</span>
+    <span><b>Mission link</b> An eval you own tells you whether your next change helped</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building an Agent Evaluation Harness for Your Repository</h2>
-  <p>SWE-bench is great for comparing frontier models on Twitter. But your company does not build Django; you build a proprietary React/FastAPI microservice with custom internal libraries, idiosyncratic databases, and unique architectural invariants. To know if an agent works for <em>your team</em>, you must build an <strong>Internal Agent Eval Harness</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing agent evaluation: building an internal evaluation harness for your own codebase with task cards, sandboxes, and metrics.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Internal Agent Evaluation Architecture</h2>
-  <p>A Production Internal Agent Evaluation Architecture:</p>
-
+  <h2><span class="n">1</span>Start with your own failures</h2>
+<p>A public benchmark measures someone else's work. Your harness should measure yours. Anthropic's guide says that 20 to 50 simple tasks drawn from real failures is a great start. A support complaint, a bug report or a run you had to fix by hand is each a task waiting to be written: the starting state, the request, and a check on the final state.</p>
+<p>Write each task so that two people would agree on whether a run passed. Include cases where the agent should <i>not</i> act, such as a refund request for an order already refunded. A set made only of requests to act rewards an agent that always acts.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>The Competitive Advantage</h2>
-  <ul><li><strong>1. The Task Card Bank (`evals/tasks/`):</strong> 20 to 50 realistic historical tasks drawn from your team's real Jira tickets or git pull requests: each has an issue prompt, starting git commit hash, and a verification test script.</li><li><strong>2. Containerized Runner:</strong> Uses Docker to spin up your local dev environment (database, backend, frontend) at the starting commit.</li><li><strong>3. Agent Execution:</strong> Unleashes the agent with its toolset, capping execution at 15 turns or $2.00 cost.</li><li><strong>4. Objective Verification:</strong> Runs the verification script. Calculates Pass@1, Step Efficiency, and Token Cost.</li><li><strong>5. Scorecard Reporting:</strong> Generates an executive scorecard comparing agent versions across your proprietary stack!</li></ul><pre><code># Internal Agent Task Card Schema (YAML):
-task_id: "TICKET-492-tenant-isolation"
-description: "Ensure all customer invoices are filtered by tenant_id"
-starting_commit: "c8491a2b"
-allowed_tools: ["read_file", "replace_string", "run_in_terminal"]
-timeout_seconds: 300
-verification:
-  command: "pytest tests/test_tenant_isolation.py"
-  expected_exit_code: 0</code></pre><div class="callout"><p><strong>The Final Engineering Truth:</strong> You have completed the Agent Evaluation course. You now possess the complete scientific toolkit to measure, benchmark, and deploy autonomous AI agents with empirical confidence.</p></div>
+  <h2><span class="n">2</span>The harness</h2>
+<p>An <b>evaluation harness</b> runs the tasks end to end. Ours needs the pieces from earlier lessons and little else: a fresh copy of the state for every trial, the agent, a grader on the outcome, and a pass rate per task. The agent below is a stand-in function so the code runs without a model. Replace it with a call to yours.</p>
+  <pre><code data-lang="python">def agent_v2(order):
+    order["refunded"] = order["total"]
 
-  <div id="trace1"></div>
+tasks = [
+    {"id": "refund-broken", "start": {"total": 40, "refunded": 0}, "want": 40},
+    {"id": "no-double-refund", "start": {"total": 40, "refunded": 40}, "want": 40},
+]
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the custom agent eval sentence</p>
+import copy
 
-  <div id="fill1"></div>
+def run(task, agent, trials=3):
+    passed = 0
+    for _ in range(trials):
+        state = copy.deepcopy(task["start"])
+        agent(state)
+        passed += state["refunded"] == task["want"]
+    return passed / trials
+
+for task in tasks:
+    print(task["id"], run(task, agent_v2))</code></pre>
+  <pre><code data-lang="text">refund-broken 1.0
+no-double-refund 1.0</code></pre>
+<p>The deep copy matters. Without it the first trial would change the task's starting state, and later trials would be graded on leftovers, which is the fault from Lesson 06.</p>
+  <div id="trace2"></div>
+
+  <h2><span class="n">3</span>Regressions and capability</h2>
+<p>Keep two kinds of task apart. <b>Capability</b> tasks ask what the agent can do well, and start with a low pass rate that you work to raise. <b>Regression</b> tasks check that it still does what it used to, and should pass nearly every time. When a capability task becomes reliable, move it into the regression set.</p>
+<p>Compare versions task by task, not only by the average. One task can improve while another collapses, and the average stays where it was.</p>
+  <pre><code data-lang="python">old = {"refund": 1.0, "exchange": 0.33}
+new = {"refund": 0.67, "exchange": 0.67}
+
+print("average:", sum(old.values()) / 2, "-&gt;", sum(new.values()) / 2)
+print("worse:", [t for t in old if new[t] &lt; old[t]])</code></pre>
+  <pre><code data-lang="text">average: 0.665 -&gt; 0.67
+worse: ['refund']</code></pre>
+  <div id="predict3"></div>
+<p>Finally, read transcripts even when the numbers look good. The guide is blunt about this: you will not know whether your graders work unless you read transcripts and grades from many trials. A grader that passes everything gives a lovely score.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Agent Evaluation course.</p>
+    <p>You can turn real failures into tasks and compare two versions of an agent task by task</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building an agent evaluation harness for your repository applies.</li>
-    <li>Author a unit test or verification script exercising building an agent evaluation harness for your repository.</li>
-    <li>Document team architectural conventions regarding building an agent evaluation harness for your repository.</li>
+    <li>Write five tasks from real mistakes your agent or a tool you use has made.</li>
+    <li>Return to the <a href="../course.html">course map</a> and revisit the lesson closest to your weakest task.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building an Agent Evaluation Harness for Your Repository.
+    <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a>, on starting tasks, capability and regression evals, and reading transcripts.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I run this in CI without a large bill?", "how many trials per task should I start with?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,137 +119,159 @@ verification:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why should an engineering team build a private, internal agent evaluation harness for their own codebase?",
-    a: ["Public benchmarks like SWE-bench test open-source Python libraries; private harnesses evaluate your company's proprietary frameworks, languages, and architecture","Private harnesses are legally required","Public benchmarks are illegal for companies","Private harnesses use no electricity"],
-    c: 0,
-    why: "Private evaluation harnesses measure agent performance directly against your proprietary stack and internal conventions."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Task Card Bank (YAML)",
-            "lines": [
-                  "20-50 real historical Jira tickets",
-                  "Starting commit + test verification command"
-            ]
-      },
-      {
-            "title": "2. Ephemeral Sandbox",
-            "lines": [
-                  "Docker container checks out starting commit",
-                  "Spins up local test databases"
-            ]
-      },
-      {
-            "title": "3. Agent Autonomous Run",
-            "lines": [
-                  "Agent navigates repo & modifies files",
-                  "Bounded by 15 turns & cost caps"
-            ]
-      },
-      {
-            "title": "4. Verification & Scorecard",
-            "lines": [
-                  "Executes test suite -> Computes Pass@1",
-                  "Generates team capability scorecard"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Tasks",
+      "lines": [
+        "start state,",
+        "request, check"
+      ]
+    },
+    {
+      "title": "2. Trials",
+      "lines": [
+        "fresh copy,",
+        "run agent"
+      ]
+    },
+    {
+      "title": "3. Grade",
+      "lines": [
+        "compare the",
+        "final state"
+      ]
+    },
+    {
+      "title": "4. Report",
+      "lines": [
+        "per task,",
+        "old vs new"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building an Agent Evaluation Harness for Your Repository",
-      "def execute_flow():",
-      "    # Synthesizing agent evaluation: building an interna...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building an Agent Evaluation Harness for Your Repository"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Generic Public Benchmark"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Internal Repo Harness"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "One trial",
+  "code": [
+    "def agent_v2(order):",
+    "    order[\"refunded\"] = order[\"total\"]",
+    "",
+    "tasks = [",
+    "    {\"id\": \"refund-broken\", \"start\": {\"total\": 40, \"refunded\": 0}, \"want\": 40},",
+    "    {\"id\": \"no-double-refund\", \"start\": {\"total\": 40, \"refunded\": 40}, \"want\": 40},",
+    "]",
+    "import copy",
+    "task = tasks[0]",
+    "state = copy.deepcopy(task[\"start\"])",
+    "agent_v2(state)",
+    "passed = state[\"refunded\"] == task[\"want\"]"
+  ],
+  "steps": [
+    {
+      "line": 9,
+      "vars": {
+        "state": "{'total': 40, 'refunded': 0}"
       }
-]
-  });
+    },
+    {
+      "line": 10,
+      "vars": {
+        "state": "{'total': 40, 'refunded': 40}"
+      }
+    },
+    {
+      "line": 11,
+      "vars": {
+        "passed": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An internal agent evaluation harness measures performance against proprietary code using a bank of historical task {1} executed in containerized {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "cards"
-            ],
-            "why": "Structured task specifications"
-      },
-      {
-            "a": [
-                  "sandboxes"
-            ],
-            "why": "Isolated ephemeral testing environments"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A regression task drops from 3 of 3 to 2 of 3 after your change. What should you do first?",
+  "a": [
+    "Ignore it, the average rose",
+    "Delete the task",
+    "Read the failing transcript and run more trials"
+  ],
+  "c": 2,
+  "why": "Three trials are too few to tell bad luck from a real fault. The transcript shows what happened, and more trials show how often."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "regressions() reports only a drop in the average. Make it return the sorted names of every task whose pass rate fell.",
+  "starter": "def regressions(old, new):\n    if sum(new.values()) < sum(old.values()):\n        return sorted(old)\n    return []\n\nprint(regressions({\"refund\": 1.0, \"exchange\": 0.3}, {\"refund\": 0.7, \"exchange\": 0.9}))\n",
+  "solution": "def regressions(old, new):\n    return sorted(t for t in old if new[t] < old[t])\n\nprint(regressions({\"refund\": 1.0, \"exchange\": 0.3}, {\"refund\": 0.7, \"exchange\": 0.9}))\n",
+  "tests": [
+    {
+      "code": "assert regressions({\"a\":1.0,\"b\":0.3}, {\"a\":0.7,\"b\":0.9}) == [\"a\"]",
+      "message": "A drop is found even when the total rises"
+    },
+    {
+      "code": "assert regressions({\"a\":1.0}, {\"a\":1.0}) == []",
+      "message": "No change, no regressions"
+    },
+    {
+      "code": "assert regressions({\"b\":1.0,\"a\":1.0}, {\"b\":0.0,\"a\":0.0}) == [\"a\",\"b\"]",
+      "message": "Every drop is listed, sorted"
+    }
+  ],
+  "hints": [
+    "Compare the two rates of one task at a time",
+    "sorted() takes a generator"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of basing internal agent task cards on real historical bug tickets?",
-      a: ["They represent the exact complexity, file structures, and edge cases that your engineering team encounters daily","Historical tickets are easier to solve","Historical tickets use fewer tokens","It avoids writing tests"],
-      c: 0,
-      why: "Real historical tickets provide realistic, representative engineering challenges."
-    },
-    {
-      q: "How many task cards are recommended to build an initial internal agent evaluation benchmark?",
-      a: ["20 to 30 well-curated, representative tasks covering different architectural layers","At least 500,000 tasks","Exactly 1 task","Zero tasks"],
-      c: 0,
-      why: "20-30 diverse tasks provide immediate, actionable diagnostic signal without excessive compute expense."
-    },
-    {
-      q: "What should the verification step in an internal task card execute?",
-      a: ["An automated test script (e.g. pytest or npm test) that tests the specific bug fix and verifies that no regressions were introduced","A print statement","A git push command","A database wipe"],
-      c: 0,
-      why: "Automated test scripts provide objective, reproducible verification of task completion."
-    },
-    {
-      q: "What is the ultimate mark of an organization that has mastered AI-assisted engineering?",
-      a: ["They measure agent capabilities on their own codebase using internal eval harnesses, continuously improving prompts, tools, and workflows scientifically","They let agents deploy directly to production without testing","They ban all AI tools","They hire 500 manual QA testers"],
-      c: 0,
-      why: "Empirical measurement, internal benchmarking, and continuous iteration define AI engineering mastery."
-    }
-  ]);
+  {
+    "q": "Where do good first tasks come from?",
+    "a": [
+      "Random text",
+      "Real failures you have seen",
+      "Whatever the agent already does well every single time",
+      "A competitor's marketing page"
+    ],
+    "c": 1,
+    "why": "Real failures are what users hit. Tasks the agent already passes cannot show improvement."
+  },
+  {
+    "q": "Why include tasks where the agent should do nothing?",
+    "a": [
+      "To raise the score",
+      "To save tokens on every run",
+      "To catch an agent that acts when it should not",
+      "Schemas require it"
+    ],
+    "c": 2,
+    "why": "Without them, always acting looks perfect."
+  },
+  {
+    "q": "Which set should pass nearly every time?",
+    "a": [
+      "Regression tasks, which cover what already worked",
+      "Capability tasks",
+      "Tasks you have not written yet",
+      "Only the tasks that are so hard that no version has ever passed them"
+    ],
+    "c": 0,
+    "why": "A regression set guards existing behaviour. Capability tasks are meant to be hard at first."
+  },
+  {
+    "q": "The average is unchanged after a prompt edit. What can you conclude?",
+    "a": [
+      "Nothing changed",
+      "The edit helped",
+      "The grader is broken",
+      "Little, until you compare each task"
+    ],
+    "c": 3,
+    "why": "Gains and losses can cancel. Look at each task and read the failures."
+  }
+]);
 </script>
 </body>
 </html>

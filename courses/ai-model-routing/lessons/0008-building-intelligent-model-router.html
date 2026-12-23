@@ -26,88 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Router Engine</span>
 
   <h1 class="lesson-title">Building an Intelligent Multi-Provider Model Router</h1>
-  <p class="lesson-lede">
-    Synthesizing routing: building a complete Python router with semantic dispatch, complexity cascades, and circuit-breaker fallbacks.
-  </p>
+  <p class="lesson-lede">You have the pieces: tiers, an intent router, a cascade, a breaker, scores and limits. A customer's message still has to go through them in some order, and the order decides what breaks.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the AI Model Routing & Fallbacks course.</span>
-    <span><b>Mission link</b> Mastering building an intelligent multi-provider model router across modern software engineering</span>
+    <span><b>Time</b> ~17 min</span>
+    <span><b>Win</b> Assemble a router that classifies, tries models in order, skips broken ones and records what it did</span>
+    <span><b>Mission link</b> One path from message to answer that you can explain afterwards</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building an Intelligent Multi-Provider Model Router</h2>
-  <p>We have explored the multi-model spectrum, semantic intent routing, complexity-based cascades, circuit-breaker failovers, adaptive latency routing, SLA tiering, and proxy gateways.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing routing: building a complete Python router with semantic dispatch, complexity cascades, and circuit-breaker fallbacks.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Intelligent Model Router Architecture</h2>
-  <p>Now, we synthesize these into a <strong>Complete Intelligent Multi-Provider Model Router</strong>:</p>
-
+  <h2><span class="n">1</span>The order of decisions</h2>
+<p>Our help desk router does five things for each message. It classifies the message. It looks up the candidate models for that kind, cheapest acceptable first. It skips any whose breaker is open. It calls the next one and checks the answer. It writes down what happened.</p>
   <div id="diagram1"></div>
+<p>The cascade and the fallback are now the same loop. In both, the router moves to the next candidate, once because the answer was weak and once because the call failed. The log must keep them apart, because they call for different fixes: many weak answers mean the small model or its prompt is not good enough, while many failures mean a provider problem.</p>
+<p>The classifier here is two keyword checks, standing in for Lesson 02. The health set stands in for the breakers of Lesson 04.</p>
+  <pre><code data-lang="python">HARD_WORDS = ("Traceback", "crash")
 
-  <h2><span class="n">3</span>Enterprise Resilience Achieved</h2>
-  <ul><li><strong>1. Semantic Intent Gate (&lt; 15ms):</strong> Vector router matches domain utterances to choose specialized pipelines (Coding, Billing, General).</li><li><strong>2. Complexity Evaluator:</strong> Pre-flight heuristics evaluate task hardness to select initial tier (Fast vs Frontier).</li><li><strong>3. Adaptive Health Dispatcher:</strong> Selects the lowest-latency healthy provider endpoint using rolling EWMA scores.</li><li><strong>4. Resilient Fallback Loop:</strong> If the primary endpoint fails or trips its circuit breaker, failover to secondary providers transparently.</li><li><strong>5. Telemetry & Cost Accounting:</strong> Records exact tokens, costs, latency, and route decisions to OpenTelemetry.</li></ul><pre><code># The Complete Production Model Router in Python:
-class IntelligentModelRouter:
-    def __init__(self, semantic_router, circuit_breakers, providers):
-        self.router = semantic_router
-        self.breakers = circuit_breakers
-        self.providers = providers
+def classify(message):
+    if any(word in message for word in HARD_WORDS):
+        return "crash"
+    if "password" in message:
+        return "password"
+    return None
 
-    async def route_and_execute(self, query: str, user_tier: str) -> str:
-        # 1. Semantic Intent & Complexity Analysis
-        intent = self.router.match(query)
-        tier = "FRONTIER" if is_complex(query) or user_tier == "ENTERPRISE" else "FAST"
-        
-        # 2. Select Candidate Provider Pool
-        candidates = self.get_candidates(intent, tier)
-        
-        # 3. Execute with Circuit Breaker Failover
-        for provider in candidates:
-            if self.breakers[provider.id].is_open():
-                continue
-            try:
-                return await provider.generate(query)
-            except Exception as e:
-                self.breakers[provider.id].record_failure()
-                logger.warning(f"Provider {provider.id} failed, trying fallback...")
-                
-        raise AllProvidersExhaustedError("Complete gateway outage!")</code></pre><div class="callout"><p><strong>The Architectural Triumph:</strong> You have eliminated single-provider vulnerability. Your AI architecture routes intelligently, saves 80% on costs, and stays online through cloud outages.</p></div>
+TIERS = {"password": ["small", "middle", "large"],
+         "crash": ["large", "middle"],
+         None: ["large", "middle"]}
 
-  <div id="trace1"></div>
+def answer(message, call, unhealthy=()):
+    kind = classify(message)
+    log = []
+    for model in TIERS[kind]:
+        if model in unhealthy:
+            log.append((model, "skipped"))
+            continue
+        try:
+            reply = call(model, message)
+        except TimeoutError:
+            log.append((model, "failed"))
+            continue
+        if "not sure" in reply:
+            log.append((model, "weak"))
+            continue
+        log.append((model, "ok"))
+        return reply, log
+    return "We will reply by email.", log
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the router engine sentence</p>
+def fake(model, message):
+    if model == "middle":
+        raise TimeoutError
+    return "not sure" if model == "small" else "Open Settings, then Security."
 
-  <div id="fill1"></div>
+print(answer("password help", fake))
+print(answer("password help", fake, unhealthy={"large"}))</code></pre>
+  <pre><code data-lang="text">('Open Settings, then Security.', [('small', 'weak'), ('middle', 'failed'), ('large', 'ok')])
+('We will reply by email.', [('small', 'weak'), ('middle', 'failed'), ('large', 'skipped')])</code></pre>
+<p>Read the second line. The small answer was weak, the middle call timed out, the large model was marked unhealthy, so the customer got the honest last resort. Without that final return the function would hand back <code>None</code> and the page would show nothing.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">2</span>Prove it works before customers do</h2>
+<p>A router is only as good as its worst path, and the rare paths never happen on your laptop. Fake models let you force each one: a timeout, a weak answer, everything down. Then test the routing quality itself. Anthropic's guide to choosing a model says to build benchmark tests specific to your use case and to compare accuracy, quality and edge cases. Do the same for the router: run your labelled messages through it and look at where each went, not only at the final answers.</p>
+<p>The same guide describes combining models so most tokens are billed at the lower rate, with a cheaper model escalating hard decisions or a stronger one delegating bulk work. Our router is the simplest form of that idea. Add parts only when the log shows a need: scoring from Lesson 05 when you have two providers, plans from Lesson 06 when you have promises, a gateway from Lesson 07 when other teams arrive.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the AI Model Routing & Fallbacks course.</p>
+    <p>You can combine classification, a candidate list, health checks and answer checks into one function with a log, and test it with failing fakes.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building an intelligent multi-provider model router applies.</li>
-    <li>Author a unit test or verification script exercising building an intelligent multi-provider model router.</li>
-    <li>Document team architectural conventions regarding building an intelligent multi-provider model router.</li>
+    <li>Add a breaker from Lesson 04 per model in place of the unhealthy set.</li>
+    <li>You have finished the course. Keep the cheat sheet next to you when you build your own router.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building an Intelligent Multi-Provider Model Router.
+    <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">Anthropic: Choosing the right model</a>, on testing with your own benchmark and combining models.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where do I put the plan limits?", "what should the log keep, given privacy?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -124,124 +127,121 @@ class IntelligentModelRouter:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What are the three core responsibilities of a production-grade Intelligent Model Router?",
-    a: ["Intent/complexity classification, lowest-latency adaptive dispatch, and automated multi-provider circuit-breaker fallbacks","Screen display, mouse tracking, and keyboard input","Compiling code, formatting text, and writing emails","There are no responsibilities"],
-    c: 0,
-    why: "An intelligent router classifies intent, dispatches to the optimal tier, and executes resilient multi-provider failovers."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Ingress Analysis (15ms)",
-            "lines": [
-                  "Semantic Intent Vector Match",
-                  "Complexity & SLA Tier Classification"
-            ]
-      },
-      {
-            "title": "2. Adaptive Candidate Pool",
-            "lines": [
-                  "Filters out OPEN circuit breakers",
-                  "Ranks endpoints by rolling EWMA latency"
-            ]
-      },
-      {
-            "title": "3. Resilient Execution",
-            "lines": [
-                  "Executes primary candidate",
-                  "Fails? Seamless multi-provider failover!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Classify",
+      "lines": [
+        "kind of message",
+        "or unknown"
+      ]
+    },
+    {
+      "title": "2. Candidates",
+      "lines": [
+        "ordered list",
+        "per kind"
+      ]
+    },
+    {
+      "title": "3. Try each",
+      "lines": [
+        "skip unhealthy",
+        "check answer"
+      ]
+    },
+    {
+      "title": "4. Log",
+      "lines": [
+        "model, reason,",
+        "outcome"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building an Intelligent Multi-Provider Model Router",
-      "def execute_flow():",
-      "    # Synthesizing routing: building a complete Python r...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building an Intelligent Multi-Provider Model Router"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "OpenAI Outage Hits"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "For a message containing \"Traceback\", with every model healthy and the large model answering well, how many models are called?",
+  "a": [
+    "Three",
+    "One",
+    "Two"
+  ],
+  "c": 1,
+  "why": "A crash starts at the large model, which answers well on the first try."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An intelligent model router dynamically analyzes query intent, dispatches to the optimal intelligence tier, and executes resilient {1} failovers across {2} providers."
-],
-    blanks: [
-      {
-            "a": [
-                  "circuit-breaker"
-            ],
-            "why": "Resilient fault tolerance pattern"
-      },
-      {
-            "a": [
-                  "multiple"
-            ],
-            "why": "More than one provider"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This router stops at the first model and crashes if it times out. Make it try each candidate in order, skip weak answers, and return \"We will reply by email.\" if none works.",
+  "starter": "HARD_WORDS = (\"Traceback\", \"crash\")\n\ndef classify(message):\n    if any(word in message for word in HARD_WORDS):\n        return \"crash\"\n    if \"password\" in message:\n        return \"password\"\n    return None\n\nTIERS = {\"password\": [\"small\", \"middle\", \"large\"],\n         \"crash\": [\"large\", \"middle\"],\n         None: [\"large\", \"middle\"]}\n\ndef answer(message, call):\n    model = TIERS[classify(message)][0]\n    return call(model, message)\n\nprint(answer(\"password help\", lambda m, msg: \"Open Settings.\"))\n",
+  "solution": "HARD_WORDS = (\"Traceback\", \"crash\")\n\ndef classify(message):\n    if any(word in message for word in HARD_WORDS):\n        return \"crash\"\n    if \"password\" in message:\n        return \"password\"\n    return None\n\nTIERS = {\"password\": [\"small\", \"middle\", \"large\"],\n         \"crash\": [\"large\", \"middle\"],\n         None: [\"large\", \"middle\"]}\n\ndef answer(message, call):\n    for model in TIERS[classify(message)]:\n        try:\n            reply = call(model, message)\n        except TimeoutError:\n            continue\n        if \"not sure\" not in reply:\n            return reply\n    return \"We will reply by email.\"\n\nprint(answer(\"password help\", lambda m, msg: \"Open Settings.\"))\n",
+  "tests": [
+    {
+      "code": "def f(m, msg):\n    if m == \"small\":\n        raise TimeoutError\n    return m\nassert answer(\"password help\", f) == \"middle\"",
+      "message": "A timeout moves on to the next model"
+    },
+    {
+      "code": "assert answer(\"password help\", lambda m, msg: \"not sure\" if m == \"small\" else m) == \"middle\"",
+      "message": "A weak answer moves on to the next model"
+    },
+    {
+      "code": "def down(m, msg):\n    raise TimeoutError\nassert answer(\"app crash\", down) == \"We will reply by email.\"",
+      "message": "When all fail, the customer gets the fixed message"
+    }
+  ],
+  "hints": [
+    "Loop over TIERS[classify(message)].",
+    "Use continue for both a timeout and a weak answer, and return the fixed message after the loop."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens when an intelligent router encounters an unexpected rate-limit (HTTP 429) from its primary provider?",
-      a: ["It immediately records a failure on the primary circuit breaker and dispatches the request to the secondary fallback provider seamlessly","It crashes the application","It asks the user to wait 24 hours","It deletes the database"],
-      c: 0,
-      why: "Automated failover routes around degraded endpoints without failing user requests."
-    },
-    {
-      q: "How does combining intent classification with complexity estimation prevent over-spending on simple queries?",
-      a: ["Straightforward tasks (FAQs, greetings, extraction) are assigned to fast mini models, reserving expensive frontier compute for hard reasoning","It bans simple queries","It charges users extra","It turns off the server"],
-      c: 0,
-      why: "Tiering ensures resources are allocated proportionally to actual task difficulty."
-    },
-    {
-      q: "Why is keeping circuit breaker state in memory (or shared Redis) important for distributed routers?",
-      a: ["Shared state ensures that all router instances immediately know when a provider has gone down without each instance waiting for its own timeout","It saves hard drive space","It is required by Python syntax","It speeds up keyboards"],
-      c: 0,
-      why: "Shared breaker state coordinates fast failover across all distributed gateway instances."
-    },
-    {
-      q: "What is the ultimate mark of an enterprise-grade AI model routing architecture?",
-      a: ["Five-nines uptime through provider outages, optimized unit economics via tiered cascades, and sub-second average latency","Using only one model provider forever","Writing prompts without testing","Refusing to measure metrics"],
-      c: 0,
-      why: "Multi-provider resilience, cost governance, and low latency define production excellence."
-    }
-  ]);
+  {
+    "q": "Why log \"weak\" and \"failed\" separately?",
+    "a": [
+      "It saves storage",
+      "They point to different fixes",
+      "Only failures are billed by providers",
+      "The breaker needs text"
+    ],
+    "c": 1,
+    "why": "Weak answers suggest a model or prompt problem, failures a provider problem."
+  },
+  {
+    "q": "Why does the router need a final return after the loop?",
+    "a": [
+      "Python requires every loop to have one",
+      "To close the breaker",
+      "All candidates can fail or be skipped",
+      "To retry the small model"
+    ],
+    "c": 2,
+    "why": "The list can run out. The customer still needs a reply."
+  },
+  {
+    "q": "How do you test the path where every model is down?",
+    "a": [
+      "Wait for a real outage",
+      "Lower the threshold of the classifier and hope it happens",
+      "Read the code carefully",
+      "Pass in a fake that always fails"
+    ],
+    "c": 3,
+    "why": "A fake call forces the path on demand, every time you run the tests."
+  },
+  {
+    "q": "What should decide when to add latency scoring?",
+    "a": [
+      "A real need seen in the log",
+      "That it exists as a feature in most gateways",
+      "The number of lines of code",
+      "The model's name"
+    ],
+    "c": 0,
+    "why": "Each part adds something to run and debug, so add it for a problem you can see."
+  }
+]);
 </script>
 </body>
 </html>

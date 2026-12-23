@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "conventions", title: "Conventions & Drift",
     terms: [
-      { term: "Convention Guessing", def: "The tendency of models to fall back on generic training averages when project context is missing.", lesson: 1, tags: ["ai","conventions"] },
-      { term: "Instruction File", def: "A repository configuration file (.cursorrules, copilot-instructions.md) providing system directives to AI agents.", lesson: 2, tags: ["ai","config"] },
-      { term: "Architectural Drift", def: "The slow degradation of project standards caused by introducing alien, inconsistent code patterns.", lesson: 1, tags: ["architecture","quality"] }
+      { term: "Convention Guessing", def: "Filling a gap in context with a common pattern instead of the project's own choice.", lesson: 1, tags: ["ai","conventions"] },
+      { term: "Instruction File", def: "A file in the repository, such as AGENTS.md or CLAUDE.md, that a coding tool adds to context automatically. It guides but does not enforce.", lesson: 2, tags: ["ai","config"] },
+      { term: "Architectural Drift", def: "The gradual loss of a consistent style as odd patterns get added and then copied.", lesson: 1, tags: ["architecture","quality"] }
     ]
   },
   {
     id: "records", title: "ADRs & Knowledge",
     terms: [
-      { term: "Architecture Decision Record", def: "A document capturing an architectural decision, its context, consequences, and evaluated alternatives.", lesson: 3, tags: ["architecture","docs"] },
-      { term: "Golden File", def: "An exemplary production file in the repository cited as the authoritative template for code style and patterns.", lesson: 4, tags: ["architecture","patterns"] },
-      { term: "Golden Pair", def: "A matched pair of exemplary files: one clean implementation and its corresponding high-quality test file.", lesson: 4, tags: ["testing","patterns"] }
+      { term: "Architecture Decision Record", def: "A short file recording one significant decision: title, context, decision, status and consequences.", lesson: 3, tags: ["architecture","docs"] },
+      { term: "Golden File", def: "A current, tested file in the repository that you name as the pattern to copy.", lesson: 4, tags: ["architecture","patterns"] },
+      { term: "Golden Pair", def: "A golden file together with its test file.", lesson: 4, tags: ["testing","patterns"] }
     ]
   },
   {
     id: "mapping", title: "Mapping & Tooling",
     terms: [
-      { term: "Repository Map", def: "A high-level structural overview documenting directory responsibilities and dependency direction invariants.", lesson: 5, tags: ["architecture","navigation"] },
-      { term: "Dependency Direction Invariant", def: "An architectural rule governing which layers are allowed to import from which (e.g. domain never imports storage).", lesson: 5, tags: ["architecture","invariants"] },
-      { term: "Workflow Script", def: "A standardized runner command (make test, npm run lint) encapsulating complex flags and environment variables.", lesson: 6, tags: ["devops","tooling"] }
+      { term: "Repository Map", def: "A few lines saying what each folder is for and which may import which.", lesson: 5, tags: ["architecture","navigation"] },
+      { term: "Dependency Direction Invariant", def: "A rule about which part of the code may import which, for example domain/ never imports storage/.", lesson: 5, tags: ["architecture","invariants"] },
+      { term: "Workflow Script", def: "A single named command that wraps the flags and steps of a routine task.", lesson: 6, tags: ["devops","tooling"] }
     ]
   },
   {
     id: "maintenance", title: "Maintenance & Auditing",
     terms: [
-      { term: "Instruction Pruning", def: "Removing formatting trivia and obsolete rules from instruction files to maximize attention density.", lesson: 7, tags: ["context","maintenance"] },
-      { term: "Alignment Audit", def: "Empirically evaluating agent-generated code against project conventions using benchmark prompts.", lesson: 8, tags: ["ai","evals"] },
-      { term: "One-Command Verification", def: "A single script (make check) that runs linters, type checks, and tests together for agent validation.", lesson: 6, tags: ["ci","testing"] }
+      { term: "Instruction Pruning", def: "Removing lines the agent could work out itself, or whose removal would change nothing.", lesson: 7, tags: ["context","maintenance"] },
+      { term: "Alignment Audit", def: "Running fixed tasks and checking the agent's output against project rules, with and without a change.", lesson: 8, tags: ["ai","evals"] },
+      { term: "One-Command Verification", def: "One command that runs all checks and reports pass or fail.", lesson: 6, tags: ["ci","testing"] }
     ]
   }
 ];

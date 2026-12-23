@@ -26,68 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Context Retrieval</span>
 
   <h1 class="lesson-title">Dynamic Context Assembly</h1>
-  <p class="lesson-lede">
-    Building systems that dynamically assemble context just-in-time based on active task intent.
-  </p>
+  <p class="lesson-lede">You chose the files for the discount bug by hand. Tomorrow's task is about shipping costs, and the hand-picked list is wrong. Can the program build the context for each task itself?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how dynamic context assembly builds bespoke, high-signal prompt packages.</span>
-    <span><b>Mission link</b> Mastering dynamic context assembly across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a function that picks context for a task within a budget</span>
+    <span><b>Mission link</b> Each task needs its own context, built when it arrives</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Dynamic Context Assembly</h2>
-  <p>Static context—hardcoding a fixed set of files into every prompt—fails because different tasks require completely different knowledge. Fixing a CSS alignment bug requires stylesheets and DOM templates; optimizing an SQL query requires schemas and EXPLAIN plans.</p>
+  <h2><span class="n">1</span>Up front or just in time</h2>
+<p><b>Dynamic context assembly</b> means building the input for each request from the current task, instead of sending one fixed bundle. There are two times to fetch material. You can load it <b>up front</b>, before the model starts. Or the model can fetch it <b>just in time</b>: it holds short identifiers such as file paths and calls a tool to read what it turns out to need.</p>
+  <div id="cards1"></div>
+<p>Anthropic's article describes Claude Code as a mix: project instruction files are loaded at the start, and search commands are used to find everything else during the work. The mix suits most projects, because some things are always needed and most are not.</p>
+<p>What belongs in the fixed part? Things that nearly every task needs and that are short: how to run the tests, where the code lives, and the two or three conventions people break most often. Everything else should earn its place per task. A fixed part that grows with every mistake soon becomes a second changelog, so review it now and then and delete lines that no longer change what the model does.</p>
+<p>Consider our two tasks. For the discount bug the assembler should offer the pricing, cart and checkout files. For the shipping task it should offer a different set, while the test instructions stay the same in both. If your two requests come out nearly identical, the assembler is not really assembling anything, and you can check that by printing both lists next to each other.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Building systems that dynamically assemble context just-in-time based on active task intent.
-  </div>
+  <h2><span class="n">2</span>Score, sort, fit</h2>
+<p>A simple assembler has three steps. Give every candidate a score for this task. Sort by score. Add candidates until the budget is full, using the loop from lesson 1. Here the score is the number of words the task shares with a file's description. Real systems use keyword search, embeddings or code structure, but the shape is the same.</p>
+  <pre><code data-lang="python">docs = {"pricing.py": "discount total code", "emails.py": "receipt email total",
+        "shipping.py": "shipping cost weight", "CHANGELOG.md": "discount shipping email release"}
 
-  <div id="predict1"></div>
+def score(task, text):
+    return len(set(task.split()) &amp; set(text.split()))
 
-  <h2><span class="n">2</span>Dynamic Assembly Pipeline</h2>
-  <p>Modern coding assistants use <strong>Dynamic Context Assembly</strong>. When a user submits a query, an automated orchestration pipeline gathers context just-in-time:</p>
+task = "discount code applied twice to total"
+for name in sorted(docs, key=lambda n: score(task, docs[n]), reverse=True):
+    print(score(task, docs[name]), name)</code></pre>
+  <pre><code data-lang="text">3 pricing.py
+1 emails.py
+1 CHANGELOG.md
+0 shipping.py</code></pre>
+<p>Look at the changelog. It scores above zero because it mentions everything. Long, general files match many queries, and word counts reward them. A budget limits the damage, since a huge file may not fit, but it is better to exclude such files or to split them into dated sections that are scored one by one.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
+<p>That last step matters. When the assembler leaves a file out, list its path anyway, with a few words about it. A path costs a handful of tokens and gives the model a way to recover from your wrong guess. Also log what was chosen on each request. When an answer is bad, the first question is whether the right material was there at all.</p>
+<p>Start with something this plain and replace parts only when the log shows why. If misses come from different wording, add synonyms or embeddings. If big files crowd out small ones, split them.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Static vs Dynamic Assembly</h2>
-  <ul><li><strong>1. Intent Classification:</strong> Is this a bug fix, a refactor, a test generation task, or a documentation query?</li><li><strong>2. Symbol Extraction:</strong> Extract function and class names mentioned in the prompt or active editor selection.</li><li><strong>3. Dependency Graph Walk:</strong> Follow `import` statements to find immediate caller and callee modules.</li><li><strong>4. Git Diff Inspection:</strong> If on a feature branch, include `git diff main...HEAD` to show recent project momentum.</li></ul><pre><code># Dynamic Context Assembly Pipeline:
-User Query: "Fix the Stripe webhook signature verification error"
-1. Extractor finds symbols: ['Stripe', 'webhook', 'signature']
-2. Grep finds: src/webhooks/stripe.py and tests/test_webhooks.py
-3. Dependency graph walks to: src/config.py (for STRIPE_WEBHOOK_SECRET)
-4. Context Package built: 3 files, exactly 1,400 tokens -> Dispatched to model!</code></pre><p>This Just-In-Time (JIT) retrieval provides maximum relevance with zero manual file dragging by the developer.</p><div class="callout"><p><strong>The Insight:</strong> The best context assembly feels like magic because it anticipates the exact files an expert human engineer would open to solve the task.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the dynamic assembly sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: assemble for a task</h2>
+<p>Each entry below has a description and a size in tokens. Make the function choose by relevance and respect the budget.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how dynamic context assembly builds bespoke, high-signal prompt packages.</p>
+    <p>You can combine fixed rules, scored retrieval and a budget, and say when to let the model fetch more.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where dynamic context assembly applies.</li>
-    <li>Author a unit test or verification script exercising dynamic context assembly.</li>
-    <li>Document team architectural conventions regarding dynamic context assembly.</li>
+    <li>Run your assembler on three different tasks and read each chosen list.</li>
+    <li>Go on to <a href="0007-prompt-caching-prefix-optimization.html">Lesson 07</a> to stop paying full price for the stable part.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Dynamic Context Assembly.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on just-in-time retrieval and the hybrid approach.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when are embeddings worth it?", "how many turns is exploration allowed to take?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +105,138 @@ User Query: "Fix the Stripe webhook signature verification error"
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Dynamic Context Assembly' in modern AI coding tools?",
-    a: ["Automatically gathering only the relevant files, schemas, and git diffs at runtime based on the specific prompt query","Compiling code dynamically with a JIT compiler","Changing variable names on the fly","Generating random unit tests"],
-    c: 0,
-    why: "Dynamic assembly queries the repository to build a bespoke context package tailored to the active task."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Up front",
+      "body": "Fast and predictable. Wrong guesses waste space and missing pieces stay missing."
+    },
+    {
+      "title": "Just in time",
+      "body": "Reads only what it needs. Costs extra turns and can wander."
+    },
+    {
+      "title": "Both",
+      "body": "Load the stable basics, let the model explore the rest."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. User Query",
-            "lines": [
-                  "'Fix auth token timeout'",
-                  "Extract symbols & intent"
-            ]
-      },
-      {
-            "title": "2. Graph Resolution",
-            "lines": [
-                  "Follow imports: auth -> tokens -> db",
-                  "Find matching test_auth.py"
-            ]
-      },
-      {
-            "title": "3. Curated Assembly",
-            "lines": [
-                  "Packaged into clean prompt",
-                  "Zero irrelevant files included"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Always",
+      "lines": [
+        "rules, how to",
+        "run the tests"
+      ]
+    },
+    {
+      "title": "2. Score",
+      "lines": [
+        "candidates against",
+        "the task"
+      ]
+    },
+    {
+      "title": "3. Fit",
+      "lines": [
+        "best first,",
+        "inside budget"
+      ]
+    },
+    {
+      "title": "4. Offer",
+      "lines": [
+        "paths the model",
+        "can open"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Dynamic Context Assembly",
-      "def execute_flow():",
-      "    # Building systems that dynamically assemble context...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Dynamic Context Assembly"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Static Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Dynamic Assembly"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The task says \"postage is wrong\" and the file is described as \"shipping cost weight\". What score does word matching give?",
+  "a": [
+    "0, because no word is shared",
+    "1, because postage means shipping",
+    "3, one per word in the file"
+  ],
+  "c": 0,
+  "why": "Word matching knows nothing about meaning. Synonyms need embeddings, a synonym list or a model that searches several ways."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Dynamic context assembly uses symbol extraction and dependency {1} walks to gather files {2} based on task intent."
-],
-    blanks: [
-      {
-            "a": [
-                  "graph"
-            ],
-            "why": "Network of importing modules"
-      },
-      {
-            "a": [
-                  "just-in-time"
-            ],
-            "why": "At runtime on demand"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Return the names of files that share at least one word with the task, best match first, without exceeding the budget.",
+  "starter": "DOCS = {\n    \"pricing.py\": (\"apply_code total SAVE10 discount\", 300),\n    \"cart.py\": (\"cart total apply_code\", 200),\n    \"emails.py\": (\"send receipt email total\", 250),\n    \"CHANGELOG.md\": (\"discount email cart release total\", 5000),\n}\n\ndef assemble(task, docs, budget):\n    return list(docs)\n\nprint(assemble(\"discount total apply_code SAVE10\", DOCS, 600))\n",
+  "solution": "DOCS = {\n    \"pricing.py\": (\"apply_code total SAVE10 discount\", 300),\n    \"cart.py\": (\"cart total apply_code\", 200),\n    \"emails.py\": (\"send receipt email total\", 250),\n    \"CHANGELOG.md\": (\"discount email cart release total\", 5000),\n}\n\ndef assemble(task, docs, budget):\n    words = set(task.split())\n    def score(name):\n        return len(words & set(docs[name][0].split()))\n    chosen, used = [], 0\n    for name in sorted(docs, key=score, reverse=True):\n        tokens = docs[name][1]\n        if score(name) > 0 and used + tokens <= budget:\n            chosen.append(name)\n            used += tokens\n    return chosen\n\nprint(assemble(\"discount total apply_code SAVE10\", DOCS, 600))\n",
+  "tests": [
+    {
+      "code": "assert assemble(\"discount total apply_code SAVE10\", DOCS, 600) == [\"pricing.py\", \"cart.py\"]",
+      "message": "Best matches first, inside 600 tokens"
+    },
+    {
+      "code": "assert assemble(\"weather\", DOCS, 9000) == []",
+      "message": "Files with no shared word are left out"
+    },
+    {
+      "code": "assert \"CHANGELOG.md\" not in assemble(\"discount cart\", DOCS, 1000)",
+      "message": "A file that does not fit is skipped"
+    }
+  ],
+  "hints": [
+    "Score with the size of the intersection of two word sets.",
+    "Sort names by score with reverse=True, then pack like lesson 1."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does walking the import dependency graph aid dynamic context assembly?",
-      a: ["It identifies the immediate upstream callers and downstream dependencies of the file being edited","It compiles Python to machine code","It checks for internet connection speed","It formats the file with Prettier"],
-      c: 0,
-      why: "Following imports reveals the exact interfaces and types the target file interacts with."
-    },
-    {
-      q: "Why is including recent git diffs useful when assembling context for an agent?",
-      a: ["It gives the model immediate context on what was recently changed, guiding it to follow current momentum and patterns","It proves who wrote the code","It reduces git repository size","It compresses commit messages"],
-      c: 0,
-      why: "Recent diffs show current work in progress and active architectural direction."
-    },
-    {
-      q: "What happens if a dynamic assembly system has poor symbol extraction?",
-      a: ["It retrieves irrelevant files or misses critical dependency contracts, degrading agent performance","The CPU fan stops spinning","The terminal loses its font color","The operating system crashes"],
-      c: 0,
-      why: "Accurate symbol resolution is the foundation of relevant context retrieval."
-    },
-    {
-      q: "What is the primary advantage of dynamic assembly over manual file attachment by the user?",
-      a: ["It automates context curation, saving developer time and preventing human oversight of missing dependencies","It eliminates the need for coding agents","It makes model APIs completely free","It bypasses all unit tests"],
-      c: 0,
-      why: "Automated retrieval removes friction and reliably finds all required technical seams."
-    }
-  ]);
+  {
+    "q": "What does just-in-time retrieval keep in context at first?",
+    "a": [
+      "The full text of every file",
+      "Short identifiers such as paths",
+      "Nothing at all",
+      "Only old logs"
+    ],
+    "c": 1,
+    "why": "Identifiers are cheap. Contents are loaded with tools when needed."
+  },
+  {
+    "q": "Why can a changelog win a word-matching search?",
+    "a": [
+      "It is the newest file",
+      "Changelogs are always loaded first",
+      "It contains words from almost every topic",
+      "Its tokens are free"
+    ],
+    "c": 2,
+    "why": "Broad text overlaps many queries. Splitting or excluding it helps."
+  },
+  {
+    "q": "What helps the model recover when the assembler misses a file?",
+    "a": [
+      "Listing left-out paths it can open",
+      "Raising the temperature",
+      "Repeating the same task text several times in a row",
+      "Removing the budget"
+    ],
+    "c": 0,
+    "why": "A listed path lets the model fetch it. Repeating the task adds no information."
+  },
+  {
+    "q": "Why log what was assembled?",
+    "a": [
+      "To make requests cheaper",
+      "To train the model",
+      "It is required before an API will accept the request",
+      "To check if the needed material was present"
+    ],
+    "c": 3,
+    "why": "Without the log you cannot tell a retrieval miss from a reasoning mistake."
+  }
+]);
 </script>
 </body>
 </html>

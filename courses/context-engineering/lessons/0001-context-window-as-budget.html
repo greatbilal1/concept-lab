@@ -26,68 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Context Budget</span>
 
   <h1 class="lesson-title">The Context Window as a Scarcity Budget</h1>
-  <p class="lesson-lede">
-    Treating the context window as a finite cognitive and financial budget rather than an infinite dumping ground.
-  </p>
+  <p class="lesson-lede">You ask a coding assistant to fix one bug: a discount is taken off twice. You paste the whole shop project to be safe, and the request is rejected, or the answer wanders. Where did the room go?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the fundamental economics and attention dynamics of context budgets.</span>
-    <span><b>Mission link</b> Mastering the context window as a scarcity budget across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Add up a request before sending it and decide what fits</span>
+    <span><b>Mission link</b> Every later lesson is about spending this space well</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Context Window as a Scarcity Budget</h2>
-  <p>Modern language models boast context windows of 128k, 200k, and even 1M+ tokens. Marketing departments describe this as 'unlimited context'. In practice, treating the context window as an infinite dumpster is the fastest way to make an AI model produce buggy, mediocre code.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Treating the context window as a finite cognitive and financial budget rather than an infinite dumping ground.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Costs of Context</h2>
-  <p><strong>Context Engineering</strong> is the discipline of treating the context window as a <strong>scarcity budget</strong>. Every token injected into the prompt carries three distinct costs:</p>
-
+  <h2><span class="n">1</span>Everything shares one space</h2>
+<p>A model does not remember your project. On each call it can only work from what is in front of it: the <b>context window</b>. Anthropic's documentation describes it as all the text the model can reference while generating a response, including the response itself. Think of it as a desk. Whatever is on the desk can be used. Whatever is in the cupboard does not exist for this call.</p>
+<p>The desk has an edge. The window is measured in <b>tokens</b>, the pieces of text a model reads and writes, and each model has a maximum. Many things compete for that space: the system prompt, your messages, earlier turns of the conversation, files you attached, results returned by tools, the definitions of the tools themselves, and the answer being written. People often count only the question they typed, which is usually the smallest part.</p>
   <div id="diagram1"></div>
+<p>Throughout this course we use one small job. A shop project has a bug: the code <code>SAVE10</code> is applied twice at checkout. The project holds the pricing code, its test, a schema, a long changelog and some logs. Our task is to give a model what it needs for this one bug.</p>
 
-  <h2><span class="n">3</span>Signal vs Noise in Context</h2>
-  <ul><li><strong>1. Financial Cost:</strong> LLM APIs bill for every input token. A 100k-token prompt sent 20 times in a session generates substantial cloud invoices.</li><li><strong>2. Latency Cost:</strong> Time-to-First-Token (TTFT) scales with prompt size. Large prompts make interactive agent sessions sluggish.</li><li><strong>3. Attention Degradation:</strong> Transformer attention is a softmax probability distribution. As you add thousands of lines of irrelevant code, the attention weight assigned to your core instruction shrinks.</li></ul><pre><code># The Signal-to-Noise Ratio (SNR) in Context
-# BAD: 80,000 tokens of raw HTML, lockfiles, minified bundles, and unrelated tests.
-#      Signal: 2% | Noise: 98% -> Model misses critical constraints!
+  <h2><span class="n">2</span>Add it up</h2>
+<p>A budget starts with a list. The script below uses a crude stand-in for counting, one token for every four characters. It is only for planning examples: real tokenizers differ, and they differ between models. When the number matters, use the provider's token counting tool. Anthropic's API has one, and its documentation calls the result an estimate that can differ slightly from the real count.</p>
+  <pre><code data-lang="python">def estimate(chars):
+    return chars // 4
 
-# GOOD: 2,500 tokens of targeted schema, interface definitions, and 1 test.
-#       Signal: 90% | Noise: 10% -> Model executes with razor precision!</code></pre><div class="callout"><p><strong>The Golden Rule:</strong> The best context engineer is not the one who knows what to include; it is the one who knows what to leave out.</p></div>
+sizes = {"system prompt": 2000, "pricing.py": 3200, "test_pricing.py": 2400,
+         "schema.sql": 6000, "CHANGELOG.md": 60000, "server.log": 200000}
+for name, chars in sizes.items():
+    print(f"{name:16}{estimate(chars):&gt;7}")
+print("total", sum(estimate(c) for c in sizes.values()))</code></pre>
+  <pre><code data-lang="text">system prompt       500
+pricing.py          800
+test_pricing.py     600
+schema.sql         1500
+CHANGELOG.md      15000
+server.log        50000
+total 68400</code></pre>
+<p>Look at where the total comes from. The two files that matter for the bug are tiny. The log and the changelog are nearly everything. A bigger window would let this request through, but it would not make the log useful. The documentation is direct about this: more context is not automatically better, because accuracy and recall degrade as the token count grows. It calls this <b>context rot</b>.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Fit what matters</h2>
+<p>Two rules make a budget work. First, reserve space for the answer before you add any input. If you fill the window to the brim, the model has nowhere to write. Second, add pieces in order of importance, and skip any piece that no longer fits. The order is your judgement about the task, and that judgement is the real work. The code is only arithmetic.</p>
+<p>Suppose our window for this exercise is 8,000 tokens and we reserve 2,000 for the reply. That leaves 6,000 for input. A real window is far larger, but a small one makes the choices visible, and the same choices apply when you pay for each token.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
+<p>Skipping the whole log may lose the one line that shows the bug. That is a reason to cut the log down, not to include all of it: lesson 3 shows how. When input alone is larger than the window, Anthropic's API rejects the request with an error saying the prompt is too long, so checking first also saves you a failed call.</p>
+<p>Write the order down before you code it. For the discount bug it might be: the task and project rules, then the pricing code, then the failing test, then the schema, and only then a slice of the log around the error. A list like this can be argued with, which is its value.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the context budget sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: stop the overflow</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the fundamental economics and attention dynamics of context budgets.</p>
+    <p>You can list what a request contains, reserve room for the answer and leave out what does not fit.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the context window as a scarcity budget applies.</li>
-    <li>Author a unit test or verification script exercising the context window as a scarcity budget.</li>
-    <li>Document team architectural conventions regarding the context window as a scarcity budget.</li>
+    <li>List everything your last AI request contained, not only what you typed.</li>
+    <li>Go on to <a href="0002-lost-in-the-middle.html">Lesson 02</a>: where you put a piece also matters.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Context Window as a Scarcity Budget.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Anthropic: Context windows</a>, on what counts toward the window, context rot and the overflow error.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a bigger window remove the need to budget?", "how do I count tokens exactly?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +109,182 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is stuffing an entire 200,000-token codebase into a prompt counter-productive?",
-    a: ["Attention degrades, latency skyrockets, token costs multiply, and irrelevant noise distracts the model","Models automatically delete any prompt longer than 10k tokens","Operating systems refuse to transmit large packets","Python cannot tokenize text over 50k tokens"],
-    c: 0,
-    why: "Context windows have finite attention density. High noise dilutes reasoning and increases error rates."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Financial Cost",
-            "lines": [
-                  "Input tokens billed on every call",
-                  "Compounding multi-turn expense"
-            ]
-      },
-      {
-            "title": "Latency Cost",
-            "lines": [
-                  "Time-to-first-token scales up",
-                  "Sluggish developer feedback"
-            ]
-      },
-      {
-            "title": "Attention Dilution",
-            "lines": [
-                  "Softmax attention spreads thin",
-                  "Critical instructions lost"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Fixed",
+      "lines": [
+        "system prompt",
+        "tool definitions"
+      ]
+    },
+    {
+      "title": "Growing",
+      "lines": [
+        "earlier turns",
+        "tool results"
+      ]
+    },
+    {
+      "title": "Chosen",
+      "lines": [
+        "files you add",
+        "your question"
+      ]
+    },
+    {
+      "title": "Reserved",
+      "lines": [
+        "room for the",
+        "answer"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Context Window as a Scarcity Budget",
-      "def execute_flow():",
-      "    # Treating the context window as a finite cognitive ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Context Window as a Scarcity Budget"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Context Dumping"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Context Engineering"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Pack in order of importance",
+  "code": [
+    "pieces = [(\"system\", 500), (\"pricing\", 800), (\"log\", 50000), (\"test\", 600)]",
+    "used = 0",
+    "for name, tokens in pieces:",
+    "    if used + tokens <= 6000:",
+    "        used += tokens"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "used": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'system'",
+        "tokens": "500"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "used": "500"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'pricing'",
+        "tokens": "800"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "used": "1300"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'log'",
+        "tokens": "50000"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'test'",
+        "tokens": "600"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "used": "1900"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Context engineering treats the token window as a scarce {1} to maximize {2} over irrelevant noise."
-],
-    blanks: [
-      {
-            "a": [
-                  "budget"
-            ],
-            "why": "Finite resource allocation"
-      },
-      {
-            "a": [
-                  "signal"
-            ],
-            "why": "Useful, high-value information"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The log is skipped. What happens to the test file that comes after it?",
+  "a": [
+    "It is skipped as well, because packing stops",
+    "It is added, because it still fits",
+    "It replaces the pricing file"
+  ],
+  "c": 1,
+  "why": "The loop checks each piece on its own. One oversized piece does not stop a smaller one that comes later."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "fit() adds every piece and ignores the budget. Make it keep only pieces that still fit, in the order given.",
+  "starter": "def fit(pieces, budget):\n    chosen = []\n    for name, tokens in pieces:\n        chosen.append(name)\n    return chosen\n\nprint(fit([(\"system\", 500), (\"log\", 9000), (\"code\", 800)], 2000))\n",
+  "solution": "def fit(pieces, budget):\n    chosen, used = [], 0\n    for name, tokens in pieces:\n        if used + tokens <= budget:\n            chosen.append(name)\n            used += tokens\n    return chosen\n\nprint(fit([(\"system\", 500), (\"log\", 9000), (\"code\", 800)], 2000))\n",
+  "tests": [
+    {
+      "code": "assert fit([(\"a\", 5), (\"b\", 9), (\"c\", 3)], 10) == [\"a\", \"c\"]",
+      "message": "An oversized piece is skipped and later pieces still get a chance"
+    },
+    {
+      "code": "assert fit([(\"a\", 10)], 10) == [\"a\"]",
+      "message": "A piece that exactly fills the budget fits"
+    }
+  ],
+  "hints": [
+    "Keep a running total called used.",
+    "Add a piece only if used + tokens <= budget."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens to a transformer model's attention when context length increases tenfold with irrelevant text?",
-      a: ["Attention weight on the critical prompt instructions is diluted across the noise, increasing the probability of errors","The model switches to C++","The model runs out of hard drive space","The model ignores all tokens"],
-      c: 0,
-      why: "Attention mechanisms normalize weights across all tokens; higher noise reduces relative focus on key instructions."
-    },
-    {
-      q: "How does input prompt size affect interactive developer experience?",
-      a: ["Larger prompts significantly increase Time-to-First-Token (TTFT), making agent responses slow and sluggish","Larger prompts make the internet disconnect","Larger prompts crash the code editor","Larger prompts reduce battery life to zero"],
-      c: 0,
-      why: "Pre-fill computation time scales with input token count, introducing noticeable response delays."
-    },
-    {
-      q: "Which types of files should almost always be excluded from an agent's context window?",
-      a: ["Minified bundles, binary files, package lockfiles, build artifacts, and vendor libraries","Python source code files","SQL migration scripts","Unit test files"],
-      c: 0,
-      why: "Lockfiles and compiled assets burn tens of thousands of tokens with zero architectural value."
-    },
-    {
-      q: "What is 'attention density' in prompt design?",
-      a: ["The ratio of actionable, relevant domain constraints to total tokens in the prompt","The number of exclamation points in the prompt","The font weight used in the markdown editor","The brightness of the developer's monitor"],
-      c: 0,
-      why: "High attention density ensures every token in the prompt contributes directly to task success."
-    }
-  ]);
+  {
+    "q": "Which of these takes space in the context window?",
+    "a": [
+      "Only the newest user message",
+      "Tool definitions, history, files and the reply",
+      "Only text you typed yourself",
+      "Every file in the project folder"
+    ],
+    "c": 1,
+    "why": "Everything sent plus the output counts. Files that were never sent take no space, however near they are on disk."
+  },
+  {
+    "q": "Why reserve room before adding input?",
+    "a": [
+      "So the answer has space",
+      "So the tokenizer runs faster",
+      "So the system prompt can be left out of the count",
+      "So old turns are deleted"
+    ],
+    "c": 0,
+    "why": "The reply is written into the same window. Reserving room deletes nothing and does not change how counting works."
+  },
+  {
+    "q": "A larger window would accept your 50,000 token log. What is still wrong?",
+    "a": [
+      "Nothing, because the model reads every part equally well",
+      "Logs cannot be tokenized",
+      "Irrelevant text can lower accuracy and costs money",
+      "The model will refuse it"
+    ],
+    "c": 2,
+    "why": "Fitting is not the same as helping. Accuracy and recall degrade as context grows, and you pay for the tokens."
+  },
+  {
+    "q": "How good is the four-characters estimate?",
+    "a": [
+      "Exact for English",
+      "Exact for code but not prose",
+      "Set by every provider's API as the billing rule",
+      "A rough planning stand-in"
+    ],
+    "c": 3,
+    "why": "It is only a quick guess. Use the provider's token counting tool when the number matters."
+  }
+]);
 </script>
 </body>
 </html>

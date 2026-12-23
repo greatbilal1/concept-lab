@@ -26,77 +26,97 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Circuit Breakers</span>
 
   <h1 class="lesson-title">Provider Fallbacks and Circuit Breakers</h1>
-  <p class="lesson-lede">
-    Engineering resilience: handling HTTP 429 rate limits, 500 server errors, automated provider failovers, and the Circuit Breaker pattern.
-  </p>
+  <p class="lesson-lede">Your model provider starts timing out. Each help desk message now waits the full timeout before anyone tries something else, and the queue grows while you keep knocking on a door that will not open.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to engineer fault-tolerant fallback chains and circuit breakers across model providers.</span>
-    <span><b>Mission link</b> Mastering provider fallbacks and circuit breakers across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Fall back to a second provider and stop calling the broken one for a while</span>
+    <span><b>Mission link</b> Keep the help desk answering during an outage</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Provider Fallbacks and Circuit Breakers</h2>
-  <p>Every cloud LLM provider suffers outages. OpenAI has rate-limit surges, Anthropic experiences API connection drops, and local servers crash. If your application depends on a single model provider without automated failover, <strong>their outage is your outage</strong>.</p>
+  <h2><span class="n">1</span>Retry, fall back, or stop</h2>
+<p>Three tools handle a failed call, and they answer different questions. A <b>retry</b> assumes the problem is brief and asks the same provider again. A <b>fallback</b> asks a different model or provider. A <b>circuit breaker</b> assumes the problem will last a while and stops asking at all, for a set time.</p>
+<p>First, read the error. Anthropic's API errors page lists 429 <code>rate_limit_error</code>, 500 <code>api_error</code>, 504 <code>timeout_error</code> and 529 <code>overloaded_error</code>, among others. It says its SDK retries connection errors, timeouts and statuses 408, 409, 429, and 500 and above, waiting as long as a <code>retry-after</code> header asks, and that an <code>x-should-retry</code> header overrides this. A 400 or 401 is different: your request or your key is wrong. Sending it again, to this provider or the next, will not fix it, and hiding it behind a fallback hides a bug.</p>
+  <pre><code data-lang="python">def next_step(status):
+    if status in (408, 409, 429) or status &gt;= 500:
+        return "retry, then fall back"
+    return "stop and fix the request"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Engineering resilience: handling HTTP 429 rate limits, 500 server errors, automated provider failovers, and the Circuit Breaker pattern.
-  </div>
+for status in [429, 529, 400, 401]:
+    print(status, next_step(status))</code></pre>
+  <pre><code data-lang="text">429 retry, then fall back
+529 retry, then fall back
+400 stop and fix the request
+401 stop and fix the request</code></pre>
+<p>This is a simplification. A 429 from a reached spend cap keeps failing until access resumes, so a fallback helps there and a retry does not.</p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Circuit Breaker State Machine</h2>
-  <p>The <strong>Circuit Breaker & Fallback Pattern</strong> guarantees five-nines uptime:</p>
-
+  <h2><span class="n">2</span>The breaker's three states</h2>
+<p>Microsoft's description of the pattern gives three states. <b>Closed</b> is normal: requests pass and failures are counted. When failures pass a threshold within a time period, the breaker goes <b>open</b>: requests fail at once, without calling the provider. After a timer expires it is <b>half-open</b>: a limited number of trial requests go through. Success closes it, and a failure opens it again.</p>
   <div id="diagram1"></div>
+<p>The version below is small enough to read at a glance. It counts consecutive failures, not failures in a time window, and takes the time as a number so you can test it without waiting. It also lets every caller through while half-open; a busy service should limit that to a few trials.</p>
+  <pre><code data-lang="python">class Breaker:
+    def __init__(self, limit=3, wait=30):
+        self.limit, self.wait = limit, wait
+        self.fails = 0
+        self.opened_at = None
 
-  <h2><span class="n">3</span>Multi-Provider Failover Chain</h2>
-  <ul><li><strong>1. The Circuit Breaker States:</strong><ul><li><em>CLOSED (Normal):</em> Requests flow normally to Primary Provider (e.g. OpenAI).</li><li><em>OPEN (Tripped):</em> If error rate exceeds 10% over 30 seconds, the breaker trips to OPEN. All requests bypass Primary and route immediately to Secondary (e.g. Anthropic) with <strong>zero timeout delay</strong>!</li><li><em>HALF-OPEN (Probing):</em> After 60 seconds, send 5% test traffic to Primary to check if it recovered. If healthy, reset to CLOSED!</li></ul></li><li><strong>2. Multi-Provider Fallback Chain:</strong> Primary: OpenAI GPT-4o $\rightarrow$ Fallback 1: Anthropic Claude 3.5 Sonnet $\rightarrow$ Fallback 2: Google Gemini 1.5 Pro $\rightarrow$ Fallback 3: Local vLLM Llama-3!</li></ul><pre><code># The Circuit Breaker & Fallback Chain in Python:
-async def resilient_ai_call(prompt: str) -> str:
-    providers = [openai_provider, anthropic_provider, gemini_provider]
-    
-    for provider in providers:
-        if provider.circuit_breaker.is_open():
-            continue # Skip unhealthy provider immediately!
-            
-        try:
-            return await provider.generate(prompt)
-        except (RateLimitError, APIConnectionError, TimeoutError) as e:
-            provider.circuit_breaker.record_failure()
-            logger.warning(f"{provider.name} failed. Falling back to next provider.")
-            
-    raise SystemDownException("All AI providers are currently degraded!")</code></pre><div class="callout"><p><strong>The High Availability Standard:</strong> Never deploy to production with only one provider. A multi-provider circuit breaker transforms fragile scripts into enterprise infrastructure.</p></div>
+    def state(self, now):
+        if self.opened_at is None:
+            return "closed"
+        return "half-open" if now - self.opened_at &gt;= self.wait else "open"
 
-  <div id="trace1"></div>
+    def record(self, ok, now):
+        if ok:
+            self.fails, self.opened_at = 0, None
+            return
+        self.fails += 1
+        if self.fails &gt;= self.limit:
+            self.opened_at = now
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the circuit breaker sentence</p>
+breaker = Breaker()
+for now, ok in [(0, False), (1, False), (2, False)]:
+    breaker.record(ok, now)
+    print(now, breaker.state(now))
+print(10, breaker.state(10))
+print(32, breaker.state(32))
+breaker.record(True, 32)
+print(33, breaker.state(33))</code></pre>
+  <pre><code data-lang="text">0 closed
+1 closed
+2 open
+10 open
+32 half-open
+33 closed</code></pre>
+  <div id="predict2"></div>
+<p>Give each provider, or each model, its own breaker. Microsoft warns against one breaker for resources that can fail independently: one broken provider would block the healthy one. And decide what happens when every breaker is open. A help desk can reply "We have your message and will answer by email", which is far better than a spinner that never stops.</p>
+<p>A backup provider is only a backup if you have tested it. Its model will phrase things differently and may ignore parts of your prompt, so run your test messages against it before an outage forces you to.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: skip the broken provider</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to engineer fault-tolerant fallback chains and circuit breakers across model providers.</p>
+    <p>You can write a three-state circuit breaker and use it to skip a failing provider, test it again later, and close when it recovers.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where provider fallbacks and circuit breakers applies.</li>
-    <li>Author a unit test or verification script exercising provider fallbacks and circuit breakers.</li>
-    <li>Document team architectural conventions regarding provider fallbacks and circuit breakers.</li>
+    <li>Write the sentence your product should show when every provider is down.</li>
+    <li>Go on to <a href="0005-active-latency-error-routing.html">Lesson 05</a>: choosing between providers that are up but not equally well.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Provider Fallbacks and Circuit Breakers.
+    <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker">Azure Architecture Center: Circuit Breaker pattern</a>, for the three states. Status codes and SDK retries are from <a href="https://platform.claude.com/docs/en/api/errors">Anthropic: API errors</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should a timeout count the same as a 500?", "what if the breaker state is shared between servers?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,137 +133,110 @@ async def resilient_ai_call(prompt: str) -> str:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the purpose of the 'Circuit Breaker' pattern when integrating third-party AI APIs?",
-    a: ["To detect when a provider is down and temporarily stop sending requests to it, failing over immediately to a healthy provider without waiting for timeouts","To cut electrical power to the office","To turn off computer monitors","To format the hard drive"],
-    c: 0,
-    why: "Circuit breakers prevent cascading timeouts by cutting traffic to unhealthy providers and routing to healthy backups."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "CLOSED (Normal Operation)",
-            "lines": [
-                  "Traffic flows to Primary Provider",
-                  "Monitors error rate & latency"
-            ]
-      },
-      {
-            "title": "OPEN (Tripped on Outage)",
-            "lines": [
-                  "Error rate > 10% -> Breaker trips!",
-                  "Traffic immediately routed to Secondary",
-                  "Zero timeout waiting for users"
-            ]
-      },
-      {
-            "title": "HALF-OPEN (Recovery Probe)",
-            "lines": [
-                  "Sends 5% canary traffic to Primary",
-                  "Recovers? Reset to CLOSED!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Closed",
+      "lines": [
+        "calls pass",
+        "count failures"
+      ]
+    },
+    {
+      "title": "Open",
+      "lines": [
+        "skip provider",
+        "wait"
+      ]
+    },
+    {
+      "title": "Half-open",
+      "lines": [
+        "try a few",
+        "close or reopen"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Provider Fallbacks and Circuit Breakers",
-      "def execute_flow():",
-      "    # Engineering resilience: handling HTTP 429 rate lim...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Provider Fallbacks and Circuit Breakers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Primary: OpenAI (Active)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Fallback 1: Anthropic (Warm Standby)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Fallback 2: Self-Hosted vLLM"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "At time 32 the breaker is half-open. The trial call fails and is recorded. What is the state at time 33?",
+  "a": [
+    "closed",
+    "open",
+    "half-open"
+  ],
+  "c": 1,
+  "why": "The failure count is already at the limit, so record sets opened_at to 32 and the wait starts again."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Circuit breakers prevent timeout cascades by tripping to {1} during provider outages, instantly rerouting traffic to secondary {2} providers."
-],
-    blanks: [
-      {
-            "a": [
-                  "OPEN"
-            ],
-            "why": "State where traffic is redirected away"
-      },
-      {
-            "a": [
-                  "fallback"
-            ],
-            "why": "Backup alternative providers"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "answer calls the primary provider even when its breaker is open. Make it go straight to the backup then, and record the result of every primary call.",
+  "starter": "class Breaker:\n    def __init__(self, limit=3, wait=30):\n        self.limit, self.wait = limit, wait\n        self.fails = 0\n        self.opened_at = None\n\n    def state(self, now):\n        if self.opened_at is None:\n            return \"closed\"\n        return \"half-open\" if now - self.opened_at >= self.wait else \"open\"\n\n    def record(self, ok, now):\n        if ok:\n            self.fails, self.opened_at = 0, None\n            return\n        self.fails += 1\n        if self.fails >= self.limit:\n            self.opened_at = now\n\ndef answer(breaker, primary, backup, now):\n    try:\n        return primary()\n    except TimeoutError:\n        return backup()\n",
+  "solution": "class Breaker:\n    def __init__(self, limit=3, wait=30):\n        self.limit, self.wait = limit, wait\n        self.fails = 0\n        self.opened_at = None\n\n    def state(self, now):\n        if self.opened_at is None:\n            return \"closed\"\n        return \"half-open\" if now - self.opened_at >= self.wait else \"open\"\n\n    def record(self, ok, now):\n        if ok:\n            self.fails, self.opened_at = 0, None\n            return\n        self.fails += 1\n        if self.fails >= self.limit:\n            self.opened_at = now\n\ndef answer(breaker, primary, backup, now):\n    if breaker.state(now) != \"open\":\n        try:\n            reply = primary()\n            breaker.record(True, now)\n            return reply\n        except TimeoutError:\n            breaker.record(False, now)\n    return backup()\n",
+  "tests": [
+    {
+      "code": "calls = []\ndef down():\n    calls.append(1)\n    raise TimeoutError\nb = Breaker()\nfor t in range(5):\n    assert answer(b, down, lambda: \"backup\", t) == \"backup\"\nassert len(calls) == 3",
+      "message": "After 3 failures the broken primary is no longer called"
+    },
+    {
+      "code": "b = Breaker()\nb.fails, b.opened_at = 3, 0\nassert answer(b, lambda: \"primary\", lambda: \"backup\", 40) == \"primary\"\nassert b.state(41) == \"closed\"",
+      "message": "A successful trial after the wait closes the breaker"
+    }
+  ],
+  "hints": [
+    "Check breaker.state(now) before calling primary.",
+    "Call breaker.record(True, now) on success and breaker.record(False, now) in the except block."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens when a client makes a request to a provider whose circuit breaker state is 'OPEN'?",
-      a: ["The request bypasses the unhealthy provider instantly without waiting for network timeouts, routing directly to the backup provider","The computer crashes","The request waits for 60 seconds","The database deletes the query"],
-      c: 0,
-      why: "An open circuit breaker short-circuits immediately, avoiding wasted timeout latency on known-down services."
-    },
-    {
-      q: "What does the 'HALF-OPEN' state test in a circuit breaker?",
-      a: ["It sends a small sample of probe traffic to the primary provider to check if service health has been restored before fully resetting","It tests the computer monitor","It tests half of the prompt text","It shuts down the backup"],
-      c: 0,
-      why: "Half-open states safely probe recovering services without overwhelming them with full production volume."
-    },
-    {
-      q: "Why must an application handle HTTP 429 (Too Many Requests) with fallback routing rather than just naive sleep retries?",
-      a: ["In high-throughput apps, naive sleep retries cause thread pileups and user timeouts, whereas falling back to another provider succeeds in milliseconds","HTTP 429 is a syntax error","Sleep is illegal in Python","429 errors delete user accounts"],
-      c: 0,
-      why: "Immediate failover to an alternative provider avoids blocking user threads during rate-limit spikes."
-    },
-    {
-      q: "What is a major requirement when building a multi-provider fallback between OpenAI and Anthropic?",
-      a: ["Using an abstraction layer that normalizes prompt formatting, system messages, and tool definitions across both SDK interfaces","Translating code into French","Buying two separate computers","Using two different internet cables"],
-      c: 0,
-      why: "An abstraction layer normalizes parameter schemas and message formats across differing provider APIs."
-    }
-  ]);
+  {
+    "q": "What does an open breaker do with a request?",
+    "a": [
+      "Waits until the timer expires, then sends it on",
+      "Rejects it at once without calling the provider",
+      "Sends it twice",
+      "Sends it to check health"
+    ],
+    "c": 1,
+    "why": "Failing fast is the point: nobody sits through a timeout for a call that is likely to fail."
+  },
+  {
+    "q": "A call returns 400 because the request is malformed. What should the router do?",
+    "a": [
+      "Retry five times",
+      "Open the breaker",
+      "Report it so the request can be fixed",
+      "Try every provider in turn until one of them accepts it"
+    ],
+    "c": 2,
+    "why": "The request is at fault, not the provider. Opening the breaker would block good requests."
+  },
+  {
+    "q": "Why is the half-open state limited to trial requests?",
+    "a": [
+      "A recovering service can be swamped by a flood",
+      "To keep the token bill for long prompts small while it heals",
+      "Timers cannot run while it is open",
+      "So that counters never reset"
+    ],
+    "c": 0,
+    "why": "Microsoft's description gives this reason: full traffic can knock a recovering service down again."
+  },
+  {
+    "q": "Why one breaker per provider?",
+    "a": [
+      "It makes retries faster",
+      "It is required by the HTTP standard",
+      "It lets one shared counter trip sooner",
+      "So one outage does not block a healthy one"
+    ],
+    "c": 3,
+    "why": "Failures are independent, so the counting should be too. A shared counter would mix them."
+  }
+]);
 </script>
 </body>
 </html>

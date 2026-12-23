@@ -26,80 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Guardrail Gateway</span>
 
   <h1 class="lesson-title">Building a Production AI Guardrail Gateway</h1>
-  <p class="lesson-lede">
-    Synthesizing guardrails: architecting an enterprise API gateway proxy with input screening, model dispatch, and output verification.
-  </p>
+  <p class="lesson-lede">The shop now has three assistants. One masks card numbers, one does not, and the third had its checks switched off during a busy weekend. Nobody can say which.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the AI Guardrails & Validation course.</span>
-    <span><b>Mission link</b> Mastering building a production ai guardrail gateway across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Assemble input, model and output checks into one gateway that fails closed</span>
+    <span><b>Mission link</b> One place to enforce, test and watch the rules</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building a Production AI Guardrail Gateway</h2>
-  <p>We have explored the full spectrum of AI Guardrails: bounded systems, input topicality and jailbreak filtering, PII redaction, output schema verification, secret scanning, open-source frameworks (NeMo, Guardrails AI), allow-lists, and human escalation.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing guardrails: architecting an enterprise API gateway proxy with input screening, model dispatch, and output verification.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Production Guardrail Gateway Stack</h2>
-  <p>Now, we synthesize these into a <strong>Centralized Production AI Guardrail Gateway</strong>:</p>
-
+  <h2><span class="n">1</span>One door for every request</h2>
+<p>A <b>guardrail gateway</b> is a single function or service that every assistant calls instead of calling a model directly. Shared checks are then written once, upgraded once and monitored once. The price is that the gateway becomes a part everything depends on, so it has to be simple and well tested.</p>
+<p>No single control is enough. The OWASP cheat sheet recommends layers, and treats model-based guardrails as one layer in a defence-in-depth design. The gateway is where the layers from this course line up.</p>
   <div id="diagram1"></div>
+<p>Tool authorisation and approval stay with the tools, as in Lessons 6 and 7. A gateway that sees only text cannot enforce who owns an order, so do not move those checks away from the system that does the work.</p>
+<p>Give every assistant the same small interface: a message and a user go in, and a reply and an outcome come out. An assistant may need its own topic list or its own limits, so let it choose from named policies that live in the gateway. Avoid a switch that turns checks off entirely. Under pressure someone will use it.</p>
 
-  <h2><span class="n">3</span>Centralized Enterprise Compliance</h2>
-  <ul><li><strong>1. Ingress Screening Layer:</strong> Runs fast regex PII scrubbing and Llama Guard safety classification in parallel (&lt; 50ms).</li><li><strong>2. Topicality & Scope Gate:</strong> Verifies domain vector distance. Out-of-scope queries short-circuit immediately.</li><li><strong>3. Model Dispatch:</strong> Dispatches clean prompt to the optimal model provider via circuit breaker.</li><li><strong>4. Egress Verification Layer:</strong> Audits output for Pydantic schema adherence, checks NLI factual grounding, and scans for secret leakage.</li><li><strong>5. Audit & Metric Telemetry:</strong> Emits OTel traces, token costs, and safety metrics to Prometheus and SIEM.</li></ul><pre><code># The Complete Production Guardrail Gateway (FastAPI Proxy):
-@app.post("/v1/chat/completions")
-async def secure_chat_gateway(request: ChatRequest, user: User = Depends(auth)):
-    # 1. Input Guardrail: PII + Safety + Topicality
-    scrubbed_prompt = scrub_pii(request.prompt)
-    if not await check_safety_and_topic(scrubbed_prompt):
-        return SafeRejectionResponse("Request violates safety or scope policies.")
-        
-    # 2. Model Execution via Resilient Proxy
-    raw_response = await model_router.dispatch(request.model, scrubbed_prompt)
-    
-    # 3. Output Guardrail: Secrets + Schema + Grounding
-    if contains_secrets(raw_response.text):
-        alert_soc_and_escalate(user.id, "Credential Leak Attempt")
-        return SafeRejectionResponse("Response blocked by security policy.")
-        
-    validated_data = validate_schema(raw_response.text, request.response_format)
-    return validated_data</code></pre><div class="callout"><p><strong>The Enterprise Standard:</strong> Centralizing guardrails in a gateway proxy ensures that every team across your company complies with corporate security and privacy policies automatically.</p></div>
+  <h2><span class="n">2</span>The whole path in code</h2>
+<p>Here the model is a parameter, so tests can pass in a fake that misbehaves on purpose. That makes failure easy to rehearse.</p>
+  <pre><code data-lang="python">import re
 
-  <div id="trace1"></div>
+LOG = []
+FALLBACK = "I can't help with that here. A teammate will follow up."
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the guardrail gateway sentence</p>
+def gateway(message, model):
+    if len(message) &gt; 500:
+        LOG.append(("input", "too long"))
+        return FALLBACK
+    safe = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+\w", "[EMAIL]", message)
+    try:
+        draft = model(safe)
+        if "staff-only" in draft:
+            LOG.append(("output", "secret"))
+            return FALLBACK
+    except Exception as error:
+        LOG.append(("error", type(error).__name__))
+        return FALLBACK
+    LOG.append(("ok", "sent"))
+    return draft
 
-  <div id="fill1"></div>
+def broken(text):
+    raise TimeoutError()
+
+print(gateway("I am sam@example.com", lambda t: "Got: " + t))
+print(gateway("hello", lambda t: "The staff-only code is 7"))
+print(gateway("hello", broken))
+print(gateway("hello", lambda t: None))
+print(LOG)</code></pre>
+  <pre><code data-lang="text">Got: I am [EMAIL]
+I can't help with that here. A teammate will follow up.
+I can't help with that here. A teammate will follow up.
+I can't help with that here. A teammate will follow up.
+[('ok', 'sent'), ('output', 'secret'), ('error', 'TimeoutError'), ('error', 'TypeError')]</code></pre>
+<p>The last two calls show <b>failing closed</b>. A timeout and a reply of the wrong type both end in the fallback, not in a crash and not in an unchecked message. Notice that the check on the draft sits inside the <code>try</code>: an error in your own check must block too. A gateway that sends the draft whenever a check throws is open exactly when something is wrong.</p>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
+<p>The sketch is short on purpose. It blocks an oversized message, masks before the model sees anything, and records one entry for each path. It does not check facts or schema, and the secret scan is a single string. Treat it as the frame into which the checks from the earlier lessons are fitted, each with its own tests.</p>
+
+  <h2><span class="n">3</span>Operate it</h2>
+<p>Keep a file of example messages with the expected outcome, both ones that must pass and ones that must be blocked. Run it on every change to a rule, a prompt, a model or a library. Anthropic's guide also advises testing with content that contains injection attempts in your own system before release, and reviewing outputs afterwards.</p>
+<p>Watch four numbers: how often each rule blocks, how often honest users are blocked, how much delay the checks add, and how often the fallback is caused by an error rather than a rule. A sudden drop to zero blocks often means a check stopped running. Put rules in version control, so you can see who changed a limit and undo it.</p>
+<p>Order the layers by cost and run model-based checks only where they earn their delay. And plan the outage: if the whole gateway is down, assistants should stop or hand over to people, not quietly call the model directly.</p>
+
+  <h2><span class="n">4</span>Practice: make it fail closed</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the AI Guardrails & Validation course.</p>
+    <p>You can put your checks behind a single function that always records an outcome and never passes a reply it could not check.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building a production ai guardrail gateway applies.</li>
-    <li>Author a unit test or verification script exercising building a production ai guardrail gateway.</li>
-    <li>Document team architectural conventions regarding building a production ai guardrail gateway.</li>
+    <li>Add your mask from Lesson 2 and your validator from Lesson 3 to the gateway, with one test each.</li>
+    <li>Return to the <a href="../course.html">course map</a> and redo any quiz you found hard.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building a Production AI Guardrail Gateway.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks">Anthropic: Mitigate jailbreaks and prompt injections</a>, on chaining safeguards, screening, testing with injection attempts and monitoring.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where do I put the gateway?", "how much delay is too much?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,132 +129,151 @@ async def secure_chat_gateway(request: ChatRequest, user: User = Depends(auth)):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is an 'AI Guardrail Gateway' in production enterprise architecture?",
-    a: ["A centralized proxy service sitting between all client applications and model providers that enforces uniform security, compliance, and guardrails","A physical metal gate outside the server room","A website with login buttons","A database index"],
-    c: 0,
-    why: "A guardrail gateway centralizes security, compliance, and validation policy across all company AI applications."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Ingress Screening (50ms)",
-            "lines": [
-                  "PII Scrubbing + Llama Guard",
-                  "Embedding Topicality Gate",
-                  "Blocks threats at the perimeter"
-            ]
-      },
-      {
-            "title": "2. Resilient Model Dispatch",
-            "lines": [
-                  "Routes to OpenAI / Anthropic / Local",
-                  "Enforces rate limits & circuit breakers"
-            ]
-      },
-      {
-            "title": "3. Egress Verification (20ms)",
-            "lines": [
-                  "Secret leak regex scanning",
-                  "Pydantic JSON Schema enforcement",
-                  "NLI Grounding Verification"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Input",
+      "lines": [
+        "size, mask,",
+        "screen"
+      ]
+    },
+    {
+      "title": "2. Model",
+      "lines": [
+        "with a timeout",
+        "and few tools"
+      ]
+    },
+    {
+      "title": "3. Output",
+      "lines": [
+        "shape, facts,",
+        "secrets"
+      ]
+    },
+    {
+      "title": "4. Record",
+      "lines": [
+        "outcome and",
+        "reason"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building a Production AI Guardrail Gateway",
-      "def execute_flow():",
-      "    # Synthesizing guardrails: architecting an enterpris...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building a Production AI Guardrail Gateway"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Internal App 1: HR Bot"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Internal App 2: Support"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "What would happen to the None reply if the secret check were outside the try?",
+  "a": [
+    "The fallback is returned as before",
+    "The program raises a TypeError",
+    "None is logged as ok"
+  ],
+  "c": 1,
+  "why": "Testing whether a string is in None raises TypeError. Outside the try nothing catches it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A production guardrail gateway centralizes security by screening prompts at ingress, routing to resilient models, and verifying {1} schemas and {2} grounding at egress."
-],
-    blanks: [
-      {
-            "a": [
-                  "output"
-            ],
-            "why": "Generated response structure"
-      },
-      {
-            "a": [
-                  "factual"
-            ],
-            "why": "Substantiated and truth-verified"
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow a failure",
+  "code": [
+    "outcome = \"ok\"",
+    "draft = None",
+    "try:",
+    "    bad = \"staff-only\" in draft",
+    "except TypeError:",
+    "    outcome = \"blocked\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "outcome": "'ok'"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "outcome": "'blocked'"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This gateway sends the draft when the check crashes. Change it so any error from the model or the check returns BLOCKED.",
+  "starter": "BLOCKED = \"blocked\"\n\ndef gateway(model, check):\n    draft = model()\n    try:\n        if not check(draft):\n            return BLOCKED\n    except Exception:\n        pass\n    return draft\n\nprint(gateway(lambda: \"hi\", lambda d: 1 / 0))\n",
+  "solution": "BLOCKED = \"blocked\"\n\ndef gateway(model, check):\n    try:\n        draft = model()\n        if not check(draft):\n            return BLOCKED\n    except Exception:\n        return BLOCKED\n    return draft\n\nprint(gateway(lambda: \"hi\", lambda d: 1 / 0))\n",
+  "tests": [
+    {
+      "code": "assert gateway(lambda: \"hi\", lambda d: True) == \"hi\"",
+      "message": "A passing draft is returned"
+    },
+    {
+      "code": "assert gateway(lambda: \"hi\", lambda d: False) == BLOCKED",
+      "message": "A failing draft is blocked"
+    },
+    {
+      "code": "assert gateway(lambda: \"hi\", lambda d: 1 / 0) == BLOCKED",
+      "message": "A crashing check blocks"
+    },
+    {
+      "code": "assert gateway(lambda: 1 / 0, lambda d: True) == BLOCKED",
+      "message": "A crashing model call blocks"
+    }
+  ],
+  "hints": [
+    "Replace pass with a return.",
+    "Move the model call inside the try."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is deploying guardrails as a centralized gateway proxy superior to having each app developer write their own filters?",
-      a: ["A centralized gateway ensures uniform corporate security, audit logging, and compliance policies across all internal teams without duplicate effort","Gateways eliminate server costs","Individual developers are not allowed to write code","Gateways run on quantum hardware"],
-      c: 0,
-      why: "Centralization guarantees consistent policy enforcement, unified logging, and single-point updates."
-    },
-    {
-      q: "What should the maximum latency overhead added by the guardrail gateway be for typical chat applications?",
-      a: ["Under 50 to 100 milliseconds across input and output checks","At least 10 seconds","1 minute","Latency does not matter in chat"],
-      c: 0,
-      why: "Fast, optimized guardrails add imperceptible overhead, preserving responsive user experience."
-    },
-    {
-      q: "How does the gateway handle an upstream model provider outage?",
-      a: ["It automatically triggers circuit breakers and reroutes traffic to a secondary fallback provider transparently","It crashes the client application","It deletes user data","It reboots the internet"],
-      c: 0,
-      why: "Enterprise gateways integrate fallback routing to maintain high availability during outages."
-    },
-    {
-      q: "What is the ultimate mark of an enterprise-grade AI architecture?",
-      a: ["Centralized guardrail gateways, rigorous input/output boundaries, automated quality evaluations, and immutable audit logs","Using the largest model available regardless of safety","Allowing arbitrary shell tool execution","Never testing code"],
-      c: 0,
-      why: "Defensive boundaries, centralized governance, and verifiable testing define mature AI architecture."
-    }
-  ]);
+  {
+    "q": "What does failing closed mean?",
+    "a": [
+      "The service shuts down after any one error",
+      "If a check cannot run, the reply is not sent",
+      "Users are banned when a check fails",
+      "Errors are hidden from the logs"
+    ],
+    "c": 1,
+    "why": "It is about the single request: no verdict means no pass. The service keeps running."
+  },
+  {
+    "q": "Why keep tool authorisation outside a text gateway?",
+    "a": [
+      "Gateways cannot write logs",
+      "It would make replies longer",
+      "Ownership must be enforced where the action happens",
+      "Tools never need checks"
+    ],
+    "c": 2,
+    "why": "A text filter does not know the session or the records, and calls may reach tools by other paths."
+  },
+  {
+    "q": "One rule suddenly blocks nothing all day. What should you do?",
+    "a": [
+      "Check that it is still running",
+      "Delete it, as attackers have given up",
+      "Celebrate the better behaviour of users",
+      "Raise its threshold to be sure"
+    ],
+    "c": 0,
+    "why": "A broken or disabled check looks exactly like a quiet day, so verify with a known bad example."
+  },
+  {
+    "q": "When should the example messages be run?",
+    "a": [
+      "Once, before the first launch",
+      "Only after a customer complains about a wrong block",
+      "Every quarter, on a fixed day",
+      "On every rule, prompt or model change"
+    ],
+    "c": 3,
+    "why": "Any of these can change behaviour, and waiting means customers find the fault first."
+  }
+]);
 </script>
 </body>
 </html>

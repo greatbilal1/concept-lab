@@ -26,70 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Context Metrics</span>
 
   <h1 class="lesson-title">Measuring Context Quality and Drift</h1>
-  <p class="lesson-lede">
-    Evaluating and auditing context pipelines using retrieval precision, context recall, and needle-in-a-haystack benchmarks.
-  </p>
+  <p class="lesson-lede">You improved the assembler and the discount bug got fixed. Did the change help, or was it luck? And will it still work after forty new files are added next month?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Context Engineering course.</span>
-    <span><b>Mission link</b> Mastering measuring context quality and drift across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Score context selection with precision and recall and watch for drift</span>
+    <span><b>Mission link</b> You cannot improve what you only judge by feel</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Measuring Context Quality and Drift</h2>
-  <p>You cannot improve what you do not measure. In professional AI engineering, context pipelines are not tuned by intuition; they are evaluated using quantitative <strong>Context Metrics</strong>.</p>
+  <h2><span class="n">1</span>Two different questions</h2>
+<p>For any task, compare what was <b>retrieved</b> with what was <b>needed</b>. <b>Context precision</b> asks: of what we sent, how much was needed? <b>Context recall</b> asks: of what was needed, how much did we send? One punishes clutter, the other punishes gaps.</p>
+<p>For our bug, say the needed set is <code>pricing.py</code>, <code>cart.py</code>, <code>checkout.py</code> and the checkout test. You decide this by looking at what the accepted fix actually relied on.</p>
+  <pre><code data-lang="python">needed = {"pricing.py", "cart.py", "checkout.py", "test_checkout.py"}
+runs = {
+    "send everything": needed | {f"other{i}.py" for i in range(36)},
+    "send pricing only": {"pricing.py"},
+    "assembler": {"pricing.py", "cart.py", "checkout.py", "emails.py"},
+}
+for name, got in runs.items():
+    hits = len(got &amp; needed)
+    print(f"{name:18} precision {hits/len(got):.2f}  recall {hits/len(needed):.2f}")</code></pre>
+  <pre><code data-lang="text">send everything    precision 0.10  recall 1.00
+send pricing only  precision 1.00  recall 0.25
+assembler          precision 0.75  recall 0.75</code></pre>
+<p>Each extreme wins one score and loses the other, which is why you report both. The evaluation library Ragas defines an ID-based version of each in just this way, comparing retrieved ids with reference ids. Its default context precision is different: it also rewards ranking relevant items higher. Name which one you use.</p>
+<p>File-level scoring is coarse. A retrieved file counts as a hit even when only ten of its thousand lines were useful. If your pieces are large, label sections instead of whole files, and the same two formulas still apply. Whichever unit you choose, keep it the same between runs, or the numbers cannot be compared.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Evaluating and auditing context pipelines using retrieval precision, context recall, and needle-in-a-haystack benchmarks.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Context Evaluation Metrics</h2>
-  <p>Three core metrics govern context quality:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Continuous Context Improvement</h2>
-  <ul><li><strong>1. Context Precision:</strong> Did we retrieve only relevant files, or did we drag in 80% useless boilerplate? High precision means high signal density.</li><li><strong>2. Context Recall:</strong> Did our retrieval pipeline capture all necessary interfaces, schemas, and invariants needed to solve the task, or did it miss a critical seam?</li><li><strong>3. Needle-in-a-Haystack (NIAH) Resilience:</strong> Can the model successfully locate and apply a subtle constraint embedded deep inside 50k tokens of codebase context?</li></ul><pre><code># Automated Context Audit Framework (e.g. Ragas / TruLens):
-Task: "Implement refund calculation"
-Retrieved Files: [billing/refunds.py, billing/models.py, marketing/blog.py]
-
-Audit Results:
-- Context Recall: 1.0 (All required billing interfaces retrieved)
-- Context Precision: 0.66 (marketing/blog.py was completely irrelevant noise!)
-- Recommendation: Adjust vector search similarity threshold to filter blog.py</code></pre><div class="callout"><p><strong>The Takeaway:</strong> Audit your context pipelines regularly. Pruning irrelevant files from automated retrieval boosts agent accuracy far more than switching model providers!</p></div>
-
+  <h2><span class="n">2</span>Build a small test set</h2>
+<p>Take ten real tasks that are already finished. For each, write down the task text and the files the fix needed. That is your test set. Run your assembler on each task and average the two scores. It takes an afternoon and it turns arguments into numbers.</p>
   <div id="trace1"></div>
+<p>Averages hide failures. Also keep the lowest score and read that case. A mean recall of 0.9 can mean nine perfect tasks and one where nothing useful arrived.</p>
+<p>A good selection does not guarantee a good answer, so check the outcome too: did the tests pass, and how many turns did it take? If recall is high and the answer is still wrong, the problem lies elsewhere, perhaps in the instructions or the order of the prompt.</p>
+<p>Choose tasks that differ from each other: a small bug, a new field, a question about behaviour, a change that touches several modules. Ten copies of the same kind of bug will tell you only about that kind. Write the needed files down before you run the assembler, so its choice cannot influence what you count as needed. When two people label the same task differently, discuss it, because that disagreement shows the task text is unclear.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the context measurement sentence</p>
+  <h2><span class="n">3</span>Drift</h2>
+<p><b>Drift</b> is quality changing over time while you are not looking. The project grows, file descriptions go stale, a new module shares vocabulary with an old one, or the model version changes. The defence is dull and effective: run the same test set after each change and on a schedule, keep the results with the date, and add a new case whenever a real task goes wrong.</p>
+  <pre><code data-lang="python">history = [("Oct", 0.92), ("Nov", 0.91), ("Dec", 0.74)]
+baseline = history[0][1]
+for month, recall in history:
+    flag = "  &lt;- investigate" if baseline - recall &gt; 0.05 else ""
+    print(month, recall, flag)</code></pre>
+  <pre><code data-lang="text">Oct 0.92 
+Nov 0.91 
+Dec 0.74   &lt;- investigate</code></pre>
+<p>The threshold of 0.05 is an example. Pick one from how much your scores wobble between identical runs. When you add new cases, keep the old ones too, and compare like with like: a score on a new set of tasks is not comparable with last month's score on a different set.</p>
+  <div id="predict2"></div>
+<p>Store the settings with each result too: the budget, the model and the version of your scoring code. Without them a drop cannot be traced to a cause.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: score a run</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Context Engineering course.</p>
+    <p>You can label needed files, compute both scores on fixed tasks and notice when they fall.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where measuring context quality and drift applies.</li>
-    <li>Author a unit test or verification script exercising measuring context quality and drift.</li>
-    <li>Document team architectural conventions regarding measuring context quality and drift.</li>
+    <li>Write down three finished tasks and the files each needed.</li>
+    <li>Read the <a href="../reference/context-engineering-cheatsheet.html">cheat sheet</a> and apply one item to your own work.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Measuring Context Quality and Drift.
+    <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/">Ragas: Context precision</a> and <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/">context recall</a>, for the ID-based definitions.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many test tasks are enough?", "can a model label the needed files for me?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,136 +115,149 @@ Audit Results:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What does 'Context Precision' measure in a retrieval-augmented agent pipeline?",
-    a: ["The proportion of retrieved context chunks that were actually relevant and used in the final code solution","The font size of the prompt","The speed of the database query in nanoseconds","The total count of characters in the prompt"],
-    c: 0,
-    why: "Context precision evaluates whether retrieved tokens contributed useful signal or dead noise."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Context Precision",
-            "lines": [
-                  "Relevant chunks / Total retrieved chunks",
-                  "Filters out distracting noise"
-            ]
-      },
-      {
-            "title": "Context Recall",
-            "lines": [
-                  "Retrieved truths / Necessary truths",
-                  "Guarantees no missing seams"
-            ]
-      },
-      {
-            "title": "Needle Retrieval",
-            "lines": [
-                  "Probe model recall across token depths",
-                  "Verifies constraint adherence"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Measuring Context Quality and Drift",
-      "def execute_flow():",
-      "    # Evaluating and auditing context pipelines using re...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Measuring Context Quality and Drift"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Measure Failure"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Tune Pipeline"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Verify Improvement"
-            }
+  "label": "Average over tasks",
+  "code": [
+    "results = [1.0, 0.5, 0.75]",
+    "total = 0",
+    "for recall in results:",
+    "    total += recall",
+    "average = total / len(results)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "total": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "recall": "1.0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "1.0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "recall": "0.5"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "1.5"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "recall": "0.75"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "2.25"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "average": "0.75"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Context evaluation measures {1} to ensure all necessary facts are retrieved, and {2} to ensure noise is minimized."
-],
-    blanks: [
-      {
-            "a": [
-                  "recall"
-            ],
-            "why": "Capturing all required information"
-      },
-      {
-            "a": [
-                  "precision"
-            ],
-            "why": "Proportion of retrieved info that is relevant"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Precision rose from 0.4 to 0.9 and recall fell from 0.9 to 0.5. What happened?",
+  "a": [
+    "Selection became stricter and now drops needed files",
+    "Both got better",
+    "The budget was raised"
+  ],
+  "c": 0,
+  "why": "Less clutter but more gaps. For a bug fix, the missing files may hurt more than the extra ones did."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Return (precision, recall) for two lists of file names. An empty list gives 0.0 for the score that would divide by zero.",
+  "starter": "def scores(retrieved, needed):\n    precision = 0\n    recall = 0\n    return precision, recall\n\nprint(scores([\"a.py\", \"b.py\"], [\"a.py\"]))\n",
+  "solution": "def scores(retrieved, needed):\n    hits = len(set(retrieved) & set(needed))\n    precision = hits / len(set(retrieved)) if retrieved else 0.0\n    recall = hits / len(set(needed)) if needed else 0.0\n    return precision, recall\n\nprint(scores([\"a.py\", \"b.py\"], [\"a.py\"]))\n",
+  "tests": [
+    {
+      "code": "assert scores([\"a\", \"b\"], [\"a\"]) == (0.5, 1.0)",
+      "message": "One extra file lowers precision only"
+    },
+    {
+      "code": "assert scores([\"a\"], [\"a\", \"b\", \"c\", \"d\"]) == (1.0, 0.25)",
+      "message": "Missing files lower recall only"
+    },
+    {
+      "code": "assert scores([], [\"a\"]) == (0.0, 0.0)",
+      "message": "Nothing retrieved does not crash"
+    }
+  ],
+  "hints": [
+    "The hits are the intersection of two sets.",
+    "Precision divides by what you retrieved, recall by what was needed."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a Context Recall score of 0.5 indicate in an agent audit?",
-      a: ["The retrieval system only retrieved half of the necessary dependency interfaces needed to solve the problem","The agent passed half of the unit tests","The model context window was half full","The API bill was cut in half"],
-      c: 0,
-      why: "Recall measures the proportion of necessary domain facts successfully delivered into context."
-    },
-    {
-      q: "Why is low Context Precision dangerous even if Context Recall is 1.0?",
-      a: ["Irrelevant files dilute model attention, increase token costs, and trigger hallucinations from unrelated code","Low precision causes hard drives to crash","Low precision is forbidden by Python linters","Low precision makes the font unreadable"],
-      c: 0,
-      why: "High noise dilutes attention and increases latency and cost even if the required facts are present."
-    },
-    {
-      q: "What is a 'Needle in a Haystack' benchmark used for?",
-      a: ["Testing whether a model can retrieve and follow a specific fact placed at various depths inside a large context window","Finding needles in agricultural datasets","Measuring the typing speed of developers","Testing internet download speeds"],
-      c: 0,
-      why: "NIAH evaluates retrieval and attention fidelity across the entire context span."
-    },
-    {
-      q: "What is the most effective way to fix an agent that repeatedly hallucinates nonexistent methods?",
-      a: ["Improve context recall by ensuring the actual interface and class definitions are included in the prompt","Increase the model temperature to 1.0","Tell the agent to try harder in all caps","Switch to an older language model"],
-      c: 0,
-      why: "Grounding the model with the real class definition eliminates the need for it to invent method names."
-    }
-  ]);
+  {
+    "q": "You sent 10 files. The fix needed 2, and both were among them. The scores?",
+    "a": [
+      "Precision 1.0, recall 0.2",
+      "Precision 0.2, recall 1.0",
+      "Both 0.2",
+      "Both 1.0"
+    ],
+    "c": 1,
+    "why": "2 of 10 sent were useful, and 2 of 2 needed arrived."
+  },
+  {
+    "q": "Why report both scores?",
+    "a": [
+      "One is enough, but two look thorough",
+      "They are always equal",
+      "Each can be gamed by hurting the other",
+      "The API requires both before it will evaluate anything"
+    ],
+    "c": 2,
+    "why": "Sending everything maximises recall; sending one sure file maximises precision."
+  },
+  {
+    "q": "Recall is 1.0 but the fix is wrong. Where do you look?",
+    "a": [
+      "Elsewhere, such as instructions or prompt order",
+      "Only at retrieval",
+      "At precision, since nothing else can matter",
+      "Nowhere, because recall proves the answer is right"
+    ],
+    "c": 0,
+    "why": "The needed material arrived. That does not guarantee the model used it well."
+  },
+  {
+    "q": "How do you notice drift?",
+    "a": [
+      "Wait for users to complain",
+      "Write new tasks every run and compare the averages",
+      "Trust last month's score",
+      "Rerun the same test set and keep dated results"
+    ],
+    "c": 3,
+    "why": "Only the same cases are comparable over time. New cases are added, not swapped in."
+  }
+]);
 </script>
 </body>
 </html>

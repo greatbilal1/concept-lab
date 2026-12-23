@@ -26,68 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · RAG Triage</span>
 
   <h1 class="lesson-title">Failure Mode Diagnosis: Triaging Broken Answers</h1>
-  <p class="lesson-lede">
-    Systematic triage: diagnosing retrieval misses, rank position failures, prompt dilution, and context hallucination.
-  </p>
+  <p class="lesson-lede">Twelve test questions failed last night. Raising the number of retrieved chunks fixed two and broke three. Changing things at random is not debugging. Each failure has a place in the pipeline, and you can find it in order.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to systematically triage and resolve RAG pipeline failure modes.</span>
-    <span><b>Mission link</b> Mastering failure mode diagnosis: triaging broken answers across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Name the failure point of a broken answer by checking four places in order</span>
+    <span><b>Mission link</b> Fix the cause, not the symptom</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Failure Mode Diagnosis: Triaging Broken Answers</h2>
-  <p>When a RAG system answers poorly, engineers often waste hours rewriting prompt templates, only to discover that the vector database never retrieved the relevant document in the first place! <strong>Systematic RAG Triage</strong> isolates the broken component with precision.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Systematic triage: diagnosing retrieval misses, rank position failures, prompt dilution, and context hallucination.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The 4 Classic RAG Failure Modes</h2>
-  <p>The RAG Triage Diagnostic Matrix:</p>
-
+  <h2><span class="n">1</span>Seven places it breaks</h2>
+<p>Barnett and colleagues studied three RAG projects, in research, education and biomedicine, and named seven failure points:</p>
+<ol><li><b>Missing content</b>: the documents cannot answer, and the system answers anyway.</li><li><b>Missed the top ranked documents</b>: the answer exists but ranks below the cut.</li><li><b>Not in context</b>: retrieved, then dropped when the chunks were combined.</li><li><b>Not extracted</b>: it is in the prompt and the model fails to pull it out, often amid noise or contradictions.</li><li><b>Wrong format</b>: a requested table or list is ignored.</li><li><b>Incorrect specificity</b>: too general or too narrow.</li><li><b>Incomplete</b>: correct but missing part of what was available.</li></ol>
+<p>The first four follow the data as it flows, so you can test them in order. The last three concern the shape of an answer that did find its material, and you judge those by reading it.</p>
   <div id="diagram1"></div>
+<p>Record the verdict with the case. A short table of question, missing fact, failure point and fix becomes a history of your system. When a similar complaint arrives months later, you can see whether it is the old fault returning or a new one. It also stops the common habit of editing the prompt for every problem, including the ones the model never had a chance to solve because the text did not reach it.</p>
 
-  <h2><span class="n">3</span>Root Cause Decision Flowchart</h2>
-  <ul><li><strong>Failure Mode 1: Empty or Irrelevant Retrieval:</strong> Retrieved chunks contain zero relevant facts. <em>Root Cause:</em> Bad chunk size, vocabulary mismatch, or low embedding similarity. <em>Fix:</em> Implement hybrid BM25 search or tune chunking.</li><li><strong>Failure Mode 2: Buried in the Middle:</strong> Relevant chunk is retrieved, but ranked at position #8 under 7 noisy chunks. <em>Root Cause:</em> Context dilution / Lost in the Middle. <em>Fix:</em> Reduce Top-K from 10 to 3, or add a Cross-Encoder re-ranker.</li><li><strong>Failure Mode 3: Grounded Hallucination:</strong> Chunks contain the right answer, but the model hallucinated anyway. <em>Root Cause:</em> Weak prompt grounding, temperature too high. <em>Fix:</em> Set temperature=0.0, use quotes-first prompt.</li><li><strong>Failure Mode 4: Chunk Boundary Severance:</strong> Half the explanation is in Chunk 1, and the other half is in Chunk 2. <em>Fix:</em> Increase chunk overlap from 0% to 20%.</li></ul><pre><code># The RAG Triage Decision Flowchart:
-# 1. Did Top-K chunks contain the ground truth?
-#    ├── NO  -> RETRIEVAL BUG: Check embedding model, add BM25, fix chunk size.
-#    └── YES -> Check chunk ranking position:
-#         ├── Ranked #5-#10 -> RANKING BUG: Add Cross-Encoder Re-Ranker, reduce K.
-#         └── Ranked #1-#2  -> GENERATION BUG: Set temp=0.0, enforce quotes-first!</code></pre><div class="callout"><p><strong>The Triage Rule:</strong> Never touch the prompt until you have physically inspected the retrieved chunks. Fix retrieval first, then fix generation.</p></div>
+  <h2><span class="n">2</span>Stop at the first missing place</h2>
+<p>For a failed case, write down the fact the answer needed. Then look for it at each stage. The first stage where it is absent is your failure point; everything after that is a consequence.</p>
+  <pre><code data-lang="python">def triage(case):
+    if not case["in_corpus"]:
+        return "missing content"
+    if case["fact"] not in " ".join(case["ranked"][:case["k"]]):
+        return "ranked too low"
+    if case["fact"] not in case["prompt"]:
+        return "dropped before prompt"
+    if case["fact"] not in case["answer"]:
+        return "not extracted"
+    return "ok"
 
-  <div id="trace1"></div>
+case = {"in_corpus": True, "fact": "50 euro", "k": 2,
+        "ranked": ["12 euros per day", "helmets are free", "needs a 50 euro deposit"],
+        "prompt": "", "answer": "No deposit is needed."}
+print(triage(case))
+print(triage({**case, "k": 3, "prompt": "12 euros per day ... 50 euro deposit", "answer": "20 euros"}))</code></pre>
+  <pre><code data-lang="text">ranked too low
+not extracted</code></pre>
+<p>The first run stops at ranking: the deposit chunk sits third and only two are kept. With k at 3 the fact reaches the prompt, and the same question now fails for a different reason. One change can move a failure along without removing it, which is why you rerun the whole set after every fix. Matching exact text is a simplification: in practice you match chunk IDs for the first three checks and read the answer yourself for the last.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the failure diagnosis sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Match the fix to the place</h2>
+<p><b>Missing content</b> needs new documents, or a clear instruction to say that the answer is not there. <b>Ranked too low</b> calls for better chunking, a different embedding model, keyword search beside vector search, or a reranker. <b>Dropped</b> is usually a plain bug in your own trimming code. <b>Not extracted</b> points at noise in the prompt: fewer chunks, or clearer instructions. Count the failures by type before choosing what to work on. Ten ranking failures and one extraction failure tell you where the week goes.</p>
+<p>A warning from the same paper: its authors conclude that a RAG system can only really be validated while it operates. Your test set is a start. Keep adding the failures that real use produces, each with its label.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to systematically triage and resolve RAG pipeline failure modes.</p>
+    <p>You can walk one failed case from the corpus to the answer and stop at the first place the fact goes missing.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where failure mode diagnosis: triaging broken answers applies.</li>
-    <li>Author a unit test or verification script exercising failure mode diagnosis: triaging broken answers.</li>
-    <li>Document team architectural conventions regarding failure mode diagnosis: triaging broken answers.</li>
+    <li>Take three failed answers, label each with a failure point, and count.</li>
+    <li>Go on to <a href="0007-benchmarking-embeddings-chunking-matrix.html">Lesson 07</a>: compare fixes for ranking failures fairly.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Failure Mode Diagnosis: Triaging Broken Answers.
+    <a href="https://arxiv.org/abs/2401.05856">Seven Failure Points When Engineering a Retrieval Augmented Generation System</a> (Barnett et al., 2024).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if the fact is split across two chunks?", "how do I log what reached the prompt?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,143 +108,125 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What should an engineer do first when a RAG pipeline returns an incorrect answer to a user query?",
-    a: ["Inspect the retrieved context chunks to verify whether the correct factual information was present in the Top-K results","Rewrite the system prompt completely","Switch to a different model provider","Restart the database server"],
-    c: 0,
-    why: "Inspecting the retrieved chunks immediately reveals whether the failure was a Retrieval error or a Generation error."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Retrieval Miss (0 Facts)",
-            "lines": [
-                  "Chunks are completely irrelevant",
-                  "Fix: Hybrid BM25, tune chunk size"
-            ]
-      },
-      {
-            "title": "2. Buried in Noise (Rank #8)",
-            "lines": [
-                  "Fact present, but buried under clutter",
-                  "Fix: Add Cross-Encoder re-ranker, reduce K"
-            ]
-      },
-      {
-            "title": "3. Hallucination Despite Facts",
-            "lines": [
-                  "Model ignores context facts",
-                  "Fix: Quotes-first prompt, temperature 0.0"
-            ]
-      },
-      {
-            "title": "4. Severed Boundary",
-            "lines": [
-                  "Fact split across chunk seams",
-                  "Fix: Increase chunk overlap to 20%"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Corpus",
+      "lines": [
+        "is the fact",
+        "written at all?"
+      ]
+    },
+    {
+      "title": "2. Top k",
+      "lines": [
+        "did its chunk",
+        "make the cut?"
+      ]
+    },
+    {
+      "title": "3. Prompt",
+      "lines": [
+        "did it survive",
+        "trimming?"
+      ]
+    },
+    {
+      "title": "4. Answer",
+      "lines": [
+        "did the model",
+        "use it?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Failure Mode Diagnosis: Triaging Broken Answers",
-      "def execute_flow():",
-      "    # Systematic triage: diagnosing retrieval misses, ra...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Failure Mode Diagnosis: Triaging Broken Answers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Step 1: Check Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "NO -> Fix Search Layer"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "YES -> Fix Model Layer"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The chunk ranks first, but your code cuts the prompt to 2000 characters and the fact is cut off. Which failure is it?",
+  "a": [
+    "Ranked too low",
+    "Dropped before the prompt",
+    "Not extracted"
+  ],
+  "c": 1,
+  "why": "Ranking was fine. The model never saw the fact, so it cannot be blamed for not using it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Systematic RAG triage inspects retrieved chunks to determine whether errors stem from a {1} miss, rank position {2}, or prompt hallucination."
-],
-    blanks: [
-      {
-            "a": [
-                  "retrieval"
-            ],
-            "why": "Search engine failure"
-      },
-      {
-            "a": [
-                  "dilution"
-            ],
-            "why": "Facts buried in context noise"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This triage blames the model for every failure. Make it report missing content, ranked too low, dropped before prompt, not extracted, or ok, checking in that order.",
+  "starter": "def triage(case):\n    if case[\"fact\"] not in case[\"answer\"]:\n        return \"not extracted\"\n    return \"ok\"\n",
+  "solution": "def triage(case):\n    if not case[\"in_corpus\"]:\n        return \"missing content\"\n    if case[\"fact\"] not in \" \".join(case[\"ranked\"][:case[\"k\"]]):\n        return \"ranked too low\"\n    if case[\"fact\"] not in case[\"prompt\"]:\n        return \"dropped before prompt\"\n    if case[\"fact\"] not in case[\"answer\"]:\n        return \"not extracted\"\n    return \"ok\"\n",
+  "tests": [
+    {
+      "code": "c = {\"in_corpus\": False, \"fact\": \"f\", \"k\": 1, \"ranked\": [\"x\"], \"prompt\": \"x\", \"answer\": \"y\"}\nassert triage(c) == \"missing content\"",
+      "message": "A fact that is not in the corpus is missing content"
+    },
+    {
+      "code": "c = {\"in_corpus\": True, \"fact\": \"f\", \"k\": 1, \"ranked\": [\"x\", \"f\"], \"prompt\": \"x\", \"answer\": \"y\"}\nassert triage(c) == \"ranked too low\"",
+      "message": "Below the cut is ranked too low"
+    },
+    {
+      "code": "c = {\"in_corpus\": True, \"fact\": \"f\", \"k\": 1, \"ranked\": [\"f\"], \"prompt\": \"x\", \"answer\": \"y\"}\nassert triage(c) == \"dropped before prompt\"",
+      "message": "Retrieved but absent from the prompt is dropped"
+    },
+    {
+      "code": "c = {\"in_corpus\": True, \"fact\": \"f\", \"k\": 1, \"ranked\": [\"f\"], \"prompt\": \"f\", \"answer\": \"f\"}\nassert triage(c) == \"ok\"",
+      "message": "A case that uses the fact is ok"
+    }
+  ],
+  "hints": [
+    "Slice the ranking with ranked[:k] and join it to search it.",
+    "Return as soon as a check fails, earliest stage first."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Context Dilution' in RAG generation?",
-      a: ["Flooding the prompt with too many low-relevance chunks, which distracts the model's attention away from the single golden chunk","Deleting words from the prompt","A database memory leak","Water damage to a server"],
-      c: 0,
-      why: "Excessive irrelevant chunks dilute transformer attention, causing the model to miss the target fact."
-    },
-    {
-      q: "How does adding a Cross-Encoder Re-Ranker solve the 'Buried in the Middle' failure mode?",
-      a: ["It re-scores retrieved candidates using deep cross-attention, elevating the single most relevant chunk directly to Rank #1","It deletes the other chunks","It runs tests in parallel","It converts text to numbers"],
-      c: 0,
-      why: "Cross-encoders place the most relevant evidence at the top of the context where attention is highest."
-    },
-    {
-      q: "What symptom indicates that chunk overlap is set too low (e.g. 0%)?",
-      a: ["Queries seeking multi-sentence explanations fail because the explanation was severed in half across two adjacent chunks","The database runs out of RAM","The server crashes","The text turns into HTML"],
-      c: 0,
-      why: "Zero overlap severs concepts that cross chunk boundaries, breaking semantic continuity."
-    },
-    {
-      q: "If a user query contains a typo in a product name (e.g. 'Iphne' instead of 'iPhone'), why does vector search often succeed while BM25 fails?",
-      a: ["Dense embeddings capture fuzzy semantic proximity and character embedding similarity, while BM25 requires exact token matching","BM25 is broken","Vector search uses human eyes","Vector search is illegal for typos"],
-      c: 0,
-      why: "Dense vector spaces place misspelled words close to their correct counterparts."
-    }
-  ]);
+  {
+    "q": "Why check the stages in pipeline order?",
+    "a": [
+      "Later stages depend on earlier ones",
+      "It is faster to run",
+      "The model is always at fault last",
+      "The paper numbers them that way and tools require that exact order"
+    ],
+    "c": 0,
+    "why": "If the fact never arrived, judging the model is pointless. The order follows the data."
+  },
+  {
+    "q": "The documents do not cover refunds, and the assistant invents a refund rule. Which failure?",
+    "a": [
+      "Ranked too low",
+      "Missing content",
+      "Wrong format",
+      "Incomplete"
+    ],
+    "c": 1,
+    "why": "Nothing could have been retrieved. The fault is answering instead of declining."
+  },
+  {
+    "q": "Why is raising k not a free fix for ranking failures?",
+    "a": [
+      "It deletes documents",
+      "It changes the embedding model",
+      "It adds noise that can hurt extraction",
+      "It only works once"
+    ],
+    "c": 2,
+    "why": "More chunks bring the fact in along with distractors. Rerun all cases to see the trade."
+  },
+  {
+    "q": "An answer is correct but lists two of the three fees that were all in the prompt. Which failure?",
+    "a": [
+      "Not in context",
+      "Missing content",
+      "Incomplete",
+      "Missed the top ranked documents"
+    ],
+    "c": 2,
+    "why": "All the material arrived. The reply left part of it out."
+  }
+]);
 </script>
 </body>
 </html>

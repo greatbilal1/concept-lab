@@ -1,3 +1,5 @@
 # Notes — AI-Assisted Code Review
 
-Aesthetic surface polish can mask deep logical flaws. Scrutinize deleted lines, verify business rules, and keep human judgment at the center of high-consequence code paths.
+One example runs through the course: a small shop (notes, refunds, order pages).
+Claims are limited to what the pages in RESOURCES.md state. Gate levels in Lesson 08
+and the reading order in Lesson 05 are the course's own suggestions, not standards.

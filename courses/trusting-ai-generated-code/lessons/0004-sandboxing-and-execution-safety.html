@@ -26,72 +26,66 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Sandboxing</span>
 
   <h1 class="lesson-title">Sandboxing and Execution Safety: Guarding Against Malicious Code</h1>
-  <p class="lesson-lede">
-    Securing agent execution environments: sandboxing file writes, restricting shell access, and guarding against prompt injection.
-  </p>
+  <p class="lesson-lede">You want to see whether a generated cleanup script works, so you run it. It now has your files, your network and your saved keys. What did it actually need?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to sandbox AI agent execution environments safely.</span>
-    <span><b>Mission link</b> Mastering sandboxing and execution safety: guarding against malicious code across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Run untrusted code in a box that has only what the job needs</span>
+    <span><b>Mission link</b> Review can miss things, so limit what a missed thing can reach</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Sandboxing and Execution Safety: Guarding Against Malicious Code</h2>
-  <p>Giving an AI coding agent unrestricted access to your personal laptop's terminal with full administrative privileges is an immense security vulnerability. An agent is one prompt injection attack or confused command away from running `rm -rf ~`, leaking SSH keys, or dropping tables on a staging server.</p>
+  <h2><span class="n">1</span>Running is granting</h2>
+<p>A program you start normally gets your permissions. It can read what you can read, send what you can send and delete what you can delete. That includes environment variables, which is where many projects keep the Gigbox payment key and its like. Reading the code first helps, but a long script, a surprising dependency or an install step can carry behaviour you did not see.</p>
+<p>An agent that runs commands by itself raises the stakes: there may be no pause between suggestion and execution. Content it reads, such as a web page or an issue comment, can also steer what it tries. So decide the limits before the run, not while watching it.</p>
+<p>A small demonstration shows the point safely. This script only reads a made-up variable that it sets itself. The second run is given an empty environment.</p>
+  <pre><code data-lang="python">import os, subprocess, sys
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Securing agent execution environments: sandboxing file writes, restricting shell access, and guarding against prompt injection.
-  </div>
+os.environ["GIGBOX_KEY"] = "fake-key-for-demo"
+script = "import os; print(os.environ.get('GIGBOX_KEY', 'no key visible'))"
 
-  <div id="predict1"></div>
+subprocess.run([sys.executable, "-c", script])
+sys.stdout.flush()
+clean = {k: v for k, v in os.environ.items() if k != "GIGBOX_KEY"}
+subprocess.run([sys.executable, "-c", script], env=clean)</code></pre>
+  <pre><code data-lang="text">fake-key-for-demo
+no key visible</code></pre>
+<p>Removing a variable is useful, but it is not a sandbox: the child process can still open your files and use the network. For that you need a boundary that the program cannot simply ignore, such as a container or a virtual machine.</p>
 
-  <h2><span class="n">2</span>The Sandboxed Agent Architecture</h2>
-  <p>Professional engineering environments enforce <strong>Execution Sandboxing</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Unconstrained vs Sandboxed Risk</h2>
-  <ul><li><strong>1. Ephemeral Docker Containers:</strong> Agents run inside lightweight, disposable containers. If an agent corrupts files or deletes system libraries, the container is destroyed and recreated in seconds.</li><li><strong>2. Network Egress Filtering:</strong> Restrict outbound network access. An agent editing code does not need access to the open internet; block outbound sockets to prevent secret exfiltration.</li><li><strong>3. Restricted Shell Commands:</strong> Blacklist dangerous commands (`sudo`, `rm -rf /`, `mkfs`, `dd`) or require explicit human approval prompts before shell execution.</li><li><strong>4. Credential Isolation:</strong> Never mount your personal `~/.aws/` or `~/.ssh/` directories into an agent's container environment!</li></ul><pre><code># Secure Agent Container Sandbox (docker-compose.agent.yml):
-services:
-  agent-sandbox:
-    image: python:3.12-slim
-    volumes:
-      - ./src:/workspace/src:rw          # Only mount the active project code!
-      - ./tests:/workspace/tests:rw
-    # ~/.ssh and ~/.aws are NOT mounted! Zero credential exposure!
-    cap_drop: [ALL]                     # Drop all Linux root privileges
-    read_only: false</code></pre><div class="callout"><p><strong>The Golden Rule of Sandboxing:</strong> Treat every agent execution environment as untrusted. Never give an agent access to secrets, credentials, or systems it does not strictly need to solve the task.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the execution safety sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Take things away</h2>
+<p>Start from nothing and add back. Docker's <code>--network none</code> leaves a container with only its own loopback interface, so it cannot reach other machines. Other options limit writing, privileges and resources.</p>
+  <pre><code data-lang="bash"># Needs: Docker, and an image that already has Python
+docker run --rm --network none --read-only --tmpfs /tmp \
+  --cap-drop ALL --user 1000:1000 --memory 256m --pids-limit 100 \
+  -v "$PWD/job:/job:ro" python:3.13-slim python /job/cleanup.py</code></pre>
+  <div id="cards1"></div>
+<p>A container is a strong fence, not a guarantee. It shares the host's kernel, and your settings can undo it. Mounting your home folder, passing the Docker socket, using <code>--privileged</code> or copying real keys inside hands back what you removed. For code you have reason to fear, use a stronger boundary such as a separate virtual machine, or do not run it.</p>
+<p>Give test data, never production data. A cleanup script that is wrong about which accounts are old should only be able to damage a copy. If the job really needs the network, allow that deliberately and give it a key that can do very little.</p>
+  <div id="fill2"></div>
+<p>Then look at what came out. Output files from an untrusted run are untrusted too: read them before another program acts on them.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to sandbox AI agent execution environments safely.</p>
+    <p>You can write a container command that removes the network, write access and extra privileges.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where sandboxing and execution safety: guarding against malicious code applies.</li>
-    <li>Author a unit test or verification script exercising sandboxing and execution safety: guarding against malicious code.</li>
-    <li>Document team architectural conventions regarding sandboxing and execution safety: guarding against malicious code.</li>
+    <li>Write the command you would use for your own test script, then remove one more permission.</li>
+    <li>Go on to <a href="0005-verifying-crypto-security.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Sandboxing and Execution Safety: Guarding Against Malicious Code.
+    <a href="https://docs.docker.com/engine/network/drivers/none/">Docker docs: None network driver</a>, on isolating a container from the network. The other options are in the <a href="https://docs.docker.com/reference/cli/docker/container/run/">docker run reference</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a virtual environment a sandbox?", "what if the script needs to install packages?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +102,106 @@ services:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must AI coding agents with terminal access be constrained inside isolated sandboxes or containers?",
-    a: ["An unconstrained agent can execute destructive commands (like rm -rf, dropping production databases, or exfiltrating credentials)","Agents consume too much physical electricity","Containers make Python run in parallel","Sandboxing is required by git"],
-    c: 0,
-    why: "Agents have environmental agency; sandboxing limits the blast radius of runaway commands or prompt injection attacks."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "--network none",
+      "body": "No route to other machines."
+    },
+    {
+      "title": "--read-only, --tmpfs /tmp",
+      "body": "Root filesystem cannot be changed; scratch space in memory."
+    },
+    {
+      "title": "--cap-drop ALL, --user",
+      "body": "Drops Linux capabilities and runs as an ordinary user."
+    },
+    {
+      "title": "--memory, --pids-limit",
+      "body": "Caps memory and the number of processes."
+    },
+    {
+      "title": "-v ...:ro",
+      "body": "Shares one folder, read only."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Agent Host (Isolated)",
-            "lines": [
-                  "Runs inside Docker container",
-                  "Dropped root privileges (non-root)"
-            ]
-      },
-      {
-            "title": "Volume Mounting",
-            "lines": [
-                  "Mounts strictly /workspace/src",
-                  "Host ~/.ssh & ~/.aws NEVER mounted"
-            ]
-      },
-      {
-            "title": "Egress Filtering",
-            "lines": [
-                  "Outbound internet blocked",
-                  "Zero risk of data exfiltration"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Sandboxing and Execution Safety: Guarding Against Malicious Code",
-      "def execute_flow():",
-      "    # Securing agent execution environments: sandboxing ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Sandboxing and Execution Safety: Guarding Against Malicious Code"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unconstrained Host Execution"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Containerized Sandbox"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Agent execution environments must be isolated inside {1} containers with dropped privileges to prevent accidental damage or data {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "sandboxed"
-            ],
-            "why": "Isolated, protected environment"
-      },
-      {
-            "a": [
-                  "exfiltration"
-            ],
-            "why": "Unauthorized leaking of credentials or data"
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Close the gaps",
+  "lines": [
+    "docker run --rm --network <0> --cap-drop <1> job-image",
+    "Share the input folder with the suffix :<2>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "none"
+      ],
+      "why": "Only loopback remains."
+    },
+    {
+      "a": [
+        "ALL",
+        "all"
+      ],
+      "why": "Drop every capability, then add back only what is proven necessary."
+    },
+    {
+      "a": [
+        "ro"
+      ],
+      "why": "The script can read the input but not change it."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should personal SSH keys and AWS credentials never be mounted into an agent's execution container?",
-      a: ["A hallucinated command or prompt injection attack could transmit those credentials to an unauthorized external server","SSH keys make Python run slower","Credentials take too much disk space","Containers cannot read SSH keys"],
-      c: 0,
-      why: "Isolating credentials eliminates the risk of credential leakage through agent tool execution."
-    },
-    {
-      q: "What is an indirect prompt injection attack in a coding agent?",
-      a: ["Malicious instructions hidden inside a third-party README, issue ticket, or web page that trick the agent into executing rogue commands","A bug in the terminal font","A git merge conflict","A compiler error"],
-      c: 0,
-      why: "Attackers can hide instructions in external data that hijack the agent's reasoning loop."
-    },
-    {
-      q: "How does dropping Linux capabilities (cap_drop: ALL) protect a containerized agent host?",
-      a: ["It prevents processes inside the container from escalating privileges or modifying the host kernel even if root access is gained","It turns off the CPU fan","It speeds up internet downloads","It deletes all unit tests"],
-      c: 0,
-      why: "Dropping kernel capabilities prevents container breakout attacks."
-    },
-    {
-      q: "What should happen when an agent attempts to run an unapproved destructive command like 'drop database'?",
-      a: ["The execution tool must halt and prompt the human engineer for explicit interactive confirmation before proceeding","The command should execute silently","The computer should shut down","The database should be deleted"],
-      c: 0,
-      why: "Human-in-the-loop confirmation gates stop irreversible, high-consequence operations."
-    }
-  ]);
+  {
+    "q": "What does --network none leave the container?",
+    "a": [
+      "Access to the local network only",
+      "Outgoing requests but no incoming ones",
+      "Only a loopback interface",
+      "DNS and nothing else"
+    ],
+    "c": 2,
+    "why": "The container has no route to other machines, which blocks downloading and sending data."
+  },
+  {
+    "q": "You removed the key from the environment. Is the script now contained?",
+    "a": [
+      "No, it can still use your files and network",
+      "Yes, the secrets in the environment were the only thing it could have harmed",
+      "Yes, if it is short",
+      "Only on Linux"
+    ],
+    "c": 0,
+    "why": "A filtered environment hides one thing. It puts no boundary around the process."
+  },
+  {
+    "q": "Which option hands back much of what a container removed?",
+    "a": [
+      "--rm",
+      "--memory 256m",
+      "--pids-limit 100",
+      "Mounting your whole home folder with write access"
+    ],
+    "c": 3,
+    "why": "The script could read saved credentials and overwrite files. The other options only restrict."
+  },
+  {
+    "q": "Why use copied test data?",
+    "a": [
+      "It runs faster",
+      "A wrong script can only damage the copy",
+      "Containers cannot read real data at all",
+      "It removes the need for review"
+    ],
+    "c": 1,
+    "why": "It limits the harm of a mistake. It does not replace reading the code."
+  }
+]);
 </script>
 </body>
 </html>

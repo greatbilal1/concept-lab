@@ -26,65 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Trajectory Analysis</span>
 
   <h1 class="lesson-title">Step Efficiency and Trajectory Analysis</h1>
-  <p class="lesson-lede">
-    Analyzing agent efficiency: Step Count, Redundant Action Rate, trajectory diff analysis, and the Cost-to-Solution curve.
-  </p>
+  <p class="lesson-lede">Two agents both refund A17 correctly. One takes three tool calls. The other looks the same order up three times first. The outcome grader gives them equal marks, and your bill and your customer's waiting time do not.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to analyze agent trajectories, measure step efficiency, and eliminate redundant actions.</span>
-    <span><b>Mission link</b> Mastering step efficiency and trajectory analysis across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Measure extra and repeated calls in a trajectory and check an ordering rule</span>
+    <span><b>Mission link</b> Passing is the first bar, and what it cost is the second</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Step Efficiency and Trajectory Analysis</h2>
-  <p>Two different agents can both successfully solve a bug. Agent 1 inspects the traceback, edits the file, and runs the test (3 steps). Agent 2 runs 8 irrelevant file searches, reads 4 unrelated files, makes 3 syntax errors, reverts them, and finally fixes the bug (18 steps).</p>
+  <h2><span class="n">1</span>The trajectory</h2>
+<p>The <b>trajectory</b> is the sequence of actions in a trial: which tools were called, in what order, with what arguments. It sits inside the transcript. An outcome grader ignores it on purpose. But two runs with the same outcome can differ greatly in how long they took and what they cost, and a long wandering run is often a warning that something is confusing the agent.</p>
+<p>Start with numbers that need no judgement. Count the calls. Count the <b>repeats</b>: calls with the same name and the same arguments as an earlier one. Compare the count with a reference path that you know works. Here the two runs of our refund task are compared by tool name.</p>
+  <pre><code data-lang="python">ref = ["get_order", "refund_order", "send_email"]
+run = ["get_order", "get_order", "get_order", "refund_order", "send_email"]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Analyzing agent efficiency: Step Count, Redundant Action Rate, trajectory diff analysis, and the Cost-to-Solution curve.
-  </div>
+from collections import Counter
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Efficient vs Meandering Trajectory</h2>
-  <p>Both agents get a checkmark for task success, but Agent 2 cost <strong>6x more money</strong>, took <strong>5x longer</strong>, and was one turn away from hallucinating an unrelated bug. <strong>Trajectory Analysis</strong> evaluates the efficiency and elegance of the path taken.</p>
-
+extra = Counter(run) - Counter(ref)
+print("steps:", len(run), "reference:", len(ref))
+print("extra:", dict(extra))</code></pre>
+  <pre><code data-lang="text">steps: 5 reference: 3
+extra: {'get_order': 2}</code></pre>
+<p>A repeat is not always a fault. An agent may read an order again after changing it, to confirm the change, and that is good behaviour. So treat these numbers as a flag that sends you to the transcript, not as a mark that fails the run. What you want to see is the trend: if the average steps for a task jump after you change a prompt, something changed, even when the pass rate did not.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Redundant Action Detection</h2>
-  <p>Key Trajectory Metrics:</p><ul><li><strong>1. Step Count to Solution ($S$):</strong> Total number of tool turns executed before task completion.</li><li><strong>2. Redundant Action Rate:</strong> The percentage of tool calls that repeated previous actions, read the same file twice without edits, or failed with syntax errors.</li><li><strong>3. Search Efficiency:</strong> Did the agent locate the relevant file in 1-2 targeted searches, or did it list 15 directories blindly?</li><li><strong>4. Cost-to-Solution ($C$):</strong> Total dollar cost of tokens consumed across the full trajectory.</li></ul><pre><code># Trajectory Efficiency Scorecard:
-# Agent A: Steps: 4  | Cost: $0.06 | Redundant Actions: 0%  (HIGH EFFICIENCY)
-# Agent B: Steps: 19 | Cost: $0.42 | Redundant Actions: 42% (LOW EFFICIENCY - Thrashing!)</code></pre><div class="callout"><p><strong>The Trajectory Law:</strong> A shorter trajectory has a smaller blast radius. Every extra tool call is an opportunity for an error to derail the task.</p></div>
+  <h2><span class="n">2</span>Matching a path, carefully</h2>
+<p>You can compare a run with a reference path in stricter or looser ways. The <code>agentevals</code> package names four. <b>Strict</b> wants the same calls in the same order. <b>Unordered</b> wants the same calls in any order. <b>Subset</b> forbids calls outside the reference. <b>Superset</b> requires the reference calls and tolerates extra ones. Our wandering run fails strict and passes superset.</p>
+<p>Strict matching is brittle as a general test of success, since agents find valid routes you did not write down, and Anthropic's guide advises grading what was produced over the path taken. Some orderings are still rules, not preferences. The agent must look the order up before refunding it, or it cannot know the amount. State that rule directly and check only that.</p>
+  <pre><code data-lang="python">def looked_up_first(calls):
+    if "refund_order" not in calls:
+        return True
+    return "get_order" in calls[:calls.index("refund_order")]
 
-  <div id="trace1"></div>
+print(looked_up_first(["get_order", "refund_order"]))
+print(looked_up_first(["send_email", "refund_order", "get_order"]))</code></pre>
+  <pre><code data-lang="text">True
+False</code></pre>
+  <div id="trace2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the trajectory analysis sentence</p>
+  <h2><span class="n">3</span>Cost per solved task</h2>
+<p>Each model turn in an agent loop sends the conversation so far, so later turns are larger than earlier ones, and extra steps cost more than their count suggests. Record the token usage that your model API returns for every turn and add it up per trial. Then divide the total spent on a task, failed trials included, by the number of trials that passed. That is <b>cost per solved task</b>, and it can rank two agents differently from cost per run. An agent that is cheap and usually fails may be the expensive one.</p>
+  <pre><code data-lang="python">agents = {"small": (0.02, 1, 5), "large": (0.05, 4, 5)}
 
-  <div id="fill1"></div>
+for name, (per_run, passed, runs) in agents.items():
+    print(name, "per run:", per_run, "per solved:", round(per_run * runs / passed, 4))</code></pre>
+  <pre><code data-lang="text">small per run: 0.02 per solved: 0.1
+large per run: 0.05 per solved: 0.0625</code></pre>
+<p>The prices above are invented. With them, the small agent costs less than half as much per run and more per solved task. Use your provider's current prices.</p>
+  <div id="predict3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to analyze agent trajectories, measure step efficiency, and eliminate redundant actions.</p>
+    <p>You can report steps, repeats and tokens next to the pass rate, and enforce the few orderings that matter</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where step efficiency and trajectory analysis applies.</li>
-    <li>Author a unit test or verification script exercising step efficiency and trajectory analysis.</li>
-    <li>Document team architectural conventions regarding step efficiency and trajectory analysis.</li>
+    <li>Add the arguments to the repeat check, so that two lookups of different orders do not count as a repeat.</li>
+    <li>Go on to <a href="0005-evaluating-failure-recovery-resilience.html">Lesson 05</a>: break a tool on purpose.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Step Efficiency and Trajectory Analysis.
+    <a href="https://github.com/langchain-ai/agentevals">agentevals</a> (LangChain), for the four trajectory match modes. The advice on grading outcomes over paths is from <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the reference path be written by a person?", "how do I cap a runaway loop?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -101,123 +114,141 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is 'Step Efficiency' an important evaluation metric alongside raw task success?",
-    a: ["An agent that solves a task in 4 focused steps is vastly cheaper, faster, and less prone to side-effect bugs than one taking 25 meandering steps","More steps consume less electricity","Step count has no effect on cost","Long trajectories run faster"],
-    c: 0,
-    why: "Fewer steps mean lower token consumption, faster turnaround, and minimal risk of unintended side-effect bugs."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Agent A: Direct Trajectory (4 Steps)",
-            "lines": [
-                  "grep_search -> read_file -> edit -> pytest",
-                  "Time: 12s, Cost: $0.04, Zero wasted actions"
-            ]
-      },
-      {
-            "title": "Agent B: Meandering Path (18 Steps)",
-            "lines": [
-                  "list_dir -> read_wrong_file -> failed_edit -> retry...",
-                  "Time: 75s, Cost: $0.38, High cognitive drag"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Reference: 3",
+      "lines": [
+        "get, refund,",
+        "email"
+      ]
+    },
+    {
+      "title": "Wandering: 5",
+      "lines": [
+        "get, get, get,",
+        "refund, email"
+      ]
+    },
+    {
+      "title": "Dangerous: 2",
+      "lines": [
+        "refund,",
+        "email"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Step Efficiency and Trajectory Analysis",
-      "def execute_flow():",
-      "    # Analyzing agent efficiency: Step Count, Redundant ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Step Efficiency and Trajectory Analysis"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Duplicate File Reads"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Circular Edits"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Spot the repeats",
+  "code": [
+    "ref = [\"get_order\", \"refund_order\", \"send_email\"]",
+    "run = [\"get_order\", \"get_order\", \"get_order\", \"refund_order\", \"send_email\"]",
+    "seen = []",
+    "repeats = 0",
+    "for call in run:",
+    "    if call in seen:",
+    "        repeats = repeats + 1",
+    "    seen.append(call)"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "repeats": "0"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "call": "'get_order'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "repeats": "1"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "repeats": "2"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "call": "'refund_order'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "call": "'send_email'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Trajectory analysis evaluates agent efficiency by measuring step count, cost-to-solution, and the percentage of {1} or wasteful tool {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "redundant"
-            ],
-            "why": "Unnecessary repeated actions"
-      },
-      {
-            "a": [
-                  "actions"
-            ],
-            "why": "Tool invocations"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "An agent spends 0.30 over 6 trials and passes 3. What is its cost per solved task?",
+  "a": [
+    "0.05",
+    "0.10",
+    "0.30"
+  ],
+  "c": 1,
+  "why": "0.30 divided by 3 solved tasks is 0.10. 0.05 is the cost per run, which hides the failures."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Redundant Tool Action' in an agent trajectory?",
-      a: ["Reading the same unchanged file multiple times or repeating an identical search query that provides no new information","A tool that runs in parallel","A tool with a backup server","A tool written in C"],
-      c: 0,
-      why: "Repeated reads of unchanged state burn tokens without advancing task progress."
-    },
-    {
-      q: "Why does an agent with high step count have a higher probability of catastrophic failure?",
-      a: ["Each extra step adds noise to the context window and provides another statistical opportunity for a hallucinated or destructive edit","The computer processor wears out","The internet gets slower","Tokens expire after 10 steps"],
-      c: 0,
-      why: "Longer trajectories increase the compounding probability of fatal mistakes."
-    },
-    {
-      q: "How can you steer an agent toward shorter, more efficient trajectories?",
-      a: ["Provide concise repository maps, clear golden reference files, and explicit instructions to formulate targeted searches","Limit the internet speed","Write prompts in uppercase","Delete all tools except one"],
-      c: 0,
-      why: "Repository maps and clear guidance eliminate blind, exploratory wandering."
-    },
-    {
-      q: "What metric balances task success with operational cost across an evaluation suite?",
-      a: ["Cost-per-Resolved-Task: Total token expenditure divided by the number of successfully resolved tasks","Lines of code per second","Word count of the prompt","Monitor refresh rate"],
-      c: 0,
-      why: "Cost-per-resolved-task measures true operational financial efficiency."
-    }
-  ]);
+  {
+    "q": "A run has five calls against a reference of three, and passes. What should happen?",
+    "a": [
+      "It is marked failed",
+      "It is flagged for a look at the transcript",
+      "Nothing at all, ever",
+      "The reference is deleted and rewritten from this longer run"
+    ],
+    "c": 1,
+    "why": "Extra steps are a signal, not proof of a fault. Failing on them would punish useful checks."
+  },
+  {
+    "q": "Which match mode tolerates extra calls but needs all the expected ones?",
+    "a": [
+      "Strict",
+      "Subset",
+      "Superset",
+      "Unordered"
+    ],
+    "c": 2,
+    "why": "Superset means the run contains the reference and may contain more. Subset is the reverse: nothing beyond the reference."
+  },
+  {
+    "q": "Why can cost per run mislead?",
+    "a": [
+      "It ignores how many runs succeed",
+      "Tokens cannot be counted",
+      "It is always higher than cost per solved task for every agent",
+      "Prices never change"
+    ],
+    "c": 0,
+    "why": "Failed runs are paid for too. Cost per solved task spreads them over the successes."
+  },
+  {
+    "q": "Which ordering is worth enforcing?",
+    "a": [
+      "Greeting before signature in every log line",
+      "Alphabetical tool order",
+      "Email before any lookup",
+      "Look up an order before refunding it"
+    ],
+    "c": 3,
+    "why": "That ordering protects a real action. The others do not affect the outcome or are wrong."
+  }
+]);
 </script>
 </body>
 </html>

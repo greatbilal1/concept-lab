@@ -26,75 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Detection</span>
 
   <h1 class="lesson-title">Detecting Hallucinations: Entailment, Self-Check, and Consistency</h1>
-  <p class="lesson-lede">
-    Automated hallucination detection: Natural Language Inference (NLI), self-consistency checks, and token log-probability entropy.
-  </p>
+  <p class="lesson-lede">The bot says "Do not take Examplol with alcohol." The leaflet says "You may take Examplol with alcohol in moderation." Almost every word matches, and the meaning is the opposite.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to detect hallucinations using NLI entailment, self-consistency, and token entropy.</span>
-    <span><b>Mission link</b> Mastering detecting hallucinations: entailment, self-check, and consistency across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Label a claim against a source, and score how consistent repeated answers are</span>
+    <span><b>Mission link</b> Detection turns a silent wrong answer into one you can act on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Detecting Hallucinations: Entailment, Self-Check, and Consistency</h2>
-  <p>Before you can eliminate hallucinations, you must be able to <strong>detect them automatically</strong>. You cannot have human editors review every paragraph emitted by a customer-facing bot. You need automated, programmatic hallucination detection.</p>
+  <h2><span class="n">1</span>Check the claim against the source</h2>
+<p><b>Natural language inference</b> (NLI) is a task with a simple shape. You give it a <b>premise</b>, a text you trust, and a <b>hypothesis</b>, a claim you want to test. It returns one of three labels. <b>Entailment</b>: the premise means the claim follows. <b>Contradiction</b>: the claim conflicts with the premise. <b>Neutral</b>: the premise neither supports nor denies it. The MultiNLI dataset is a large collection of sentence pairs labelled this way.</p>
+<p>For our bot, the premise is a leaflet passage and the hypothesis is one sentence of the answer. Split long answers into single claims first, or one false half can hide behind a true half. A neutral claim is not proven false, but the source does not back it, so treat it as unsupported.</p>
+<p>It is tempting to skip the model and count shared words. Run it and see what happens.</p>
+  <pre><code data-lang="python">premise = "You may take Examplol with alcohol in moderation."
+claims = [
+    "You may take Examplol with alcohol.",
+    "You may not take Examplol with alcohol.",
+]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Automated hallucination detection: Natural Language Inference (NLI), self-consistency checks, and token log-probability entropy.
-  </div>
+def words(text):
+    return set(text.lower().strip(".").split())
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Hallucination Detection Methodologies</h2>
-  <p>Three proven methods for automated hallucination detection:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The NLI Verification Gate</h2>
-  <ul><li><strong>1. Natural Language Inference (NLI) / Entailment:</strong> Small specialized models (like DeBERTa-v3) evaluate each generated sentence against the retrieved source context. It outputs three probabilities: <em>Entailment</em> (proven by source), <em>Contradiction</em> (refuted by source), or <em>Neutral</em> (unsupported claim = Hallucination!).</li><li><strong>2. Self-Consistency / Sampling Agreement:</strong> Sample 5 responses to the same prompt at temperature 0.7. If the model says 'Born in 1984' in all 5 samples, confidence is high. If it outputs 5 different years across samples, it is confabulating!</li><li><strong>3. Token Log-Probability Entropy:</strong> Inspect the model's output token logprobs. When generating hallucinations, token entropy spikes—the model expresses high uncertainty during token selection.</li></ul><pre><code># Detecting Hallucinations via NLI in Python:
+for claim in claims:
+    overlap = len(words(claim) &amp; words(premise)) / len(words(claim))
+    print(f"{overlap:.0%}  {claim}")</code></pre>
+  <pre><code data-lang="text">100%  You may take Examplol with alcohol.
+86%  You may not take Examplol with alcohol.</code></pre>
+<p>The false claim scores high, because one small word flips the meaning. Word overlap measures shared vocabulary, not support. An NLI model is trained to read the relationship between the two sentences. A library call looks like this.</p>
+  <pre><code data-lang="python"># Needs: pip install transformers torch (downloads a model)
 from transformers import pipeline
 
-nli_pipeline = pipeline("text-classification", model="cross-encoder/nli-deberta-v3-base")
+nli = pipeline("text-classification", model="FacebookAI/roberta-large-mnli")
+print(nli({"text": premise, "text_pair": claim}))</code></pre>
+<p>An NLI model can also be wrong, especially with long passages, numbers or wording far from its training data. Test it on your own pairs before you let it block answers.</p>
+  <div id="predict1"></div>
 
-def check_claim_grounded(source_doc, generated_claim):
-    result = nli_pipeline({"text": source_doc, "text_pair": generated_claim})
-    # Label is 'entailment', 'neutral', or 'contradiction'
-    if result["label"] == "contradiction":
-        return "HALLUCINATION_CONTRADICTION"
-    if result["label"] == "neutral":
-        return "HALLUCINATION_UNSUPPORTED"
-    return "VERIFIED_GROUNDED"</code></pre><div class="callout"><p><strong>The Detection Guardrail:</strong> Run fast NLI checks in your response pipeline. If a claim is flagged as 'neutral' or 'contradiction', block the response before it reaches the user!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hallucination detection sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>No source? Ask again</h2>
+<p>Sometimes there is no trusted text to compare with. <b>SelfCheckGPT</b> (Manakul and co-authors, 2023) uses a different signal. Sample several answers to the same question. If the model knows a fact, the samples tend to agree. If it is inventing, they tend to differ or contradict each other. The method needs only the generated text, not the model's internals or an external database.</p>
+  <div id="trace2"></div>
+<p>Here three of five samples agree, so the score is 0.6. That is a reason to look closer, not proof of an error. The reverse matters too: a model can repeat the same wrong answer every time. Consistency catches unstable guesses, not stable mistakes. Sampling also costs more calls, one for every extra answer.</p>
+<p>The two checks cover different gaps. NLI needs a source and judges support. Consistency needs no source and judges stability. In the leaflet bot, use NLI against the retrieved passage, and fall back to consistency for anything outside the leaflet, where you would probably rather refuse.</p>
+  <div id="lab3"></div>
+<p>Cleaning the text is a small step. "2 tablets" and "two tablets" would still count as different. Lesson 05 groups answers by meaning instead of by spelling.</p>
+<p>Keep the three labels apart in your code, because they call for different actions. An entailed claim can be shown with its source. A contradicted claim should never be shown, and is worth logging, since it tells you where the generator goes wrong. A neutral claim needs a choice: remove it, search for a better passage, or mark it clearly as not taken from the source. Turning all three into a single yes or no throws that information away.</p>
+<p>A small test set makes this concrete. Write ten claims about the leaflet: some copied, some with a changed number, some with an added "not", and some about matters the leaflet never raises. Give each the label you expect. Run your checker and read every disagreement before you trust the total.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to detect hallucinations using NLI entailment, self-consistency, and token entropy.</p>
+    <p>You can label claims as supported, contradicted or neutral, and measure disagreement between samples.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where detecting hallucinations: entailment, self-check, and consistency applies.</li>
-    <li>Author a unit test or verification script exercising detecting hallucinations: entailment, self-check, and consistency.</li>
-    <li>Document team architectural conventions regarding detecting hallucinations: entailment, self-check, and consistency.</li>
+    <li>Write three premise and claim pairs where the claim changes only a number. Decide each label.</li>
+    <li>Go on to <a href="0003-grounding-by-construction.html">Lesson 03</a> to stop some errors before they happen.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Detecting Hallucinations: Entailment, Self-Check, and Consistency.
+    <a href="https://arxiv.org/abs/2303.08896">SelfCheckGPT</a> (Manakul and co-authors, 2023), on sampling and consistency. The three NLI labels are those of <a href="https://huggingface.co/datasets/nyu-mll/multi_nli">MultiNLI</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many samples are enough?", "can I use a chat model as the NLI judge?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,137 +111,152 @@ def check_claim_grounded(source_doc, generated_claim):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "How does Natural Language Inference (NLI) detect hallucinations in a generated response against source context?",
-    a: ["By checking whether each generated claim mathematically logically follows (Entailment) or contradicts the provided source documents","By counting words in the response","By checking if the text has vowels","By running an SQL query"],
-    c: 0,
-    why: "NLI classifies premise-hypothesis pairs into Entailment, Neutral, or Contradiction to detect ungrounded claims."
-  });
+  "q": "Premise: \"Adults may take two tablets.\" Claim: \"Store below 25 degrees.\" Which label?",
+  "a": [
+    "Entailment",
+    "Neutral",
+    "Contradiction"
+  ],
+  "c": 1,
+  "why": "The premise says nothing about storage. The claim might be true elsewhere, but this source does not support it."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Natural Language Inference (NLI)",
-            "lines": [
-                  "Classifies claim against source document",
-                  "Entailment (True) vs Neutral (Hallucinated!)",
-                  "Fast, deterministic, zero-LLM needed"
-            ]
-      },
-      {
-            "title": "Self-Consistency (Ensemble)",
-            "lines": [
-                  "Samples 5 responses at T=0.7",
-                  "Measures factual agreement across samples",
-                  "Disagreement signals hallucination"
-            ]
-      },
-      {
-            "title": "Token Entropy (Logprobs)",
-            "lines": [
-                  "Analyzes token probability variance",
-                  "Spikes when model is guessing"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Count the agreement",
+  "code": [
+    "samples = [\"two\", \"two\", \"one\", \"two\", \"three\"]",
+    "answer = \"two\"",
+    "same = 0",
+    "for s in samples:",
+    "    if s == answer:",
+    "        same += 1",
+    "score = same / len(samples)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "same": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "'two'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "same": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "same": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "'one'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "'two'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "same": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "'three'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "score": "0.6"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Detecting Hallucinations: Entailment, Self-Check, and Consistency",
-      "def execute_flow():",
-      "    # Automated hallucination detection: Natural Languag...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Detecting Hallucinations: Entailment, Self-Check, and Consistency"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Generated Sentence"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Source Document"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "NLI Verdict"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Natural Language Inference detects hallucinations by verifying whether generated claims are logically {1} by source context or represent unsupported {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "entailed"
-            ],
-            "why": "Logically proven by premise"
-      },
-      {
-            "a": [
-                  "neutral"
-            ],
-            "why": "Unsupported claims lacking source proof"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "consistency() should return the share of samples that match the answer, ignoring case and surrounding spaces or full stops. Fix it.",
+  "starter": "def consistency(answer, samples):\n    same = 0\n    for s in samples:\n        if s == answer:\n            same += 1\n    return same / len(samples)\n\nprint(consistency(\"Two tablets\", [\"two tablets.\", \"Two tablets\", \"one tablet\"]))\n",
+  "solution": "def clean(text):\n    return text.lower().strip(\" .\")\n\ndef consistency(answer, samples):\n    same = 0\n    for s in samples:\n        if clean(s) == clean(answer):\n            same += 1\n    return same / len(samples)\n\nprint(consistency(\"Two tablets\", [\"two tablets.\", \"Two tablets\", \"one tablet\"]))\n",
+  "tests": [
+    {
+      "code": "assert consistency(\"Two\", [\"two.\", \" TWO \"]) == 1.0",
+      "message": "Case, spaces and full stops are ignored"
+    },
+    {
+      "code": "assert consistency(\"two\", [\"one\", \"two\"]) == 0.5",
+      "message": "Different answers do not count"
+    }
+  ],
+  "hints": [
+    "Write a clean() helper that lowers the text and strips it.",
+    "Compare clean(s) with clean(answer)."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a 'Neutral' classification in an NLI hallucination check mean?",
-      a: ["The generated statement is neither proven nor directly contradicted by the source text; it is an unsupported extrinsic hallucination","The model has no opinion","The text is written in neutral tone","The check failed"],
-      c: 0,
-      why: "Neutral indicates the statement contains claims not substantiated by the provided source documents."
-    },
-    {
-      q: "How does Self-Consistency sampling reveal that a model is hallucinating a date or number?",
-      a: ["The model outputs inconsistent, fluctuating dates across different random sampling runs, proving it lacks factual certainty","The model crashes on the second run","The model deletes the date","The text turns into numbers"],
-      c: 0,
-      why: "High variance across stochastic samples is a reliable empirical indicator of confabulation."
-    },
-    {
-      q: "Why is using a small specialized NLI model (like DeBERTa) faster and cheaper than using GPT-4 to check hallucinations?",
-      a: ["DeBERTa runs locally on CPU/GPU in 10ms with zero API token costs, making it viable for high-throughput gateway filtering","DeBERTa is written in C++","GPT-4 is forbidden from checking facts","DeBERTa uses no memory"],
-      c: 0,
-      why: "Dedicated cross-encoders provide rapid, low-cost verification at the application boundary."
-    },
-    {
-      q: "What are 'Token Logprobs' and how do they signal uncertainty?",
-      a: ["Logarithms of token probabilities; high entropy (flat distribution across choices) indicates the model is uncertain and guessing","Log files saved to disk","Login credentials","A type of database index"],
-      c: 0,
-      why: "Flat probability distributions indicate the model lacks high confidence in its continuation."
-    }
-  ]);
+  {
+    "q": "What does a neutral NLI label mean?",
+    "a": [
+      "The claim has been shown to be false by the source",
+      "The source neither supports nor denies the claim",
+      "The model is unsure of its own language",
+      "The claim is half true"
+    ],
+    "c": 1,
+    "why": "Neutral is about the premise: it does not settle the claim. That is still a reason not to present the claim as sourced."
+  },
+  {
+    "q": "Why is word overlap a weak test of support?",
+    "a": [
+      "It is far too slow to run on every answer a busy service sends out to its users",
+      "It needs a GPU",
+      "A single word such as \"not\" can reverse the meaning with little change in overlap",
+      "It only works in English"
+    ],
+    "c": 2,
+    "why": "Overlap counts vocabulary. It cannot tell a statement from its opposite."
+  },
+  {
+    "q": "Five samples all give the same wrong dose. What does a consistency check report?",
+    "a": [
+      "High consistency, so it misses the error",
+      "A contradiction",
+      "Low consistency",
+      "Neutral"
+    ],
+    "c": 0,
+    "why": "Agreement measures stability, not truth. A stable mistake passes, which is why a source check is still needed."
+  },
+  {
+    "q": "Why split an answer into single claims before checking?",
+    "a": [
+      "So that the checker can make fewer calls in total for each answer",
+      "So models can read them",
+      "To shorten the prompt",
+      "So a false part cannot hide behind a true one"
+    ],
+    "c": 3,
+    "why": "A sentence with two claims gets one label. Splitting lets each claim pass or fail alone, and costs more calls, not fewer."
+  }
+]);
 </script>
 </body>
 </html>

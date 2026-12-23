@@ -26,76 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Privacy Scrubbing</span>
 
   <h1 class="lesson-title">Prompt and Response Logging with PII Scrubbing</h1>
-  <p class="lesson-lede">
-    Logging without legal liability: scrubbing Personally Identifiable Information (PII), secrets, and tokens before storage.
-  </p>
+  <p class="lesson-lede">A student types: "I'm Priya Shah, priya.shah@uni.example, and my laptop loan is overdue." Your tracing tool now stores that sentence, and ten colleagues can search it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement robust PII and secret scrubbing for compliant AI observability.</span>
-    <span><b>Mission link</b> Mastering prompt and response logging with pii scrubbing across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Mask obvious personal data before it leaves your program</span>
+    <span><b>Mission link</b> Keep traces useful without keeping what you should not</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Prompt and Response Logging with PII Scrubbing</h2>
-  <p>Observability requires seeing what your system did: inspecting the exact prompt, the retrieved chunks, and the model's response. However, if a user pastes their credit card, password, or medical history into your chat app, logging that raw prompt into a third-party tracing dashboard violates <strong>GDPR, HIPAA, and SOC2</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Logging without legal liability: scrubbing Personally Identifiable Information (PII), secrets, and tokens before storage.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The PII Scrubbing Pipeline</h2>
-  <p>Production observability pipelines enforce <strong>PII Scrubbing at Ingress</strong>:</p>
-
+  <h2><span class="n">1</span>Decide before you record</h2>
+<p><b>PII</b>, personally identifiable information, is data that points to a person: names, email addresses, phone numbers, student numbers and more. Prompts and replies are free text, so anything can be in them. Once it reaches your tracing system it is copied, backed up and visible to whoever can open the dashboard.</p>
+<p>OpenTelemetry's guidance is plain that the library cannot know what is sensitive in your setting. You are responsible. Its first advice is <b>data minimisation</b>: collect only what serves an observability purpose. Also check what your instrumentation libraries record on their own.</p>
+<p>So ask what you need. To debug the laptop answer in lesson 1, the page names, token counts and timings were enough. Full text helps when you study answer quality, and that is a reason to keep a <b>limited</b> amount, with short retention and restricted access, rather than everything forever. Which laws apply depends on where you and your users are, so ask someone who knows.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Compliance Defense in Depth</h2>
-  <ul><li><strong>1. Regular Expression Scrubbers:</strong> High-speed regex filters that detect and mask credit cards, Social Security numbers, email addresses, and phone numbers.</li><li><strong>2. Dedicated Entity Recognition (Microsoft Presidio):</strong> Open-source NLP models that recognize named entities (patient names, medical conditions, addresses) in real time.</li><li><strong>3. Replacement with Synthetic Pseudonyms:</strong> Replace sensitive entities with clean placeholders: <code>"Call Alice at 555-0199"</code> $\rightarrow$ <code>"Call [PERSON_1] at [PHONE_1]"</code>.</li><li><strong>4. Role-Based Access to Logs:</strong> Encrypt raw traces and ensure only authorized compliance officers can view unmasked logs.</li></ul><pre><code># Automated PII Scrubbing in Python with Presidio:
+  <h2><span class="n">2</span>Mask by pattern</h2>
+<p>The cheapest scrubbing step is a set of <b>regular expressions</b> run over the text before it is put on a span. Each match becomes a label, so a reader still sees that an email address was there.</p>
+  <pre><code data-lang="python">import re
+
+PATTERNS = {
+    "EMAIL": r"[\w.+-]+@[\w-]+\.[\w.-]*\w",
+    "PHONE": r"\+?\d[\d -]{7,}\d",
+}
+
+def scrub(text):
+    for label, pattern in PATTERNS.items():
+        text = re.sub(pattern, f"&lt;{label}&gt;", text)
+    return text
+
+print(scrub("I'm Priya Shah, priya.shah@uni.example, phone +44 7700 900123."))
+print(scrub("Order 2026 1223 4455 is late."))</code></pre>
+  <pre><code data-lang="text">I'm Priya Shah, &lt;EMAIL&gt;, phone &lt;PHONE&gt;.
+Order &lt;PHONE&gt; is late.</code></pre>
+<p>Read both lines. The email and phone number are masked, but <b>Priya Shah is still there</b>, because a name has no fixed shape. And the order number was taken for a phone number. Patterns miss things and also mask too much. Test your scrubber on real-looking samples, both ones it should change and ones it should leave alone.</p>
+  <div id="predict2"></div>
+<p><b>Microsoft Presidio</b>, now an open-source project of Data Privacy Stack, goes further. Its analyzer finds PII, using recognisers that can work on names as well as patterns, and its anonymizer replaces what was found. Its own documentation warns that there is no guarantee it will find all sensitive information, so keep the other protections.</p>
+  <pre><code data-lang="python"># Needs: pip install presidio-analyzer presidio-anonymizer, plus a spaCy language model
 from presidio_analyzer import AnalyzerEngine
 from presidio_anonymizer import AnonymizerEngine
 
-analyzer = AnalyzerEngine()
-anonymizer = AnonymizerEngine()
+text = "I'm Priya Shah, my number is 212-555-0123."
+found = AnalyzerEngine().analyze(text=text, language="en")
+print(AnonymizerEngine().anonymize(text=text, analyzer_results=found).text)</code></pre>
 
-def scrub_pii_before_tracing(raw_text: str) -> str:
-    # Detect PII entities (Names, Emails, Phones, SSNs)
-    results = analyzer.analyze(text=raw_text, language="en")
-    # Anonymize with placeholders
-    anonymized = anonymizer.anonymize(text=raw_text, analyzer_results=results)
-    return anonymized.text
-# Ingest anonymized.text into Langfuse / Phoenix! 100% compliant!</code></pre><div class="callout"><p><strong>The Privacy Law:</strong> Observability must never compromise user trust. Scrub sensitive data at the telemetry exporter before it leaves your application memory.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the PII scrubbing sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Scrub at the right place</h2>
+<p>Mask <b>before export</b>, inside your program or in an <b>OpenTelemetry Collector</b>, a separate service that receives telemetry and passes it on. The Collector has processors that can change or delete attributes, drop whole spans, or keep only an allowed list of attributes. An allowed list is the safer default, since a new field stays out until someone approves it.</p>
+<p>Do not assume hashing makes an identifier anonymous. OpenTelemetry's guidance notes that hashes of small, predictable values, such as numeric user IDs, can be reversed in practice. Someone can hash every possible student number and compare.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement robust PII and secret scrubbing for compliant AI observability.</p>
+    <p>You can redact patterns before export, and you know what pattern matching misses.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where prompt and response logging with pii scrubbing applies.</li>
-    <li>Author a unit test or verification script exercising prompt and response logging with pii scrubbing.</li>
-    <li>Document team architectural conventions regarding prompt and response logging with pii scrubbing.</li>
+    <li>Add a pattern for your own ID format and one test that should not match.</li>
+    <li>List the attributes your service records, and cross out those you never read.</li>
+    <li>Go on to <a href="0006-error-tracking-fallback-anomaly-alerts.html">Lesson 06</a> to get told when things break.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Prompt and Response Logging with PII Scrubbing.
+    <a href="https://opentelemetry.io/docs/security/handling-sensitive-data/">OpenTelemetry: Handling sensitive data</a>, for minimisation, processors and hashing. See also <a href="https://presidio.dataprivacystack.org/">Presidio</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Can I keep full prompts for evaluation?", "How do I test a scrubber?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,130 +115,164 @@ def scrub_pii_before_tracing(raw_text: str) -> str:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What severe compliance risk arises if an enterprise logs raw prompts and model responses directly to cloud tracing databases?",
-    a: ["Raw logs frequently contain customer PII, passwords, credit card numbers, or medical data, violating GDPR, HIPAA, and SOC2","Logs make the database run out of letters","AI providers delete accounts that log text","Logging text is prohibited by Python"],
-    c: 0,
-    why: "Raw prompt logs often contain sensitive personal data that must be scrubbed to prevent compliance violations."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. User Input (Raw PII)",
-            "lines": [
-                  "'My name is John Doe, SSN 442-11-9821'",
-                  "Contains sensitive personal data"
-            ]
-      },
-      {
-            "title": "2. Presidio Scrubbing Gate",
-            "lines": [
-                  "Detects PERSON and US_SSN entities",
-                  "Replaces with synthetic placeholders"
-            ]
-      },
-      {
-            "title": "3. Clean Telemetry Export",
-            "lines": [
-                  "'My name is [PERSON], SSN [US_SSN]'",
-                  "100% HIPAA and GDPR compliant"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Drop",
+      "lines": [
+        "do not record",
+        "what you skip"
+      ]
+    },
+    {
+      "title": "2. Mask",
+      "lines": [
+        "replace values",
+        "with labels"
+      ]
+    },
+    {
+      "title": "3. Restrict",
+      "lines": [
+        "who may read,",
+        "for how long"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Prompt and Response Logging with PII Scrubbing",
-      "def execute_flow():",
-      "    # Logging without legal liability: scrubbing Persona...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Prompt and Response Logging with PII Scrubbing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unscrubbed Traces (High Risk)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Sanitized Traces (Secure)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With the code above, what happens to \"Ask for Sam at the front desk\"?",
+  "a": [
+    "Sam becomes &lt;NAME&gt;",
+    "The sentence is unchanged",
+    "The sentence is deleted"
+  ],
+  "c": 1,
+  "why": "No pattern describes a name, so it passes through."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To prevent GDPR and HIPAA violations, observability pipelines use PII scrubbers like Microsoft {1} to replace sensitive entities with synthetic {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Presidio"
-            ],
-            "why": "Open-source PII detection library"
-      },
-      {
-            "a": [
-                  "placeholders"
-            ],
-            "why": "Redacted tags like [PERSON]"
+  TeachWidgets.trace("#trace3", {
+  "label": "Keep only allowed attributes",
+  "code": [
+    "ALLOWED = {\"page\", \"tokens\"}",
+    "span = {\"page\": \"fines.md\", \"tokens\": 812, \"question\": \"I am Priya...\"}",
+    "kept = {}",
+    "for key, value in span.items():",
+    "    if key in ALLOWED:",
+    "        kept[key] = value"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "kept": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'page'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "{'page': 'fines.md'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'tokens'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "{'page': 'fines.md', 'tokens': 812}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'question'"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Student numbers in this university look like S1234567: a capital S and seven digits. Extend scrub so it masks them as &lt;STUDENT_ID&gt;, and still masks email addresses.",
+  "starter": "import re\n\ndef scrub(text):\n    text = re.sub(r\"[\\w.+-]+@[\\w-]+\\.[\\w.-]*\\w\", \"<EMAIL>\", text)\n    return text\n\nprint(scrub(\"S1234567 wrote from a@b.example\"))\n",
+  "solution": "import re\n\ndef scrub(text):\n    text = re.sub(r\"[\\w.+-]+@[\\w-]+\\.[\\w.-]*\\w\", \"<EMAIL>\", text)\n    text = re.sub(r\"\\bS\\d{7}\\b\", \"<STUDENT_ID>\", text)\n    return text\n\nprint(scrub(\"S1234567 wrote from a@b.example\"))\n",
+  "tests": [
+    {
+      "code": "assert scrub(\"I am S1234567.\") == \"I am <STUDENT_ID>.\"",
+      "message": "A student number is masked"
+    },
+    {
+      "code": "assert scrub(\"Room S12 is open\") == \"Room S12 is open\"",
+      "message": "Short codes are left alone"
+    },
+    {
+      "code": "assert scrub(\"a@b.example\") == \"<EMAIL>\"",
+      "message": "Email addresses are still masked"
+    }
+  ],
+  "hints": [
+    "\\d{7} matches exactly seven digits.",
+    "\\b marks a word boundary, so longer numbers are not cut in half."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What open-source framework from Microsoft is the industry standard for detecting and anonymizing PII?",
-      a: ["Microsoft Presidio","Microsoft Word","DirectX","Windows Media Player"],
-      c: 0,
-      why: "Presidio provides customizable analyzer and anonymizer engines for PII scrubbing."
-    },
-    {
-      q: "Why is regex alone often insufficient for scrubbing names and locations from natural language?",
-      a: ["Names and locations do not follow rigid mathematical patterns like credit cards; they require contextual named entity recognition","Regex cannot read English","Regex is too slow","Regex crashes on names"],
-      c: 0,
-      why: "Contextual NLP models recognize arbitrary person and location names that regex patterns miss."
-    },
-    {
-      q: "Where in the software pipeline should PII scrubbing occur?",
-      a: ["At the application telemetry export boundary before traces leave your private infrastructure","Inside the third-party dashboard","After the data breach occurs","On the user's monitor"],
-      c: 0,
-      why: "Scrubbing at export ensures unmasked sensitive data never leaves your secure perimeter."
-    },
-    {
-      q: "What should happen to API keys or internal database passwords if a user accidentally pastes them into chat?",
-      a: ["Secret detection filters (like Shannon entropy analyzers) should scrub them to (REDACTED_SECRET)","They should be saved to git","They should be printed in logs","They should be emailed to support"],
-      c: 0,
-      why: "Entropy and regex analyzers detect high-entropy keys and redact them from trace logs."
-    }
-  ]);
+  {
+    "q": "Which value will a simple email and phone pattern miss?",
+    "a": [
+      "priya@uni.example",
+      "A person's name",
+      "+44 7700 900123",
+      "An email address with a plus sign and several dots in it"
+    ],
+    "c": 1,
+    "why": "Names have no fixed shape. The pattern above handles plus signs and dots."
+  },
+  {
+    "q": "Where should scrubbing happen?",
+    "a": [
+      "In the dashboard, when someone views a trace",
+      "After the monthly backup",
+      "Before the data is exported to storage",
+      "Never, if access is restricted"
+    ],
+    "c": 2,
+    "why": "Masking on screen leaves the raw text stored and copied."
+  },
+  {
+    "q": "Is hashing a numeric student ID enough to make it anonymous?",
+    "a": [
+      "Yes, hashes can never be reversed",
+      "Yes, if the hash is long",
+      "Only for IDs under five digits",
+      "No, someone can hash every possible ID and compare"
+    ],
+    "c": 3,
+    "why": "Few possible inputs make guessing cheap, however long the hash is."
+  },
+  {
+    "q": "What is the advantage of an allowed list of attributes?",
+    "a": [
+      "A newly added field is left out until someone approves it",
+      "It finds names inside free text",
+      "It makes export faster than any other method",
+      "It removes the need for access control"
+    ],
+    "c": 0,
+    "why": "It fails closed. It does not look inside the text of allowed fields."
+  }
+]);
 </script>
 </body>
 </html>

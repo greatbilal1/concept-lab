@@ -26,80 +26,105 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · API Testing</span>
 
   <h1 class="lesson-title">Testing HTTP APIs and Request Pipelines</h1>
-  <p class="lesson-lede">
-    Testing REST APIs and web frameworks using ASGI/WSGI test clients without network overhead.
-  </p>
+  <p class="lesson-lede">The lending function is tested and correct. A phone app sends it a request with a field misspelled, and the server answers with a crash page instead of saying what was wrong.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to test HTTP endpoints and request pipelines thoroughly.</span>
-    <span><b>Mission link</b> Mastering testing http apis and request pipelines across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Test a web endpoint in memory: status code, body and the bad requests</span>
+    <span><b>Mission link</b> Your users meet your code through requests, and routing, parsing and status codes are part of it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Testing HTTP APIs and Request Pipelines</h2>
-  <p>Testing web APIs does not require launching a real HTTP server on port 8000 and making network requests with curl. Modern web frameworks (FastAPI, Flask, Django, Express) provide <strong>in-process test clients</strong>.</p>
+  <h2><span class="n">1</span>A request is just a function call</h2>
+<p>Between a client and your lending rule sits a <b>pipeline</b>: find the route, read the body, parse it, check it, run the rule, choose a status code, encode the answer. A unit test of the rule skips every one of those steps. A test that starts a server and sends real network requests covers them, but is slower and has ports to manage.</p>
+<p>There is a middle way. Python web applications commonly follow a standard interface. In the older one, <b>WSGI</b>, an application is a function that takes a dictionary describing the request and a function for starting the response, and returns the body as bytes. A test can build that dictionary and call the application. The standard library's <code>setup_testing_defaults</code> fills in the required fields with harmless fake values.</p>
+  <pre><code data-lang="python">import io, json
+from wsgiref.util import setup_testing_defaults
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Testing REST APIs and web frameworks using ASGI/WSGI test clients without network overhead.
-  </div>
+LOANS = {}
 
-  <div id="predict1"></div>
+def app(environ, start_response):
+    def reply(status, body):
+        start_response(status, [("Content-Type", "application/json")])
+        return [json.dumps(body).encode()]
 
-  <h2><span class="n">2</span>In-Process ASGI Pipeline</h2>
-  <p>In FastAPI and Starlette, the `TestClient` uses the ASGI interface to pass simulated HTTP request scopes directly into the application pipeline in memory. You test routing, middleware, authentication, status codes, and JSON response bodies with zero network latency.</p>
+    if environ["REQUEST_METHOD"] != "POST" or environ["PATH_INFO"] != "/loans":
+        return reply("404 Not Found", {"error": "no such page"})
+    try:
+        size = int(environ.get("CONTENT_LENGTH") or 0)
+        data = json.loads(environ["wsgi.input"].read(size))
+        book, member = data["book"], data["member"]
+    except (ValueError, KeyError, TypeError):
+        return reply("400 Bad Request", {"error": "book and member are required"})
+    if book in LOANS:
+        return reply("409 Conflict", {"error": "already on loan"})
+    LOANS[book] = member
+    return reply("201 Created", {"book": book, "member": member})
 
+def call(method, path, body=b""):
+    environ = {"REQUEST_METHOD": method, "PATH_INFO": path,
+               "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body)}
+    setup_testing_defaults(environ)
+    seen = {}
+    def start_response(status, headers):
+        seen["status"] = status
+    chunks = app(environ, start_response)
+    return seen["status"], json.loads(b"".join(chunks))
+
+print(call("POST", "/loans", b'{"book": "Dune", "member": "ana"}'))
+print(call("POST", "/loans", b'{"book": "Dune", "member": "bo"}'))
+print(call("POST", "/loans", b'{"bok": "Emma", "member": "bo"}'))
+print(call("GET", "/nothing"))</code></pre>
+  <pre><code data-lang="text">('201 Created', {'book': 'Dune', 'member': 'ana'})
+('409 Conflict', {'error': 'already on loan'})
+('400 Bad Request', {'error': 'book and member are required'})
+('404 Not Found', {'error': 'no such page'})</code></pre>
+<p>Four requests, four different statuses, and no socket was opened. Each line shows what a client would get. Those are worth asserting on: <code>201</code> for a new loan, <code>409</code> when the book is out, <code>400</code> for a request the server cannot use, <code>404</code> for an unknown path.</p>
   <div id="diagram1"></div>
+  <div id="predict2"></div>
+<p>Notice that the sample keeps loans in a module-level dictionary. That was fine for a demonstration and is wrong for a test suite, for the reason in Lesson 5. A real suite would build a new application, with new storage, for each test.</p>
 
-  <h2><span class="n">3</span>Testing Matrix for Endpoints</h2>
-  <pre><code># FastAPI TestClient example
+  <h2><span class="n">2</span>Framework test clients</h2>
+<p>Frameworks give you a ready-made version of <code>call</code>. Starlette's <code>TestClient</code>, which FastAPI also exposes, sends requests to the application in process, using the same interface as an HTTP client library. This sample needs packages and is not run here.</p>
+  <pre><code data-lang="python"># Needs: pip install fastapi httpx  (recent Starlette prefers httpx2)
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from my_app.main import app
 
-client = TestClient(app)
+app = FastAPI()
 
-def test_create_item_endpoint():
-    # Make in-memory simulated HTTP POST
-    response = client.post(
-        "/items",
-        json={"name": "Mechanical Keyboard", "price": 120.00},
-        headers={"Authorization": "Bearer test_token"}
-    )
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
-    assert response.status_code == 201
-    data = response.json()
-    assert data["name"] == "Mechanical Keyboard"
-    assert "id" in data</code></pre><p>This approach tests the complete web stack—Pydantic validation, dependency injection, routing, headers, and serialization—in under 10 milliseconds per request.</p><div class="callout"><p><strong>Tip:</strong> Always write test cases for invalid input payloads (e.g. negative prices, missing fields) to verify that your API returns 422 Unprocessable Entity or 400 Bad Request with informative validation messages.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the HTTP test client concepts</p>
-
-  <div id="fill1"></div>
+response = TestClient(app).get("/health")
+assert response.status_code == 200
+assert response.json() == {"status": "ok"}</code></pre>
+<p>Two details in Starlette's documentation are worth knowing. By default the test client re-raises exceptions from your application, so you see the traceback; pass <code>raise_server_exceptions=False</code> to check the error response a real client would get. And startup and shutdown code, the <i>lifespan</i> handler, runs only when you use the client as a context manager: <code>with TestClient(app) as client:</code>.</p>
+<p>An in-process test does not cover what lies outside the application: the real server program, encryption, a proxy in front of it, or the network. Keep a small check against a deployed copy for those.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to test HTTP endpoints and request pipelines thoroughly.</p>
+    <p>You can call a web application directly from a test and check what a client would receive</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where testing http apis and request pipelines applies.</li>
-    <li>Author a unit test or verification script exercising testing http apis and request pipelines.</li>
-    <li>Document team architectural conventions regarding testing http apis and request pipelines.</li>
+    <li>For one endpoint you own, write the list of bad requests it could receive, and the status you want for each.</li>
+    <li>Go on to <a href="0007-pyramid-vs-trophy.html">Lesson 07, The Testing Pyramid vs The Testing Trophy</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Testing HTTP APIs and Request Pipelines.
+    <a href="https://www.starlette.dev/testclient/">Starlette: Test Client</a>. The WSGI helper is in the <a href="https://docs.python.org/3/library/wsgiref.html">wsgiref documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should every endpoint have a test?", "how do I test authentication?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,136 +141,114 @@ def test_create_item_endpoint():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is using an in-process ASGI/WSGI test client faster than launching a real web server and calling requests?",
-    a: ["Test clients call the application handler function directly in memory without TCP sockets or port binding","Test clients run on the GPU","Test clients skip Python execution","Test clients disable JSON parsing"],
-    c: 0,
-    why: "In-process test clients execute the entire HTTP middleware and routing stack directly in memory."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "TestClient.get('/items')",
-            "lines": [
-                  "Synthesizes HTTP scope",
-                  "No TCP socket allocation"
-            ]
-      },
-      {
-            "title": "Middleware & Routing",
-            "lines": [
-                  "Auth, CORS, Rate Limiting",
-                  "Path resolution in RAM"
-            ]
-      },
-      {
-            "title": "Response Object",
-            "lines": [
-                  "Status: 200 OK",
-                  "JSON parsed payload in μs"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Request",
+      "lines": [
+        "method, path,",
+        "body bytes"
+      ]
+    },
+    {
+      "title": "2. App",
+      "lines": [
+        "route, parse,",
+        "apply the rule"
+      ]
+    },
+    {
+      "title": "3. Response",
+      "lines": [
+        "status and",
+        "JSON body"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Testing HTTP APIs and Request Pipelines",
-      "def execute_flow():",
-      "    # Testing REST APIs and web frameworks using ASGI/WS...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Testing HTTP APIs and Request Pipelines"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Success (200 / 201)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Client Error (400 / 422)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Auth Error (401 / 403)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In the app above, what comes back for a POST to /loans with the body b'not json'?",
+  "a": [
+    "201 Created",
+    "400 Bad Request",
+    "409 Conflict"
+  ],
+  "c": 1,
+  "why": "json.loads raises a ValueError subclass for text that is not JSON, and the handler turns that into a 400."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An ASGI test client executes the full HTTP pipeline in {1} without binding to a physical {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "memory"
-            ],
-            "why": "Pure RAM execution without sockets"
-      },
-      {
-            "a": [
-                  "network port"
-            ],
-            "why": "TCP port on localhost like 8000"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This handler crashes when a field is missing. Make it return (400, message) for a missing book or member, and (201, book) otherwise.",
+  "starter": "def create_loan(data):\n    return (201, data[\"book\"] + \" -> \" + data[\"member\"])\n\nprint(create_loan({\"book\": \"Dune\", \"member\": \"ana\"}))\n",
+  "solution": "def create_loan(data):\n    if \"book\" not in data or \"member\" not in data:\n        return (400, \"book and member are required\")\n    return (201, data[\"book\"] + \" -> \" + data[\"member\"])\n\nprint(create_loan({\"book\": \"Dune\", \"member\": \"ana\"}))\n",
+  "tests": [
+    {
+      "code": "assert create_loan({'book':'Dune','member':'ana'})[0] == 201",
+      "message": "A complete request creates the loan"
+    },
+    {
+      "code": "assert create_loan({'member':'ana'})[0] == 400",
+      "message": "A missing book gives 400"
+    },
+    {
+      "code": "assert create_loan({'book':'Dune'})[0] == 400",
+      "message": "A missing member gives 400"
+    }
+  ],
+  "hints": [
+    "Check for both keys before reading them.",
+    "Return early with 400."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What layers of the web stack are exercised by an in-process TestClient?",
-      a: ["Routing, middleware, request validation, authentication, and JSON serialization","Only database SQL queries","Browser DOM rendering and CSS stylesheets","Operating system firewall rules"],
-      c: 0,
-      why: "In-process test clients execute the entire backend request-response pipeline."
-    },
-    {
-      q: "Why is testing HTTP status codes crucial for REST APIs?",
-      a: ["Status codes form the foundational contract that client applications and frontend code rely upon","Status codes change the color of terminal logs","Status codes speed up network bandwidth","Status codes are required by web hosting providers"],
-      c: 0,
-      why: "Clients use status codes (200, 201, 400, 401, 404, 500) to branch logic reliably."
-    },
-    {
-      q: "How should an API handle a POST request with missing required JSON fields?",
-      a: ["Return HTTP 400 Bad Request or 422 Unprocessable Entity with details on missing fields","Crash the server with an uncaught exception","Return HTTP 200 OK with null values","Redirect to the homepage"],
-      c: 0,
-      why: "Standard REST practices require returning 4xx client error status codes for invalid payloads."
-    },
-    {
-      q: "What is the execution speed advantage of TestClient over running a real web server?",
-      a: ["It avoids network socket overhead and process management, running hundreds of requests per second","It runs without installing Python","It requires no CPU cycles","It compiles HTML directly to WebAssembly"],
-      c: 0,
-      why: "Executing directly in memory eliminates socket creation and network stack overhead."
-    }
-  ]);
+  {
+    "q": "What can a request-level test catch that a unit test of the rule cannot?",
+    "a": [
+      "A wrong fee cap",
+      "A wrong status code for bad input",
+      "A slow disk",
+      "A spelling mistake inside a code comment"
+    ],
+    "c": 1,
+    "why": "Status codes are chosen in the request handling. The fee cap is inside the rule and a unit test covers it."
+  },
+  {
+    "q": "In WSGI, what is the application?",
+    "a": [
+      "A separate server process you connect to",
+      "A function called with the request and a start function",
+      "A list of routes",
+      "A database"
+    ],
+    "c": 1,
+    "why": "It is an ordinary callable, which is why a test can call it directly without a server."
+  },
+  {
+    "q": "How do you see the 500 response instead of the exception in Starlette's TestClient?",
+    "a": [
+      "Set raise_server_exceptions=False",
+      "Wrap the request in a with block",
+      "Call the lifespan handler",
+      "Start a real server on a free local port first"
+    ],
+    "c": 0,
+    "why": "By default the client re-raises application errors. The with block controls startup and shutdown, not errors."
+  },
+  {
+    "q": "What is not covered by an in-process client test?",
+    "a": [
+      "Routing",
+      "Body parsing",
+      "The proxy in front of the server",
+      "Status codes"
+    ],
+    "c": 2,
+    "why": "The test calls the application directly, so anything deployed around it never runs."
+  }
+]);
 </script>
 </body>
 </html>

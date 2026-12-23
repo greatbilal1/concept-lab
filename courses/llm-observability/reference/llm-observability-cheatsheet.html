@@ -33,55 +33,74 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">OpenInference Auto-Instrumentation</a>
-    <a href="#sec-2">Pre-Flight Budget Quota Check</a>
-    <a href="#sec-3">Presidio PII Redaction Pattern</a>
-    <a href="#sec-4">Langfuse Production Tracing</a>
+    <a href="#sec-1">Spans and names</a>
+    <a href="#sec-2">Cost and quotas</a>
+    <a href="#sec-3">Latency</a>
+    <a href="#sec-4">Masking</a>
+    <a href="#sec-5">Errors and alerts</a>
+    <a href="#sec-6">Backends and sampling</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>OpenInference Auto-Instrumentation</h2>
+  <h2 id="sec-1"><span class="n">1</span>Spans and names</h2>
   <div class="snippet">
-    <div class="lbl">Zero-code OpenAI tracing</div>
-    <pre><code>from openinference.instrumentation.openai import OpenAIInstrumentor
-# Automatically instrument all OpenAI calls in application:
-OpenAIInstrumentor().instrument()
-# Traces now export automatically to OpenTelemetry collector!</code></pre>
+    <div class="lbl">OpenTelemetry GenAI attributes (Development status)</div>
+    <pre><code>name: chat {gen_ai.request.model}     span kind: CLIENT
+gen_ai.operation.name, gen_ai.provider.name     (required)
+gen_ai.request.model, gen_ai.response.model
+gen_ai.usage.input_tokens, gen_ai.usage.output_tokens
+error.type  (when the call fails)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-traces-spans-opentelemetry.html">Lesson 02 — Traces, Spans, and OpenTelemetry for AI (OpenInference)</a>.</p>
+  <p class="see">See <a href="../lessons/0002-traces-spans-opentelemetry.html">Lesson 02, Traces, Spans, and OpenTelemetry for AI (OpenInference)</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Pre-Flight Budget Quota Check</h2>
+  <h2 id="sec-2"><span class="n">2</span>Cost and quotas</h2>
   <div class="snippet">
-    <div class="lbl">Redis spend enforcement</div>
-    <pre><code>async def check_quota(tenant_id, max_spend=100.0):
-    current = float(await redis.get(f'spend:{tenant_id}') or 0.0)
-    if current &gt;= max_spend:
-        raise HTTPException(429, 'Monthly AI budget limit reached!')</code></pre>
+    <div class="lbl">Claude usage fields</div>
+    <pre><code>total input = cache_read_input_tokens
+            + cache_creation_input_tokens
+            + input_tokens
+before the call: refuse if spent &gt;= budget
+after the call:  add the real cost</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-token-accounting-cost-tracking-quotas.html">Lesson 03 — Token Accounting, Cost Tracking, and Quotas</a>.</p>
+  <p class="see">See <a href="../lessons/0003-token-accounting-cost-tracking-quotas.html">Lesson 03, Token Accounting, Cost Tracking, and Quotas</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Presidio PII Redaction Pattern</h2>
+  <h2 id="sec-3"><span class="n">3</span>Latency</h2>
   <div class="snippet">
-    <div class="lbl">Sanitizing telemetry before export</div>
-    <pre><code>from presidio_analyzer import AnalyzerEngine
-from presidio_anonymizer import AnonymizerEngine
-analyzer, anonymizer = AnalyzerEngine(), AnonymizerEngine()
-def sanitize(text):
-    res = analyzer.analyze(text=text, language='en')
-    return anonymizer.anonymize(text=text, analyzer_results=res).text</code></pre>
+    <div class="lbl">One streamed request</div>
+    <pre><code>first  = first_chunk_at - sent_at
+total  = last_chunk_at  - sent_at
+speed  = output_tokens / (last_chunk_at - first_chunk_at)
+report p50 and p95, not only the mean</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-prompt-logging-and-pii-scrubbing.html">Lesson 05 — Prompt and Response Logging with PII Scrubbing</a>.</p>
+  <p class="see">See <a href="../lessons/0004-latency-profiling-ttft-throughput.html">Lesson 04, Latency Profiling: TTFT, Generation Speed, and Bottlenecks</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Langfuse Production Tracing</h2>
+  <h2 id="sec-4"><span class="n">4</span>Masking</h2>
   <div class="snippet">
-    <div class="lbl">Manual span instrumentation</div>
-    <pre><code>from langfuse import Langfuse
-langfuse = Langfuse()
-trace = langfuse.trace(name="CheckoutWorkflow", user_id=user_id)
-with trace.span(name="ProcessPayment") as span:
-    result = execute_payment()
-    span.set_attribute("status", "success")</code></pre>
+    <div class="lbl">Before export</div>
+    <pre><code>drop what you do not need
+mask the rest (patterns miss names)
+allow-list attributes, restrict access, expire data</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-instrumenting-production-ai-service.html">Lesson 08 — Instrumenting a Production AI Service End-to-End</a>.</p>
+  <p class="see">See <a href="../lessons/0005-prompt-logging-and-pii-scrubbing.html">Lesson 05, Prompt and Response Logging with PII Scrubbing</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Errors and alerts</h2>
+  <div class="snippet">
+    <div class="lbl">Decide what to do</div>
+    <pre><code>400, 401: fix the request or key, do not retry
+429, 500, 529: retry with a limit (spend cap 429 has no retry-after)
+fallback  = requested model != serving model
+burn rate = failed share / (1 - SLO)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-error-tracking-fallback-anomaly-alerts.html">Lesson 06, Error Tracking, Fallback Detection, and Anomaly Alerts</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Backends and sampling</h2>
+  <div class="snippet">
+    <div class="lbl">Keep or drop</div>
+    <pre><code>Phoenix:  one container, port 6006
+Langfuse: several services, OTLP at /api/public/otel
+head sampling: decide at the start, cheap
+tail sampling: decide at the end, can keep every error</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-instrumenting-production-ai-service.html">Lesson 08, Instrumenting a Production AI Service End-to-End</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

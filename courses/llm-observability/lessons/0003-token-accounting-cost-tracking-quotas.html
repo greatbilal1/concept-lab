@@ -26,72 +26,68 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Token Accounting</span>
 
   <h1 class="lesson-title">Token Accounting, Cost Tracking, and Quotas</h1>
-  <p class="lesson-lede">
-    Financial observability: calculating exact dollar spend per query, user, and feature, and enforcing real-time budget quotas.
-  </p>
+  <p class="lesson-lede">The monthly bill doubled. Traffic did not. Somewhere a prompt grew, a cache stopped hitting, or one user found a loop. Which?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to track token economics, attribute costs, and enforce real-time tenant quotas.</span>
-    <span><b>Mission link</b> Mastering token accounting, cost tracking, and quotas across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Price one request from its usage fields and block a user who is over budget</span>
+    <span><b>Mission link</b> Know who spends what before the invoice does</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Token Accounting, Cost Tracking, and Quotas</h2>
-  <p>In traditional SaaS, an active user might cost you $0.001 per month in server compute. In generative AI, a single power user running agentic refactoring loops can easily burn <strong>$50.00 of API tokens in one afternoon</strong>. Without granular token accounting, your SaaS margins will collapse.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Financial observability: calculating exact dollar spend per query, user, and feature, and enforcing real-time budget quotas.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Token Accounting Pipeline</h2>
-  <p>A production <strong>Token Accounting & Quota Engine</strong> enforces three controls:</p>
-
+  <h2><span class="n">1</span>Count what the provider reports</h2>
+<p>Models are billed by the <b>token</b>, a piece of text often shorter than a word. Do not estimate tokens by counting words. Every response from the provider carries a <code>usage</code> object with the real counts, so record those on the span.</p>
+<p>With prompt caching in the Claude API, input arrives in three separate counts that do not overlap. <code>cache_read_input_tokens</code> were served from the cache. <code>cache_creation_input_tokens</code> were written to it. <code>input_tokens</code> are only the ones after the last cache breakpoint. The total input is the <b>sum of all three</b>.</p>
+<p>This catches people out. If the help bot caches a long handbook, <code>input_tokens</code> may show 50 while the model actually read 100,050. A dashboard that reads only that field reports almost nothing. OpenTelemetry's convention takes the opposite shape: its input token count includes cached tokens. So convert when you record.</p>
+<p>Output is billed separately, and at a higher price per token. Providers may also report thinking or reasoning tokens as part of output, so a short visible answer can still have a large output count.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Feature Cost Attribution</h2>
-  <ul><li><strong>1. Granular Tagging:</strong> Every trace span must be tagged with metadata: `user_id`, `tenant_id`, `feature_name` (e.g. 'code-review' vs 'chat'), and `environment` ('prod' vs 'staging').</li><li><strong>2. Real-Time Cost Calculation:</strong> An ingestion pipeline calculates exact dollar costs: $\text{Cost} = (\text{Prompt} \times P_{in}) + (\text{Completion} \times P_{out})$, subtracting prompt caching discounts.</li><li><strong>3. Pre-Flight Quota Enforcement:</strong> Before invoking an LLM, check the tenant's remaining monthly token budget in Redis! If quota is exhausted, reject the request with HTTP 429 <code>quota_exceeded</code> before incurring API debt.</li></ul><pre><code># Pre-Flight Quota Gate in Python (FastAPI Middleware):
-async def check_tenant_quota(tenant_id: str, estimated_tokens: int):
-    current_spend = await redis.get(f"spend:{tenant_id}:current_month")
-    monthly_limit = await db.get_tenant_spend_limit(tenant_id)
-    
-    if float(current_spend or 0.0) >= monthly_limit:
-        raise HTTPException(
-            status_code=429,
-            detail="Monthly AI budget limit reached. Please upgrade your tier."
-        )</code></pre><div class="callout"><p><strong>The Margin Rule:</strong> Tag every single LLM call with a `feature_name`. If a feature costs $5,000/month but drives zero user retention, kill the feature!</p></div>
+  <h2><span class="n">2</span>Turn tokens into money</h2>
+<p>The prices below are per million tokens for Claude Sonnet 5.6, taken from Anthropic's pricing table on 23 December 2026. Prices change, so keep them in one table in your code with the date beside it, and never scatter them through it.</p>
+  <pre><code data-lang="python">PRICE = {"input": 2.00, "cache_write": 2.50, "cache_read": 0.10, "output": 10.00}  # USD per million
 
-  <div id="trace1"></div>
+def cost(usage):
+    return sum(usage.get(kind, 0) * price for kind, price in PRICE.items()) / 1_000_000
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token accounting sentence</p>
+cold = {"input": 50, "cache_write": 100_000, "output": 300}
+warm = {"input": 50, "cache_read": 100_000, "output": 300}
+for name, usage in [("first request", cold), ("next request", warm)]:
+    print(f"{name}: USD {cost(usage):.4f}")</code></pre>
+  <pre><code data-lang="text">first request: USD 0.2531
+next request: USD 0.0131</code></pre>
+<p>Same question, same answer length, and the first request costs almost twenty times the second. If your cache stops hitting, for example because someone put the current time at the start of the prompt, this is what the bill does. Watch the share of input read from cache, not only the total.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Stop overspending before the call</h2>
+<p>A report tells you about money already gone. A <b>quota check</b> runs before the request: look up what this user or customer has spent, and refuse if they are over. After the reply, add the real cost. You cannot know the exact cost in advance, because you do not know how long the reply will be, so the check can overshoot by about one request. Setting <code>max_tokens</code> limits how far.</p>
+<p>Providers have limits of their own, which are not a substitute. Anthropic applies a <b>spend limit</b> per month and <b>rate limits</b> in requests, input tokens and output tokens per minute, for the organisation and optionally per workspace. They protect the whole account. They do not know that one student of yours is running a script.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
+<p>In a real service the totals live in a shared store, not in a Python dictionary, or each server would keep its own count and a restart would reset it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to track token economics, attribute costs, and enforce real-time tenant quotas.</p>
+    <p>You can add up the three kinds of input tokens, price a request and check a budget before the call.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where token accounting, cost tracking, and quotas applies.</li>
-    <li>Author a unit test or verification script exercising token accounting, cost tracking, and quotas.</li>
-    <li>Document team architectural conventions regarding token accounting, cost tracking, and quotas.</li>
+    <li>Change the lab to reset totals when a new month starts.</li>
+    <li>Work out the cost of 10,000 warm requests from the code above.</li>
+    <li>Go on to <a href="0004-latency-profiling-ttft-throughput.html">Lesson 04</a> to measure time as carefully as money.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Token Accounting, Cost Tracking, and Quotas.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic: Prompt caching</a>, for the usage fields and prices. Limits are described in <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How do I track cost per feature?", "What happens when I reach my spend limit?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +104,198 @@ async def check_tenant_quota(tenant_id: str, estimated_tokens: int):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must an enterprise AI platform track token consumption tagged by 'tenant_id' or 'user_id'?",
-    a: ["To accurately allocate cloud costs, bill customers for usage, and detect abusive accounts before they deplete company margins","To see what customers are doing in private","To report users to the police","It is required by computer hardware"],
-    c: 0,
-    why: "Attributing token consumption to tenants protects gross margins and enforces tier limits."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Span Tagging",
-            "lines": [
-                  "tenant_id: 'org_842', feature: 'auto-summary'",
-                  "Captures prompt & completion tokens"
-            ]
-      },
-      {
-            "title": "2. Cost Engine",
-            "lines": [
-                  "Calculates exact dollar cost in real time",
-                  "Applies model-specific pricing tiers"
-            ]
-      },
-      {
-            "title": "3. Quota Ledger",
-            "lines": [
-                  "Atomically increments Redis monthly spend",
-                  "Blocks calls when budget ceiling is breached"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Cache read",
+      "lines": [
+        "seen before,",
+        "cheapest"
+      ]
+    },
+    {
+      "title": "Cache write",
+      "lines": [
+        "stored now,",
+        "costs extra"
+      ]
+    },
+    {
+      "title": "Plain input",
+      "lines": [
+        "not cached,",
+        "base price"
+      ]
+    },
+    {
+      "title": "Output",
+      "lines": [
+        "generated,",
+        "highest price"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Token Accounting, Cost Tracking, and Quotas",
-      "def execute_flow():",
-      "    # Financial observability: calculating exact dollar ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Token Accounting, Cost Tracking, and Quotas"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Feature A: Customer Chat"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Feature B: Uncached Vector Search"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A request reports input_tokens 50, cache_read_input_tokens 100000, cache_creation_input_tokens 0. How many input tokens did the model read?",
+  "a": [
+    "50",
+    "100,000",
+    "100,050"
+  ],
+  "c": 2,
+  "why": "The three counts do not overlap, so you add them."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Token accounting attributes dollar costs to specific {1} and features, using pre-flight Redis checks to enforce monthly budget {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "tenants"
-            ],
-            "why": "Customer organizations or accounts"
-      },
-      {
-            "a": [
-                  "quotas"
-            ],
-            "why": "Spending limits and ceilings"
+  TeachWidgets.trace("#trace3", {
+  "label": "Watch a budget fill up",
+  "code": [
+    "spent = {}",
+    "budget = 0.10",
+    "for cost in [0.06, 0.05, 0.02]:",
+    "    used = spent.get(\"sam\", 0)",
+    "    allowed = used < budget",
+    "    if allowed:",
+    "        spent[\"sam\"] = used + cost"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "spent": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cost": "0.06"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "used": "0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "allowed": "True"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "spent": "{'sam': 0.06}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cost": "0.05"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "used": "0.06"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "spent": "{'sam': 0.11}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cost": "0.02"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "used": "0.11"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "allowed": "False"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This quota check forgets to record anything and ignores who is asking. Make call(user, cost) return False when the user has already reached the budget, and otherwise add the cost to that user's total and return True.",
+  "starter": "BUDGET = 0.10\nspent = {}\n\ndef call(user, cost):\n    return True\n\nprint(call(\"sam\", 0.06))\n",
+  "solution": "BUDGET = 0.10\nspent = {}\n\ndef call(user, cost):\n    if spent.get(user, 0) >= BUDGET:\n        return False\n    spent[user] = spent.get(user, 0) + cost\n    return True\n\nprint(call(\"sam\", 0.06))\n",
+  "tests": [
+    {
+      "code": "spent.clear()\nassert call(\"a\", 0.06) and call(\"a\", 0.06)\nassert not call(\"a\", 0.01)",
+      "message": "Once over budget, the next call is refused"
+    },
+    {
+      "code": "spent.clear()\ncall(\"a\", 0.5)\nassert call(\"b\", 0.01)",
+      "message": "One user's spending does not block another"
+    }
+  ],
+  "hints": [
+    "spent.get(user, 0) gives 0 for a new user.",
+    "Check the total first, then add."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if an application does not enforce a pre-flight budget quota check on user requests?",
-      a: ["An abusive user or runaway script can generate millions of requests, racking up massive third-party API debts","The computer will crash","The model weights will be deleted","Python will throw a syntax error"],
-      c: 0,
-      why: "Without pre-flight budget checks, users can consume unbounded API resources at company expense."
-    },
-    {
-      q: "How does prompt caching affect the mathematical calculation of request cost?",
-      a: ["Cached input tokens must be billed at the discounted provider rate (typically 50% to 90% cheaper) rather than standard input pricing","Cached tokens are free forever","Cached tokens cost 10x more","Caching does not affect pricing"],
-      c: 0,
-      why: "Accurate cost accounting accounts for cached token discounts provided by the model vendor."
-    },
-    {
-      q: "Why is tagging traces by 'feature_name' valuable for product managers?",
-      a: ["It reveals the exact return on investment (ROI) and operating cost of individual AI features across the product","It makes the feature load faster","It formats the UI in dark mode","It changes the button color"],
-      c: 0,
-      why: "Feature-level cost attribution helps teams invest in high-value capabilities and prune unprofitable features."
-    },
-    {
-      q: "What data store is commonly used to maintain fast, atomic real-time user token budgets?",
-      a: ["Redis (using atomic INCRBYFLOAT commands)","A CSV file on desktop","A physical notebook","Git commit history"],
-      c: 0,
-      why: "Redis provides high-speed, atomic in-memory incrementing ideal for rate limits and quotas."
-    }
-  ]);
+  {
+    "q": "Total input tokens in a cached Claude request are:",
+    "a": [
+      "input_tokens alone",
+      "cache_read plus cache_creation plus input_tokens",
+      "the larger of input_tokens and cache_read",
+      "input_tokens minus the cache reads and cache writes"
+    ],
+    "c": 1,
+    "why": "The three fields are separate buckets. input_tokens is only what came after the last breakpoint."
+  },
+  {
+    "q": "Why record the provider's usage fields instead of counting words?",
+    "a": [
+      "Billing is in tokens, and the response reports the real counts",
+      "Word counting is too slow",
+      "Words cannot be stored on spans",
+      "Providers forbid it"
+    ],
+    "c": 0,
+    "why": "Tokens and words differ, and only the reported counts match what you pay for."
+  },
+  {
+    "q": "Why can a pre-call budget check overshoot slightly?",
+    "a": [
+      "Prices are secret",
+      "Budgets cannot be stored",
+      "The reply's length, and so its cost, is unknown until it arrives",
+      "Tokens are counted only at month end"
+    ],
+    "c": 2,
+    "why": "You check what was spent so far. The current request's output is still to be generated."
+  },
+  {
+    "q": "The provider already has rate limits. Why add per-user quotas?",
+    "a": [
+      "Rate limits are turned off by default",
+      "Quotas lower the price per token",
+      "Providers never enforce their limits on small accounts in practice",
+      "Provider limits cover your account, not each of your users"
+    ],
+    "c": 3,
+    "why": "One of your users can use up the shared allowance. Only you know who your users are."
+  }
+]);
 </script>
 </body>
 </html>

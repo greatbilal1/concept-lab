@@ -26,76 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Fitness Functions</span>
 
   <h1 class="lesson-title">Architectural Fitness Functions and Linting</h1>
-  <p class="lesson-lede">
-    Writing automated architectural fitness functions that fail CI when agents violate design rules.
-  </p>
+  <p class="lesson-lede">Your rules say no import cycles, files under a sensible size and no database in the domain. They are written in a document nobody has opened since March.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement automated architectural fitness functions.</span>
-    <span><b>Mission link</b> Mastering architectural fitness functions and linting across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Turn one architecture rule into a test that fails</span>
+    <span><b>Mission link</b> Checks keep working when attention does not</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Architectural Fitness Functions and Linting</h2>
-  <p>In <em>Building Evolutionary Architectures</em>, Neal Ford and Rebecca Parsons introduced <strong>Architectural Fitness Functions</strong>: automated tests that evaluate architectural characteristics (layer boundaries, circular dependencies, cyclomatic complexity) just like unit tests evaluate business logic.</p>
+  <h2><span class="n">1</span>A rule that runs</h2>
+<p>An <b>architectural fitness function</b> is a check that tells you, objectively, whether the code still has a quality you care about. Thoughtworks listed the technique on its Technology Radar in 2017. In plain terms it is a test about the structure of the code instead of its behaviour.</p>
+<p>You wrote one in Lesson 02: the import check. Two more suit our library. A <b>circular dependency</b> is modules that import each other, directly or through others, so neither can be understood or tested alone.</p>
+  <pre><code data-lang="python">def find_cycle(graph):
+    def visit(name, path):
+        if name in path:
+            return path[path.index(name):] + [name]
+        for other in graph.get(name, []):
+            found = visit(other, path + [name])
+            if found:
+                return found
+    for start in graph:
+        found = visit(start, [])
+        if found:
+            return found
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Writing automated architectural fitness functions that fail CI when agents violate design rules.
-  </div>
+good = {"web": ["loans"], "loans": ["fees"], "fees": []}
+bad = {"web": ["loans"], "loans": ["fees"], "fees": ["loans"]}
 
+print(find_cycle(good))
+print(find_cycle(bad))</code></pre>
+  <pre><code data-lang="text">None
+['loans', 'fees', 'loans']</code></pre>
+<p>The function follows each arrow and remembers the path. Meeting a name already on the path means it went round in a circle, and it returns that loop. Here the graph is typed in by hand. In a project you would build it from the imports of each file with <code>ast</code>.</p>
   <div id="predict1"></div>
+<p>Written rules fail quietly. Nobody decides to break them; each change is made by someone, or some agent, that did not have the document open. A check has no such gap, because it looks at the code as it is now and not at what anyone remembers about it.</p>
+<p>For the library, the three checks worth having are the ones that protect earlier lessons: the domain imports nothing outer, no modules depend on each other in a circle, and no file grows past the size you chose. Each takes a few lines and needs only the standard library.</p>
 
-  <h2><span class="n">2</span>Architectural Fitness Gate</h2>
-  <p>When working with AI coding agents, architectural fitness functions are your ultimate guardrail. You don't have to hope the agent remembers your boundary rules; CI will mathematically enforce them:</p>
+  <h2><span class="n">2</span>Make the message teach</h2>
+<p>A failing check is read by a person or an agent who wants to get past it. <em>Check failed</em> invites guessing. Name the file, the rule and the repair. OpenAI reports that for their agent-built product they enforce boundaries with custom linters and structural tests, and write the error messages so that they put the fix instructions into the agent's context.</p>
+  <pre><code data-lang="python">def too_long(files, limit=300):
+    return [f"{name}: {n} lines, limit {limit}. Move one responsibility to a new module."
+            for name, n in files.items() if n &gt; limit]
 
-  <div id="diagram1"></div>
+for line in too_long({"loans.py": 120, "utils.py": 912}):
+    print(line)</code></pre>
+  <pre><code data-lang="text">utils.py: 912 lines, limit 300. Move one responsibility to a new module.</code></pre>
+<p>The limit of 300 is a choice for this example, not a law. Pick a number your code mostly meets today, or the check will be switched off on its first afternoon.</p>
+  <div id="lab2"></div>
+<p>Good first candidates are rules that are easy to state and that you have already had to correct by hand. Rules about taste, such as whether a name is clear, do not fit, since the computer cannot answer them with a plain yes or no. Leave those to review.</p>
 
-  <h2><span class="n">3</span>Types of Architectural Tests</h2>
-  <ul><li><strong>Import Direction Checks:</strong> Asserting that `domain` never imports `infrastructure`.</li><li><strong>Circular Dependency Checks:</strong> Guaranteeing no cyclical import loops between modules.</li><li><strong>Dependency Fan-Out Bounds:</strong> Flagging classes that depend on more than 7 other services.</li></ul><pre><code># Architectural Fitness Function with import-linter (.importlinter)
-[importlinter]
-root_package = src
-
-[importlinter:contract:1]
-name = Domain Layer Purity
-type = forbidden
-source_modules =
-    src.domain
-forbidden_modules =
-    src.infrastructure
-    src.api
-    sqlalchemy
-    fastapi</code></pre><p>If an agent accidentally imports `sqlalchemy` inside `src/domain/entities.py`, the linter fails in 150ms: <em>'CONTRACT VIOLATION: src.domain cannot import sqlalchemy.'</em> The agent observes the error and fixes its own boundary violation!</p><div class="callout"><p><strong>Automated Enforcement:</strong> Never rely on human memory for things a 100ms AST check can enforce deterministically in CI.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the fitness function sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Run it where it cannot be skipped</h2>
+<p>A check that runs only when someone remembers is a suggestion. Put it with your tests and have your continuous integration run it on every change. Add the command to the agent's instructions too, so it can find and fix failures before you see them.</p>
+  <div id="diagram3"></div>
+<p>If old code already breaks a rule, record those cases as allowed and fail only on new ones. Then shorten the list over time. Also watch for an agent that makes a check pass by editing the check or adding an exception; review those lines yourself.</p>
+<p>Keep the check fast and predictable. If it takes minutes or fails at random, people will rerun it until it passes and stop reading it. A structural check that only reads source files needs no server and no test data, which makes it cheap to run often.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement automated architectural fitness functions.</p>
+    <p>You can write a fitness function and give its failure a useful message</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where architectural fitness functions and linting applies.</li>
-    <li>Author a unit test or verification script exercising architectural fitness functions and linting.</li>
-    <li>Document team architectural conventions regarding architectural fitness functions and linting.</li>
+    <li>Write one check for a rule you currently enforce by memory.</li>
+    <li>Go on to <a href="0008-long-term-maintainability.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Architectural Fitness Functions and Linting.
+    <a href="https://www.thoughtworks.com/radar/techniques/architectural-fitness-function">Thoughtworks Technology Radar: Architectural fitness function</a> (2017), on objective checks of architectural characteristics.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Which check should I add first?", "Can a fitness function measure speed?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,135 +121,117 @@ forbidden_modules =
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is an 'Architectural Fitness Function'?",
-    a: ["An automated test or check that programmatically validates that code adheres to defined architectural invariants","A health app for software developers","A benchmark test measuring typing speed","A metric that counts lines of code"],
-    c: 0,
-    why: "Fitness functions provide automated, objective verification of architectural integrity in CI."
-  });
+  "q": "A imports B and C. B and C both import D. Is that a cycle?",
+  "a": [
+    "Yes, D is reached twice",
+    "No",
+    "Only if D is a domain module"
+  ],
+  "c": 1,
+  "why": "Reaching D by two routes is fine. A cycle needs a path that returns to a module already on that same path."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Agent Violates Boundary",
-            "lines": [
-                  "Imports ORM into Domain",
-                  "Saves 10 seconds locally"
-            ]
-      },
-      {
-            "title": "Fitness Function Runs",
-            "lines": [
-                  "import-linter executes in 150ms",
-                  "Detects forbidden import path"
-            ]
-      },
-      {
-            "title": "Automated Rejection",
-            "lines": [
-                  "CI fails with exact violation line",
-                  "Agent forced to refactor to pure port"
-            ]
-      }
-]
-  });
+  TeachWidgets.lab("#lab2", {
+  "label": "Write the check",
+  "task": "Return the names of files in the domain folder that import a banned module. Each file is given as a list of module names it imports.",
+  "starter": "def violations(files, banned):\n    bad = []\n    return bad\n\nfiles = {\"domain/loan.py\": [\"sqlite3\"], \"web/app.py\": [\"sqlite3\"]}\nprint(violations(files, {\"sqlite3\"}))\n",
+  "solution": "def violations(files, banned):\n    bad = []\n    for name, imports in files.items():\n        if name.startswith(\"domain/\") and banned & set(imports):\n            bad.append(name)\n    return bad\n\nfiles = {\"domain/loan.py\": [\"sqlite3\"], \"web/app.py\": [\"sqlite3\"]}\nprint(violations(files, {\"sqlite3\"}))\n",
+  "tests": [
+    {
+      "code": "assert violations({\"domain/a.py\": [\"db\"]}, {\"db\"}) == [\"domain/a.py\"]",
+      "message": "A banned import in the domain is reported"
+    },
+    {
+      "code": "assert violations({\"web/a.py\": [\"db\"]}, {\"db\"}) == []",
+      "message": "Outer code may import it"
+    },
+    {
+      "code": "assert violations({\"domain/a.py\": [\"math\"]}, {\"db\"}) == []",
+      "message": "Allowed imports pass"
+    }
+  ],
+  "hints": [
+    "Check that the name starts with domain/.",
+    "banned & set(imports) is non-empty when they overlap."
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Architectural Fitness Functions and Linting",
-      "def execute_flow():",
-      "    # Writing automated architectural fitness functions ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Architectural Fitness Functions and Linting"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Layer Isolation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Cycle Prevention"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Coupling Limits"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Architectural fitness functions provide automated {1} in CI that fail builds whenever code violates defined architectural {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "tests"
-            ],
-            "why": "Automated verification checks"
-      },
-      {
-            "a": [
-                  "invariants"
-            ],
-            "why": "Structural rules and boundaries"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Change",
+      "lines": [
+        "agent or person"
+      ]
+    },
+    {
+      "title": "2. Checks",
+      "lines": [
+        "tests + structure"
+      ]
+    },
+    {
+      "title": "3. Fail",
+      "lines": [
+        "message says how",
+        "to fix it"
+      ]
+    },
+    {
+      "title": "4. Merge",
+      "lines": [
+        "only when green"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What tool in the Python ecosystem enables writing architectural fitness tests for import directions?",
-      a: ["import-linter or pytest-archon","requests","pip","virtualenv"],
-      c: 0,
-      why: "import-linter and pytest-archon analyze module imports to enforce architectural boundary contracts."
-    },
-    {
-      q: "What happens when an agent breaks an architectural fitness rule during a CI run?",
-      a: ["The fitness test fails with an explicit error identifying the forbidden import, prompting the agent to correct it","The computer restarts","The git repository is deleted","The developer is notified by phone"],
-      c: 0,
-      why: "The automated failure provides exact feedback, guiding the agent to remove the forbidden dependency."
-    },
-    {
-      q: "Why are automated fitness functions superior to manual code review for enforcing boundaries?",
-      a: ["Automated tests never get tired, execute in milliseconds, and catch 100% of illegal imports objectively","Fitness functions write code automatically","Manual code review is illegal","Fitness functions eliminate the need for QA"],
-      c: 0,
-      why: "Automated AST checks provide tireless, mathematical verification that never misses a violation."
-    },
-    {
-      q: "What is a 'Circular Dependency' and why should fitness functions prohibit it?",
-      a: ["Module A imports Module B, and Module B imports Module A, creating tightly coupled, fragile code that is hard to test and maintain","A loop in a Python for-statement","A database query that returns all rows","A git branch that never merges"],
-      c: 0,
-      why: "Circular dependencies tangle modules together, making independent testing and refactoring impossible."
-    }
-  ]);
+  {
+    "q": "What does a fitness function measure?",
+    "a": [
+      "How quickly the team writes and merges new code each week",
+      "A structural or quality property of the code",
+      "How many users the app has",
+      "The length of the documentation"
+    ],
+    "c": 1,
+    "why": "It gives an objective answer about a chosen quality, such as no cycles."
+  },
+  {
+    "q": "Which error message is most useful?",
+    "a": [
+      "Architecture violation",
+      "Check 7 failed, please see the architecture wiki for the full list of rules",
+      "domain/loan.py imports sqlite3; pass the data in instead",
+      "Error"
+    ],
+    "c": 2,
+    "why": "It names the file, the problem and the repair, so the reader need not search for any of them."
+  },
+  {
+    "q": "Old code breaks a new rule in 40 places. What works?",
+    "a": [
+      "Allow those cases and block new ones",
+      "Delete the rule",
+      "Fix all 40 before any other work",
+      "Run the check once a year and fix whatever it reports then"
+    ],
+    "c": 0,
+    "why": "New damage stops at once and the old list can shrink. Demanding all fixes first often means the check never ships."
+  },
+  {
+    "q": "An agent turns a red check green. What should you look at?",
+    "a": [
+      "Only the run time",
+      "The colour of the report",
+      "Nothing at all, since a green check proves the design is sound",
+      "Whether it changed the check or added an exception"
+    ],
+    "c": 3,
+    "why": "Green only means the check passed as now written."
+  }
+]);
 </script>
 </body>
 </html>

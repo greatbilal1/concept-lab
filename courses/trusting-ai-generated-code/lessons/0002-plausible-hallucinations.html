@@ -26,71 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Hallucinations</span>
 
   <h1 class="lesson-title">The Peril of Plausible-Looking Hallucinations</h1>
-  <p class="lesson-lede">
-    Unmasking plausible-looking hallucinations: fabricated API parameters, non-existent libraries, and bogus regexes.
-  </p>
+  <p class="lesson-lede">The assistant writes <code>pip install gigbox-seatmap-utils</code>. The name sounds right. Does the package exist, and if it does, who put it there?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to detect and defend against plausible-looking AI code hallucinations.</span>
-    <span><b>Mission link</b> Mastering the peril of plausible-looking hallucinations across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Check that every imported name is one your project really has</span>
+    <span><b>Mission link</b> Code that looks right is the hardest kind to doubt</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Peril of Plausible-Looking Hallucinations</h2>
-  <p>A syntax error is noisy: your compiler halts, prints red text, and points to line 12. A <strong>plausible hallucination</strong>, however, is completely silent. The code looks beautiful, reads naturally, compiles without warnings, and fails only when edge cases strike in production.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Unmasking plausible-looking hallucinations: fabricated API parameters, non-existent libraries, and bogus regexes.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Anatomy of a Plausible Hallucination</h2>
-  <p>Common varieties of plausible code hallucinations include:</p>
-
+  <h2><span class="n">1</span>Fluent is not the same as true</h2>
+<p>A language model produces likely text. A likely package name, method or option reads exactly like a real one. This is often called a <b>hallucination</b>: output that is confident, well formed and not backed by anything. In code it is awkward, because good naming habits make invented names more believable, not less.</p>
+<p>Researchers measured this for packages. Spracklen and colleagues generated 576,000 code samples with 16 code models in Python and JavaScript. The share of recommended packages that did not exist averaged at least 5.2% for commercial models and 21.7% for open-source models, with 205,474 different invented names. Those figures describe the models and prompts in that study, not every assistant today. The lesson that lasts is that it happens often enough to check.</p>
+<p>The risk is larger than a failed install. Anyone can publish a package under a free name on a public index. If someone notices that assistants keep suggesting a name, they can publish a package with that name. Your install then succeeds, the import works, and you are running a stranger's code. So a successful install is not evidence that the suggestion was right.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Detecting Silent Hallucinations</h2>
-  <ul><li><strong>Phantom API Parameters:</strong> Inventing parameters that sound completely logical (e.g. `stripe.Charge.create(..., auto_retry=True)`). The parameter is ignored by the SDK, and retries never occur!</li><li><strong>Invented Standard Library Methods:</strong> Calling `datetime.now().is_leap_year()`. It sounds like it should exist in Python, but it raises an `AttributeError` at runtime!</li><li><strong>Flawed Regular Expressions:</strong> Generating an email or phone regex that passes basic tests but is vulnerable to catastrophic backtracking (ReDoS) or matches invalid input.</li></ul><pre><code># THE PHANTOM PARAMETER HALLUCINATION:
-# Agent code looks flawless:
-client.upload_file(
-    bucket="my-bucket",
-    key="data.csv",
-    file_path="/tmp/data.csv",
-    encrypt_at_rest=True # HALLUCINATION! The AWS SDK ignores this unrecognized kwarg!
-)
-# Result: Data is uploaded unencrypted in violation of compliance!</code></pre><div class="callout"><p><strong>The Verification Rule:</strong> Never assume an API parameter exists just because its name sounds logical. Verify every third-party SDK method against official documentation!</p></div>
+  <h2><span class="n">2</span>Find the names before you run anything</h2>
+<p>Python can read source code without running it. The <code>ast</code> module turns text into a tree, and you can collect every import from that tree. Gigbox keeps a short list of names it has actually chosen. Anything else is a question to answer before installing.</p>
+  <pre><code data-lang="python">import ast
 
-  <div id="trace1"></div>
+generated = """
+import hashlib
+import requests
+from gigbox_seatmap_utils import best_seats
+"""
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hallucination sentence</p>
+known = {"hashlib", "requests"}
 
-  <div id="fill1"></div>
+for node in ast.walk(ast.parse(generated)):
+    if isinstance(node, ast.Import):
+        names = [alias.name for alias in node.names]
+    elif isinstance(node, ast.ImportFrom):
+        names = [node.module]
+    else:
+        continue
+    for name in names:
+        top = name.split(".")[0]
+        print(f"{top:22}{'known' if top in known else 'CHECK THIS'}")</code></pre>
+  <pre><code data-lang="text">hashlib               known
+requests              known
+gigbox_seatmap_utils  CHECK THIS</code></pre>
+<p>Nothing was installed or executed: the text was only parsed. To answer a flagged name, look for it in the official documentation of whatever it claims to belong to, then on the package index. Check who maintains it, where the source lives and how long it has existed. The name you import and the name you install can differ, so confirm both.</p>
+
+  <h2><span class="n">3</span>Invented methods and options</h2>
+<p>The same thing happens inside real libraries. The assistant calls a method that another library has, or passes a parameter that would be sensible but is not there. An invented method usually fails loudly, but only when that line runs, so an error branch nobody exercises can hide it for months.</p>
+  <pre><code data-lang="python">prices = [30, 45, 12]
+
+try:
+    print(prices.sum())
+except AttributeError as error:
+    print("AttributeError:", error)
+
+print(sum(prices))</code></pre>
+  <pre><code data-lang="text">AttributeError: 'list' object has no attribute 'sum'
+87</code></pre>
+<p><code>prices.sum()</code> looks reasonable, and array libraries offer something like it, but a plain Python list does not. An unknown keyword argument is similar when the function lists its parameters. It is worse when the function accepts <code>**options</code> and quietly ignores what it does not recognise: the call succeeds and your setting does nothing. There, only the documentation or a test of the behaviour will tell you.</p>
+<p>Three cheap habits cover most cases. Ask where a name comes from and open that page. Run the line, including the error path, in a test. Pin and record dependencies so that a new name shows up as a change somebody has to approve. A version file that changes in a pull request is a prompt to ask why.</p>
+  <div id="lab2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to detect and defend against plausible-looking AI code hallucinations.</p>
+    <p>You can list the imports in generated code and flag each name that is not known to you.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the peril of plausible-looking hallucinations applies.</li>
-    <li>Author a unit test or verification script exercising the peril of plausible-looking hallucinations.</li>
-    <li>Document team architectural conventions regarding the peril of plausible-looking hallucinations.</li>
+    <li>Run unknown_imports on a file an assistant wrote for you.</li>
+    <li>Go on to <a href="0003-trusting-compilers-linters-tests.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Peril of Plausible-Looking Hallucinations.
+    <a href="https://arxiv.org/abs/2406.10279">We Have a Package for You!</a> (Spracklen et al.), on how often code models recommend packages that do not exist.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I check who maintains a package?", "are popular libraries safe from invented methods?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +122,110 @@ client.upload_file(
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What makes an AI code hallucination particularly insidious compared to an ordinary syntax error?",
-    a: ["It uses convincing variable names and fluent structure that look 100% correct to human eyes while being subtly wrong","It deletes the computer operating system","It changes the color of the IDE","It makes the network disconnect"],
-    c: 0,
-    why: "Plausible hallucinations mimic correct syntax, bypassing visual human inspection without throwing errors."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Plausible Appearance",
-            "lines": [
-                  "`client.fetch(..., timeout_seconds=10)`",
-                  "Sounds completely idiomatic & clean"
-            ]
-      },
-      {
-            "title": "SDK Reality",
-            "lines": [
-                  "SDK parameter is actually `timeout=10`",
-                  "kwargs silently ignores `timeout_seconds`!"
-            ]
-      },
-      {
-            "title": "Production Consequence",
-            "lines": [
-                  "Zero timeout applied",
-                  "Connections hang indefinitely under load"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Suggestion",
+      "lines": [
+        "A plausible name",
+        "appears in code"
+      ]
+    },
+    {
+      "title": "2. Not real yet",
+      "lines": [
+        "Install fails:",
+        "you notice"
+      ]
+    },
+    {
+      "title": "3. Name taken",
+      "lines": [
+        "Someone publishes",
+        "that name"
+      ]
+    },
+    {
+      "title": "4. Install works",
+      "lines": [
+        "Stranger's code",
+        "runs"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Peril of Plausible-Looking Hallucinations",
-      "def execute_flow():",
-      "    # Unmasking plausible-looking hallucinations: fabric...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Peril of Plausible-Looking Hallucinations"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Mypy / TypeScript"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Integration Tests"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Plausible hallucinations are dangerous because they mimic correct {1} while inventing non-existent parameters that fail {2} at runtime."
-],
-    blanks: [
-      {
-            "a": [
-                  "syntax"
-            ],
-            "why": "Grammar and code structure"
-      },
-      {
-            "a": [
-                  "silently"
-            ],
-            "why": "Without raising loud warnings"
-      }
-]
-  });
+  TeachWidgets.lab("#lab2", {
+  "label": "Run it, then fix it",
+  "task": "Write unknown_imports(source, known): return a sorted list of top-level imported names that are not in known. The starter only handles plain import statements.",
+  "starter": "import ast\n\ndef unknown_imports(source, known):\n    found = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name)\n    return sorted(found - known)\n\nprint(unknown_imports(\"import os.path\\nfrom magic_pay import charge\", {\"os\"}))\n",
+  "solution": "import ast\n\ndef unknown_imports(source, known):\n    found = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name.split(\".\")[0])\n        elif isinstance(node, ast.ImportFrom):\n            found.add(node.module.split(\".\")[0])\n    return sorted(found - known)\n\nprint(unknown_imports(\"import os.path\\nfrom magic_pay import charge\", {\"os\"}))\n",
+  "tests": [
+    {
+      "code": "assert unknown_imports(\"import os.path\", {\"os\"}) == []",
+      "message": "os.path counts as os"
+    },
+    {
+      "code": "assert unknown_imports(\"from magic_pay import charge\", set()) == [\"magic_pay\"]",
+      "message": "from-imports are found too"
+    },
+    {
+      "code": "assert unknown_imports(\"import b\\nimport a\", set()) == [\"a\", \"b\"]",
+      "message": "The result is sorted"
+    }
+  ],
+  "hints": [
+    "Split each name on the dot and keep the first part.",
+    "Add a branch for ast.ImportFrom and use node.module."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'phantom parameter' hallucination?",
-      a: ["An imaginary argument invented by the model that sounds logical but is ignored or rejected by the real library SDK","A ghost inside the computer","A parameter that changes its name every week","A feature in modern IDEs"],
-      c: 0,
-      why: "Models generate statistically plausible parameter names that do not exist in real API schemas."
-    },
-    {
-      q: "Why does strict static type checking (like Mypy with no-untyped-defs) catch phantom parameters?",
-      a: ["The type checker validates keyword arguments against real function signatures and flags unexpected kwargs","It deletes the hallucinated code","It rewrites Python into Java","It reduces file sizes"],
-      c: 0,
-      why: "Strict type checkers compare call-site arguments against verified function signatures."
-    },
-    {
-      q: "What is ReDoS (Regular Expression Denial of Service)?",
-      a: ["A vulnerability where a poorly designed regex causes catastrophic backtracking on certain inputs, consuming 100% CPU","A tool that restarts the computer","A feature in web browsers","A git merge conflict"],
-      c: 0,
-      why: "Catastrophic backtracking freezes CPU threads when processing crafted input strings."
-    },
-    {
-      q: "How should an engineer verify complex regex patterns generated by an AI model?",
-      a: ["Test the regex against positive, negative, and adversarial inputs using automated test suites and regex analyzers","Assume it works if it looks long","Ask the AI if the regex is correct","Never use regex"],
-      c: 0,
-      why: "Empirical testing with edge-case strings proves regular expression correctness and safety."
-    }
-  ]);
+  {
+    "q": "A suggested package installs without errors. What does that show?",
+    "a": [
+      "It is the package you meant",
+      "It has been reviewed by the index for safety",
+      "Only that something has that name",
+      "The assistant was right"
+    ],
+    "c": 2,
+    "why": "Anyone can publish under a free name. Installing proves existence, not identity or safety."
+  },
+  {
+    "q": "Why parse generated code with ast instead of importing it?",
+    "a": [
+      "Parsing reads the names without running the code",
+      "Importing is slower and uses much more memory than parsing",
+      "ast fixes mistakes",
+      "Imports cannot be listed otherwise"
+    ],
+    "c": 0,
+    "why": "Importing runs the module. Parsing only reads it, which is what you want before you trust it."
+  },
+  {
+    "q": "A function accepts **options. You pass an option the model invented. What may happen?",
+    "a": [
+      "A syntax error is raised before any of the program runs",
+      "Python rejects it at start-up",
+      "It is converted to the closest real option",
+      "The call succeeds and the option does nothing"
+    ],
+    "c": 3,
+    "why": "Such functions can ignore unknown keys, so only documentation or a behaviour test reveals it."
+  },
+  {
+    "q": "Which habit makes a new dependency visible to reviewers?",
+    "a": [
+      "Installing it globally",
+      "Recording dependencies in a versioned file",
+      "Asking the assistant to confirm it",
+      "Reading the README"
+    ],
+    "c": 1,
+    "why": "A change to the file appears in the diff. The assistant's confirmation comes from the same source as the guess."
+  }
+]);
 </script>
 </body>
 </html>

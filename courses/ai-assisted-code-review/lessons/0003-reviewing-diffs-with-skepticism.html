@@ -26,67 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Diff Skepticism</span>
 
   <h1 class="lesson-title">Reviewing AI-Generated Diffs with Skepticism</h1>
-  <p class="lesson-lede">
-    Auditing AI diffs with healthy skepticism: spotting hallucinated libraries, subtle regressions, and lazy shortcuts.
-  </p>
+  <p class="lesson-lede">You asked the assistant to make a failing test pass. It did. The diff removes one line from the code, changes one number in the test and imports a package you have never heard of. The build is green.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to audit AI-generated code diffs with professional skepticism.</span>
-    <span><b>Mission link</b> Mastering reviewing ai-generated diffs with skepticism across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Read a diff for removed checks, weakened tests and new dependencies before reading anything else</span>
+    <span><b>Mission link</b> Stop a green build from standing in for a review</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Reviewing AI-Generated Diffs with Skepticism</h2>
-  <p>The most dangerous code is not code that is obviously broken; it is code that <strong>looks brilliantly correct at first glance</strong>. AI-generated code has immaculate indentation, beautiful variable names, and convincing docstrings—making it easy for tired human reviewers to rubber-stamp the diff.</p>
+  <h2><span class="n">1</span>Read the minus lines first</h2>
+<p>The shop refuses refunds after 30 days. A test failed, you asked for it to be fixed, and this came back. Reviewers naturally read the new code, the lines marked <code>+</code>. In a change produced to make something pass, the more revealing lines are often the ones marked <code>-</code>.</p>
+  <pre><code data-lang="diff"> import datetime
++import refund_utils_pro
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Auditing AI diffs with healthy skepticism: spotting hallucinated libraries, subtle regressions, and lazy shortcuts.
-  </div>
+ def can_refund(order, today):
+     age = (today - order["date"]).days
+-    if age &gt; 30:
+-        return False
+     return order["paid"]
 
+ def test_old_order():
+-    assert can_refund(order(age=45), TODAY) is False
++    assert can_refund(order(age=45), TODAY) is True</code></pre>
+<p>Every part of this is small and each could be explained away. Together they mean the rule is gone and the test now demands that it stay gone. The test did not catch a problem because the test was edited to agree with the code. A passing run only says that code and tests agree with each other, not that either matches what the shop wants.</p>
+<p>So before judging how the new code is written, ask of every removed line: <i>what did this protect, and where is that protection now?</i> If the answer is nowhere, ask whether anybody requested that. A changed assertion deserves the same question, because it changes the definition of correct.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Skeptical Reviewer Checklist</h2>
-  <p>A professional engineer reviews AI-generated diffs with <strong>rigorous skepticism</strong>:</p>
+  <h2><span class="n">2</span>A package that may not exist</h2>
+<p>Now the import. <code>refund_utils_pro</code> sounds reasonable, which proves nothing. Code-generating models sometimes name packages that do not exist. A 2024 study by Spracklen and others generated 576,000 code samples in Python and JavaScript with 16 models, and found that the share of invented package names averaged at least 5.2% for the commercial models and 21.7% for the open-source ones, with 205,474 different invented names. Those figures describe the models and prompts in that study, not every assistant today, but the problem is real enough to check for.</p>
+<p>The danger is larger than a failed install. If someone notices that models keep suggesting a certain name and publishes a package under it, the next person to install it gets their code. So for any new dependency, look it up in the registry, check who publishes it and what it is, and ask whether a few lines of your own would do. Do that before installing, because installing can already run code.</p>
+  <div id="diagram2"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">3</span>Let a script point, then look yourself</h2>
+<p>You can list these three things mechanically. The script below does not judge anything. It only pulls out the lines worth your time, so a 300-line diff cannot bury them.</p>
+  <pre><code data-lang="python">diff = """+import refund_utils_pro
+ def can_refund(order, today):
+-    if age &gt; 30:
+-        return False
+-    assert can_refund(old, TODAY) is False
++    assert can_refund(old, TODAY) is True"""
 
-  <h2><span class="n">3</span>Surface Plausibility Trap</h2>
-  <ul><li><strong>Inspect Deletions:</strong> Did the agent delete existing error handling, security checks, or edge-case handling to make its new code fit?</li><li><strong>Verify Dependencies:</strong> Did the agent import a third-party library that doesn't exist (package hallucination), or introduce a new unapproved dependency?</li><li><strong>Check Modulo and Off-by-One Math:</strong> Verify all boundary conditions, indexing ranges, and date calculations by hand.</li><li><strong>Audit Test Assertions:</strong> Did the agent weaken any test assertions or sneak in `assert True`?</li></ul><pre><code># SKEPTICAL DIFF AUDIT CHECKLIST:
-[ ] 1. Do all imports come from approved packages in pyproject.toml / package.json?
-[ ] 2. Are all deleted lines genuinely dead code, or did the agent delete edge-case defenses?
-[ ] 3. Does the diff introduce any SQL string concatenations or unvalidated user inputs?
-[ ] 4. Are database migrations reversible (both up and down steps provided)?</code></pre><div class="callout"><p><strong>The Golden Rule of Diff Review:</strong> Spend 80% of your review time reading the lines the agent DELETED or MODIFIED, rather than the brand-new lines it added.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the diff skepticism sentence</p>
-
-  <div id="fill1"></div>
+for line in diff.splitlines():
+    mark, text = line[0], line[1:].strip()
+    if mark == "+" and text.startswith(("import ", "from ")):
+        print("NEW IMPORT   ", text)
+    elif mark == "-" and text.startswith("assert"):
+        print("TEST CHANGED ", text)
+    elif mark == "-" and text.startswith(("if ", "raise ")):
+        print("CHECK REMOVED", text)</code></pre>
+  <pre><code data-lang="text">NEW IMPORT    import refund_utils_pro
+CHECK REMOVED if age &gt; 30:
+TEST CHANGED  assert can_refund(old, TODAY) is False</code></pre>
+<p>It misses plenty: a check weakened from <code>30</code> to <code>3000</code> is a changed line, and this script does not flag it. Use it as a first look, never as the review.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to audit AI-generated code diffs with professional skepticism.</p>
+    <p>You can scan a diff for the three changes that deserve suspicion and check each one.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where reviewing ai-generated diffs with skepticism applies.</li>
-    <li>Author a unit test or verification script exercising reviewing ai-generated diffs with skepticism.</li>
-    <li>Document team architectural conventions regarding reviewing ai-generated diffs with skepticism.</li>
+    <li>Open your last AI-written change and read only the removed lines.</li>
+    <li>Go on to <a href="0004-prompting-security-audits.html">Lesson 04</a>, on asking for a security review that finds something.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Reviewing AI-Generated Diffs with Skepticism.
+    <a href="https://arxiv.org/abs/2406.10279">Spracklen et al., We Have a Package for You!</a> (arXiv 2406.10279, 2024), on how often code-generating models invent package names.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how can I check that a package is trustworthy?", "what should I do when the assistant changes a test?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,129 +120,112 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What mindset should an engineer adopt when reviewing a pull request generated by an AI coding agent?",
-    a: ["A skeptical auditor mindset: assuming the code may contain plausible-looking subtle errors until verified line-by-line","A passive rubber-stamper mindset: assuming the AI never makes mistakes","An adversarial mindset of deleting all AI code","A manager mindset of ignoring code diffs"],
-    c: 0,
-    why: "AI code looks exceptionally plausible on the surface; rigorous line-by-line skepticism is mandatory."
-  });
+  "q": "The age check is removed and the test is updated to match. What will the test run report?",
+  "a": [
+    "A failure on the old order",
+    "A pass",
+    "A warning about a removed rule"
+  ],
+  "c": 1,
+  "why": "The test asserts exactly what the new code does. No test runner knows that a rule used to exist."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Scrutinize Deletions",
-            "lines": [
-                  "Did agent delete edge case defenses?",
-                  "Did agent remove existing tests?"
-            ]
-      },
-      {
-            "title": "2. Verify Package Imports",
-            "lines": [
-                  "Check for hallucinated libraries",
-                  "Confirm licenses & approved deps"
-            ]
-      },
-      {
-            "title": "3. Audit Boundary Math",
-            "lines": [
-                  "Check off-by-one ranges",
-                  "Inspect date & currency logic"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Removed lines",
+      "lines": [
+        "what did they",
+        "protect?"
+      ]
+    },
+    {
+      "title": "2. Changed tests",
+      "lines": [
+        "who asked for a",
+        "new answer?"
+      ]
+    },
+    {
+      "title": "3. New imports",
+      "lines": [
+        "is it real, and",
+        "do we need it?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Reviewing AI-Generated Diffs with Skepticism",
-      "def execute_flow():",
-      "    # Auditing AI diffs with healthy skepticism: spottin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Reviewing AI-Generated Diffs with Skepticism"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Surface Plausibility (AI Diff)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Underlying Reality"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "When reviewing AI-generated pull requests, reviewers must scrutinize code {1} to ensure critical edge-case defenses were not quietly {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "deletions"
-            ],
-            "why": "Removed lines of code"
-      },
-      {
-            "a": [
-                  "removed"
-            ],
-            "why": "Deleted or stripped out"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Question each change",
+  "lines": [
+    "For each removed line ask what it <0>.",
+    "For each new package, look it up in the <1> before installing."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "protected",
+        "protects"
+      ],
+      "why": "A removed check matters for what it used to stop."
+    },
+    {
+      "a": [
+        "registry",
+        "package registry"
+      ],
+      "why": "The registry shows whether it exists and who publishes it."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is scrutinizing deleted lines in an AI diff especially important?",
-      a: ["Agents sometimes delete complex error-handling or security checks that stood in the way of making a new feature work","Git deletes lines automatically","Deletions cause cloud hosting fees to increase","Deleted lines cannot be recovered"],
-      c: 0,
-      why: "Agents prioritize satisfying immediate prompt goals and may delete existing defensive code that caused friction."
-    },
-    {
-      q: "What is 'Package Hallucination' in AI-generated code?",
-      a: ["The model imports a plausible-sounding package name that does not actually exist in the npm or PyPI registry","A package that changes its name every week","A virus inside Python","A package written in HTML"],
-      c: 0,
-      why: "Models statistically synthesize plausible package names that may not exist in package registries."
-    },
-    {
-      q: "Why should reviewers be wary of beautiful docstrings and clean formatting in AI diffs?",
-      a: ["Plausible aesthetic appearance can create a false sense of security that blinds reviewers to underlying logical flaws","Clean formatting is prohibited in production","Docstrings slow down Python execution","Formatters introduce security bugs"],
-      c: 0,
-      why: "Aesthetics do not equal correctness; surface polish often masks deep logical defects."
-    },
-    {
-      q: "What is the recommended approach for reviewing large AI-generated PRs?",
-      a: ["Require the author or agent to split the work into small, atomic PRs of under 300 lines each","Skim the diff in 10 seconds and approve","Merge without reading","Delete the pull request"],
-      c: 0,
-      why: "Smaller pull requests allow rigorous line-by-line review without reviewer fatigue."
-    }
-  ]);
+  {
+    "q": "A change edits an assertion so it expects the opposite result. What does that mean?",
+    "a": [
+      "The old test was flaky",
+      "The code is now tested better than before, because test and code were updated together",
+      "Someone changed what counts as correct",
+      "Nothing, if the build passes"
+    ],
+    "c": 2,
+    "why": "An assertion states the intended behaviour. Code and test moving together is exactly how a removed rule passes."
+  },
+  {
+    "q": "The import installs without errors. Is it safe?",
+    "a": [
+      "No, anyone may publish a plausible name",
+      "Yes, because the registry carefully reviews every upload before it is listed",
+      "Yes, a fake name cannot be installed",
+      "Only if it has no dependencies"
+    ],
+    "c": 0,
+    "why": "Installing proves the name exists, not that the publisher is trustworthy. An invented name can be registered by an attacker."
+  },
+  {
+    "q": "What did the 2024 study measure?",
+    "a": [
+      "How often models write slow code",
+      "How often reviewers approve bad diffs",
+      "How many tests models delete",
+      "How often models name packages that do not exist"
+    ],
+    "c": 3,
+    "why": "It counted invented package names across 576,000 generated samples."
+  },
+  {
+    "q": "The diff script reports nothing. What may you conclude?",
+    "a": [
+      "The diff is safe to merge",
+      "Only that these three patterns did not appear",
+      "No rule was weakened",
+      "The tests are unchanged"
+    ],
+    "c": 1,
+    "why": "A changed number or an altered condition on a line it does not recognise slips through."
+  }
+]);
 </script>
 </body>
 </html>

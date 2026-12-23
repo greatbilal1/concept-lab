@@ -26,67 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Multi-File Verification</span>
 
   <h1 class="lesson-title">Verifying Invariants Across Large Multi-File Diffs</h1>
-  <p class="lesson-lede">
-    Auditing multi-file refactoring diffs to verify that global invariants and security rules were not compromised.
-  </p>
+  <p class="lesson-lede">The assistant added a <code>currency</code> argument, updated 14 files and reported success. The fifteenth caller is in a nightly job that no test imports.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to verify global invariants and call sites across large multi-file diffs.</span>
-    <span><b>Mission link</b> Mastering verifying invariants across large multi-file diffs across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> State an invariant and check it across every file with a short script</span>
+    <span><b>Mission link</b> Large diffs need checks that do not depend on reading every line</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Verifying Invariants Across Large Multi-File Diffs</h2>
-  <p>Refactoring that spans multiple files is where AI coding agents shine—and where they introduce the most subtle bugs. An agent might cleanly update a function signature in `src/billing/service.py` and update 5 callers, but overlook a 6th caller buried in a background task.</p>
+  <h2><span class="n">1</span>Review claims, not just lines</h2>
+<p>Attention fades in a long diff, and the missing change is not in the diff at all. A caller that should have been edited and was not is invisible there. So instead of asking "do these lines look right?", write down an <b>invariant</b>, something that must be true of the whole codebase afterwards, and check that.</p>
+<p>For our shop: <i>every call to price() passes a currency</i>. A script can answer that for every file, including ones nothing imports.</p>
+  <pre><code data-lang="python">import ast
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Auditing multi-file refactoring diffs to verify that global invariants and security rules were not compromised.
-  </div>
+files = {
+    "cart.py": "price(500, currency='EUR')",
+    "api.py": "price(1200, currency='USD')",
+    "nightly.py": "def run():\n    return price(900)",
+}
 
-  <div id="predict1"></div>
+for name, source in files.items():
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "price":
+            if "currency" not in [k.arg for k in node.keywords]:
+                print(name, "line", node.lineno)</code></pre>
+  <pre><code data-lang="text">nightly.py line 2</code></pre>
+<p>It finds the forgotten job. This script has limits you should know: it sees <code>price(...)</code> but not <code>shop.price(...)</code>, a renamed import, or a currency passed by position. A type checker covers more of these if the code is annotated, since a missing required argument is something it can report. Neither sees a name built from a string at run time, so search for the bare word too.</p>
+<p>Ask the assistant for the check before the change, and run it on the old code first. It should report every caller. A check that reports nothing before the work begins is broken, and you would otherwise trust its silence afterwards.</p>
 
-  <h2><span class="n">2</span>The Multi-File Verification Chain</h2>
-  <p>To verify that global invariants hold across large multi-file diffs, enforce the <strong>Three-Tier Verification Audit</strong>:</p>
+  <h2><span class="n">2</span>Expand, migrate, contract</h2>
+<p>Some invariants are about data rather than code: every saved order still loads, totals for last month still add up to the same figure, and no public function disappeared. Each can be written as a short comparison between before and after. Collect the old answer while the old code still exists, because afterwards there is nothing to compare against. Pick the two or three rules whose failure would hurt most, not every rule you can think of.</p>
+<p>You can also make the change so that a missed caller does not crash. <b>Parallel change</b>, also called expand and contract, has three phases. Expand: support the old and new forms together. Migrate: move the callers. Contract: remove the old form once nothing uses it.</p>
+  <pre><code data-lang="python">def price(cents, currency=None):
+    if currency is None:
+        print("warning: price() called without a currency")
+        currency = "EUR"
+    return f"{cents / 100:.2f} {currency}"
 
+print(price(500, currency="USD"))
+print(price(900))</code></pre>
+  <pre><code data-lang="text">5.00 USD
+warning: price() called without a currency
+9.00 EUR</code></pre>
+<p>The old call still works and announces itself. Each batch of callers can be its own small diff. Contracting means removing the default, and by then your script should report nothing.</p>
   <div id="diagram1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Orphaned Call Site Trap</h2>
-  <ul><li><strong>1. Whole-Project Static Type Check:</strong> Run `mypy src/` or `tsc --noEmit`. Static type checking analyzes the entire call graph, instantly catching any call site with outdated argument counts or types.</li><li><strong>2. Whole-Project Lint & Symbol Check:</strong> Run `ruff check src/` to ensure no unused imports or undefined variable references remain.</li><li><strong>3. Full Test Suite Execution:</strong> Execute the complete unit and integration test suite, not just the test file closest to the edit.</li></ul><pre><code># The Multi-File Verification Command Chain:
-$ mypy src/ tests/               # 1. Mathematical type check across all call sites
-$ ruff check src/ tests/         # 2. Syntax, dead imports, and naming check
-$ pytest                          # 3. Full behavioral test suite
-# ONLY when all 3 pass with code 0 is the multi-file diff approved!</code></pre><div class="callout"><p><strong>The Golden Verification:</strong> Never rely on human visual review alone for a 20-file diff. Whole-project type checking is your mathematical proof of consistency.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the multi-file verification sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Get a second reader</h2>
+<p>For the judgement calls a script cannot express, have a fresh session or subagent review the diff. Anthropic's guide notes that a reviewer who has not seen the reasoning behind the work is useful for this. Give it the invariant and ask it to report violations and gaps, not style. Treat what it says as leads to verify, not as a verdict. Then read the files where the assistant did something different from the common pattern.</p>
+<p>Keep the script in the repository until the change is finished. Running it after each batch shows the list of remaining callers getting shorter, which is a more reliable progress report than any summary. It also gives a new session something concrete to work from if the first one runs out of context. If the script cannot express a rule, say so in the request and check that rule by hand.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to verify global invariants and call sites across large multi-file diffs.</p>
+    <p>You can change a signature in stages and prove that no caller was left behind.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where verifying invariants across large multi-file diffs applies.</li>
-    <li>Author a unit test or verification script exercising verifying invariants across large multi-file diffs.</li>
-    <li>Document team architectural conventions regarding verifying invariants across large multi-file diffs.</li>
+    <li>Write one invariant for your next change and confirm your check reports violations before you start.</li>
+    <li>Go on to <a href="0007-rollback-strategies-atomic-commits.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Verifying Invariants Across Large Multi-File Diffs.
+    <a href="https://martinfowler.com/bliki/ParallelChange.html">Martin Fowler: Parallel Change</a>, on expand, migrate and contract.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what invariants suit a rename?", "can a type checker replace this script?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,136 +116,110 @@ $ pytest                          # 3. Full behavioral test suite
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a common risk when an agent performs a refactoring that touches 25 different files?",
-    a: ["The agent may update function signatures in some files while missing call sites in others, causing runtime TypeErrors","The operating system running out of file handles","The git branch becoming read-only","All unit tests automatically deleting themselves"],
-    c: 0,
-    why: "Incomplete multi-file refactoring leaves orphaned call sites that fail at runtime."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Static Type Check (Mypy/TS)",
-            "lines": [
-                  "Scans all call sites across repo",
-                  "Catches mismatched parameter types"
-            ]
-      },
-      {
-            "title": "2. Linter & Dead Code (Ruff)",
-            "lines": [
-                  "Catches orphaned imports & variables",
-                  "Ensures syntax cleanliness"
-            ]
-      },
-      {
-            "title": "3. Full Test Suite (Pytest)",
-            "lines": [
-                  "Executes full regression suite",
-                  "Verifies behavioral preservation"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Expand",
+      "lines": [
+        "currency is",
+        "optional"
+      ]
+    },
+    {
+      "title": "2. Migrate",
+      "lines": [
+        "update callers",
+        "in batches"
+      ]
+    },
+    {
+      "title": "3. Contract",
+      "lines": [
+        "make it",
+        "required"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Verifying Invariants Across Large Multi-File Diffs",
-      "def execute_flow():",
-      "    # Auditing multi-file refactoring diffs to verify th...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Verifying Invariants Across Large Multi-File Diffs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Agent Updates Signature"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Overlooked Background Task"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Caught by Mypy"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You contract while nightly.py still calls price(900). No test imports it. What happens?",
+  "a": [
+    "The tests fail at once",
+    "The tests pass and the job fails when it runs",
+    "Python warns when the program starts"
+  ],
+  "c": 1,
+  "why": "Argument errors appear only when the call executes. That is why the codebase-wide check comes before contracting."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Large multi-file diffs must be verified using whole-project {1} checking to prove that all call {2} match updated signatures."
-],
-    blanks: [
-      {
-            "a": [
-                  "type"
-            ],
-            "why": "Static type analysis like Mypy"
-      },
-      {
-            "a": [
-                  "sites"
-            ],
-            "why": "Locations where functions are invoked"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This check misses calls written as shop.price(...). Make find_missing report both forms.",
+  "starter": "import ast\n\ndef find_missing(source):\n    bad = []\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Call) and getattr(node.func, \"id\", \"\") == \"price\":\n            if \"currency\" not in [k.arg for k in node.keywords]:\n                bad.append(node.lineno)\n    return bad\n\nprint(find_missing(\"shop.price(5)\"))\n",
+  "solution": "import ast\n\ndef find_missing(source):\n    bad = []\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Call):\n            name = getattr(node.func, \"id\", getattr(node.func, \"attr\", \"\"))\n            if name == \"price\" and \"currency\" not in [k.arg for k in node.keywords]:\n                bad.append(node.lineno)\n    return bad\n\nprint(find_missing(\"shop.price(5)\"))\n",
+  "tests": [
+    {
+      "code": "assert find_missing(\"shop.price(5)\") == [1]",
+      "message": "Finds the module form"
+    },
+    {
+      "code": "assert find_missing(\"price(5)\\nprice(6, currency='EUR')\") == [1]",
+      "message": "Still finds the plain form and skips correct calls"
+    }
+  ],
+  "hints": [
+    "For shop.price the func node is an Attribute.",
+    "An Attribute node stores the last name in .attr."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is whole-project static type checking essential after an agent alters a function signature?",
-      a: ["It traverses the entire codebase to mathematically verify that every single caller passes the correct arguments","It compiles Python into machine code","It reduces repository size","It makes unit tests run in parallel"],
-      c: 0,
-      why: "Type checkers inspect the complete call graph to catch mismatched parameters across all files."
-    },
-    {
-      q: "What happens if an engineer only runs the test file closest to the modified file during a large refactor?",
-      a: ["Unrelated modules that depend on the modified code may be broken without being tested, leading to production outages","The test runner crashes","The code becomes read-only","Git refuses to commit"],
-      c: 0,
-      why: "Cross-module regressions are only caught by running the full test suite or dependent tests."
-    },
-    {
-      q: "How does git diff inspection help verify multi-file refactoring?",
-      a: ["It allows the reviewer to verify that only intended files were modified and no unexpected files were touched by the agent","It converts code to HTML","It encrypts the commit","It runs tests automatically"],
-      c: 0,
-      why: "Inspecting git diff ensures the agent did not make rogue or unintended modifications outside task scope."
-    },
-    {
-      q: "What should you do if Mypy reports 15 errors after a multi-file refactoring diff?",
-      a: ["Feed the exact Mypy error list back to the agent and instruct it to update the remaining call sites until Mypy passes","Disable Mypy in CI","Ignore the type errors and merge","Delete the modified files"],
-      c: 0,
-      why: "Providing the compiler error list directs the agent to fix the remaining call sites systematically."
-    }
-  ]);
+  {
+    "q": "Why can reading a diff miss a forgotten caller?",
+    "a": [
+      "The unchanged line is not shown in it",
+      "Git sorts files randomly",
+      "Callers are stored separately",
+      "Large diffs are truncated by every tool"
+    ],
+    "c": 0,
+    "why": "A diff shows what changed. The problem here is something that did not."
+  },
+  {
+    "q": "Your new check reports nothing on the old code. What does that mean?",
+    "a": [
+      "The refactoring is already done",
+      "The check is probably broken",
+      "The callers are all correct",
+      "You can skip the tests"
+    ],
+    "c": 1,
+    "why": "Before the change, every caller should violate the rule. Silence means the check is not finding them."
+  },
+  {
+    "q": "What is the expand phase?",
+    "a": [
+      "Adding more callers",
+      "Splitting files",
+      "Supporting old and new forms together",
+      "Removing the old form before migrating"
+    ],
+    "c": 2,
+    "why": "Both work during the transition. Removal is the last phase, contract."
+  },
+  {
+    "q": "How should you treat a second assistant's review?",
+    "a": [
+      "As final approval",
+      "As a reason to skip the tests",
+      "As style advice only",
+      "As findings to verify"
+    ],
+    "c": 3,
+    "why": "A fresh reader can spot gaps, and can also be wrong. Confirm each finding in the code."
+  }
+]);
 </script>
 </body>
 </html>

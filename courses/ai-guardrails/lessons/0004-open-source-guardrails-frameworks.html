@@ -26,75 +26,107 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Guardrail Frameworks</span>
 
   <h1 class="lesson-title">Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI</h1>
-  <p class="lesson-lede">
-    Orchestrating guardrails: NVIDIA NeMo Guardrails (Colang dialog modeling) and Guardrails AI (RAIL specs and Hub validators).
-  </p>
+  <p class="lesson-lede">Pedal now has a dozen hand-written checks, each with its own way of saying no. A new teammate cannot tell which run, in what order, or what happens when one fails.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to deploy and configure NeMo Guardrails and Guardrails AI frameworks.</span>
-    <span><b>Mission link</b> Mastering open-source guardrails frameworks: nemo guardrails, guardrails ai across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Say what a guardrails library gives you, and read a small config for NeMo Guardrails and Guardrails AI</span>
+    <span><b>Mission link</b> Choose tools without handing over your judgement</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI</h2>
-  <p>Instead of handwriting custom regex and classification scripts from scratch, production engineering teams adopt dedicated <strong>Open-Source Guardrails Frameworks</strong>. The two most mature industry standards are <strong>NVIDIA NeMo Guardrails</strong> and <strong>Guardrails AI</strong>.</p>
+  <h2><span class="n">1</span>What a framework adds</h2>
+<p>Nothing in the last two lessons needed a library. A library becomes worth it when you want many checks declared in one place, ready-made detectors, and one consistent way to report a failure. The cost is another dependency with its own versions and behaviour that you have to learn and test.</p>
+<p>The quickest way to see the shared idea is to write it in a few lines. A check is a function that looks at a value and says pass or fail with a reason. A guard runs a list of them and stops at the first failure.</p>
+  <pre><code data-lang="python">def no_refund_over_500(call):
+    if call["amount"] &gt; 500:
+        return "refund over 500"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Orchestrating guardrails: NVIDIA NeMo Guardrails (Colang dialog modeling) and Guardrails AI (RAIL specs and Hub validators).
-  </div>
+def positive(call):
+    if call["amount"] &lt;= 0:
+        return "amount must be positive"
 
-  <div id="predict1"></div>
+def guard(call, checks):
+    for check in checks:
+        reason = check(call)
+        if reason:
+            return "blocked: " + reason
+    return "passed"
 
-  <h2><span class="n">2</span>NeMo Guardrails vs Guardrails AI</h2>
-  <p>Framework Comparison:</p>
+for amount in (50, 5000, -5):
+    print(amount, guard({"amount": amount}, [positive, no_refund_over_500]))</code></pre>
+  <pre><code data-lang="text">50 passed
+5000 blocked: refund over 500
+-5 blocked: amount must be positive</code></pre>
+<p>Everything a framework does is a larger version of this: more detectors, configuration files, integrations and logging. When you know the small version, you can read a library's configuration and ask the right questions: what runs, in which order, and what does a failure do?</p>
+<p>Before you adopt one, write down the checks you need and where each acts. If the list is a length limit, one pattern and one record lookup, plain functions are easier to read and to debug than any configuration. If you need detectors you would not want to write yourself, such as private data recognition or a jailbreak classifier, or several teams must share one policy, a library starts to pay for itself.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>NeMo Guardrails</h2>
+<p>NVIDIA's open-source library groups checks into <b>rails</b> by where they act. Its documentation lists five types, and notes that input and output rails are the most common.</p>
+  <div id="cards1"></div>
+<p>This example is adapted from the project's quickstart. It checks a proposed refund against a limit, with no model and no API key. The rule <code>args.amount &gt; 500</code> describes the case to block. It has not been run for this lesson, because it needs the package.</p>
+  <pre><code data-lang="python"># Needs: pip install "nemoguardrails[cel]", Python 3.11 to 3.13
+from nemoguardrails import Guardrails, RailsConfig
 
-  <h2><span class="n">3</span>Guardrails Hub Ecosystem</h2>
-  <ul><li><strong>1. NVIDIA NeMo Guardrails:</strong> Built around <strong>Colang</strong>, a domain-specific language for modeling conversational dialog flows. It defines programmable rails: <em>Topical Rails</em> (keep user on topic), <em>Execution Rails</em> (prevent forbidden tool calls), and <em>Fact-Checking Rails</em>. NeMo integrates directly with LangChain and LlamaIndex.</li><li><strong>2. Guardrails AI:</strong> Built around Python validators and the <strong>Guardrails Hub</strong>. You compose validators like Lego blocks: `@guard.use(ProfanityFree(), SqlInjectGuard(), ValidJson())`. If a validator fails, Guardrails AI automatically orchestrates re-asks and corrective actions.</li></ul><pre><code># Guardrails AI Implementation in Python:
-from guardrails import Guard
-from guardrails.hub import ProfanityFree, ToxicLanguage, RegexMatch
+config = RailsConfig.from_content(yaml_content="""
+models: []
+rails:
+  tool_call:
+    flows: [tool call validation]
+    per_tool:
+      issue_refund: [cel check tool call]
+  config:
+    cel:
+      tool_call:
+        issue_refund:
+          expressions: ["args.amount &gt; 500"]
+""")
+# Then, inside an async function:
+#   async with Guardrails(config, require_iorails=True) as rails:
+#       result = await rails.check_async(...)</code></pre>
+<p>The library reports whether a call passed or was blocked. Your application still has to act on that result, and execute the tool only when it passed. The project notes that the older <code>LLMRails</code> class is deprecated from version 0.25.0, so copy examples from current documentation and pin the version you tested.</p>
 
-# Compose guardrail policy from hub validators:
-guard = Guard().use_many(
-    ProfanityFree(on_fail="filter"),
-    ToxicLanguage(threshold=0.8, on_fail="fix"),
-    RegexMatch(regex=r"^\$?[0-9]+(\.[0-9]{2})?$", on_fail="reask")
+  <h2><span class="n">3</span>Guardrails AI</h2>
+<p>Guardrails AI is a Python library built around <b>validators</b> attached to a <code>Guard</code>. Validators are installed as separate packages. This is the pattern in its README, here applied to an order number. It is also shown rather than run.</p>
+  <pre><code data-lang="python"># Needs: pip install guardrails-ai guardrails-ai-regex-match
+from guardrails import Guard, OnFailAction
+from guardrails_ai.regex_match import RegexMatch
+
+guard = Guard().use(
+    RegexMatch, regex=r"B-\d{3}", on_fail=OnFailAction.EXCEPTION
 )
+guard.validate("B-104")   # raises if the value does not match</code></pre>
+<p>The <code>on_fail</code> setting decides what a failure means. The library's source defines these choices: raise an exception, apply a fix, filter the bad value out, refrain from answering, ask the model again, fix and then ask again, run your own function, or do nothing.</p>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
 
-# Execute with automated re-asking and correction!
-validated_output = guard(openai_callable, prompt=user_prompt)</code></pre><div class="callout"><p><strong>The Composable Standard:</strong> Use Guardrails Hub to import community-vetted security validators rather than reinventing security regexes yourself.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the guardrails frameworks sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>What no library decides</h2>
+<p>A framework supplies mechanisms. It does not know your refund limit, which tools a customer may use, or how many honest messages you are willing to reject. Write a small set of examples that should pass and examples that should be blocked, and run it whenever you change a rule or upgrade the library. Model-based checks add delay and cost, and are themselves models that can be wrong.</p>
+<p>Read where each check actually runs. A detector may work on your machine, or it may send the text to a hosted service, which matters a lot when the text holds private data. Check what happens when that service is slow or down, and whether streamed replies are checked before or after the user sees them. The NeMo README says that with output streaming enabled, chunks are released before checking by default, and names the setting that changes this.</p>
+<p>Finally, keep your own thin layer between the application and the library. One function such as <code>check(message)</code> that returns a result you defined means you can upgrade or replace the library without editing every caller.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to deploy and configure NeMo Guardrails and Guardrails AI frameworks.</p>
+    <p>You can describe the five rail types, the failure actions of a validator, and what you must still test yourself.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where open-source guardrails frameworks: nemo guardrails, guardrails ai applies.</li>
-    <li>Author a unit test or verification script exercising open-source guardrails frameworks: nemo guardrails, guardrails ai.</li>
-    <li>Document team architectural conventions regarding open-source guardrails frameworks: nemo guardrails, guardrails ai.</li>
+    <li>Write five messages that should pass and five that should be blocked for your own app.</li>
+    <li>Go on to <a href="0005-content-moderation-multimodal-screening.html">Lesson 05, Content Moderation</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI.
+    <a href="https://github.com/NVIDIA-NeMo/Guardrails">NeMo Guardrails README</a> and its <a href="https://docs.nvidia.com/nemo/guardrails/latest/about/rail-types.html">rail types</a> page; Guardrails AI usage from its <a href="https://github.com/guardrails-ai/guardrails">repository</a>, read December 2026.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "do I need a framework at all?", "what is the difference between a rail and a validator?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,125 +143,133 @@ validated_output = guard(openai_callable, prompt=user_prompt)</code></pre><div c
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the primary benefit of using an established framework like NeMo Guardrails or Guardrails AI?",
-    a: ["They provide pre-built, composable validator libraries (PII, toxicity, hallucination, schemas) and programmable dialog flows","They eliminate the need for computers","They make models run without electricity","They replace Python with C++"],
-    c: 0,
-    why: "Guardrails frameworks provide modular, battle-tested validators and standardized policy execution engines."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Input",
+      "body": "Checks the user's message before the model sees it."
+    },
+    {
+      "title": "Retrieval",
+      "body": "Filters documents before they enter the context."
+    },
+    {
+      "title": "Dialog",
+      "body": "Steers the flow across several turns."
+    },
+    {
+      "title": "Execution",
+      "body": "Validates tool calls and their results."
+    },
+    {
+      "title": "Output",
+      "body": "Filters or blocks the reply before the user sees it."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "NVIDIA NeMo Guardrails",
-            "lines": [
-                  "Colang dialog modeling language",
-                  "Controls conversational paths & topic bounds",
-                  "Strong for conversational bots & enterprise RAG"
-            ]
-      },
-      {
-            "title": "Guardrails AI",
-            "lines": [
-                  "Pythonic Hub of modular validators",
-                  "Declarative schema & policy composition",
-                  "Automated corrective actions & re-asking"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A validator is set to do nothing on failure. What reaches the customer?",
+  "a": [
+    "The unchanged value",
+    "An empty reply",
+    "A corrected value"
+  ],
+  "c": 0,
+  "why": "Doing nothing is useful for measuring a new rule, but it blocks nothing. Refrain and fix are the choices that change the reply."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI",
-      "def execute_flow():",
-      "    # Orchestrating guardrails: NVIDIA NeMo Guardrails (...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Input Validators"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Output Validators"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Run the checks in order",
+  "code": [
+    "checks = [\"length\", \"topic\", \"refund\"]",
+    "failed = \"topic\"",
+    "ran = []",
+    "for name in checks:",
+    "    ran.append(name)",
+    "    if name == failed:",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "ran": "[]"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Frameworks like Guardrails AI provide composable {1} from a community hub, while NVIDIA NeMo uses {2} to model conversational dialog rails."
-],
-    blanks: [
-      {
-            "a": [
-                  "validators"
-            ],
-            "why": "Modular validation rules and checks"
-      },
-      {
-            "a": [
-                  "Colang"
-            ],
-            "why": "NeMo's modeling language for conversational flows"
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'length'"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ran": "['length']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'topic'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ran": "['length', 'topic']"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Colang' in NVIDIA NeMo Guardrails?",
-      a: ["A domain-specific modeling language designed to define conversational flows, user intent mappings, and guardrail rules","A new computer programming language for games","A database query language","A brand of soda"],
-      c: 0,
-      why: "Colang defines dialog states, topic rails, and conversational guardrail flows in NeMo."
-    },
-    {
-      q: "What does the 'on_fail=\"reask\"' action do in Guardrails AI?",
-      a: ["It automatically constructs a corrective prompt informing the model of its validation failure and prompts it to regenerate the answer","It crashes the program","It sends an email to support","It deletes the user account"],
-      c: 0,
-      why: "Re-asking triggers an automated corrective regeneration conditioned on the validation failure."
-    },
-    {
-      q: "Why is downloading community validators from Guardrails Hub safer than writing custom security regexes?",
-      a: ["Hub validators are maintained, tested against extensive edge-case datasets, and updated against new emerging vulnerabilities","Hub validators are free of charge","Hub validators run without memory","Hub validators are written in binary"],
-      c: 0,
-      why: "Community-tested validators benefit from collective security research and edge-case hardening."
-    },
-    {
-      q: "Can NeMo Guardrails monitor tool calls and execution rails in agent workflows?",
-      a: ["Yes; execution rails can intercept, inspect, and block unauthorized or hazardous tool invocations","No; NeMo only works on text","Only on Saturdays","Only in Python 2"],
-      c: 0,
-      why: "Execution rails enforce policy constraints over tool invocations and API actions."
-    }
-  ]);
+  {
+    "q": "Which NeMo rail type checks a tool call's arguments?",
+    "a": [
+      "Retrieval",
+      "Execution",
+      "Dialog",
+      "Output"
+    ],
+    "c": 1,
+    "why": "Execution rails validate tool calls and results. Output rails act on the model's reply text."
+  },
+  {
+    "q": "A library reports that a refund call is blocked. What stops the refund?",
+    "a": [
+      "The library cancels it at the payment provider",
+      "The model notices and withdraws the request",
+      "Your code not executing the tool",
+      "Nothing is needed"
+    ],
+    "c": 2,
+    "why": "The check returns a result. Your application owns the tool and must respect the result."
+  },
+  {
+    "q": "When is a do-nothing failure action reasonable?",
+    "a": [
+      "While measuring a new rule before enforcing it",
+      "For refunds above the limit, so customers are not upset",
+      "For leaked keys",
+      "Never, since it cannot be configured"
+    ],
+    "c": 0,
+    "why": "It records without blocking. Using it on money or secrets would leave them unprotected."
+  },
+  {
+    "q": "You upgrade the guardrails library. What should you do?",
+    "a": [
+      "Nothing, because the configuration file has not changed",
+      "Remove your own tests, since the library has its own",
+      "Turn the checks off for a week to compare",
+      "Run your pass and block examples again"
+    ],
+    "c": 3,
+    "why": "Behaviour and APIs change between versions, so the same config may not act the same."
+  }
+]);
 </script>
 </body>
 </html>

@@ -33,58 +33,91 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">AAA Test Template (pytest)</a>
-    <a href="#sec-2">Exception Assertions</a>
-    <a href="#sec-3">Pytest Fixtures with Cleanup</a>
-    <a href="#sec-4">Freezing Time Deterministically</a>
+    <a href="#sec-1">Check the edges</a>
+    <a href="#sec-2">Arrange, Act, Assert</a>
+    <a href="#sec-3">Precise assertions</a>
+    <a href="#sec-4">Fresh fixtures</a>
+    <a href="#sec-5">Test doubles</a>
+    <a href="#sec-6">Coverage and mutants</a>
+    <a href="#sec-7">Deterministic tests</a>
+    <a href="#sec-8">What to test first</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>AAA Test Template (pytest)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Check the edges</h2>
   <div class="snippet">
-    <div class="lbl">Universal test structure</div>
-    <pre><code>def test_transfer_funds():
-    # 1. Arrange
-    acc1, acc2 = Account(500), Account(100)
-    # 2. Act
-    transfer(acc1, acc2, 200)
-    # 3. Assert
-    assert acc1.balance == 300
-    assert acc2.balance == 300</code></pre>
+    <div class="lbl">Below, at and above a limit</div>
+    <pre><code>for total, expected in [(4999, 495), (5000, 0), (5001, 0)]:
+    assert shipping(total) == expected</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-arrange-act-assert.html">Lesson 02 — The Anatomy of a Test: Arrange, Act, Assert</a>.</p>
+  <p class="see">See <a href="../lessons/0001-why-we-test-code.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Exception Assertions</h2>
+  <h2 id="sec-2"><span class="n">2</span>Arrange, Act, Assert</h2>
   <div class="snippet">
-    <div class="lbl">Verifying errors and messages</div>
-    <pre><code>import pytest
-
-with pytest.raises(ValueError, match="Insufficient balance"):
-    account.withdraw(99999)</code></pre>
+    <div class="lbl">One behaviour per test</div>
+    <pre><code>def test_order_at_limit_ships_free():
+    basket = [2500, 2500]          # arrange
+    cost = shipping(sum(basket))   # act
+    assert cost == 0               # assert</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-assertions-and-failure-messages.html">Lesson 03 — Assertions and Informative Failure Messages</a>.</p>
+  <p class="see">See <a href="../lessons/0002-arrange-act-assert.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Pytest Fixtures with Cleanup</h2>
+  <h2 id="sec-3"><span class="n">3</span>Precise assertions</h2>
   <div class="snippet">
-    <div class="lbl">Resource lifecycle management</div>
-    <pre><code>@pytest.fixture
-def db_session():
-    db = setup_in_memory_db()
-    yield db
-    db.close()</code></pre>
+    <div class="lbl">unittest.TestCase methods</div>
+    <pre><code>self.assertEqual(cost, 495)
+self.assertAlmostEqual(0.1 + 0.2, 0.3)
+with self.assertRaises(ValueError):
+    shipping(-1)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-test-fixtures-and-setup.html">Lesson 04 — Test Fixtures and Setup/Teardown</a>.</p>
+  <p class="see">See <a href="../lessons/0003-assertions-and-failure-messages.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Freezing Time Deterministically</h2>
+  <h2 id="sec-4"><span class="n">4</span>Fresh fixtures</h2>
   <div class="snippet">
-    <div class="lbl">Eliminating clock-based flakiness</div>
-    <pre><code>from freezegun import freeze_time
-
-with freeze_time("2026-01-01 12:00:00") as frozen:
-    cache.set("k", "v", ttl=60)
-    frozen.tick(delta=timedelta(seconds=61))
-    assert cache.get("k") is None</code></pre>
+    <div class="lbl">Setup and cleanup</div>
+    <pre><code>def setUp(self):
+    folder = tempfile.TemporaryDirectory()
+    self.addCleanup(folder.cleanup)
+    self.path = os.path.join(folder.name, "orders.txt")</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-flaky-tests-and-determinism.html">Lesson 07 — Flaky Tests and Non-Determinism</a>.</p>
+  <p class="see">See <a href="../lessons/0004-test-fixtures-and-setup.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Test doubles</h2>
+  <div class="snippet">
+    <div class="lbl">unittest.mock</div>
+    <pre><code>gateway = Mock()
+gateway.charge.return_value = True
+checkout(2500, gateway, Mock())
+gateway.charge.assert_called_once_with(2500)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-test-doubles-stubs-mocks.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Coverage and mutants</h2>
+  <div class="snippet">
+    <div class="lbl">Did it run? Would a bug be noticed?</div>
+    <pre><code># Needs: pip install coverage
+coverage run --branch -m unittest
+coverage report
+# then change &gt;= to &gt; by hand: does a test fail?</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-code-coverage-and-test-quality.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Deterministic tests</h2>
+  <div class="snippet">
+    <div class="lbl">Pass in what varies</div>
+    <pre><code>shipping(amount, today)          # not date.today() inside
+pick_free_book(books, rng)       # rng = random.Random(7)
+worker.join(timeout=5)           # not time.sleep(1)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-flaky-tests-and-determinism.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>What to test first</h2>
+  <div class="snippet">
+    <div class="lbl">Damage times chance</div>
+    <pre><code>Many unit tests: rules, boundaries, past bugs
+Some integration tests: database, services
+Few end-to-end tests: the main journey</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-testing-strategy-and-roi.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

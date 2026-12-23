@@ -26,70 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Security Audits</span>
 
   <h1 class="lesson-title">Prompting for Security Audits and Vulnerabilities</h1>
-  <p class="lesson-lede">
-    Directing AI agents to perform targeted security reviews: SQL injection, SSRF, XSS, and authorization leaks.
-  </p>
+  <p class="lesson-lede">Order 1001 is yours. Change the address bar to 1002 and you are reading a stranger's order, address included. You asked your assistant "is this secure?" and it said the code looked fine.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to direct AI agents to conduct rigorous security reviews.</span>
-    <span><b>Mission link</b> Mastering prompting for security audits and vulnerabilities across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a narrow security-audit prompt and fix a missing ownership check</span>
+    <span><b>Mission link</b> Get findings you can verify instead of general reassurance</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Prompting for Security Audits and Vulnerabilities</h2>
-  <p>Asking an agent a generic question like <em>'Is this code secure?'</em> will produce a useless, generic answer: <em>'Yes, this code looks good, but always remember to use HTTPS.'</em></p>
+  <h2><span class="n">1</span>The hole</h2>
+<p>The shop now has a page that shows one order. The handler takes the id from the request and looks it up.</p>
+  <pre><code data-lang="python">ORDERS = {1001: {"owner": "ana", "city": "Lisbon"},
+          1002: {"owner": "ben", "city": "Oslo"}}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Directing AI agents to perform targeted security reviews: SQL injection, SSRF, XSS, and authorization leaks.
-  </div>
+def get_order(user, order_id):
+    return ORDERS.get(order_id)
 
+print(get_order("ana", 1002))</code></pre>
+  <pre><code data-lang="text">{'owner': 'ben', 'city': 'Oslo'}</code></pre>
+<p>Ana just read Ben's order. This is an <b>insecure direct object reference</b>, or IDOR: the application exposes an identifier and does not check that the person asking may see that object. The function even receives <code>user</code> and never uses it, a clue worth noticing.</p>
+<p>Logging in does not help. Ana is logged in. The missing question is not <i>who are you?</i> but <i>is this one yours?</i>, and it has to be asked for every object, on every request: reading, changing, deleting and exporting alike.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Targeted Security Audits</h2>
-  <p>To conduct a real security review, you must give the agent an <strong>explicit threat model</strong> and direct it to hunt for specific vulnerability classes:</p>
+  <h2><span class="n">2</span>Ask a question that can be answered</h2>
+<p>"Is this secure?" invites a general answer, because no threat, no attacker and no standard of proof is named. A better request fixes all three. Compare the two:</p>
+  <pre><code data-lang="text">Weak:   Is this code secure?
 
-  <div id="diagram1"></div>
+Better: Audit get_order for one problem: can a logged-in user read an
+        order that belongs to someone else? The attacker controls
+        order_id. The user value comes from the session.
+        For each finding give the line, a request that triggers it,
+        and a test that fails now and passes after the fix.
+        If you find nothing, say what you checked and what you
+        could not see.</code></pre>
+<p>This is a way of working, not a guarantee. A model may still miss the flaw or report one that does not exist, which GitHub lists among the limits of its own review tool. What the prompt does buy you is output you can <b>check</b>. A triggering request either works or it does not. A test either fails first or it does not. A finding with neither is a guess, and you can treat it as one.</p>
+  <div id="cards2"></div>
+<p>Run a separate pass for each threat you care about. And mind what you paste: real customer records and secrets do not belong in a prompt, and the two made-up orders above are all the audit needs.</p>
 
-  <h2><span class="n">3</span>IDOR Vulnerability Scan</h2>
-  <ul><li><strong>1. Insecure Direct Object References (IDOR):</strong> Can user A access `/invoices/104` belonging to user B simply by changing the ID parameter?</li><li><strong>2. SQL & Command Injection:</strong> Are parameters concatenated directly into SQL queries or shell strings rather than parameterized?</li><li><strong>3. SSRF (Server-Side Request Forgery):</strong> Does the endpoint fetch URLs supplied by users without validating IP ranges (blocking `169.254.169.254` and `localhost`)?</li><li><strong>4. Broken Object-Level Authorization (BOLA):</strong> Are permission checks performed on every single entity access?</li></ul><pre><code># The High-Signal Security Audit Prompt:
-"Perform a focused security audit on src/endpoints/documents.py.
-Threat Model: Unauthenticated external attacker and malicious tenant user.
-Audit explicitly for:
-1. IDOR: Verify that document queries enforce `WHERE tenant_id = current_user.tenant_id`.
-2. SSRF: Audit the URL fetch utility in line 54 for private IP range blocking.
-3. Injection: Verify all database calls use parameterized ORM queries.
-Provide concrete proof of any vulnerability found with attack payload examples."</code></pre><div class="callout"><p><strong>Defense in Depth:</strong> Combine AI security audits with automated static analysis tools (Semgrep, Bandit, Snyk) for multi-layered protection.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the security audit sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Fix it and prove it</h2>
+<p>OWASP's advice is to check authorisation on every request, to take the user's identity from the session and never from the URL or form, and to look objects up only among those the user may access. Where even the existence of an object is sensitive, answer the same way for "not yours" and "not there". Then test with two different accounts, which is what the lab does.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to direct AI agents to conduct rigorous security reviews.</p>
+    <p>You can ask about one threat at a time, demand evidence, and test access with a second user.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where prompting for security audits and vulnerabilities applies.</li>
-    <li>Author a unit test or verification script exercising prompting for security audits and vulnerabilities.</li>
-    <li>Document team architectural conventions regarding prompting for security audits and vulnerabilities.</li>
+    <li>Make two test accounts in a project of yours and try each one's ids with the other.</li>
+    <li>Go on to <a href="0005-automated-pr-summaries.html">Lesson 05</a>, on summaries that save time without replacing reading.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Prompting for Security Audits and Vulnerabilities.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html">OWASP IDOR Prevention Cheat Sheet</a>, on per-object checks, session identity, random ids and testing with several accounts.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should a refused request return 403 or 404?", "what other threats deserve their own audit pass?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,123 +107,112 @@ Provide concrete proof of any vulnerability found with attack payload examples."
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "How do you effectively prompt an AI agent to perform a security audit on a codebase?",
-    a: ["Provide specific threat models and prompt for dedicated vulnerability classes (e.g. OWASP Top 10, IDOR, SQL injection)","Ask the agent: 'Is this code safe?'","Prompt the agent with: 'Act as a hacker and break everything'","Security cannot be audited with AI"],
-    c: 0,
-    why: "Targeted threat models and explicit vulnerability classes yield rigorous, actionable security findings."
-  });
+  "q": "You replace the ids 1001 and 1002 with long random strings. Is the handler now safe?",
+  "a": [
+    "Yes, nobody can guess them",
+    "Yes, if the strings are encrypted",
+    "No, the ownership check is still missing"
+  ],
+  "c": 2,
+  "why": "Random ids make guessing harder and are a useful extra layer, but OWASP is clear that they do not replace access control. Ids leak through links, logs and emails."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Generic Prompt (Useless)",
-            "lines": [
-                  "'Is this code secure?'",
-                  "Vague answer, misses critical flaws"
-            ]
-      },
-      {
-            "title": "Targeted Threat Model (Actionable)",
-            "lines": [
-                  "Audit for IDOR, SSRF, Injection",
-                  "Discovers missing tenant_id check",
-                  "Provides exploit payload proof"
-            ]
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "One threat",
+      "body": "Name it: reading another user's data."
+    },
+    {
+      "title": "Who controls what",
+      "body": "Say which values the attacker can change."
+    },
+    {
+      "title": "Evidence",
+      "body": "A line, a triggering request and a failing test."
+    },
+    {
+      "title": "Gaps",
+      "body": "Ask what it could not see, such as middleware elsewhere."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Prompting for Security Audits and Vulnerabilities",
-      "def execute_flow():",
-      "    # Directing AI agents to perform targeted security r...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Prompting for Security Audits and Vulnerabilities"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vulnerable Query"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Secured Query"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Effective security audits provide explicit {1} models and target specific vulnerability classes like IDOR, SSRF, and SQL {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "threat"
-            ],
-            "why": "Profile of attackers and assets"
-      },
-      {
-            "a": [
-                  "injection"
-            ],
-            "why": "Command or query injection"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Make get_order return the order only to its owner. For a missing order and for someone else's order, return None.",
+  "starter": "ORDERS = {1001: {\"owner\": \"ana\", \"city\": \"Lisbon\"},\n          1002: {\"owner\": \"ben\", \"city\": \"Oslo\"}}\n\ndef get_order(user, order_id):\n    return ORDERS.get(order_id)\n",
+  "solution": "ORDERS = {1001: {\"owner\": \"ana\", \"city\": \"Lisbon\"},\n          1002: {\"owner\": \"ben\", \"city\": \"Oslo\"}}\n\ndef get_order(user, order_id):\n    order = ORDERS.get(order_id)\n    if order is None or order[\"owner\"] != user:\n        return None\n    return order\n",
+  "tests": [
+    {
+      "code": "assert get_order(\"ana\", 1001)[\"city\"] == \"Lisbon\"",
+      "message": "Ana can read her own order"
+    },
+    {
+      "code": "assert get_order(\"ana\", 1002) is None",
+      "message": "Ana cannot read Ben's order"
+    },
+    {
+      "code": "assert get_order(\"ben\", 1002)[\"city\"] == \"Oslo\"",
+      "message": "Ben can read his own order"
+    },
+    {
+      "code": "assert get_order(\"ana\", 9999) is None",
+      "message": "A missing order gives the same answer, not an error"
+    }
+  ],
+  "hints": [
+    "Fetch the order first, then compare its owner with user.",
+    "Handle None before reading order[\"owner\"]."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an Insecure Direct Object Reference (IDOR) vulnerability?",
-      a: ["Allowing a user to access a resource simply by providing its ID without verifying ownership or permission","An error when a Python object is None","A missing CSS stylesheet","A hardware memory leak"],
-      c: 0,
-      why: "IDOR occurs when an application exposes a database key without validating caller authorization."
-    },
-    {
-      q: "Why is Server-Side Request Forgery (SSRF) particularly dangerous in cloud environments?",
-      a: ["Attackers can force the server to query cloud metadata services (e.g. 169.254.169.254) to steal IAM credentials","It deletes the cloud hosting account","It turns off the cloud data center power","It renames git branches"],
-      c: 0,
-      why: "SSRF allows attackers to query internal network services and cloud metadata endpoints."
-    },
-    {
-      q: "How does providing a concrete threat model improve an agent's security review?",
-      a: ["It focuses the model on realistic attacker capabilities and specific architectural boundaries","It makes the model run in parallel","It bypasses all rate limits","It encrypts the prompt"],
-      c: 0,
-      why: "Threat models provide the boundary conditions needed to evaluate attack surfaces systematically."
-    },
-    {
-      q: "Why should automated security linters (like Semgrep or Bandit) run alongside AI code reviews?",
-      a: ["Deterministic AST linters never hallucinate and catch known security patterns with 100% reliability","Linters are required by the US government","Linters run on quantum computers","Linters eliminate the need for firewalls"],
-      c: 0,
-      why: "Static security analyzers provide deterministic, rule-based coverage that complements LLM reasoning."
-    }
-  ]);
+  {
+    "q": "What is the flaw in the first get_order?",
+    "a": [
+      "It does not check that the order belongs to the user",
+      "The user is not logged in",
+      "The ids are numbers",
+      "It returns a dictionary"
+    ],
+    "c": 0,
+    "why": "Login tells you who is asking, not what they may see. Numeric ids make the flaw easier to exploit but are not the flaw."
+  },
+  {
+    "q": "Where should the user's identity come from?",
+    "a": [
+      "A field in the form body",
+      "A query parameter",
+      "The server-side session",
+      "A hidden input that the page fills in when it loads"
+    ],
+    "c": 2,
+    "why": "Anything the browser sends as data can be edited, including hidden inputs. OWASP says to derive identity from the session."
+  },
+  {
+    "q": "Why ask the audit for a triggering request?",
+    "a": [
+      "It makes the answer longer",
+      "It gives you a claim you can test",
+      "It stops the model inventing findings",
+      "It replaces the unit tests"
+    ],
+    "c": 1,
+    "why": "You can run it and see. It does not stop invented findings, it exposes them."
+  },
+  {
+    "q": "How do you test for this kind of flaw?",
+    "a": [
+      "Call every page while logged out",
+      "Check the ids are unpredictable",
+      "Read the login code twice",
+      "Use two accounts and try each other's objects"
+    ],
+    "c": 3,
+    "why": "Only a second user shows whether ownership is enforced. Logged-out checks miss this completely."
+  }
+]);
 </script>
 </body>
 </html>

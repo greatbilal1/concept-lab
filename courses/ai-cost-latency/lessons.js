@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "inference-regimes", title: "Inference & Caching",
     terms: [
-      { term: "Pre-Fill Phase", def: "The compute-bound initial inference stage processing all prompt tokens in parallel across GPU cores.", lesson: 1, tags: ["inference","gpu"] },
-      { term: "Decoding Phase", def: "The memory-bandwidth bound autoregressive stage generating output tokens sequentially one by one.", lesson: 1, tags: ["inference","decoding"] },
-      { term: "Prompt Caching", def: "Reusing pre-computed Key-Value (KV) attention states for static prompt prefixes across multiple queries.", lesson: 2, tags: ["caching","tokens"] }
+      { term: "Pre-Fill Phase", def: "The stage where the model reads the whole prompt, many tokens at once, before writing anything.", lesson: 1, tags: ["inference","gpu"] },
+      { term: "Decoding Phase", def: "The stage where the model writes the reply, one token per step, each depending on the ones before.", lesson: 1, tags: ["inference","decoding"] },
+      { term: "Prompt Caching", def: "Reusing the work done on an identical start of an earlier prompt. It stops at the first difference.", lesson: 2, tags: ["caching","tokens"] }
     ]
   },
   {
     id: "caches-decoding", title: "Semantic & Speculative",
     terms: [
-      { term: "Semantic Cache", def: "A cache matching queries based on embedding vector similarity (cosine >= 0.96) rather than exact strings.", lesson: 3, tags: ["caching","embeddings"] },
-      { term: "Speculative Decoding", def: "Using a tiny drafter model to generate candidate tokens verified in parallel by a large model.", lesson: 4, tags: ["decoding","speedup"] },
-      { term: "Time-to-First-Token", def: "The elapsed duration between dispatching a request and rendering the very first generated token.", lesson: 5, tags: ["metrics","latency"] }
+      { term: "Semantic Cache", def: "A cache that returns a stored answer when a new question is close enough in meaning, judged by comparing embeddings. It can return a wrong answer.", lesson: 3, tags: ["caching","embeddings"] },
+      { term: "Speculative Decoding", def: "A small model drafts several tokens and the large model checks them in one pass, keeping the ones it accepts.", lesson: 4, tags: ["decoding","speedup"] },
+      { term: "Time-to-First-Token", def: "The time from sending a request until the first piece of the reply arrives.", lesson: 5, tags: ["metrics","latency"] }
     ]
   },
   {
     id: "streaming-serving", title: "Streaming & Serving",
     terms: [
-      { term: "Server-Sent Events", def: "A lightweight standard for one-way HTTP streaming of text events and tokens from server to client.", lesson: 5, tags: ["protocols","streaming"] },
-      { term: "PagedAttention", def: "A memory allocation algorithm managing KV-caches in non-contiguous virtual pages to eliminate fragmentation.", lesson: 6, tags: ["vllm","memory"] },
-      { term: "Continuous Batching", def: "Iteration-level scheduling that dynamically injects new requests as soon as any active request finishes.", lesson: 6, tags: ["serving","vllm"] }
+      { term: "Server-Sent Events", def: "A way for a server to send named text events to a client over one long HTTP response.", lesson: 5, tags: ["protocols","streaming"] },
+      { term: "PagedAttention", def: "A method that stores the KV cache in small blocks that need not sit together, to waste less memory. vLLM is built on it.", lesson: 6, tags: ["vllm","memory"] },
+      { term: "Continuous Batching", def: "Scheduling at every model step, so a waiting request takes a slot as soon as another finishes.", lesson: 6, tags: ["serving","vllm"] }
     ]
   },
   {
     id: "cascades", title: "Cascades & Economics",
     terms: [
-      { term: "Model Cascade", def: "An architectural pattern routing queries to fast cheap models first, escalating to frontier models on failure.", lesson: 7, tags: ["routing","cascades"] },
-      { term: "Dynamic Token Budget", def: "Setting task-specific max_tokens limits (e.g. 20 for classification, 1000 for code) to eliminate waste.", lesson: 7, tags: ["economics","optimization"] },
-      { term: "Typewriter Smoothing", def: "A frontend buffering technique smoothing out bursty token arrivals into a steady reading cadence.", lesson: 5, tags: ["ux","frontend"] }
+      { term: "Model Cascade", def: "Trying a cheaper model first and passing the request to a stronger one when a check fails.", lesson: 7, tags: ["routing","cascades"] },
+      { term: "Dynamic Token Budget", def: "Choosing an output limit for each kind of task. The limit caps the reply; you pay for tokens actually written.", lesson: 7, tags: ["economics","optimization"] },
+      { term: "Typewriter Smoothing", def: "Holding back streamed text briefly so that uneven bursts appear at a steady pace.", lesson: 5, tags: ["ux","frontend"] }
     ]
   }
 ];

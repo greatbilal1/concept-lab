@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "rhythm", title: "TDD Rhythm & Cycles",
     terms: [
-      { term: "Red-Green-Refactor", def: "The core three-phase micro-cycle of TDD: write a failing test (Red), make it pass (Green), and clean up the design (Refactor).", lesson: 1, tags: ["tdd","patterns"] },
-      { term: "Test-First", def: "The discipline of authoring an automated test before writing the production code required to satisfy it.", lesson: 2, tags: ["tdd","methodology"] },
-      { term: "Triangulation", def: "Driving the generalization of production algorithms by introducing two or more specific tests that refute hardcoded returns.", lesson: 3, tags: ["tdd","techniques"] }
+      { term: "Red-Green-Refactor", def: "The TDD loop: write a test and see it fail, write enough code to pass it, then tidy the code with the tests still passing.", lesson: 1, tags: ["tdd","patterns"] },
+      { term: "Test-First", def: "Writing an automated test before the code that will make it pass.", lesson: 2, tags: ["tdd","methodology"] },
+      { term: "Triangulation", def: "Adding a second, different example so that a fixed answer can no longer pass and the code needs a general rule.", lesson: 3, tags: ["tdd","techniques"] }
     ]
   },
   {
     id: "design", title: "Design & Principles",
     terms: [
-      { term: "Refactoring", def: "Modifying internal software structure to improve maintainability and readability without altering observable behavior.", lesson: 4, tags: ["tdd","craft"] },
-      { term: "YAGNI", def: "'You Aren't Gonna Need It' — the principle of implementing functionality only when tests or requirements strictly demand it.", lesson: 3, tags: ["tdd","principles"] },
-      { term: "Interface-First Design", def: "Designing APIs from the perspective of the caller by writing consumer test cases before implementation.", lesson: 2, tags: ["tdd","architecture"] }
+      { term: "Refactoring", def: "Changing internal structure to make code easier to understand and cheaper to modify, without changing observable behaviour.", lesson: 4, tags: ["tdd","craft"] },
+      { term: "YAGNI", def: "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.", lesson: 3, tags: ["tdd","principles"] },
+      { term: "Interface-First Design", def: "Deciding how code is called, by writing the call in a test, before deciding how it works inside.", lesson: 5, tags: ["tdd","architecture"] }
     ]
   },
   {
     id: "schools", title: "Schools of TDD",
     terms: [
-      { term: "Chicago School", def: "Classicist inside-out TDD focusing on real domain models, state verification, and minimal mocking.", lesson: 6, tags: ["tdd","schools"] },
-      { term: "London School", def: "Mockist outside-in TDD focusing on top-down interface discovery and interaction verification using mocks.", lesson: 6, tags: ["tdd","schools"] },
-      { term: "Spike Solution", def: "A time-boxed, throwaway prototype written to explore an unfamiliar technology or problem before TDD.", lesson: 7, tags: ["tdd","prototyping"] }
+      { term: "Chicago School", def: "Also called classical TDD: use real objects when practical and check the resulting state.", lesson: 6, tags: ["tdd","schools"] },
+      { term: "London School", def: "Also called mockist TDD: replace collaborators with mocks and check which calls were made.", lesson: 6, tags: ["tdd","schools"] },
+      { term: "Spike Solution", def: "The simplest possible program written to explore a potential solution and learn something.", lesson: 8, tags: ["tdd","prototyping"] }
     ]
   },
   {
     id: "quality", title: "Quality & Regressions",
     terms: [
-      { term: "Defect Reproduction Test", def: "A test written specifically to recreate a reported bug before implementing the bug fix.", lesson: 8, tags: ["tdd","debugging"] },
-      { term: "Test Friction", def: "Difficulty encountered when writing a test, which serves as early diagnostic feedback of architectural debt.", lesson: 5, tags: ["tdd","architecture"] },
-      { term: "Code Smell", def: "A surface indication in source code that usually corresponds to a deeper architectural problem or design weakness.", lesson: 4, tags: ["tdd","quality"] }
+      { term: "Defect Reproduction Test", def: "A test that fails because of a reported bug, written before the fix.", lesson: 8, tags: ["tdd","debugging"] },
+      { term: "Test Friction", def: "Trouble writing a test, such as long setup or unpredictable results. A reason to look at the design, not proof it is wrong.", lesson: 5, tags: ["tdd","architecture"] },
+      { term: "Code Smell", def: "A surface sign in code that may point to a deeper design problem.", lesson: 4, tags: ["tdd","quality"] }
     ]
   }
 ];

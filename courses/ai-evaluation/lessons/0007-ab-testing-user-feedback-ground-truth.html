@@ -26,68 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Production Evals</span>
 
   <h1 class="lesson-title">A/B Testing, User Feedback, and Production Ground Truth</h1>
-  <p class="lesson-lede">
-    Validating in production: online A/B testing, user feedback signals (thumbs up/down, copy rates), and creating feedback flywheels.
-  </p>
+  <p class="lesson-lede">The new version beats the old one on every case you wrote. Real customers, it turns out, ask things you never wrote.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use A/B testing and production feedback to drive compounding quality flywheels.</span>
-    <span><b>Mission link</b> Mastering a/b testing, user feedback, and production ground truth across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Plan a fair A/B test and turn a bad real conversation into a permanent test case</span>
+    <span><b>Mission link</b> Only real use can show what your dataset is missing</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of A/B Testing, User Feedback, and Production Ground Truth</h2>
-  <p>You can score 99% on your offline golden eval dataset and still fail in the market. Why? Because an offline eval is a static snapshot. Real users have dynamic intent, emotional nuance, and fast-shifting workflows that no static benchmark can fully capture.</p>
+  <h2><span class="n">1</span>A/B testing in plain terms</h2>
+<p>An offline eval asks how a version does on cases you chose. An <b>A/B test</b> asks what happens with real users. Some are randomly given the current version (A) and others the new one (B), during the same period, and you compare a measure you picked beforehand. Kohavi and colleagues describe such controlled experiments as the best scientific design for showing that a change caused a difference in behaviour.</p>
+<p>Random assignment is what makes it fair. If everyone got B on Monday and A the week before, a holiday or a sale could explain the difference. Assignment should also be consistent: a customer who sees B today should see B tomorrow. Hashing the user id gives both without storing a table.</p>
+  <pre><code data-lang="python">import hashlib
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Validating in production: online A/B testing, user feedback signals (thumbs up/down, copy rates), and creating feedback flywheels.
-  </div>
+def variant(user_id, experiment="reply-v2"):
+    digest = hashlib.sha256(f"{experiment}:{user_id}".encode()).hexdigest()
+    return "B" if int(digest, 16) % 2 else "A"
 
-  <div id="predict1"></div>
+users = [f"user{i}" for i in range(1000)]
+print([variant(u) for u in users[:6]])
+print(sum(variant(u) == "B" for u in users), "of 1000 get B")
+print(variant("user1") == variant("user1"))</code></pre>
+  <pre><code data-lang="text">['A', 'B', 'B', 'B', 'A', 'A']
+507 of 1000 get B
+True</code></pre>
+<p>The paper calls the measure you judge by the <b>Overall Evaluation Criterion</b>. For the shop it might be the share of chats that end without a call to staff. Choose it before you look at results, or you will find some number that went up. It also describes an <b>A/A test</b>, where both groups get the same thing, to check the system: if differences appear far more often than chance allows, the setup is broken. And decide how many users you need in advance, since small samples cannot detect small effects.</p>
 
-  <h2><span class="n">2</span>The Quality Flywheel</h2>
-  <p>The final tier of AI evaluation is <strong>Online Production Validation</strong>:</p>
+  <h2><span class="n">2</span>Feedback that becomes test cases</h2>
+<p>Users tell you things in two ways. <b>Explicit feedback</b> is a thumbs down or a written complaint. <b>Implicit feedback</b> is what they do: asking the same thing again, or asking for a person. Both are clues, not verdicts. A repeated question may mean a bad answer or a distracted customer, and few people who leave unhappy press any button. Read the conversations behind the numbers before concluding anything.</p>
+<p>The useful step is turning a confirmed failure into a case. Remove names, order numbers and other personal details, write down what the reply should have said, and add it to the golden set. From then on the CI gate of Lesson 06 protects you from that mistake.</p>
+  <pre><code data-lang="python">import re
 
+def to_case(message, expected):
+    clean = re.sub(r"\S+@\S+", "[email]", message)
+    clean = re.sub(r"\b\d{5,}\b", "[number]", clean)
+    return {"input": clean, "must_contain": expected}
+
+print(to_case("Order 884213, sam@example.com: can I return it?", "30 days"))</code></pre>
+  <pre><code data-lang="text">{'input': 'Order [number], [email] can I return it?', 'must_contain': '30 days'}</code></pre>
+<p>Those two patterns are only a start. They miss names, addresses and much else, so a person should read each case before it is saved, and you need permission to use conversations this way.</p>
   <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Explicit vs Implicit Signals</h2>
-  <ul><li><strong>1. Production A/B Testing:</strong> Route 50% of production traffic to Prompt A and 50% to Prompt B. Compare real business metrics (task completion rate, retention, session length).</li><li><strong>2. Implicit Feedback Signals (Gold Mines):</strong> Don't just rely on survey forms. Track implicit user actions: Did the user click 'Copy to Clipboard'? Did they accept the generated code? Did they regenerate the response?</li><li><strong>3. Explicit Feedback (Thumbs Up / Down):</strong> Simple thumbs buttons allow users to flag bad answers.</li><li><strong>4. The Quality Flywheel:</strong> When a user gives a thumbs-down or rejects code, automatically export that prompt and response into your triage queue to add to your Golden Eval Dataset!</li></ul><pre><code># The Quality Flywheel Loop:
-1. User dislikes answer -> clicks Thumbs Down (with optional comment).
-2. Backend captures: {user_query, model_response, failure_reason}.
-3. Asynchronously added to `evals/candidates_for_review.jsonl`.
-4. Human engineer reviews -> Adds to Golden Eval Suite as test case #105!
-5. Prompt is updated & verified in CI -> Model will never make that mistake again!</code></pre><div class="callout"><p><strong>The Compounding Flywheel:</strong> The best AI companies do not have smarter models; they have tighter feedback flywheels that turn production failures into automated test cases every single day.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the production evals sentence</p>
-
-  <div id="fill1"></div>
+  <div id="predict2"></div>
+<p>Offline and online evaluation answer different questions, so you need both. The offline suite is quick, repeatable and safe: it can stop a broken version before any customer meets it. The A/B test is slow and touches real people, but it can show that a version which looks better on paper does not help anyone. Run the suite first, and only send versions that pass it into an experiment.</p>
+<p>Watch guard measures as well as the main one. A new reply style might reduce calls to staff simply because it discourages people from asking for help. Alongside the main measure, track things that must not get worse, such as complaints, response time or cost per chat, and agree in advance what result would make you stop early.</p>
+<p>With little traffic, an experiment may never reach a clear answer. In that case roll the change out to a small group, read the conversations yourself, and say honestly that you observed it and did not measure it.</p>
+<p>Write the plan down before the test starts: the main measure, the guard measures, the number of users and the end date. It takes five minutes and it settles most arguments about the result later.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use A/B testing and production feedback to drive compounding quality flywheels.</p>
+    <p>You can split users consistently, name the measure in advance and feed failures back into the suite.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where a/b testing, user feedback, and production ground truth applies.</li>
-    <li>Author a unit test or verification script exercising a/b testing, user feedback, and production ground truth.</li>
-    <li>Document team architectural conventions regarding a/b testing, user feedback, and production ground truth.</li>
+    <li>Name the one measure you would use for an A/B test of your own project.</li>
+    <li>Go on to <a href="0008-building-automated-eval-harness.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for A/B Testing, User Feedback, and Production Ground Truth.
+    <a href="https://exp-platform.com/Documents/GuideControlledExperiments.pdf">Practical Guide to Controlled Experiments on the Web</a> (Kohavi et al., 2007), on randomisation, the OEC, A/A tests and sample size.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many users do I need?", "what if I have too little traffic for an A/B test?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +111,94 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is offline benchmark evaluation alone insufficient without online production A/B testing?",
-    a: ["Offline benchmarks are static proxies; real users interact with unpredictable intent, evolving language, and subjective satisfaction","Offline benchmarks do not use computers","A/B testing is required by law","Offline benchmarks only test math"],
-    c: 0,
-    why: "Real user behavior and satisfaction in production represent the ultimate ground truth of system value."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Production Usage",
-            "lines": [
-                  "User encounters subtle defect",
-                  "Clicks Thumbs Down / Regenerate"
-            ]
-      },
-      {
-            "title": "2. Failure Harvest",
-            "lines": [
-                  "Telemetry records failure payload",
-                  "Sent to engineering triage queue"
-            ]
-      },
-      {
-            "title": "3. Golden Eval Addition",
-            "lines": [
-                  "Promoted to permanent eval suite",
-                  "Model permanently immunized against regression!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Real chats",
+      "lines": [
+        "thumbs down,",
+        "asks again"
+      ]
+    },
+    {
+      "title": "2. Review",
+      "lines": [
+        "a person reads it"
+      ]
+    },
+    {
+      "title": "3. New case",
+      "lines": [
+        "personal data",
+        "removed"
+      ]
+    },
+    {
+      "title": "4. CI gate",
+      "lines": [
+        "stays fixed"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing A/B Testing, User Feedback, and Production Ground Truth",
-      "def execute_flow():",
-      "    # Validating in production: online A/B testing, user...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "A/B Testing, User Feedback, and Production Ground Truth"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Explicit Signals"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Implicit Signals (Higher Volume)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The quality flywheel achieves compounding reliability by capturing production user feedback and promoting failure cases into permanent {1} {2} datasets."
-],
-    blanks: [
-      {
-            "a": [
-                  "golden"
-            ],
-            "why": "Curated benchmark test set"
-      },
-      {
-            "a": [
-                  "eval"
-            ],
-            "why": "Evaluation and testing suites"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "B gets fewer thumbs down than A. B also hides the thumbs down button on phones. What can you conclude?",
+  "a": [
+    "B gives better answers",
+    "Nothing about answer quality yet",
+    "A gives better answers"
+  ],
+  "c": 1,
+  "why": "The measure changed along with the thing being measured. Fewer complaints may only mean fewer ways to complain."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an 'Implicit Feedback Signal' in an AI coding application?",
-      a: ["A user behavior like copying code to the clipboard, accepting an autocomplete ghost text, or immediately editing generated lines","A user sending an email to support","A user rating the app in the app store","A user closing their laptop"],
-      c: 0,
-      why: "Implicit actions (copying, accepting, undoing) provide natural high-volume behavioral signals."
-    },
-    {
-      q: "Why is the 'Regenerate' button click considered a strong negative signal in chat products?",
-      a: ["It indicates the user was dissatisfied with the previous response and requested a second attempt","It means the user loved the answer","It speeds up the server","It saves API tokens"],
-      c: 0,
-      why: "Clicking regenerate directly communicates that the previous answer was insufficient."
-    },
-    {
-      q: "What is the primary benefit of running a production A/B test between two model prompts?",
-      a: ["It evaluates real customer business outcomes (conversion, retention, satisfaction) in a randomized controlled trial","It makes both models run faster","It eliminates the need for software engineering","It makes API calls free"],
-      c: 0,
-      why: "A/B testing isolates the causal business impact of prompt modifications on real users."
-    },
-    {
-      q: "What happens if a company ignores production feedback and never updates its evaluation benchmarks?",
-      a: ["The evaluation suite drifts away from real user needs, and the application accumulates blind spots that alienate customers","The model updates itself automatically","The database becomes faster","The software becomes open source"],
-      c: 0,
-      why: "Without incorporating production failures, eval benchmarks become stale and unrepresentative."
-    }
-  ]);
+  {
+    "q": "Why assign users to A and B at random?",
+    "a": [
+      "So other differences are unlikely to explain the result",
+      "So the new version B has the best possible chance of winning",
+      "So fewer users are needed",
+      "So nobody notices a change"
+    ],
+    "c": 0,
+    "why": "Randomness spreads other factors across both groups. It does not reduce the sample size you need."
+  },
+  {
+    "q": "What is an A/A test for?",
+    "a": [
+      "Comparing two new versions",
+      "Checking that the experiment system itself is sound",
+      "Doubling the sample",
+      "Testing the thumbs down button only"
+    ],
+    "c": 1,
+    "why": "Both groups get the same experience, so frequent differences point at the setup."
+  },
+  {
+    "q": "A user asks the same question twice. What does that show?",
+    "a": [
+      "The first answer was certainly wrong",
+      "The user is satisfied",
+      "A possible problem worth reading",
+      "Nothing, so it can be ignored"
+    ],
+    "c": 2,
+    "why": "Behaviour is a signal with several explanations."
+  },
+  {
+    "q": "What should happen before a real chat joins the dataset?",
+    "a": [
+      "It is copied exactly as it was written",
+      "It is translated into code",
+      "It is scored by the model that wrote the reply, and saved if the score is high",
+      "Personal details are removed and a person checks it"
+    ],
+    "c": 3,
+    "why": "The dataset is stored and shared, so it must not carry customer data, and the expected answer needs a human check."
+  }
+]);
 </script>
 </body>
 </html>

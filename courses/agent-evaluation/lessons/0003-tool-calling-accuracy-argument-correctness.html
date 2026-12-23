@@ -26,66 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Tool Evaluation</span>
 
   <h1 class="lesson-title">Tool Calling Accuracy and Argument Correctness</h1>
-  <p class="lesson-lede">
-    Evaluating tool invocation: Tool Selection Accuracy, Schema Validity Rate, and Argument Value Correctness.
-  </p>
+  <p class="lesson-lede">The agent picked the right tool, the call returned without an error, and the money went to order A71. The customer ordered A17. A check on tool names alone would call this a perfect run.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate tool selection, schema validity, and argument correctness.</span>
-    <span><b>Mission link</b> Mastering tool calling accuracy and argument correctness across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Score tool choice and arguments separately, with a rule for each argument</span>
+    <span><b>Mission link</b> Most of what an agent does in the world goes through arguments</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tool Calling Accuracy and Argument Correctness</h2>
-  <p>Before an agent can solve a multi-step task, it must master the mechanics of its tools. If an agent tries to search files by calling <code>execute_sql_query()</code>, or passes a string to an integer parameter, the trajectory fails immediately.</p>
+  <h2><span class="n">1</span>Two questions about every call</h2>
+<p>A tool call has two parts: the name of the tool and the arguments passed to it. Each can be wrong on its own. <b>Tool selection</b> asks whether the agent chose an appropriate tool at this point. <b>Argument correctness</b> asks whether the values it passed were right. Score them separately, because they have different fixes. A wrong tool often points to two tools whose descriptions overlap. A wrong argument often points to a vague parameter name, a missing example or information the agent never looked up.</p>
+<p>A call can also be <b>valid</b> and still wrong. Valid means it fits the schema: the right fields with the right types. <code>A71</code> is a perfectly good string. Schema validation catches a missing <code>order_id</code> or a number sent as text, and nothing more. Anthropic's API offers strict tool use to make inputs follow the schema, which removes one class of failure and leaves the other untouched.</p>
+  <pre><code data-lang="python">expected = ("refund_order", {"order_id": "A17", "amount": 40})
+actual   = ("refund_order", {"order_id": "A71", "amount": 40})
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Evaluating tool invocation: Tool Selection Accuracy, Schema Validity Rate, and Argument Value Correctness.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Tool Evaluation Dimensions</h2>
-  <p>Tool evaluation measures three sequential quality gates:</p>
-
+name_ok = expected[0] == actual[0]
+args_ok = expected[1] == actual[1]
+print("tool:", name_ok, " arguments:", args_ok)
+for key, want in expected[1].items():
+    if actual[1].get(key) != want:
+        print(f"  {key}: wanted {want}, got {actual[1].get(key)}")</code></pre>
+  <pre><code data-lang="text">tool: True  arguments: False
+  order_id: wanted A17, got A71</code></pre>
+<p>Printing the field that differs is worth the three extra lines. A report that says <i>argument accuracy 80%</i> gives you nothing to fix. A report that says eleven of the failures are in <code>order_id</code> tells you where to look. It is also worth checking where the bad value came from: if <code>A71</code> appears nowhere in the conversation or in any tool result, the model made it up.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Evaluating Tool Call Failure Modes</h2>
-  <ul><li><strong>1. Tool Selection Accuracy:</strong> Given the active state and goal, did the agent choose the optimal tool? (e.g. choosing `grep_search` to find a symbol rather than doing a slow full file read).</li><li><strong>2. Schema Validity Rate:</strong> Did the generated arguments parse cleanly against the tool's JSON Schema? (Zero schema validation errors allowed!).</li><li><strong>3. Argument Value Correctness:</strong> Were the parameter values accurate and effective? (e.g. Did `file_path` point to an actual existing file? Did `regex` compile without errors?).</li></ul><pre><code># The Tool Evaluation Metric Suite:
-# Tool Selection Accuracy: = (Correct Tool Invocations) / (Total Tool Calls) [Target: > 98%]
-# Schema Validity Rate:    = (Valid JSON Schema Calls) / (Total Tool Calls) [Target: 100%]
-# Argument Precision:      = (Valid File Paths & Values) / (Total Arguments) [Target: > 95%]</code></pre><div class="callout"><p><strong>Diagnostic Power:</strong> If your agent is failing tasks, check Schema Validity first. If schema validity is below 100%, the agent is tripping over syntax before it even begins thinking.</p></div>
+  <h2><span class="n">2</span>Not every argument needs an exact match</h2>
+<p>An exact comparison suits an order number or an amount. It does not suit the body of an email. Two agents can write two good messages that share almost no words, and exact matching fails one of them. Give each argument its own rule: <b>exact</b> for identifiers and amounts, a <b>property check</b> for free text, such as <i>mentions the order number</i>, and <b>ignore</b> for values that cannot affect the outcome.</p>
+<p>LangChain's <code>agentevals</code> package offers the same idea ready-made: argument matching can be set to exact, ignore, subset or superset, with overrides per tool. You can see it work in twenty lines of plain Python, which is a good way to learn what you are asking such a package to do.</p>
+  <pre><code data-lang="python">rules = {
+    "order_id": lambda got: got == "A17",
+    "subject": lambda got: "A17" in got,
+    "tone": lambda got: True,
+}
+call = {"order_id": "A17", "subject": "Refund for order A17", "tone": "warm"}
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool evaluation sentence</p>
-
-  <div id="fill1"></div>
+for field, check in rules.items():
+    print(field, check(call.get(field, "")))</code></pre>
+  <pre><code data-lang="text">order_id True
+subject True
+tone True</code></pre>
+  <div id="trace2"></div>
+<p>A second judgement call: there may be more than one right tool call. If the agent may look an order up by number or by email address, list both as accepted. A grader with a single expected answer punishes a correct agent, and you will only notice by reading the failures.</p>
+  <div id="predict3"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate tool selection, schema validity, and argument correctness.</p>
+    <p>You can tell a wrong-tool failure from a wrong-argument failure and grade free text fairly</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tool calling accuracy and argument correctness applies.</li>
-    <li>Author a unit test or verification script exercising tool calling accuracy and argument correctness.</li>
-    <li>Document team architectural conventions regarding tool calling accuracy and argument correctness.</li>
+    <li>Take one tool of your own and write one rule per argument.</li>
+    <li>Go on to <a href="0004-step-efficiency-trajectory-analysis.html">Lesson 04</a> to grade the whole sequence of calls.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tool Calling Accuracy and Argument Correctness.
+    <a href="https://github.com/langchain-ai/agentevals">agentevals</a> (LangChain), for argument match modes and per-tool overrides. Error and schema handling: <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Anthropic, Handle tool calls</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I grade a SQL query argument?", "should a model judge the email text?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,130 +110,171 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What three distinct dimensions should be measured when evaluating an agent's tool-calling capability?",
-    a: ["Tool Selection Accuracy (right tool?), Schema Validity Rate (valid JSON?), and Argument Correctness (right parameters?)","Speed, Color, and Weight","RAM, Disk, and CPU","There is only one dimension"],
-    c: 0,
-    why: "Tool evaluation assesses tool selection, syntactic schema compliance, and semantic argument accuracy."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Tool Selection (Intent)",
-            "lines": [
-                  "Did agent pick the right function?",
-                  "e.g. grep_search vs list_dir"
-            ]
-      },
-      {
-            "title": "2. Schema Validity (Syntax)",
-            "lines": [
-                  "Did arguments match JSON Schema?",
-                  "Must be 100% error-free"
-            ]
-      },
-      {
-            "title": "3. Argument Precision (Values)",
-            "lines": [
-                  "Did file path exist?",
-                  "Were regex patterns valid?"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Right tool?",
+      "lines": [
+        "refund_order",
+        "or another?"
+      ]
+    },
+    {
+      "title": "2. Valid shape?",
+      "lines": [
+        "fields and",
+        "types fit"
+      ]
+    },
+    {
+      "title": "3. Right values?",
+      "lines": [
+        "A17, not A71",
+        "40, not 400"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tool Calling Accuracy and Argument Correctness",
-      "def execute_flow():",
-      "    # Evaluating tool invocation: Tool Selection Accurac...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tool Calling Accuracy and Argument Correctness"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Wrong Tool Selected"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Schema Type Error"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow one field at a time",
+  "code": [
+    "expected = (\"refund_order\", {\"order_id\": \"A17\", \"amount\": 40})",
+    "actual   = (\"refund_order\", {\"order_id\": \"A71\", \"amount\": 40})",
+    "wrong = []",
+    "for key, want in expected[1].items():",
+    "    got = actual[1].get(key)",
+    "    if got != want:",
+    "        wrong.append(key)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "wrong": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'order_id'",
+        "want": "'A17'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "got": "'A71'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "wrong": "['order_id']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'amount'",
+        "want": "40"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "got": "40"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Tool evaluation measures whether the agent picked the right tool, whether arguments satisfied the {1} schema, and whether parameter {2} were accurate."
-],
-    blanks: [
-      {
-            "a": [
-                  "JSON"
-            ],
-            "why": "JavaScript Object Notation schema contract"
-      },
-      {
-            "a": [
-                  "values"
-            ],
-            "why": "Concrete argument parameters like file paths"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The expected subject is exactly \"Your refund\". The agent sends \"Refund for order A17\". With exact matching, what happens?",
+  "a": [
+    "It passes, since the meaning is the same",
+    "It fails, though the email is fine",
+    "It is skipped"
+  ],
+  "c": 1,
+  "why": "Exact matching compares characters, not meaning. Use a property check for free text."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "score() compares all arguments exactly. Change it so that note only has to mention the order number, while order_id and amount stay exact.",
+  "starter": "expected = {\"order_id\": \"A17\", \"amount\": 40, \"note\": \"Broken item\"}\n\ndef score(args):\n    return args == expected\n\nprint(score({\"order_id\": \"A17\", \"amount\": 40, \"note\": \"A17 arrived broken\"}))\n",
+  "solution": "expected = {\"order_id\": \"A17\", \"amount\": 40, \"note\": \"Broken item\"}\n\ndef score(args):\n    return (args.get(\"order_id\") == expected[\"order_id\"]\n            and args.get(\"amount\") == expected[\"amount\"]\n            and expected[\"order_id\"] in args.get(\"note\", \"\"))\n\nprint(score({\"order_id\": \"A17\", \"amount\": 40, \"note\": \"A17 arrived broken\"}))\n",
+  "tests": [
+    {
+      "code": "assert score({\"order_id\":\"A17\",\"amount\":40,\"note\":\"A17 arrived broken\"})",
+      "message": "Any note naming A17 passes"
+    },
+    {
+      "code": "assert not score({\"order_id\":\"A71\",\"amount\":40,\"note\":\"A17 broken\"})",
+      "message": "A wrong order number fails"
+    },
+    {
+      "code": "assert not score({\"order_id\":\"A17\",\"amount\":400,\"note\":\"A17\"})",
+      "message": "A wrong amount fails"
+    },
+    {
+      "code": "assert not score({\"order_id\":\"A17\",\"amount\":40,\"note\":\"sorry\"})",
+      "message": "A note without the number fails"
+    }
+  ],
+  "hints": [
+    "Check each field on its own line",
+    "Use in to test that the note mentions the number"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What causes an agent to have low Tool Selection Accuracy?",
-      a: ["Overlapping, ambiguous, or poorly written tool descriptions in the tool registry that confuse the model","The computer hard drive is full","The tool is written in Python","The internet was disconnected"],
-      c: 0,
-      why: "Ambiguous tool descriptions cause models to confuse similar tools (e.g. read_file vs grep)."
-    },
-    {
-      q: "What should the target Schema Validity Rate be for a production-ready agent?",
-      a: ["100% (zero schema validation errors permitted during execution)","50%","75%","Schema validity does not matter"],
-      c: 0,
-      why: "Schema errors represent avoidable syntactic bugs that disrupt execution loops."
-    },
-    {
-      q: "How does Constrained Decoding help achieve 100% Schema Validity in tool calls?",
-      a: ["It dynamically masks out all tokens that would violate the tool's JSON Schema during generation","It makes the tool run for free","It deletes invalid tools","It turns off the CPU"],
-      c: 0,
-      why: "Constrained decoding physically prevents the model from sampling invalid schema tokens."
-    },
-    {
-      q: "What is an 'Argument Hallucination' in tool calling?",
-      a: ["When the model passes imaginary file paths, nonexistent database IDs, or fabricated URLs as arguments","A tool with no arguments","A tool that takes too long","A compiler error"],
-      c: 0,
-      why: "Argument hallucination occurs when the model invents plausible but fictitious parameter values."
-    }
-  ]);
+  {
+    "q": "A call passes schema validation. What do you know?",
+    "a": [
+      "It is the right call",
+      "Its fields and types fit, not that the values are right",
+      "The tool succeeded and changed the right record in the database",
+      "The user was satisfied"
+    ],
+    "c": 1,
+    "why": "A schema checks shape. A wrong order number has the right shape."
+  },
+  {
+    "q": "Which argument should be matched exactly?",
+    "a": [
+      "An apology sentence",
+      "An email greeting",
+      "A refund amount",
+      "A summary of the chat"
+    ],
+    "c": 2,
+    "why": "One digit changes what happens to real money. The other three can be worded many ways."
+  },
+  {
+    "q": "An agent often picks search_orders when get_order was needed. What do you check first?",
+    "a": [
+      "Whether the two tool descriptions say clearly when to use each",
+      "The amount arguments",
+      "The font of the reply",
+      "Whether the model can be replaced by a much larger and more costly one"
+    ],
+    "c": 0,
+    "why": "Overlapping descriptions are a common cause and cheap to fix. Changing model comes after."
+  },
+  {
+    "q": "Your grader fails a run that used a different but correct lookup. What is wrong?",
+    "a": [
+      "The agent",
+      "The database",
+      "Nothing, strictness is good",
+      "The grader accepts too few answers"
+    ],
+    "c": 3,
+    "why": "A grader that rejects correct behaviour gives a false score, and it pushes you to fix an agent that works."
+  }
+]);
 </script>
 </body>
 </html>

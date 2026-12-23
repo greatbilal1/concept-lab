@@ -26,78 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Complexity Cascades</span>
 
   <h1 class="lesson-title">Complexity-Based Cascades (Fast Tier to Frontier Tier)</h1>
-  <p class="lesson-lede">
-    Tiered escalation: scoring prompt complexity, executing fast models first, and escalating to frontier models on low confidence.
-  </p>
+  <p class="lesson-lede">"My export is broken" can be a one-line fix or an afternoon of debugging. The words do not say which. So try the cheap model first, look at what it wrote, and only then decide whether to pay more.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect complexity-based cascades to optimize intelligence and cost.</span>
-    <span><b>Mission link</b> Mastering complexity-based cascades (fast tier to frontier tier) across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Write a cascade and work out how often it may escalate before it stops saving money</span>
+    <span><b>Mission link</b> Pay for the large model only when the small one falls short</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Complexity-Based Cascades (Fast Tier to Frontier Tier)</h2>
-  <p>A simple greeting needs 0.1 seconds of compute. A 500-line multi-threaded concurrency bug needs deep deliberative reasoning. A <strong>Complexity-Based Cascade</strong> creates a dynamic intelligence ladder where each query receives exactly as much compute as its hardness demands.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Tiered escalation: scoring prompt complexity, executing fast models first, and escalating to frontier models on low confidence.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Complexity-Based Cascade Flow</h2>
-  <p>Two escalation mechanisms in Complexity Cascades:</p>
-
+  <h2><span class="n">1</span>Answer, check, escalate</h2>
+<p>A <b>cascade</b> calls models in order of price and stops at the first answer that passes a check. The FrugalGPT paper (Chen, Zaharia and Zou, 2023) studied this for commercial model APIs, learning which models to call for which query. The authors report matching the best single model in their experiments with up to 98% lower cost. That is a result for their datasets and models, not a promise for yours.</p>
   <div id="diagram1"></div>
+<p>In the code below the two models are plain functions standing in for real calls, so you can run it and see the path each message takes.</p>
+  <pre><code data-lang="python">HELP = {"how do i change my password": "Open Settings, then Security."}
 
-  <h2><span class="n">3</span>System Cost Impact</h2>
-  <ul><li><strong>1. Pre-Flight Complexity Scoring:</strong> Analyze the prompt features before calling any model: does it contain code syntax, math formulas, multiple conflicting constraints, or high token length? If complexity score $> 0.8$, route directly to the Frontier Tier!</li><li><strong>2. Post-Execution Confidence Escalation:</strong> For medium queries, try the Fast Tier first (e.g. GPT-4o-mini). Inspect the output: if token logprob entropy is high, or if the model says <em>'I am not certain'</em>, or if Pydantic schema validation fails, <strong>escalate immediately to the Frontier Tier!</strong></li></ul><pre><code># Complexity Cascade Pipeline in Python:
-async def execute_complexity_cascade(prompt: str) -> str:
-    # 1. Pre-flight heuristic check
-    if contains_complex_code_or_math(prompt):
-        logger.info("High complexity prompt detected -> Routing to Frontier")
-        return await call_frontier_model(prompt) # Sonnet / GPT-4o
-        
-    # 2. Fast Tier Execution
-    fast_result = await call_fast_model(prompt) # Haiku / 4o-mini
-    
-    # 3. Post-execution verification gate
-    if fast_result.confidence < 0.85 or "ERROR" in fast_result.text:
-        logger.info("Fast tier lacked confidence -> Escalating to Frontier")
-        return await call_frontier_model(prompt)
-        
-    return fast_result.text # 75% of queries resolved here at 90% discount!</code></pre><div class="callout"><p><strong>The Economic Law:</strong> You don't need a smarter model for all queries; you need a smart router that knows when a query is hard.</p></div>
+def small_model(message):
+    # stands in for a cheap model call
+    return HELP.get(message, "I am not sure.")
 
-  <div id="trace1"></div>
+def large_model(message):
+    # stands in for an expensive model call
+    return "Detailed answer to: " + message
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the complexity cascade sentence</p>
+def good_enough(answer):
+    return "not sure" not in answer.lower()
 
-  <div id="fill1"></div>
+def cascade(message):
+    answer = small_model(message)
+    if good_enough(answer):
+        return "small", answer
+    return "large", large_model(message)
+
+for message in ["how do i change my password", "why is my export empty"]:
+    print(cascade(message))</code></pre>
+  <pre><code data-lang="text">('small', 'Open Settings, then Security.')
+('large', 'Detailed answer to: why is my export empty')</code></pre>
+<p>The whole design rests on <code>good_enough</code>. Here it looks for the words "not sure", which only works because our fake model says them. A real model can be wrong and sound certain. Stronger checks test something you can verify: does the reply parse as the JSON you asked for, does it quote a help article that exists, does the suggested code run? When nothing is verifiable, a cascade may pass bad answers through, and you should route that message type directly to the stronger model.</p>
+
+  <h2><span class="n">2</span>When does it save money?</h2>
+<p>Every message pays for the small call. Escalated messages pay for the large call on top. So the average cost is the small cost plus the escalation rate times the large cost. With the prices from Lesson 01 (23 December 2026) and 1,000 tokens in, 500 out, the small call costs $0.00035 and the large one $0.014.</p>
+  <pre><code data-lang="python">small, large = 0.00035, 0.014   # USD per request, 2026-12-23 prices
+
+for escalated in [0.10, 0.50, 0.975, 1.00]:
+    average = small + escalated * large
+    print(f"escalate {escalated:&gt;6.1%}  cascade {average:.5f}  direct {large:.5f}")
+print(f"break-even: {1 - small / large:.1%}")</code></pre>
+  <pre><code data-lang="text">escalate  10.0%  cascade 0.00175  direct 0.01400
+escalate  50.0%  cascade 0.00735  direct 0.01400
+escalate  97.5%  cascade 0.01400  direct 0.01400
+escalate 100.0%  cascade 0.01435  direct 0.01400
+break-even: 97.5%</code></pre>
+<p>With a forty-fold price gap, the cascade saves money until about 97.5% of messages escalate. With a two-fold gap, the line is at 50%. Money is not the only cost: an escalated customer waits for both calls, one after the other. Ignoring the check's own cost here, too; if a model grades the answer, add that call to every row.</p>
+  <div id="predict2"></div>
+<p>If you can tell a message is hard before calling anything, skip the small model. This is <b>pre-flight scoring</b>: cheap tests on the text, such as its length, a pasted traceback, or a route from Lesson 02 that you already know is hard. It saves the wasted call and the wasted wait. It is also a guess, so keep the check after the small model for the messages the guess lets through.</p>
+  <div id="fill3"></div>
+
+  <h2><span class="n">3</span>Practice: repair the cascade</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect complexity-based cascades to optimize intelligence and cost.</p>
+    <p>You can run the small tier first, check its answer, escalate on failure, and compute the escalation rate at which this costs the same as going straight to the large tier.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where complexity-based cascades (fast tier to frontier tier) applies.</li>
-    <li>Author a unit test or verification script exercising complexity-based cascades (fast tier to frontier tier).</li>
-    <li>Document team architectural conventions regarding complexity-based cascades (fast tier to frontier tier).</li>
+    <li>Think of one check for your own product that a confident wrong answer could not pass.</li>
+    <li>Go on to <a href="0004-provider-fallbacks-circuit-breakers.html">Lesson 04</a>: what to do when the model does not answer at all.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Complexity-Based Cascades (Fast Tier to Frontier Tier).
+    <a href="https://arxiv.org/abs/2305.05176">FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance</a> (Chen, Zaharia, Zou, 2023), on LLM cascades and the reported savings.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can a model grade its own answer?", "how do I measure the escalation rate?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,130 +123,138 @@ async def execute_complexity_cascade(prompt: str) -> str:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does a complexity-based model cascade decide whether to send a query directly to a frontier model?",
-    a: ["By evaluating linguistic complexity indicators (token length, code blocks, multi-step constraints) or escalating when a fast model fails verification","By checking the user's credit card limit","By testing internet ping times","By checking the time of day"],
-    c: 0,
-    why: "Complexity cascades evaluate structural query hardness and escalate when fast models exhibit low confidence or validation errors."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Prompt Arrives",
-            "lines": [
-                  "Analyze complexity features",
-                  "Length, code blocks, reasoning depth"
-            ]
-      },
-      {
-            "title": "Direct Frontier Route",
-            "lines": [
-                  "Score > 0.8 -> Deep reasoning needed",
-                  "Dispatched to Frontier model immediately"
-            ]
-      },
-      {
-            "title": "Fast Tier Trial",
-            "lines": [
-                  "Score <= 0.8 -> Try fast model first",
-                  "Passes? Deliver! Fails? Escalate to Frontier"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Small model",
+      "lines": [
+        "always runs",
+        "cheap"
+      ]
+    },
+    {
+      "title": "2. Check",
+      "lines": [
+        "is the answer",
+        "usable?"
+      ]
+    },
+    {
+      "title": "3. Large model",
+      "lines": [
+        "only on a",
+        "failed check"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Complexity-Based Cascades (Fast Tier to Frontier Tier)",
-      "def execute_flow():",
-      "    # Tiered escalation: scoring prompt complexity, exec...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Complexity-Based Cascades (Fast Tier to Frontier Tier)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Direct to Frontier (Unoptimized)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Complexity Cascade"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Small costs 1 cent, large costs 2 cents, and 80% of messages escalate. What is the average cost per message?",
+  "a": [
+    "1.8 cents",
+    "2.6 cents",
+    "1.6 cents"
+  ],
+  "c": 1,
+  "why": "1 + 0.8 x 2 = 2.6 cents, more than the 2 cents of calling the large model directly."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Complexity-based cascades analyze prompt hardness and post-execution {1} to escalate difficult tasks to {2} reasoning models."
-],
-    blanks: [
-      {
-            "a": [
-                  "confidence"
-            ],
-            "why": "Measure of certainty in model output"
-      },
-      {
-            "a": [
-                  "frontier"
-            ],
-            "why": "Top flagship intelligence models"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the two rules",
+  "lines": [
+    "A cascade always pays for the <0> model.",
+    "A pasted traceback can go straight to the <1> model."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "small",
+        "cheap"
+      ],
+      "why": "It runs before anything is known about its answer."
+    },
+    {
+      "a": [
+        "large",
+        "strong"
+      ],
+      "why": "The text already shows the message is likely hard."
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This cascade returns the small model's answer even when it fails the check. It also ignores tracebacks. Send messages containing Traceback straight to the large model, and escalate when the check fails.",
+  "starter": "HELP = {\"how do i change my password\": \"Open Settings, then Security.\"}\n\ndef small_model(message):\n    # stands in for a cheap model call\n    return HELP.get(message, \"I am not sure.\")\n\ndef large_model(message):\n    # stands in for an expensive model call\n    return \"Detailed answer to: \" + message\n\ndef good_enough(answer):\n    return \"not sure\" not in answer.lower()\n\ndef cascade(message):\n    answer = small_model(message)\n    return \"small\", answer\n\nprint(cascade(\"why is my export empty\"))\n",
+  "solution": "HELP = {\"how do i change my password\": \"Open Settings, then Security.\"}\n\ndef small_model(message):\n    # stands in for a cheap model call\n    return HELP.get(message, \"I am not sure.\")\n\ndef large_model(message):\n    # stands in for an expensive model call\n    return \"Detailed answer to: \" + message\n\ndef good_enough(answer):\n    return \"not sure\" not in answer.lower()\n\ndef cascade(message):\n    if \"Traceback\" not in message:\n        answer = small_model(message)\n        if good_enough(answer):\n            return \"small\", answer\n    return \"large\", large_model(message)\n\nprint(cascade(\"why is my export empty\"))\n",
+  "tests": [
+    {
+      "code": "assert cascade(\"how do i change my password\")[0] == \"small\"",
+      "message": "A known question stays on the small model"
+    },
+    {
+      "code": "assert cascade(\"why is my export empty\")[0] == \"large\"",
+      "message": "An unsure answer escalates"
+    },
+    {
+      "code": "HELP[\"Traceback: boom\"] = \"Restart it.\"\nassert cascade(\"Traceback: boom\")[0] == \"large\"",
+      "message": "A traceback skips the small model"
+    }
+  ],
+  "hints": [
+    "Return early only when the answer passes good_enough.",
+    "Guard the small call with a test for \"Traceback\"."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Pre-Flight Complexity Scoring' in model routing?",
-      a: ["Evaluating prompt characteristics (length, presence of code, multiple constraints) before calling any model to predict required intelligence","Checking the airplane flight schedule","Measuring the weight of the computer","Formatting Python files"],
-      c: 0,
-      why: "Pre-flight analysis evaluates linguistic and structural indicators of difficulty before API dispatch."
-    },
-    {
-      q: "Why is combining pre-flight scoring with post-execution escalation the most robust cascade strategy?",
-      a: ["Pre-flight catches obvious hard cases immediately, while post-execution catches deceptively hard cases that fast models fail on","It deletes duplicate requests","It makes servers run for free","It requires no software code"],
-      c: 0,
-      why: "Two-phase cascading prevents obvious hard tasks from wasting fast calls while catching subtle failures."
-    },
-    {
-      q: "What is an indicator of low confidence in a fast model's response?",
-      a: ["High token log-probability entropy, hedge phrases ('I might be wrong'), or schema validation errors","The response was in English","The text had capital letters","The response took 100ms"],
-      c: 0,
-      why: "High entropy, self-doubt, and syntax errors signal that the model struggled with the task."
-    },
-    {
-      q: "How does a complexity cascade affect user-perceived quality?",
-      a: ["Users experience frontier-level intelligence because all hard queries receive frontier reasoning, while simple queries return 5x faster","Quality decreases on all tasks","The application becomes unusable","Users see raw code errors"],
-      c: 0,
-      why: "Quality remains high because tough queries are escalated, while simple queries finish much faster."
-    }
-  ]);
+  {
+    "q": "What does every message pay for in a cascade?",
+    "a": [
+      "Only the large call",
+      "The small call",
+      "Both calls",
+      "Neither, if the check fails"
+    ],
+    "c": 1,
+    "why": "The small model runs first for all messages. Only failed checks add the large call."
+  },
+  {
+    "q": "Small costs $1 and large costs $4 per unit. Below what escalation rate is the cascade cheaper?",
+    "a": [
+      "25%",
+      "50%",
+      "75%",
+      "100%"
+    ],
+    "c": 2,
+    "why": "1 + rate x 4 is less than 4 when the rate is under 75%. 25% is the price ratio, not the line."
+  },
+  {
+    "q": "Which check is strongest for a reply that should be JSON with a known article id?",
+    "a": [
+      "Parse it and look up the id",
+      "See that it is long",
+      "See that it avoids the phrase \"not sure\"",
+      "Trust a confident tone"
+    ],
+    "c": 0,
+    "why": "Parsing and looking up test facts. Length and tone can pass a wrong answer."
+  },
+  {
+    "q": "When is pre-flight scoring useful?",
+    "a": [
+      "When the small model is free",
+      "When you want to check an answer after it is written",
+      "When every message is easy",
+      "When the text already shows the message is hard"
+    ],
+    "c": 3,
+    "why": "It avoids a call that would likely be thrown away. Checking a written answer is the cascade's check, not pre-flight."
+  }
+]);
 </script>
 </body>
 </html>

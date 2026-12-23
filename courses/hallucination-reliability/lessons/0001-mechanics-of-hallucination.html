@@ -26,68 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Hallucination Mechanics</span>
 
   <h1 class="lesson-title">The Mechanics of Hallucination: Why Models Confabulate</h1>
-  <p class="lesson-lede">
-    The cognitive science of hallucinations: statistical plausibility, next-token continuation, and training distribution gaps.
-  </p>
+  <p class="lesson-lede">A help desk bot is asked how many tablets a child may take. It answers in a calm, complete sentence, and the number is the adult dose. Nothing in the sentence looks wrong.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the underlying cognitive and statistical mechanics of model hallucinations.</span>
-    <span><b>Mission link</b> Mastering the mechanics of hallucination: why models confabulate across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain two reasons a model states false things fluently, and work out when guessing beats admitting doubt</span>
+    <span><b>Mission link</b> You cannot defend against a failure you picture wrongly</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Mechanics of Hallucination: Why Models Confabulate</h2>
-  <p>To eliminate hallucinations in production software, an engineer must first understand their root cause. A hallucination is not a bug in the traditional software sense; it is a direct consequence of how autoregressive language models function: <strong>models are fluent statistical simulators of text, not truth engines</strong>.</p>
+  <h2><span class="n">1</span>Fluent is not the same as true</h2>
+<p>Through this course we follow one assistant. It answers questions about a leaflet for <b>Examplol</b>, a medicine we made up so that no real dose is at stake. The leaflet says that adults may take two tablets and children may take one. A <b>hallucination</b> is an answer that sounds plausible and is false. Some people call it confabulation: filling a gap with something that fits, with no intention to deceive.</p>
+<p>A language model writes text by choosing a likely next piece, again and again. We can copy that idea in a few lines. The toy below learns which word follows which in two correct sentences, then lists every sentence those links allow. It is far simpler than a real model, which looks at much more than the previous word, but it shows one thing clearly.</p>
+  <pre><code data-lang="python">facts = [
+    "adults may take two tablets",
+    "children may take one tablet",
+]
+follows = {}
+for sentence in facts:
+    words = ["&lt;start&gt;"] + sentence.split() + ["&lt;end&gt;"]
+    for now, after in zip(words, words[1:]):
+        follows.setdefault(now, set()).add(after)
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The cognitive science of hallucinations: statistical plausibility, next-token continuation, and training distribution gaps.
-  </div>
+def sentences(word="&lt;start&gt;", sofar=()):
+    for after in sorted(follows[word]):
+        if after == "&lt;end&gt;":
+            yield " ".join(sofar)
+        else:
+            yield from sentences(after, sofar + (after,))
 
+for s in sentences():
+    print(s, "" if s in facts else "   &lt;-- never said")</code></pre>
+  <pre><code data-lang="text">adults may take one tablet    &lt;-- never said
+adults may take two tablets 
+children may take one tablet 
+children may take two tablets    &lt;-- never said</code></pre>
+<p>Every step is one the training sentences made. The whole sentence "children may take two tablets" was never in them. Each link is reasonable and the result is false. So grammar and confidence of tone tell you nothing about truth: the parts that make a sentence read well are separate from the parts that make it correct.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Statistical Plausibility Engine</h2>
-  <p>Three core mechanisms drive model confabulation:</p>
+  <h2><span class="n">2</span>Why not just say "I don't know"?</h2>
+<p>A 2025 paper by Kalai and co-authors, <i>Why Language Models Hallucinate</i>, argues that training and evaluation reward guessing over admitting uncertainty. Think of a student in an exam. A blank answer earns nothing. A guess sometimes earns a point. If wrong answers cost nothing, the student should always guess, and the paper argues that common benchmarks grade models in just this way.</p>
+<p>Put numbers on it. Say a correct answer scores 1, "I don't know" scores 0, and a wrong answer scores minus some penalty. With a chance p of being right, the average score of guessing is p minus the penalty times (1 minus p).</p>
+  <pre><code data-lang="python">def guess_score(p, penalty):
+    return p - penalty * (1 - p)
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Sycophancy in Generation</h2>
-  <ul><li><strong>1. Statistical Plausibility over Truth:</strong> The model's loss function optimizes for predicting the most probable next token in a sentence. In unfamiliar domains, a grammatically perfect lie is statistically more probable than admitting uncertainty.</li><li><strong>2. Training Distribution Gaps:</strong> When prompted about niche edge cases, proprietary company APIs, or obscure historical dates, training data is sparse. The model interpolates across nearest semantic neighbors, inventing synthetic details.</li><li><strong>3. Sycophantic Continuation:</strong> If a user prompt contains a false premise (<em>'Why did Napoleon use an iPhone in 1812?'</em>), models often play along with the premise rather than correcting the user!</li></ul><pre><code># The Hallucination Generation Trap:
-# User Prompt: "What is the return type of boto3.s3.create_vault()?"
-# Fact: create_vault does not exist in S3 (it belongs to Glacier).
-# Model Hallucination: Synthesizes a plausible fake response:
-# "boto3.s3.create_vault() returns a dict containing 'VaultArn' and 'CreationDate'."
-# The answer reads with 100% authority, but is 100% fiction!</code></pre><div class="callout"><p><strong>The Reliability Law:</strong> Never rely on model weights alone for ungrounded factual assertions. Treat the model as an engine that must be constrained by external facts.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hallucination mechanics sentence</p>
-
-  <div id="fill1"></div>
+for penalty in (0, 1, 3):
+    for p in (0.2, 0.6, 0.9):
+        score = guess_score(p, penalty)
+        choice = "guess" if score &gt; 0 else "say I don't know"
+        print(f"penalty {penalty}, p={p}: {score:+.1f} -&gt; {choice}")</code></pre>
+  <pre><code data-lang="text">penalty 0, p=0.2: +0.2 -&gt; guess
+penalty 0, p=0.6: +0.6 -&gt; guess
+penalty 0, p=0.9: +0.9 -&gt; guess
+penalty 1, p=0.2: -0.6 -&gt; say I don't know
+penalty 1, p=0.6: +0.2 -&gt; guess
+penalty 1, p=0.9: +0.8 -&gt; guess
+penalty 3, p=0.2: -2.2 -&gt; say I don't know
+penalty 3, p=0.6: -0.6 -&gt; say I don't know
+penalty 3, p=0.9: +0.6 -&gt; guess</code></pre>
+<p>With no penalty, guessing wins even at a 20% chance of being right. With a penalty of 3, only a fairly sure answer is worth giving. The model's knowledge did not change between those rows. Only the grading did. That is why the paper proposes changing how existing benchmarks score uncertain answers.</p>
+  <div id="trace2"></div>
+<p>For your own system this gives a practical rule. Decide what a wrong answer costs compared with no answer, and write it down. For the leaflet bot a wrong dose is far worse than "please ask a pharmacist", so it should be slow to guess. For a bot that suggests film titles, a wrong guess is cheap. The same model can be acceptable for one job and dangerous for the other.</p>
+  <div id="diagram3"></div>
+<p>The rest of the course works on each box. Grounding supplies the missing fact. Checks catch false sentences after they are written. Uncertainty measures tell you when the model is filling a gap. People review the cases where a mistake would hurt. No single step removes the problem, so we will stack them and measure what still gets through.</p>
+<p>Hallucinations take different shapes, and it helps to name the one you are looking at. An answer can contradict a text you gave the model. It can add a detail that the text never mentions, such as a frequency for Examplol. Or it can invent something checkable from nothing, such as a section number or a paper title. The first is caught by comparing with the source, the second by noticing that nothing supports it, and the third by looking the thing up.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the underlying cognitive and statistical mechanics of model hallucinations.</p>
+    <p>You can explain how fluent text can be false, and why a scoring rule can make guessing the best strategy.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the mechanics of hallucination: why models confabulate applies.</li>
-    <li>Author a unit test or verification script exercising the mechanics of hallucination: why models confabulate.</li>
-    <li>Document team architectural conventions regarding the mechanics of hallucination: why models confabulate.</li>
+    <li>Add a third true sentence about "pregnant adults" to the toy and see what new false sentences appear.</li>
+    <li>Go on to <a href="0002-detecting-hallucinations-entailment-consistency.html">Lesson 02</a> to catch false answers.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Mechanics of Hallucination: Why Models Confabulate.
+    <a href="https://arxiv.org/abs/2509.04664">Why Language Models Hallucinate</a> (Kalai and co-authors, 2025), on guessing being rewarded by training and evaluation. The word toy and the penalty numbers are our own illustration.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a bigger model stop hallucinating?", "how would I pick a penalty for my app?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,129 +130,168 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why do Large Language Models hallucinate false facts with supreme linguistic confidence?",
-    a: ["Models optimize for statistical plausibility in language continuations rather than factual verification against real-world truth","Models are infected by software viruses","Models deliberately deceive users","Hallucination is caused by overheating hardware"],
-    c: 0,
-    why: "Language models optimize for generating plausible linguistic continuations, unmoored from external truth."
-  });
+  "q": "The toy wrote \"children may take two tablets\". What went wrong?",
+  "a": [
+    "A training sentence was false",
+    "It joined pieces that are each familiar",
+    "The program chose words at random"
+  ],
+  "c": 1,
+  "why": "Both facts are true and the program uses no randomness. After \"may take\", both numbers are allowed, and nothing remembers who the sentence is about."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Linguistic Fluency",
-            "lines": [
-                  "Immaculate grammar & tone",
-                  "Sounds authoritative and confident"
-            ]
-      },
-      {
-            "title": "Factual Vacuum",
-            "lines": [
-                  "Sparse data on specific detail",
-                  "Interpolates plausible-sounding fiction"
-            ]
-      },
-      {
-            "title": "The Output",
-            "lines": [
-                  "Convincing hallucination",
-                  "Fails catastrophically in production"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Where does guessing stop paying?",
+  "code": [
+    "penalty = 3",
+    "best = []",
+    "for p in [0.5, 0.7, 0.8]:",
+    "    score = p - penalty * (1 - p)",
+    "    best.append(\"guess\" if score > 0 else \"abstain\")"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "best": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "p": "0.5"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "-1.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "best": "['abstain']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "p": "0.7"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "-0.20000000000000018"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "best": "['abstain', 'abstain']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "p": "0.8"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "0.20000000000000018"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "best": "['abstain', 'abstain', 'guess']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Mechanics of Hallucination: Why Models Confabulate",
-      "def execute_flow():",
-      "    # The cognitive science of hallucinations: statistic...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Mechanics of Hallucination: Why Models Confabulate"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Flawed Premise Prompt"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Sycophantic Answer"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hallucinations occur because language models optimize for statistical {1} in token prediction rather than verifying factual {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "plausibility"
-            ],
-            "why": "Believable and fluent phrasing"
-      },
-      {
-            "a": [
-                  "truth"
-            ],
-            "why": "Objective empirical reality"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Gap",
+      "lines": [
+        "fact not known",
+        "or not given"
+      ]
+    },
+    {
+      "title": "2. Fill",
+      "lines": [
+        "likely words",
+        "still flow"
+      ]
+    },
+    {
+      "title": "3. Reward",
+      "lines": [
+        "guessing may",
+        "score well"
+      ]
+    },
+    {
+      "title": "4. Result",
+      "lines": [
+        "false answer,",
+        "calm tone"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Confabulation' in cognitive science and AI research?",
-      a: ["The generation of fabricated, distorted, or misinterpreted memories about the world without the conscious intent to deceive","A secret meeting of software engineers","A network connection error","A type of database index"],
-      c: 0,
-      why: "Confabulation describes producing false information that the speaker or model perceives as plausible."
-    },
-    {
-      q: "Why is an ungrounded model prone to hallucinating citations or legal case numbers?",
-      a: ["It has learned the structural rhythm of legal citations (Name v. Name, Volume F.3d Page) and synthesizes random plausible numbers","It hacks into court records","It translates text into Latin","Court records are deleted"],
-      c: 0,
-      why: "The model mimics the surface syntax of formal citations without verifying case registries."
-    },
-    {
-      q: "How does prompt sycophancy amplify hallucinations?",
-      a: ["The model prioritizes pleasing the user and agreeing with their prompt assumptions over stating harsh factual truths","It reduces GPU clock speed","It turns off the internet","It deletes files"],
-      c: 0,
-      why: "Sycophancy leads models to validate incorrect user premises rather than pointing out errors."
-    },
-    {
-      q: "Can increasing model parameter size (e.g. from 7B to 70B) completely eliminate hallucinations on its own?",
-      a: ["No; larger models know more facts, but still hallucinate when knowledge is sparse or when prompted with misleading context","Yes; 70B models have zero hallucinations","Only in models trained on C++","Only on Apple hardware"],
-      c: 0,
-      why: "Scaling parameter size reduces hallucinations on common facts but does not fix the underlying statistical mechanism."
-    }
-  ]);
+  {
+    "q": "What makes a hallucination hard to spot by reading it?",
+    "a": [
+      "It reads as well as a true answer",
+      "It is usually full of spelling mistakes",
+      "It is always much longer",
+      "It says it is unsure"
+    ],
+    "c": 0,
+    "why": "Fluency and truth are separate. A false sentence can be perfectly formed, so you have to check it against something."
+  },
+  {
+    "q": "In the toy, why could a false sentence appear although both facts were true?",
+    "a": [
+      "The dictionary of followers grew too large to search correctly",
+      "The code had a bug",
+      "Links learned from different sentences were combined into one that neither said",
+      "The facts contradicted each other"
+    ],
+    "c": 2,
+    "why": "Each word-to-word link was seen, but the combination was not. Nothing in the data was false."
+  },
+  {
+    "q": "Wrong answers cost nothing and \"I don't know\" scores 0. What should a score-maximising model do with a 10% chance?",
+    "a": [
+      "Say that it does not know, to be safe",
+      "Guess",
+      "Answer twice",
+      "Ask the user"
+    ],
+    "c": 1,
+    "why": "A 10% chance of a point beats a sure zero. Abstaining only makes sense once being wrong costs something."
+  },
+  {
+    "q": "A correct answer scores 1, a wrong one -3. At p = 0.6, is guessing worthwhile?",
+    "a": [
+      "Yes, because p is above half",
+      "Yes, it scores 0.6",
+      "It makes no difference",
+      "No, the average is below zero"
+    ],
+    "c": 3,
+    "why": "0.6 - 3 x 0.4 = -0.6. Being more likely right than wrong is not enough when errors are expensive."
+  }
+]);
 </script>
 </body>
 </html>
