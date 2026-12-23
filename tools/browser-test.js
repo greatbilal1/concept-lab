@@ -153,10 +153,33 @@ const TESTS = {
     await tab.until("[...document.querySelectorAll('pre code .tok-kw')].some(e => e.textContent === 'SELECT')");
   },
 
-  "a lab runs and shows its output": async (tab) => {
-    await tab.open("courses/data-structures/lessons/0003-stacks.html");
-    await tab.run("[...document.querySelectorAll('.lesson-wrap button')].find(b => /Run/.test(b.textContent)).click()");
-    await tab.until("!/Click Run/.test(document.querySelector('.l-out').textContent)");
+  "a lab runs Python, checks the answer and keeps the code": async (tab) => {
+    const page = "courses/procedural-programming/lessons/0006-shared-state-and-globals.html";
+    const button = (name) => "[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "')";
+    const type = (code) => tab.run("var t = document.querySelector('#lab1 textarea'); t.value = " + JSON.stringify(code) +
+      "; t.dispatchEvent(new Event('input')); " + button("Run") + ".click()");
+    const text = () => tab.run("document.querySelector('#lab1').innerText");
+
+    await tab.open(page);
+    assert.strictEqual(await tab.run("!!window.PythonRunner"), false, "Python loads before it is needed");
+    await tab.run(button("Run") + ".click()");
+    await tab.until("document.querySelectorAll('#lab1 .l-checks li.no').length === 2", 30000);
+
+    await type("def f(n):\n    return n / 0\nf(1)");
+    await tab.until("!!document.querySelector('#lab1 .l-err')");
+    assert.match(await text(), /Traceback \(most recent call last\):\n  File "lab.py", line 3, in <module>\n    f\(1\)[\s\S]*ZeroDivisionError: division by zero/);
+
+    await type("print('start')\nwhile True: pass");
+    await tab.until("/start/.test(document.querySelector('#lab1 .l-out').textContent)");
+    await tab.run(button("Stop") + ".click()");
+    await tab.until("/Stopped/.test(document.querySelector('#lab1 .l-out').textContent)");
+
+    await tab.open(page);
+    assert.match(await tab.run("document.querySelector('#lab1 textarea').value"), /while True/, "the code was not kept");
+    await tab.run("window.confirm = () => true; " + button("Reset") + ".click()");
+    assert.match(await tab.run("document.querySelector('#lab1 textarea').value"), /^total = 0/);
+    for (const name of ["Hint", "Hint", "Show solution"]) await tab.run(button(name) + ".click()");
+    assert.match(await tab.run("document.querySelector('#lab1 .l-help').innerText"), /Hint 1[\s\S]*Hint 2[\s\S]*return total/);
   }
 };
 
@@ -165,10 +188,29 @@ async function main() {
   const pages = process.argv.length > 2 ? process.argv.slice(2) : execFileSync("git", ["ls-files", "*.html"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n");
   const failures = [];
   const queue = pages.slice();
+  const labs = [];
 
   async function inBrowser(work) {
     const browser = await openBrowser();
     try { await work(await browser.newTab()); } finally { await browser.close(); }
+  }
+
+  /* Every lab: the starting code runs, does not pass its own checks, and the solution does. */
+  async function runLabs(tab) {
+    await tab.open(labs[0].file);
+    await tab.run("var s = document.createElement('script'); s.src = '../../../assets/js/teach/python-runner.js'; document.head.append(s)");
+    await tab.until("!!window.PythonRunner");
+    const run = (job) => tab.run("PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {} })");
+    for (const { file, cfg } of labs) {
+      const start = await run({ ...cfg, code: cfg.starter });
+      if (start.error) failures.push(file + "\n      the lab's starting code fails: " + start.error);
+      if (!cfg.tests) continue;
+      const end = await run({ ...cfg, code: cfg.solution });
+      const bad = end.error || end.results.filter((r) => !r.ok).map((r) => r.message).join(", ");
+      if (bad) failures.push(file + "\n      the lab's solution fails: " + bad);
+      if (start.results.every((r) => r.ok)) failures.push(file + "\n      the lab's starting code already passes");
+    }
+    console.log(labs.length + " labs run");
   }
 
   async function runTests(tab) {
@@ -194,6 +236,8 @@ async function main() {
         if (await tab.run("!!document.querySelector('pre code :not(span)')")) {
           tab.errors.push("a code sample has an unescaped < in it, so part of it is hidden");
         }
+        const cfgs = await tab.run("[...document.querySelectorAll('.lab')].map(h => h.labConfig)");
+        cfgs.forEach((cfg) => labs.push({ file, cfg }));
         if (tab.errors.length) failures.push(file + "\n      " + tab.errors.join("\n      "));
       } catch (e) {
         failures.push(file + "\n      " + e.message);
@@ -202,9 +246,11 @@ async function main() {
   }
 
   await Promise.all([inBrowser(runTests), ...Array.from({ length: WORKERS }, () => inBrowser(openPages))]);
+  if (labs.length) await inBrowser(runLabs);
   failures.forEach((f) => console.log("FAIL  " + f));
   console.log(pages.length + " pages opened, " + failures.length + " failures");
   process.exitCode = failures.length ? 1 : 0;
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+/* Exit explicitly: Node can keep waiting on the closed browser connections. */
+main().then(() => process.exit(), (e) => { console.error(e); process.exit(1); });

@@ -17,7 +17,17 @@
        blanks: [{ a: ["self"], why: "…" }]
      });
 
-     TeachWidgets.lab("#sel", { starter: "…" });
+     TeachWidgets.lab("#sel", {
+       label: "Run it — …",
+       starter: "…",
+       // all optional:
+       task: "What to change",
+       files: { "prices.py": "…" },            // the program can import these
+       tests: [{ code: "assert add(1, 2) == 3", message: "add(1, 2) gives 3" }],
+       hints: ["…", "…"], solution: "…"
+     });
+     Tests run after the program and see its names, plus `output` (what it
+     printed) and `source` (its text).
 
      TeachWidgets.trace("#sel", {
        code: ["x = 1", "x = x + 1", "print(x)"],
@@ -141,49 +151,20 @@
     });
   }
 
-  /* ---------- runnable lab (tiny Python-ish interpreter) ---------- */
+  /* ---------- runnable lab: real Python, see python-runner.js ---------- */
 
-  function runLab(src) {
-    var lines = [];
-    var classes = {};
-    var vars = {};
-    var currentClass = null;
+  var HERE = document.currentScript ? document.currentScript.src.replace(/[^/]*$/, "") : "";
+  var runner = null;
 
-    src.split("\n").forEach(function (raw) {
-      var line = raw.replace(/\t/g, "    ");
-      var indent = line.length - line.trimStart().length;
-      var t = line.trim();
-      if (!t || t.charAt(0) === "#") return;
-
-      var mClass = t.match(/^class\s+(\w+)/);
-      if (mClass) { currentClass = mClass[1]; classes[currentClass] = {}; return; }
-
-      var mAttr = t.match(/^(\w+)\s*=\s*(.+)$/);
-      if (mAttr && indent > 0 && currentClass) {
-        classes[currentClass][mAttr[1]] = mAttr[2].replace(/^["']|["']$/g, "");
-        return;
-      }
-
-      var mInst = t.match(/^(\w+)\s*=\s*(\w+)\(\)$/);
-      if (mInst) { vars[mInst[1]] = mInst[2]; return; }
-
-      var mPrint = t.match(/^print\((.+)\)$/);
-      if (mPrint) {
-        var expr = mPrint[1].trim();
-        var mDot = expr.match(/^(\w+)\.(\w+)$/);
-        if (mDot) {
-          var cls = vars[mDot[1]];
-          var val = cls && classes[cls] ? classes[cls][mDot[2]] : undefined;
-          lines.push(val !== undefined ? val : "<unknown>");
-        } else {
-          lines.push(expr.replace(/^["']|["']$/g, ""));
-        }
-        return;
-      }
-      lines.push("(skipped) " + t);
+  function loadRunner() {
+    runner = runner || new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = HERE + "python-runner.js";
+      s.onload = function () { resolve(global.PythonRunner); };
+      s.onerror = reject;
+      document.head.appendChild(s);
     });
-
-    return lines.length ? lines.join("\n") : "Nothing to run.";
+    return runner;
   }
 
   function lab(sel, cfg) {
@@ -191,26 +172,124 @@
     if (!h || !cfg) return;
     h.innerHTML = "";
     h.classList.add("lab");
+    h.labConfig = cfg; // read by tools/browser-test.js
+
+    var starter = cfg.starter || "";
+    var d = document.body.dataset;
+    var key = d.course && d.lesson ? "teachlab:" + d.course + ":lab:" + d.lesson + ":" + h.id : "";
+
+    function saved() {
+      try { return key && localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function save() {
+      try {
+        if (!key) return;
+        if (ta.value === starter) localStorage.removeItem(key);
+        else localStorage.setItem(key, ta.value);
+      } catch (e) { /* private mode */ }
+    }
 
     h.appendChild(el("span", "l-label", cfg.label || "Try it"));
+    if (cfg.task) h.appendChild(el("p", "l-task", cfg.task));
+
+    Object.keys(cfg.files || {}).forEach(function (name) {
+      var box = el("details", "l-file");
+      box.appendChild(el("summary", null, name));
+      box.appendChild(el("pre", null, cfg.files[name]));
+      h.appendChild(box);
+    });
 
     var ta = document.createElement("textarea");
-    ta.value = cfg.starter || "";
+    ta.value = saved() || starter;
+    ta.rows = Math.min(24, ta.value.split("\n").length + 1);
     ta.spellcheck = false;
+    ta.setAttribute("autocapitalize", "off");
+    ta.setAttribute("aria-label", "Python code");
+    ta.addEventListener("input", save);
     h.appendChild(ta);
 
     var actions = el("div", "l-actions");
-    var btn = el("button", null, "Run");
-    btn.type = "button";
-    actions.appendChild(btn);
+    function button(text, cls, act) {
+      var b = el("button", cls, text);
+      b.type = "button";
+      b.addEventListener("click", act);
+      actions.appendChild(b);
+      return b;
+    }
     h.appendChild(actions);
 
-    var out = el("div", "l-out", "Click Run.");
+    var out = el("div", "l-out", "Press Run.");
+    out.setAttribute("role", "status");
     h.appendChild(out);
+    var checks = el("ul", "l-checks");
+    checks.setAttribute("aria-live", "polite");
+    h.appendChild(checks);
+    var help = el("div", "l-help");
+    help.setAttribute("aria-live", "polite");
+    h.appendChild(help);
 
-    btn.addEventListener("click", function () {
-      out.textContent = runLab(ta.value);
+    var running = false;
+
+    var go = button("Run", null, function () {
+      if (running) { global.PythonRunner.stop(); return; }
+      running = true;
+      go.textContent = "Stop";
+      go.classList.add("stop");
+      out.textContent = "";
+      checks.innerHTML = "";
+      var status = el("span", "l-status", "");
+      out.appendChild(status);
+
+      loadRunner().then(function (py) {
+        return py.run({ code: ta.value, files: cfg.files, tests: cfg.tests }, {
+          onStatus: function (text) { status.textContent = text; },
+          onOutput: function (text) {
+            status.textContent = "";
+            out.insertBefore(document.createTextNode(text), status);
+          }
+        });
+      }).catch(function () {
+        runner = null;
+        return { error: "The lab could not start. Reload the page and try again.", results: [] };
+      }).then(function (r) {
+        running = false;
+        go.textContent = "Run";
+        go.classList.remove("stop");
+        status.remove();
+        if (r.error) {
+          if (out.textContent && !/\n$/.test(out.textContent)) out.appendChild(document.createTextNode("\n"));
+          out.appendChild(el("span", "l-err", r.error.trimEnd()));
+        } else if (!out.textContent) {
+          out.textContent = "The program ran and printed nothing.";
+        }
+        r.results.forEach(function (c) {
+          checks.appendChild(el("li", c.ok ? "ok" : "no", (c.ok ? "✓ " : "✗ ") + c.message));
+        });
+      });
     });
+
+    button("Reset", "quiet", function () {
+      if (ta.value !== starter && !global.confirm("Replace your code with the starting code?")) return;
+      ta.value = starter;
+      save();
+    });
+
+    /* hints one at a time, then the solution */
+    var hints = cfg.hints || [];
+    var shown = 0;
+    if (hints.length || cfg.solution) {
+      var more = button("", "quiet", function () {
+        if (shown < hints.length) help.appendChild(el("p", null, "Hint " + (shown + 1) + ": " + hints[shown]));
+        else help.appendChild(el("pre", null, cfg.solution));
+        shown++;
+        name();
+      });
+      var name = function () {
+        more.textContent = shown < hints.length ? "Hint" : "Show solution";
+        more.hidden = shown >= hints.length + (cfg.solution ? 1 : 0);
+      };
+      name();
+    }
   }
 
   /* ---------- step-through trace ---------- */
