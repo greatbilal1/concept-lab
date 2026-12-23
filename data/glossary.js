@@ -13347,7 +13347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stateless Model",
-    "def": "A model architecture where every API call is an independent mathematical evaluation retaining zero internal memory.",
+    "def": "A request is answered from what it contains. By default the Claude Messages API keeps no conversation between requests.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13357,7 +13357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Short-Term Memory",
-    "def": "The active prompt context window holding immediate dialogue turns and working state.",
+    "def": "Memory of one conversation (thread), usually its messages.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13367,7 +13367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Long-Term Memory",
-    "def": "External persistent data stores (databases, vector tables) holding historical facts across sessions.",
+    "def": "Information saved across conversations, filed under something like a user ID.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13377,7 +13377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sliding Window",
-    "def": "A buffer management pattern that keeps the newest turns within a token limit while evicting older messages.",
+    "def": "Sending only the newest messages that fit a budget; the oldest drop out first.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13387,7 +13387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rolling Summarization",
-    "def": "Compressing older evicted conversation turns into a persistent summary block pinned in the prompt.",
+    "def": "Folding older turns into the previous summary and sending that with the recent turns.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13397,7 +13397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Prompt Pinning",
-    "def": "Ensuring the system prompt is never evicted by FIFO buffer algorithms, preserving core instructions.",
+    "def": "Always sending the system text and counting it against the budget before adding history.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13407,7 +13407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Entity Memory",
-    "def": "Extracting atomic user facts and preferences and storing them in vector databases for future retrieval.",
+    "def": "Stored facts about a user or thing, as one updated profile or a collection of small memories.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13417,7 +13417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Memory Scratchpad",
-    "def": "A structured todo checklist tracking subtask progress and state transitions during multi-step tasks.",
+    "def": "A short note of goal, progress and next step, kept outside the messages and added to each request.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13427,7 +13427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory Reconciliation",
-    "def": "Detecting and resolving conflicting memories when updated facts contradict older stored records.",
+    "def": "Deciding whether a new fact adds to stored memory or replaces an old one.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13437,7 +13437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Right to be Forgotten",
-    "def": "A GDPR privacy mandate requiring systems to permanently delete personal user data upon request.",
+    "def": "GDPR Article 17: erasure of personal data without undue delay on listed grounds, with exceptions.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13447,7 +13447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory TTL",
-    "def": "Time-to-Live expiration timestamps automatically purging temporary facts after a set duration.",
+    "def": "An expiry time on a memory. Expired items must be filtered out and then removed.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13457,7 +13457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PII Scrubbing",
-    "def": "Filtering out credit cards, passwords, and sensitive identifiers before writing memories to databases.",
+    "def": "Removing personal or secret data before it is saved. Pattern filters can miss things.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [

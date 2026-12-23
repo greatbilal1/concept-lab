@@ -1290,7 +1290,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Short-term and long-term memory, summarisation and what to keep in a limited context window.",
     chips: ["Memory", "Summaries", "Budget"], colors: { c1: "#8b5cf6", c2: "#22c55e" }, stageArt: "layers-orbit",
-    status: "live", draft: true, href: "courses/ai-memory-context/course.html",
+    status: "live", href: "courses/ai-memory-context/course.html",
     lessons: { href: "courses/ai-memory-context/course.html", label: "Guided lessons" },
     glossary: "courses/ai-memory-context/reference/ai-memory-context-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
