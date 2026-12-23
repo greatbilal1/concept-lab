@@ -141,12 +141,12 @@ const TESTS = {
 
     await tab.open(dir + "0002-linear-search.html");
     await pick(first, "return i");
-    assert.match(await why(first), /^Not quite\./);
+    assert.match(await why(first), /^Not quite\. Returning the position/, "the reason did not match the chosen line");
 
     await tab.open(dir + "0003-binary-search.html");
     assert.match(await tab.run(second + ".querySelector('pre code').textContent"), /^items = [\s\S]*\n    mid = /);
     await pick(second, "4 8 15");
-    assert.match(await why(second), /^Not quite\./);
+    assert.match(await why(second), /^Not quite\. That is linear search/, "the reason did not move with its option");
 
     await tab.open(dir + "0001-what-an-algorithm-really-is.html");
     const steps = "[..." + second + ".querySelectorAll('.tq-step')]";

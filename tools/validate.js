@@ -22,13 +22,15 @@
      - concept entries have the required fields
      - live courses' href / lessons.href point at real files
      - every lesson's quiz has exactly 4 questions
-     - every quiz question has options and a real answer
+     - every quiz question has options, a real answer and, where it
+       gives reasons, one for each wrong option
      - every lesson's inline script parses
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
        names a source; lessons without a source link cannot increase
      - blog articles are unique and link at least one source
-     - the quiz shuffle keeps the correct answer correct
+     - the quiz shuffle keeps the correct answer correct and moves
+       each reason with its option
    ============================================================ */
 
 "use strict";
@@ -280,6 +282,9 @@ function quizProblem(it) {
   if (it.code && !(Array.isArray(it.code) && it.code.length)) return "needs `code` as a list of lines";
   if (it.type === "order") return new Set(it.a).size < it.a.length ? "repeats a step" : "";
   if (!Number.isInteger(it.c) || !it.a[it.c]) return "has no right answer: `c` is " + it.c;
+  if (it.reasons && (it.reasons.length !== it.a.length || !it.reasons.every((r, i) => i === it.c || filled(r)))) {
+    return "needs one reason for each wrong option";
+  }
   return "";
 }
 
@@ -394,7 +399,11 @@ const quizWindow = {};
 new Function("window", fs.readFileSync(path.join(ROOT, "assets/js/teach/quiz.js"), "utf8"))(quizWindow);
 const seenPositions = new Set();
 for (let i = 0; i < 500; i++) {
-  const s = quizWindow.TeachQuiz.shuffle({ a: ["w", "x", "right", "z"], c: 2 });
+  const s = quizWindow.TeachQuiz.shuffle({ a: ["w", "x", "right", "z"], c: 2, reasons: ["w!", "x!", "right!", "z!"] });
+  if (!s.a.every((opt, n) => s.reasons[n] === opt + "!")) {
+    fail("TeachQuiz.shuffle separated a reason from its option");
+    break;
+  }
   if (s.a[s.c] !== "right" || s.a.slice().sort().join() !== "right,w,x,z") {
     fail("TeachQuiz.shuffle lost track of the correct answer");
     break;

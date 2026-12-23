@@ -10,6 +10,7 @@
      ]);
 
    Optional fields, all described in tools/QUIZ_TEMPLATE.md:
+     reasons: ["", "…"]   why each wrong option is wrong
      code: ["…", "…"]     code shown under the question
      type: "bug"          `a` is lines of code, `c` the faulty one
      type: "order"        `a` is the steps in the right order, no `c`
@@ -31,7 +32,7 @@
     return n;
   }
 
-  /* Copy of a question with its options in random order and `c` remapped:
+  /* Copy of a question with its options (and their reasons) in random order and `c` remapped:
      authored data nearly always lists the correct answer first. */
   function shuffle(item) {
     var order = item.a.map(function (_, i) { return i; });
@@ -43,11 +44,12 @@
     }
     return Object.assign({}, item, {
       a: order.map(function (i) { return item.a[i]; }),
-      c: order.indexOf(item.c)
+      c: order.indexOf(item.c),
+      reasons: item.reasons && order.map(function (i) { return item.reasons[i]; })
     });
   }
 
-  /* ---------- question types: each calls finish(right) once ---------- */
+  /* ---------- question types: each calls finish(right, reason) once ---------- */
 
   /* Pick one option, or for type "bug" one line of code. */
   function choose(card, item, finish) {
@@ -64,7 +66,7 @@
           if (bi === item.c) b.classList.add("right");
           else if (bi === ci) b.classList.add("wrong");
         });
-        finish(ci === item.c);
+        finish(ci === item.c, item.reasons && item.reasons[ci]);
       });
       opts.appendChild(btn);
     });
@@ -182,13 +184,13 @@
       why.hidden = true;
       why.tabIndex = -1;
 
-      function finish(right) {
+      function finish(right, reason) {
         state.answered++;
         if (right) state.correct++;
 
         why.hidden = false;
         why.className = "tq-why " + (right ? "ok" : "no");
-        why.textContent = (right ? "Correct. " : "Not quite. ") + (item.why || "");
+        why.textContent = (right ? "Correct. " : "Not quite. ") + (!right && reason ? reason + " " : "") + (item.why || "");
         /* the pressed button is gone or disabled: keep the reader's place, and have the answer read out */
         why.focus({ preventScroll: true });
 

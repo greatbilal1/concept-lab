@@ -47,6 +47,29 @@ The mount point must exist in the body:
 
 ---
 
+## Reasons for wrong options
+
+Optional. `reasons` has one entry per option, in the same order as `a`; leave the
+right one empty. A learner who picks a wrong option sees its reason, then `why`.
+
+```js
+{
+  q: "What should a search return when nothing matches?",
+  a: ["The number 0", "A special value such as -1", "The last position it checked"],
+  c: 1,
+  reasons: [
+    "0 is a real position: it means the target was found in the first place.",
+    "",
+    "That is a real position too, so the caller would think the target was found there."
+  ],
+  why: "The answer has to be something the search never returns for a real match."
+}
+```
+
+Say what mistake leads to that option. "This is wrong" is not a reason.
+
+---
+
 ## Other question types
 
 They count as one question each, so a quiz still has 4.
@@ -65,7 +88,7 @@ They count as one question each, so a quiz still has 4.
 
 **Find the bug:** `a` is the code, one line per entry, and `c` is the faulty line.
 The lines are not shuffled. Say in `q` what the code should do and what it does
-instead, and make sure only one line can be blamed.
+instead, and make sure only one line can be blamed. `reasons` works here too.
 
 ```js
 {
