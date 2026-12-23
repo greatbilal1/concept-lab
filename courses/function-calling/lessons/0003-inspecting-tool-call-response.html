@@ -26,77 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Tool Response</span>
 
   <h1 class="lesson-title">Inspecting the Tool Call Response from the Model</h1>
-  <p class="lesson-lede">
-    Parsing tool call responses: finish_reason='tool_calls', extracting tool_call_id, and parsing JSON arguments.
-  </p>
+  <p class="lesson-lede">Your program sends a question, then prints <code>response.content[0].text</code>. It worked all week. Today the first block is a tool request with no text in it, or the text is only "Let me check", and the order is never looked up.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to inspect and parse tool call responses from language models.</span>
-    <span><b>Mission link</b> Mastering inspecting the tool call response from the model across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Read a response and pull out every tool call with its id, name and input</span>
+    <span><b>Mission link</b> If you misread the request, nothing after it can work</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Inspecting the Tool Call Response from the Model</h2>
-  <p>When you pass tools to an API call, you must inspect the response object to determine what the model decided to do. Did it finish talking, or is it asking you to execute a tool?</p>
+  <h2><span class="n">1</span>A response is a list of blocks</h2>
+<p>Claude's reply has a <code>stop_reason</code> and a list of <code>content</code> blocks. When it wants a tool, <code>stop_reason</code> is <code>"tool_use"</code> and there is at least one block of type <code>tool_use</code>. It may write some text first.</p>
+<p>Each <code>tool_use</code> block has an <code>id</code> that you will quote when you answer, the tool's <code>name</code>, and <code>input</code>, an object matching your schema. The response below is hand-written in that shape.</p>
+  <pre><code data-lang="python">response = {
+    "stop_reason": "tool_use",
+    "content": [
+        {"type": "text", "text": "Let me check that order."},
+        {"type": "tool_use", "id": "toolu_01", "name": "get_order",
+         "input": {"order_id": "A17"}},
+    ],
+}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Parsing tool call responses: finish_reason='tool_calls', extracting tool_call_id, and parsing JSON arguments.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Tool Call Response Anatomy</h2>
-  <p>When a model requests a tool, two things happen:</p>
-
+calls = [b for b in response["content"] if b["type"] == "tool_use"]
+for call in calls:
+    print(call["id"], call["name"], call["input"])</code></pre>
+  <pre><code data-lang="text">toolu_01 get_order {'order_id': 'A17'}</code></pre>
   <div id="diagram1"></div>
+<p>The naive version fails as soon as text comes first:</p>
+  <pre><code data-lang="python">content = [
+    {"type": "text", "text": "Let me check that order."},
+    {"type": "tool_use", "id": "toolu_01", "name": "get_order", "input": {"order_id": "A17"}},
+]
+print(content[0].get("input"))</code></pre>
+  <pre><code data-lang="text">None</code></pre>
+<p>Pick blocks by <code>type</code>, never by position, and expect more than one.</p>
 
-  <h2><span class="n">3</span>Branching Execution Flow</h2>
-  <ul><li><strong>1. `finish_reason == 'tool_calls'`:</strong> This status indicates that generation paused because a tool call was requested.</li><li><strong>2. `message.tool_calls`:</strong> A list of tool call objects containing the unique <code>id</code>, function <code>name</code>, and serialized JSON <code>arguments</code>.</li></ul><pre><code># Inspecting a Tool Call Response in Python:
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=messages,
-    tools=tools
+  <h2><span class="n">2</span>Send it for real</h2>
+<p>With the official SDK the blocks are objects, so you write <code>block.type</code> instead of <code>block["type"]</code>. <code>get_order</code> is the definition from Lesson 02.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
+
+client = anthropic.Anthropic()
+response = client.messages.create(
+    model="claude-opus-5-6",
+    max_tokens=1024,
+    tools=[get_order],
+    messages=[{"role": "user", "content": "Where is order A17?"}],
 )
-message = response.choices[0].message
-
-if response.choices[0].finish_reason == "tool_calls":
-    for tool_call in message.tool_calls:
-        print(f"Tool ID:   {tool_call.id}")           # e.g. 'call_91823ab'
-        print(f"Function:  {tool_call.function.name}") # e.g. 'get_product_inventory'
-        # Parse the JSON arguments string:
-        args = json.loads(tool_call.function.arguments)
-        print(f"Arguments: {args}")                   # e.g. {'sku': 'PROD-8492'}</code></pre><div class="callout"><p><strong>The Tool Call ID:</strong> Note the unique `tool_call_id`! You must save this ID because you will need to attach it to the tool execution result when sending it back to the model.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool response sentence</p>
-
-  <div id="fill1"></div>
+print(response.stop_reason)
+for block in response.content:
+    if block.type == "tool_use":
+        print(block.id, block.name, block.input)</code></pre>
+<p>The model may answer without a tool, so never assume there is a call. Other providers name these fields differently: check their docs rather than reusing this parser.</p>
+  <div id="predict2"></div>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to inspect and parse tool call responses from language models.</p>
+    <p>Look at stop_reason, then pick out the tool_use blocks by type.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where inspecting the tool call response from the model applies.</li>
-    <li>Author a unit test or verification script exercising inspecting the tool call response from the model.</li>
-    <li>Document team architectural conventions regarding inspecting the tool call response from the model.</li>
+    <li>Add a second tool_use block to the hand-written response and check your loop prints both.</li>
+    <li>Go on to <a href="0004-executing-tool-and-formatting-result.html">Lesson 04</a>: running the call and answering it.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Inspecting the Tool Call Response from the Model.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Anthropic: Handle tool calls</a>, on stop_reason and the id, name and input of a tool_use block.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what other stop reasons are there?", "can input be empty?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,137 +119,118 @@ if response.choices[0].finish_reason == "tool_calls":
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What finish_reason value does the model return when it decides to invoke a tool rather than emitting normal text?",
-    a: ["finish_reason='tool_calls'","finish_reason='stop'","finish_reason='length'","finish_reason='error'"],
-    c: 0,
-    why: "When requesting a tool, the model returns finish_reason='tool_calls' and populates the tool_calls array."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "finish_reason: 'tool_calls'",
-            "lines": [
-                  "Indicates model paused for tool execution",
-                  "Not a standard text response"
-            ]
-      },
-      {
-            "title": "tool_call.id",
-            "lines": [
-                  "Unique string identifier (e.g. call_8492)",
-                  "Must be paired with result"
-            ]
-      },
-      {
-            "title": "tool_call.function.name",
-            "lines": [
-                  "Exact function to dispatch",
-                  "Matches your schema definition"
-            ]
-      },
-      {
-            "title": "tool_call.function.arguments",
-            "lines": [
-                  "Serialized JSON string",
-                  "Parsed via json.loads()"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. stop_reason",
+      "lines": [
+        "tool_use or",
+        "end_turn?"
+      ]
+    },
+    {
+      "title": "2. Filter blocks",
+      "lines": [
+        "type ==",
+        "tool_use"
+      ]
+    },
+    {
+      "title": "3. Read each",
+      "lines": [
+        "id, name,",
+        "input"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Inspecting the Tool Call Response from the Model",
-      "def execute_flow():",
-      "    # Parsing tool call responses: finish_reason='tool_c...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Inspecting the Tool Call Response from the Model"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "If finish_reason == 'tool_calls'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "If finish_reason == 'stop'"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The response has stop_reason \"end_turn\" and one text block. What should your program do?",
+  "a": [
+    "Run get_order anyway",
+    "Treat the text as the reply",
+    "Wait for a tool_use block"
+  ],
+  "c": 1,
+  "why": "No tool was requested. The turn is finished and the text is for the user."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "When requesting a tool, the model sets finish_reason to {1} and emits a unique tool {2} that must be paired with the result."
-],
-    blanks: [
-      {
-            "a": [
-                  "tool_calls"
-            ],
-            "why": "The tool call finish reason string"
-      },
-      {
-            "a": [
-                  "id"
-            ],
-            "why": "Unique call identifier"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the parts of a tool call",
+  "lines": [
+    "The <0> says which function to run.",
+    "The <1> holds the arguments.",
+    "The <2> ties your result to this request."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "name"
+      ],
+      "why": "The dispatcher looks the function up by name."
+    },
+    {
+      "a": [
+        "input"
+      ],
+      "why": "In Claude's API the arguments are under input."
+    },
+    {
+      "a": [
+        "id"
+      ],
+      "why": "You send it back as tool_use_id."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What datatype is message.tool_calls[0].function.arguments in the OpenAI API response?",
-      a: ["A serialized JSON string that must be parsed using json.loads() in Python","A Python dictionary","An integer","A binary byte stream"],
-      c: 0,
-      why: "Arguments are returned as a JSON string and must be parsed into an object."
-    },
-    {
-      q: "Why is the unique 'tool_call_id' required when sending results back to the model?",
-      a: ["It allows the model to match which result corresponds to which specific tool request, especially during parallel calls","It is used for billing","It encrypts the response","It resets the session"],
-      c: 0,
-      why: "IDs bind tool results to their original requests, essential for multi-tool parallel calls."
-    },
-    {
-      q: "What should your code do if json.loads(tool_call.function.arguments) raises a JSONDecodeError?",
-      a: ["Catch the error and return an error message to the model in the tool response so the model can correct its arguments","Crash the server","Delete the database","Ignore the error"],
-      c: 0,
-      why: "Passing parsing errors back to the model allows it to self-correct its arguments."
-    },
-    {
-      q: "Can a model emit both text content and a tool call in the same response?",
-      a: ["Yes; modern models can emit an optional text thought or explanation alongside the tool call","No; it is strictly one or the other","Only in C++","Only on Mondays"],
-      c: 0,
-      why: "Models often include conversational context or thinking text alongside tool requests."
-    }
-  ]);
+  {
+    "q": "What does <code>stop_reason: \"tool_use\"<\/code> tell you?",
+    "a": [
+      "The model wants a tool run",
+      "A tool has already finished running",
+      "The reply was cut off",
+      "The request was refused"
+    ],
+    "c": 0,
+    "why": "It is a request waiting for you. Being cut off and refusals have their own stop reasons."
+  },
+  {
+    "q": "Why not read <code>content[0]<\/code>?",
+    "a": [
+      "Lists start at 1",
+      "Text may come before the call",
+      "The id is always first",
+      "content is one single string"
+    ],
+    "c": 1,
+    "why": "The model often explains before calling. Filtering by type works wherever the block is."
+  },
+  {
+    "q": "What is the call's <code>id<\/code> for?",
+    "a": [
+      "Choosing which model to call",
+      "Naming the function",
+      "Matching a result to it",
+      "Counting tokens"
+    ],
+    "c": 2,
+    "why": "With several calls in one reply, the id says which result answers which. The function is chosen by name."
+  },
+  {
+    "q": "How many tool_use blocks can one response hold?",
+    "a": [
+      "Exactly one",
+      "None or one",
+      "One per message",
+      "One or more"
+    ],
+    "c": 3,
+    "why": "A tool_use response can carry several, so loop over them. Code that assumes one silently skips the rest."
+  }
+]);
 </script>
 </body>
 </html>

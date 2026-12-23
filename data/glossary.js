@@ -12987,7 +12987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Function Calling",
-    "def": "A mechanism where models emit structured JSON arguments to invoke external host application tools.",
+    "def": "The model replies with a tool name and arguments; your application runs the function and sends the result back. Also called tool use.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -12997,7 +12997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Schema",
-    "def": "A formal JSON Schema specifying a tool's name, purpose description, and parameter types.",
+    "def": "The JSON Schema for a tool's input. In Claude's API it is input_schema, alongside the tool's name and description.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -13007,7 +13007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Call ID",
-    "def": "A unique string identifier binding a model's tool execution request to its subsequent result message.",
+    "def": "The id of a tool_use block. Your result quotes it as tool_use_id so the two can be matched.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -13017,7 +13017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Message Role",
-    "def": "The dedicated message role (role='tool') used to return function results back into conversation context.",
+    "def": "A role='tool' message, used by some APIs to return results. Claude's API instead puts tool_result blocks in a user message.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13027,7 +13027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parallel Tool Calling",
-    "def": "The capability of a model to request multiple independent tools in a single turn for concurrent execution.",
+    "def": "Several tool calls in one model reply. Your code chooses whether to run them together or in order.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13037,7 +13037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Execution Loop",
-    "def": "An iterative cycle executing tool calls and feeding results back until the model determines completion.",
+    "def": "Run the requested tools, send the results, and repeat while stop_reason is tool_use.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13047,7 +13047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A maximum turn ceiling (e.g. 10 turns) halting agent loops to prevent infinite execution and runaway bills.",
+    "def": "Here, a maximum number of turns that stops a loop which keeps asking for tools.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13057,7 +13057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Self-Correction",
-    "def": "The ability of a model to read tool error feedback and emit corrected arguments in a subsequent turn.",
+    "def": "The model reads an error result and tries a corrected call. It is possible, not guaranteed.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13067,7 +13067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Actionable Error",
-    "def": "An error message containing explicit guidance and expected formats that allows models to self-correct.",
+    "def": "An error message that says what went wrong and what to try next.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13077,7 +13077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A mandatory manual approval checkpoint requiring human authorization before executing destructive write tools.",
+    "def": "A check in code that waits for a person's approval before a high-impact tool runs.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13087,7 +13087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Least Privilege",
-    "def": "Restricting an agent's available tools and data access strictly to what is necessary for the active task.",
+    "def": "Giving an agent only the tools and permissions its task needs.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13097,7 +13097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Read-Only Boundary",
-    "def": "Separating autonomous read queries from sensitive state-mutating write operations.",
+    "def": "The line between tools that only read and tools that change something.",
     "course": "function-calling",
     "section": "security",
     "tags": [

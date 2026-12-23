@@ -26,75 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Parallel Tools</span>
 
   <h1 class="lesson-title">Multiple Tool Calls in a Single Turn (Parallel Calling)</h1>
-  <p class="lesson-lede">
-    Parallel tool execution: how models emit multiple tool calls in a single turn, and executing them concurrently with asyncio.
-  </p>
+  <p class="lesson-lede">"Where are A17 and B02?" The model sends two requests in one reply. Your code answers the first and ignores the second, and the next request fails.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to execute multiple tool calls concurrently using asynchronous pipelines.</span>
-    <span><b>Mission link</b> Mastering multiple tool calls in a single turn (parallel calling) across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Run several calls from one reply and return all results in one message</span>
+    <span><b>Mission link</b> One reply can carry many jobs</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Multiple Tool Calls in a Single Turn (Parallel Calling)</h2>
-  <p>If a user asks: <em>'Compare the stock price of Apple, Microsoft, and Google'</em>, an old sequential agent would require three full round trips: Call Apple $\rightarrow$ Wait $\rightarrow$ Call Microsoft $\rightarrow$ Wait $\rightarrow$ Call Google $\rightarrow$ Wait. Total latency: 9 seconds.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Parallel tool execution: how models emit multiple tool calls in a single turn, and executing them concurrently with asyncio.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Sequential vs Parallel Tool Execution</h2>
-  <p>Modern models support <strong>Parallel Tool Calling</strong>: the model analyzes the prompt and emits <strong>all three tool calls in a single response turn</strong>!</p>
-
+  <h2><span class="n">1</span>Several blocks, one turn</h2>
+<p>By default Claude may call several tools in one response. You will see more than one <code>tool_use</code> block, each with its own <code>id</code>. This is <b>parallel tool calling</b>.</p>
+<p>The name is about the request. How you run the calls is your choice: together, one by one, or a mix. Independent read-only lookups are usually safe to run together. Calls that change things, or that depend on each other, may be better run in order.</p>
   <div id="diagram1"></div>
+<p>Here both lookups wait 0.2 seconds, like a slow database. A thread pool runs them at the same time, and <code>map</code> returns results in the order of the calls.</p>
+  <pre><code data-lang="python">import time
+from concurrent.futures import ThreadPoolExecutor
 
-  <h2><span class="n">3</span>Parallel Result Resolution Flow</h2>
-  <pre><code># The Parallel Tool Call Response:
-# message.tool_calls contains THREE items simultaneously:
-# - call_1: get_stock(ticker="AAPL")
-# - call_2: get_stock(ticker="MSFT")
-# - call_3: get_stock(ticker="GOOGL")
+ORDERS = {"A17": "shipped", "B02": "packing"}
 
-# Your backend executes all three CONCURRENTLY using asyncio:
-results = await asyncio.gather(
-    fetch_stock("AAPL"),
-    fetch_stock("MSFT"),
-    fetch_stock("GOOGL")
-)
-# Total execution time drops from 9 seconds to 1 second!</code></pre><p>To return results, you append a <code>role: "tool"</code> message for <strong>every individual tool_call_id</strong> before calling the model again. The model then synthesizes all three results together!</p><div class="callout"><p><strong>The Async Rule:</strong> Always execute multiple tool calls concurrently using `asyncio.gather()` or thread pools. Never run independent tool calls serially in a for-loop.</p></div>
+def run_call(call):
+    time.sleep(0.2)
+    return {"type": "tool_result", "tool_use_id": call["id"],
+            "content": ORDERS[call["input"]["order_id"]]}
 
-  <div id="trace1"></div>
+calls = [{"id": "t1", "input": {"order_id": "A17"}},
+         {"id": "t2", "input": {"order_id": "B02"}}]
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the parallel tool sentence</p>
+start = time.perf_counter()
+with ThreadPoolExecutor() as pool:
+    results = list(pool.map(run_call, calls))
+print(results)
+print("faster than one by one:", time.perf_counter() - start &lt; 0.35)</code></pre>
+  <pre><code data-lang="text">[{'type': 'tool_result', 'tool_use_id': 't1', 'content': 'shipped'}, {'type': 'tool_result', 'tool_use_id': 't2', 'content': 'packing'}]
+faster than one by one: True</code></pre>
 
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Answer them together</h2>
+<p>Put every <code>tool_result</code> in the <b>same</b> user message. Sending one message per result is wrong, and Anthropic notes it makes the model less likely to call tools in parallel later.</p>
+<p>If you skip a call, for example because an earlier one failed, still return a result for it with <code>is_error</code> set to true and a short reason.</p>
+  <pre><code data-lang="python">calls = ["t1", "t2"]
+results = [{"type": "tool_result", "tool_use_id": "t1", "content": "shipped"}]
+
+answered = {r["tool_use_id"] for r in results}
+for call_id in calls:
+    if call_id not in answered:
+        results.append({"type": "tool_result", "tool_use_id": call_id,
+                        "is_error": True, "content": "Not run: skipped."})
+print(results[-1])</code></pre>
+  <pre><code data-lang="text">{'type': 'tool_result', 'tool_use_id': 't2', 'is_error': True, 'content': 'Not run: skipped.'}</code></pre>
+  <div id="predict2"></div>
+<p>If your tools cannot cope with batches at all, you can turn the feature off. Claude's API takes <code>disable_parallel_tool_use: true</code> inside <code>tool_choice</code>.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+# get_order is the tool definition from Lesson 02
+import anthropic
+
+response = anthropic.Anthropic().messages.create(
+    model="claude-opus-5-6",
+    max_tokens=1024,
+    tools=[get_order],
+    tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+    messages=[{"role": "user", "content": "Where are A17 and B02?"}],
+)</code></pre>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to execute multiple tool calls concurrently using asynchronous pipelines.</p>
+    <p>One reply, many calls, one user message with a result for every id.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where multiple tool calls in a single turn (parallel calling) applies.</li>
-    <li>Author a unit test or verification script exercising multiple tool calls in a single turn (parallel calling).</li>
-    <li>Document team architectural conventions regarding multiple tool calls in a single turn (parallel calling).</li>
+    <li>Set the sleeps to 0.2 and 1.0 seconds and predict the total time before running.</li>
+    <li>Go on to <a href="0007-tool-error-handling-self-correction.html">Lesson 07</a>: what to send when a tool fails.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Multiple Tool Calls in a Single Turn (Parallel Calling).
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use">Anthropic: Parallel tool use</a>, on execution order, single-message results and disabling parallel calls.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I use threads or asyncio?", "how do I encourage more parallel calls?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,131 +126,89 @@ results = await asyncio.gather(
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is Parallel Tool Calling significantly faster than sequential tool execution?",
-    a: ["The model requests multiple independent tools in one turn, allowing the backend to execute them concurrently with asyncio.gather()","Parallel calling runs on quantum computers","Parallel calling deletes the database","Parallel tools are free"],
-    c: 0,
-    why: "Concurrent execution slashes latency by executing multiple independent queries or API calls simultaneously."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Sequential Execution (Slow)",
-            "lines": [
-                  "Turn 1: Call AAPL -> Wait 1s",
-                  "Turn 2: Call MSFT -> Wait 1s",
-                  "Turn 3: Call GOOGL -> Wait 1s (Total: 6s)"
-            ]
-      },
-      {
-            "title": "Parallel Execution (Fast)",
-            "lines": [
-                  "Model emits all 3 calls in Turn 1",
-                  "Backend runs all 3 in parallel via asyncio",
-                  "Finished in 1s (3x speedup!)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. One reply",
+      "lines": [
+        "call t1: A17",
+        "call t2: B02"
+      ]
+    },
+    {
+      "title": "2. Run both",
+      "lines": [
+        "together or",
+        "in order"
+      ]
+    },
+    {
+      "title": "3. One message",
+      "lines": [
+        "result t1",
+        "result t2"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Multiple Tool Calls in a Single Turn (Parallel Calling)",
-      "def execute_flow():",
-      "    # Parallel tool execution: how models emit multiple ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Multiple Tool Calls in a Single Turn (Parallel Calling)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Model Requests"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Parallel Execution"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Tool Messages Appended"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Parallel tool calling emits multiple tool requests in one turn, allowing backends to execute them concurrently with {1} to slash {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "asyncio"
-            ],
-            "why": "Python asynchronous concurrency library"
-      },
-      {
-            "a": [
-                  "latency"
-            ],
-            "why": "Total wait time for execution"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Claude asks to cancel B02 and then to refund B02. The refund must only happen after a successful cancel. How should you run them?",
+  "a": [
+    "At the same time",
+    "In order, stopping on failure",
+    "Only the refund"
+  ],
+  "c": 1,
+  "why": "The second depends on the first. Run them in order, and if the cancel fails, return an error result for the refund."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does an application know if the model emitted multiple tool calls in a single turn?",
-      a: ["By checking len(message.tool_calls): if greater than 1, multiple tool calls were requested","By checking if the text has commas","By waiting 5 seconds","By counting words"],
-      c: 0,
-      why: "The message.tool_calls list contains all individual tool call objects emitted in that turn."
-    },
-    {
-      q: "What happens if a backend only returns results for 2 out of 3 requested parallel tool calls?",
-      a: ["The API will return an error because every tool_call_id emitted by the assistant must have a matching tool response message","The model ignores the missing tool","The computer restarts","The third tool runs automatically"],
-      c: 0,
-      why: "API contracts require that all tool_call_ids in a turn must be resolved before proceeding."
-    },
-    {
-      q: "What Python function runs multiple asynchronous coroutines concurrently?",
-      a: ["asyncio.gather(*tasks)","time.sleep()","os.fork()","thread.stop()"],
-      c: 0,
-      why: "asyncio.gather fires all coroutines concurrently, awaiting until all have finished."
-    },
-    {
-      q: "Can a model call two different tools in parallel (e.g. check_weather and check_traffic simultaneously)?",
-      a: ["Yes; parallel tool calling supports calling different functions with different schemas in the same turn","No; parallel calls must be the same function","Only in JavaScript","Only on Sundays"],
-      c: 0,
-      why: "Models can interleave completely different tool definitions in a single parallel turn."
-    }
-  ]);
+  {
+    "q": "Three tool_use blocks arrive. How many user messages do you send back?",
+    "a": [
+      "Three",
+      "One",
+      "None",
+      "One per tool name"
+    ],
+    "c": 1,
+    "why": "All results go in one message, each with its own tool_use_id."
+  },
+  {
+    "q": "Who decides whether the calls run at the same time?",
+    "a": [
+      "The model",
+      "The JSON Schema",
+      "Your code",
+      "The user"
+    ],
+    "c": 2,
+    "why": "The API does not prescribe an execution order. You pick based on what the tools do."
+  },
+  {
+    "q": "Which pair is safest to run together?",
+    "a": [
+      "Two read-only lookups",
+      "Create a file, then edit it",
+      "Cancel, then refund",
+      "Delete, then list"
+    ],
+    "c": 0,
+    "why": "Independent reads cannot disturb each other. The other pairs depend on order."
+  },
+  {
+    "q": "You skip one of the calls. What do you return for it?",
+    "a": [
+      "Nothing at all",
+      "A copy of another result",
+      "A new tool definition",
+      "An error result saying why"
+    ],
+    "c": 3,
+    "why": "Each call needs an answer. An honest error lets the model try again, while a copied result misleads it."
+  }
+]);
 </script>
 </body>
 </html>

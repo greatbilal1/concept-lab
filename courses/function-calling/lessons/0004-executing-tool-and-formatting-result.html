@@ -26,78 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Tool Results</span>
 
   <h1 class="lesson-title">Executing the Tool and Formatting the Tool Result</h1>
-  <p class="lesson-lede">
-    Executing the requested function, capturing outputs, and feeding results back using the 'tool' message role.
-  </p>
+  <p class="lesson-lede">You ran <code>get_order</code> and got <code>shipped</code>. You send that word back as an ordinary chat message. The API rejects the request: the model's call was never answered.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to execute tools and format result messages correctly.</span>
-    <span><b>Mission link</b> Mastering executing the tool and formatting the tool result across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Turn a function's return value into a tool_result the API accepts</span>
+    <span><b>Mission link</b> The model can only use results it receives in the right place</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Executing the Tool and Formatting the Tool Result</h2>
-  <p>Once you parse the tool name and arguments, your application executes the real code. But how do you return the result to the model so it can formulate its final answer?</p>
+  <h2><span class="n">1</span>Two messages go back</h2>
+<p>After running the function, keep the earlier messages and add two more. First, the model's reply, with its <code>content</code> unchanged, as an <code>assistant</code> message. Second, a <code>user</code> message holding a <code>tool_result</code> block.</p>
+<p>The block names the call it answers in <code>tool_use_id</code> and carries the output in <code>content</code>, as a string or a list of content blocks. A dictionary is not a string, so turn it into JSON text.</p>
+  <pre><code data-lang="python">import json
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Executing the requested function, capturing outputs, and feeding results back using the 'tool' message role.
-  </div>
+def get_order(order_id):
+    return {"order_id": order_id, "status": "shipped"}
 
-  <div id="predict1"></div>
+call = {"type": "tool_use", "id": "toolu_01", "name": "get_order",
+        "input": {"order_id": "A17"}}
+messages = [{"role": "user", "content": "Where is order A17?"}]
 
-  <h2><span class="n">2</span>The Tool Result Message Sequence</h2>
-  <p>You append <strong>two sequential messages</strong> to the conversation array:</p>
+messages.append({"role": "assistant", "content": [call]})
+messages.append({"role": "user", "content": [{
+    "type": "tool_result",
+    "tool_use_id": call["id"],
+    "content": json.dumps(get_order(**call["input"])),
+}]})
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>String Serialization Requirement</h2>
-  <ul><li><strong>1. The Assistant's Tool Call Request:</strong> You must append the model's message (containing the `tool_calls` array) to the conversation history.</li><li><strong>2. The Tool Result Message:</strong> You append a message with <code>role: "tool"</code>, the matching <code>tool_call_id</code>, and the serialized JSON <code>content</code> representing the function's output.</li></ul><pre><code># Executing and Formatting Tool Results:
-# Step 1: Execute real Python function:
-result_data = execute_database_query(args["sku"])
-
-# Step 2: Append Assistant request to history:
-messages.append(message) # The model's own response object!
-
-# Step 3: Append Tool result message to history:
-messages.append({
-    "role": "tool",
-    "tool_call_id": tool_call.id, # MUST MATCH THE REQUEST ID!
-    "content": json.dumps(result_data) # Serialized result payload
-})
-
-# Step 4: Call model again to synthesize final answer!
-final_response = client.chat.completions.create(model="gpt-4o", messages=messages)</code></pre><div class="callout"><p><strong>The Pairing Invariant:</strong> Every `tool` message in history must correspond to a preceding `tool_call_id` in an assistant message. If IDs are missing or mismatched, the API rejects the request.</p></div>
-
+for message in messages:
+    print(message["role"], "-&gt;", message["content"])</code></pre>
+  <pre><code data-lang="text">user -&gt; Where is order A17?
+assistant -&gt; [{'type': 'tool_use', 'id': 'toolu_01', 'name': 'get_order', 'input': {'order_id': 'A17'}}]
+user -&gt; [{'type': 'tool_result', 'tool_use_id': 'toolu_01', 'content': '{"order_id": "A17", "status": "shipped"}'}]</code></pre>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool result sentence</p>
+  <h2><span class="n">2</span>Rules that cause errors</h2>
+<p>The result message must come straight after the assistant message that asked, with nothing in between. Inside it, <code>tool_result</code> blocks come first; any text of your own comes after them. Every <code>tool_use</code> block needs a result, even when the tool failed. Send the same <code>tools</code> list again.</p>
+<p>Some other APIs use a separate <code>tool</code> role for results. Claude's does not: results are blocks inside a <code>user</code> message.</p>
+<p>Return what the model needs for its next step, and no more. A whole database row wastes space and can leak fields the customer should not see.</p>
+<p>A result is also untrusted input. A delivery note could contain text written to look like instructions. Keep such content inside the <code>tool_result</code>, never copy it into your system prompt.</p>
+  <div id="predict2"></div>
+  <div id="fill3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Then call the model again</h2>
+<p>The function's output does not reach the customer by itself. You send the longer history back, and the model reads the result and writes a sentence such as "Order A17 has shipped". It may instead ask for another tool, which is the subject of the next lesson.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to execute tools and format result messages correctly.</p>
+    <p>Append the assistant turn, then a user turn with one tool_result per call, matched by id.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where executing the tool and formatting the tool result applies.</li>
-    <li>Author a unit test or verification script exercising executing the tool and formatting the tool result.</li>
-    <li>Document team architectural conventions regarding executing the tool and formatting the tool result.</li>
+    <li>Return the whole order with an address added, then decide which fields the model really needs.</li>
+    <li>Go on to <a href="0005-execution-loop-multi-turn.html">Lesson 05</a>: repeating this until the model is done.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Executing the Tool and Formatting the Tool Result.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Anthropic: Handle tool calls</a>, on the tool_result block, ordering rules and untrusted results.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can a result be an image?", "what if the result is huge?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,133 +110,122 @@ final_response = client.chat.completions.create(model="gpt-4o", messages=message
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What message role is used when appending a tool's execution result back into the conversation array?",
-    a: ["role='tool' (with tool_call_id specified)","role='system'","role='user'","role='assistant'"],
-    c: 0,
-    why: "Tool results are passed as messages with role='tool' accompanied by the corresponding tool_call_id."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. User Message",
-            "lines": [
-                  "role: 'user', content: 'Check inventory'"
-            ]
-      },
-      {
-            "title": "2. Assistant Message",
-            "lines": [
-                  "role: 'assistant', tool_calls: [{id: 'call_1', name: 'check_stock'}]"
-            ]
-      },
-      {
-            "title": "3. Tool Result Message",
-            "lines": [
-                  "role: 'tool', tool_call_id: 'call_1', content: '{\"stock\": 42}'"
-            ]
-      },
-      {
-            "title": "4. Final Assistant Answer",
-            "lines": [
-                  "role: 'assistant', content: 'We have 42 items in stock!'"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Executing the Tool and Formatting the Tool Result",
-      "def execute_flow():",
-      "    # Executing the requested function, capturing output...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Executing the Tool and Formatting the Tool Result"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Python Dictionary Output"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "json.dumps() Serialization"
-            }
+  "label": "Watch the history grow",
+  "code": [
+    "messages = [\"user: where is A17?\"]",
+    "messages.append(\"assistant: tool_use toolu_01\")",
+    "messages.append(\"user: tool_result toolu_01\")",
+    "count = len(messages)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "messages": "['user: where is A17?']"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "messages": "['user: where is A17?', 'assistant: tool_use toolu_01']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "messages": "['user: where is A17?', 'assistant: tool_use toolu_01', 'user: tool_result toolu_01']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "count": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Tool results are returned in messages with role {1}, linked to the request by {2}, and serialized as JSON text strings."
-],
-    blanks: [
-      {
-            "a": [
-                  "tool"
-            ],
-            "why": "The dedicated tool message role"
-      },
-      {
-            "a": [
-                  "tool_call_id"
-            ],
-            "why": "Matching call identifier"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which user message is accepted?",
+  "a": [
+    "Your text, then the tool_result",
+    "The tool_result, then your text",
+    "Only your text about the result"
+  ],
+  "c": 1,
+  "why": "Results must come first. Text before them is rejected, and text alone leaves the call unanswered."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the result block",
+  "lines": [
+    "\"type\": \"<0>\"",
+    "\"<1>\": call[\"id\"]",
+    "\"content\": json.dumps(result)"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "tool_result"
+      ],
+      "why": "This block type answers a tool_use."
+    },
+    {
+      "a": [
+        "tool_use_id"
+      ],
+      "why": "It points at the id of the call."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if you omit the assistant's tool_call message from history and only append the tool result?",
-      a: ["The API throws an HTTP 400 error because tool messages must be preceded by an assistant message containing the matching tool_call_id","The API works anyway","The model guesses the call","The server restarts"],
-      c: 0,
-      why: "APIs enforce strict structural pairing: an assistant tool_call must precede its corresponding tool result."
-    },
-    {
-      q: "What datatype must the 'content' field be in a role='tool' message?",
-      a: ["A string (typically JSON serialized via json.dumps())","A Python dictionary","An integer","A binary file"],
-      c: 0,
-      why: "Message content in chat completion arrays is always a string."
-    },
-    {
-      q: "Can tool results contain error messages if the physical tool failed?",
-      a: ["Yes; passing error details in the tool content allows the model to explain the failure or try a different approach","No; tools are forbidden from failing","Errors crash the API","Errors must be hidden from models"],
-      c: 0,
-      why: "Feeding execution errors back to the model enables graceful error handling and self-correction."
-    },
-    {
-      q: "What does the model do once it receives the tool result message in context?",
-      a: ["It synthesizes a natural language response answering the user's original query based on the data provided","It calls the tool again in an infinite loop","It deletes the result","It closes the connection"],
-      c: 0,
-      why: "The model uses the newly provided tool data to complete its answer for the user."
-    }
-  ]);
+  {
+    "q": "Which role carries a <code>tool_result<\/code> in Claude's API?",
+    "a": [
+      "user",
+      "tool",
+      "system",
+      "assistant"
+    ],
+    "c": 0,
+    "why": "It goes in a user message. A dedicated tool role belongs to other APIs."
+  },
+  {
+    "q": "What goes in <code>tool_use_id<\/code>?",
+    "a": [
+      "The function name",
+      "The call's id",
+      "The model name",
+      "The order number"
+    ],
+    "c": 1,
+    "why": "It copies the id from the tool_use block, so the result is matched to the request. The order number is only an argument."
+  },
+  {
+    "q": "The tool crashed. What do you send?",
+    "a": [
+      "Nothing for that call",
+      "A new user question",
+      "A tool_result saying so",
+      "The same request again"
+    ],
+    "c": 2,
+    "why": "Every call needs a result. Lesson 07 shows how to mark it as an error."
+  },
+  {
+    "q": "Why add the assistant turn to the history?",
+    "a": [
+      "To bill the call twice",
+      "To rename the tool",
+      "To skip the next request",
+      "So the result has its call"
+    ],
+    "c": 3,
+    "why": "A result refers to a call by id. Without that call in the history it answers nothing."
+  }
+]);
 </script>
 </body>
 </html>
