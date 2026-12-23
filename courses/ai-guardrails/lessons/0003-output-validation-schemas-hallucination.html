@@ -26,79 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Output Validation</span>
 
   <h1 class="lesson-title">Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language</h1>
-  <p class="lesson-lede">
-    Egress verification: strict JSON schema parsing, regex secret masking, NLI hallucination blocking, and toxic language screening.
-  </p>
+  <p class="lesson-lede">Your code expects JSON with an order number and a status. The model returns a friendly sentence followed by JSON, with a status you have never heard of. The next line of your program crashes, or worse, carries on.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce output schemas, detect credential leaks, and block ungrounded responses.</span>
-    <span><b>Mission link</b> Mastering output validation: json schemas, hallucination checks, and toxic language across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Parse a model reply, check its shape and its facts, and scan it for secrets before using it</span>
+    <span><b>Mission link</b> Model output is untrusted input to the rest of your system</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language</h2>
-  <p>Even with clean input prompts, models occasionally drift: they emit invalid JSON, hallucinate untrue claims, or accidentally parrot internal API tokens. <strong>Output Validation</strong> acts as the final inspection checkpoint before text reaches the user or database.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Egress verification: strict JSON schema parsing, regex secret masking, NLI hallucination blocking, and toxic language screening.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Output Validation Pipeline</h2>
-  <p>Four critical Output Validation checks:</p>
-
+  <h2><span class="n">1</span>Treat the reply like a stranger's form</h2>
+<p>OWASP calls the failure here <b>improper output handling</b>: passing model output to other parts of a system without checking it. Its advice is to treat the model like any other user, and validate what it says before it reaches a backend function. A customer can influence what the model writes, so whatever your code does with that text, the customer can partly steer.</p>
+<p>For Pedal we ask the model to reply with JSON containing two fields: <code>order</code> and <code>status</code>. Checking happens in three layers, and each catches a different fault.</p>
   <div id="diagram1"></div>
+  <pre><code data-lang="python">import json
 
-  <h2><span class="n">3</span>Automated Schema Repair</h2>
-  <ul><li><strong>1. Strict Schema Validation (Pydantic / Zod):</strong> Ensures every key, type, and enum constraint is satisfied. With Pydantic v2, parsing takes under 1ms.</li><li><strong>2. Secret & Token Leak Scanners:</strong> High-speed regex checks to verify the model didn't leak environment variables, OpenAI API keys (<code>sk-...</code>), or database passwords in its response.</li><li><strong>3. Factual Grounding (NLI Entailment):</strong> Checks whether the claims in the response logically follow from the retrieved RAG context. If a contradiction is detected, block the output!</li><li><strong>4. Output Toxicity & Tone Screening:</strong> Verifies the response maintains a respectful, brand-safe tone free from offensive language.</li></ul><pre><code># Output Validation Guardrail in Python:
-def validate_model_output(raw_response_text: str, source_context: str) -> dict:
-    # 1. Secret leakage check
-    if re.search(r"(sk-[a-zA-Z0-9]{32,}|AKIA[0-9A-Z]{16})", raw_response_text):
-        raise GuardrailViolation("SECURITY ALERT: Model attempted to leak credentials!")
-        
-    # 2. Structural Schema Validation
+ORDERS = {"B-104": "shipped"}
+STATUSES = {"packing", "shipped", "delivered"}
+
+def check(reply):
     try:
-        validated = TicketResponse.model_validate_json(raw_response_text)
-    except ValidationError as e:
-        return repair_json_with_fast_model(raw_response_text, e)
-        
-    # 3. Grounding Verification
-    if not is_entailed_by_context(validated.answer, source_context):
-        raise GuardrailViolation("Output failed factual grounding verification.")
-        
-    return validated.model_dump()</code></pre><div class="callout"><p><strong>The Self-Healing Loop:</strong> When a schema validation error occurs, pass the invalid JSON and the Pydantic error message to a fast mini model to repair the syntax in 200ms!</p></div>
+        data = json.loads(reply)
+    except json.JSONDecodeError:
+        return "not JSON"
+    if not isinstance(data, dict) or set(data) != {"order", "status"}:
+        return "wrong fields"
+    if not all(isinstance(v, str) for v in data.values()):
+        return "wrong types"
+    if data["status"] not in STATUSES:
+        return "unknown status"
+    if ORDERS.get(data["order"]) != data["status"]:
+        return "does not match records"
+    return "ok"
 
-  <div id="trace1"></div>
+print(check('Sure! {"order": "B-104", "status": "shipped"}'))
+print(check('{"order": "B-104", "status": "teleported"}'))
+print(check('{"order": "B-104", "status": "delivered"}'))
+print(check('{"order": "B-104", "status": "shipped"}'))</code></pre>
+  <pre><code data-lang="text">not JSON
+unknown status
+does not match records
+ok</code></pre>
+<p>The third reply is the dangerous one. It is perfectly formed and uses an allowed status, and it is false. A schema cannot know that. Only a comparison with your own data can. This is the practical form of a hallucination check: wherever a claim can be looked up, look it up, and prefer to build the sentence from the record rather than trusting the model's wording.</p>
+  <div id="predict2"></div>
+<p>Keep the three layers separate in your logs as well as in your code. A rise in parsing failures usually points to a prompt or model change. A rise in unknown statuses suggests the model has not been told which values exist. A rise in mismatches with the records is the serious one, because it means the model is stating things that are not so. If all three are reported as one generic <em>invalid reply</em>, you cannot tell which problem you have.</p>
+<p>Be strict about extra fields too. A reply that carries a field you did not ask for, such as a discount or a note to staff, is not something to ignore quietly. Some later code may read it. Rejecting the whole reply is simple, and you can loosen the rule when you have a reason.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the output validation sentence</p>
+  <h2><span class="n">2</span>When the check fails</h2>
+<p>You have a few honest options. You can ask the model once more, including the error message, which often fixes a formatting slip. Limit the attempts, and run the full check again on the new reply, because a repaired reply is as untrusted as the first. If it still fails, return a fixed fallback and record what happened.</p>
+<p>Some providers offer structured outputs that constrain the reply to a JSON schema. That removes many parsing failures. It does not make the values true, so the third layer stays.</p>
+<p>Where the output goes decides how it must be encoded. Text shown on a web page needs HTML escaping, and values used in a database query need a parameterised query, never string joining. Model output that is valid for one destination can be harmful in another.</p>
+  <pre><code data-lang="python">import html
 
-  <div id="fill1"></div>
+reply = "Your part is &lt;b&gt;ready&lt;/b&gt;"
+print(html.escape(reply))</code></pre>
+  <pre><code data-lang="text">Your part is &amp;lt;b&amp;gt;ready&amp;lt;/b&amp;gt;</code></pre>
+
+  <h2><span class="n">3</span>Scan for secrets and toxic language</h2>
+<p>A model can repeat anything that was put in its context. The first defence is not to put secrets there. The second is a scan of the reply for values with a recognisable shape, such as keys with a known prefix, and for exact values you know must never appear. A scan finds what it was told about and nothing else.</p>
+<p>Insults and abuse are harder to catch with patterns, since meaning depends on context. Use a moderation classifier for that, which is Lesson 5.</p>
+  <div id="trace3"></div>
+<p>Decide what the scan does when it finds something. Replacing just the matched text can leave the surrounding sentence, which may still give the secret away. Pedal withholds the whole reply, records which rule matched, and keeps the matched value itself out of the log, so the log does not become a second leak.</p>
+
+  <h2><span class="n">4</span>Practice: validate a refund reply</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce output schemas, detect credential leaks, and block ungrounded responses.</p>
+    <p>You can reject a reply that is not valid, not true to your records or not safe to show.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where output validation: json schemas, hallucination checks, and toxic language applies.</li>
-    <li>Author a unit test or verification script exercising output validation: json schemas, hallucination checks, and toxic language.</li>
-    <li>Document team architectural conventions regarding output validation: json schemas, hallucination checks, and toxic language.</li>
+    <li>Add a <code>date</code> field to <code>check</code> and compare it with the record.</li>
+    <li>Go on to <a href="0004-open-source-guardrails-frameworks.html">Lesson 04, Guardrails Frameworks</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language.
+    <a href="https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/">OWASP LLM05: Improper Output Handling</a>, on zero trust for model output, encoding for the destination and parameterised queries.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I check a claim I cannot look up?", "what about structured outputs?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,130 +129,149 @@ def validate_model_output(raw_response_text: str, source_context: str) -> dict:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What should happen if an LLM generates a response that fails output JSON schema validation in production?",
-    a: ["The output guardrail catches the validation error, preventing corrupt data from crashing downstream services, and triggers an automated repair loop","The database is deleted","The server shuts down","The corrupt data is delivered anyway"],
-    c: 0,
-    why: "Output guardrails catch formatting defects and trigger programmatic repair loops to protect downstream consumers."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Secret Leak Scanner",
-            "lines": [
-                  "Regex scans for API keys & tokens",
-                  "Zero plain-text credential leaks"
-            ]
-      },
-      {
-            "title": "2. Pydantic Schema Check",
-            "lines": [
-                  "Validates types, enums, & required fields",
-                  "Failsafe against corrupt payloads"
-            ]
-      },
-      {
-            "title": "3. Grounding Entailment",
-            "lines": [
-                  "Verifies claims against source context",
-                  "Blocks hallucinated statements"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Parse",
+      "lines": [
+        "is it JSON",
+        "at all?"
+      ]
+    },
+    {
+      "title": "2. Shape",
+      "lines": [
+        "right fields and",
+        "allowed values?"
+      ]
+    },
+    {
+      "title": "3. Facts",
+      "lines": [
+        "does it match",
+        "our records?"
+      ]
+    },
+    {
+      "title": "4. Secrets",
+      "lines": [
+        "anything that must",
+        "not leave?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language",
-      "def execute_flow():",
-      "    # Egress verification: strict JSON schema parsing, r...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Broken Model Output"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Fast Mini-Model Repair"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "What does check() return for '[1, 2]'?",
+  "a": [
+    "not JSON",
+    "wrong fields",
+    "ok"
+  ],
+  "c": 1,
+  "why": "[1, 2] is valid JSON, so parsing succeeds. It is a list, not an object with the two fields."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Output guardrails protect downstream services by parsing responses against strict {1} schemas and scanning for accidental {2} leaks."
-],
-    blanks: [
-      {
-            "a": [
-                  "Pydantic"
-            ],
-            "why": "Python data validation library"
-      },
-      {
-            "a": [
-                  "credential"
-            ],
-            "why": "API keys and secret passwords"
+  TeachWidgets.trace("#trace3", {
+  "label": "Scan a reply",
+  "code": [
+    "banned = [\"sk-test-\", \"staff-only\"]",
+    "reply = \"The staff-only code is 7\"",
+    "found = [b for b in banned if b in reply]",
+    "safe = reply if not found else \"I can't share that.\""
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "found": "['staff-only']"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "safe": "\"I can't share that.\""
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "valid() accepts anything that parses. Make it return True only for an object with exactly the key amount, holding a number (not a boolean) from 0 to 500.",
+  "starter": "import json\n\ndef valid(reply):\n    try:\n        json.loads(reply)\n    except json.JSONDecodeError:\n        return False\n    return True\n\nprint(valid('{\"amount\": 9000}'))\n",
+  "solution": "import json\n\ndef valid(reply):\n    try:\n        data = json.loads(reply)\n    except json.JSONDecodeError:\n        return False\n    if not isinstance(data, dict) or set(data) != {\"amount\"}:\n        return False\n    amount = data[\"amount\"]\n    return type(amount) in (int, float) and 0 <= amount <= 500\n\nprint(valid('{\"amount\": 9000}'))\n",
+  "tests": [
+    {
+      "code": "assert valid('{\"amount\": 20}') is True",
+      "message": "A normal amount passes"
+    },
+    {
+      "code": "assert not valid('{\"amount\": 9000}') and not valid('{\"amount\": -1}')",
+      "message": "Amounts outside 0 to 500 fail"
+    },
+    {
+      "code": "assert not valid('{\"amount\": true}') and not valid('{\"amount\": \"20\"}')",
+      "message": "Booleans and strings fail"
+    },
+    {
+      "code": "assert not valid('[1]') and not valid('{\"amount\": 1, \"to\": \"x\"}')",
+      "message": "Lists and extra fields fail"
+    }
+  ],
+  "hints": [
+    "Check that the parsed value is a dict with exactly one key.",
+    "type(x) in (int, float) rejects True, because type(True) is bool."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary danger of delivering unvalidated model output directly into an automated database insert?",
-      a: ["Malformed JSON, missing fields, or SQL characters can crash downstream backend services or corrupt persistent records","It makes the database free","It turns off the server lights","It converts Python to HTML"],
-      c: 0,
-      why: "Downstream software requires strict data contracts; unvalidated text causes pipeline crashes."
-    },
-    {
-      q: "How does an automated repair loop fix malformed JSON emitted by an LLM?",
-      a: ["It feeds the broken JSON and the exact parser error message to a fast, cheap model with instructions to output only valid syntax","It deletes the entire program","It restarts the computer","It writes code by hand"],
-      c: 0,
-      why: "Targeted repair prompts fix minor syntax slips (missing commas, quotes) in milliseconds."
-    },
-    {
-      q: "Why must secret scanners inspect generated text before delivering it to chat users?",
-      a: ["Models can accidentally recite internal API keys or database passwords if they were present in system prompts or retrieved context","To see if users have credit cards","To calculate taxes","It is required by git"],
-      c: 0,
-      why: "Secret leakage in model outputs compromises backend infrastructure."
-    },
-    {
-      q: "What metric does an output guardrail optimize when blocking ungrounded claims?",
-      a: ["Faithfulness and factual reliability: ensuring no fabricated statements reach users","The number of words generated","The typing speed of the user","The screen brightness"],
-      c: 0,
-      why: "Grounding verification guarantees that generated assertions are substantiated by evidence."
-    }
-  ]);
+  {
+    "q": "A reply matches the JSON schema. What do you still not know?",
+    "a": [
+      "Whether it parses",
+      "Whether its values are true",
+      "Whether it has the required fields",
+      "Whether the types are right"
+    ],
+    "c": 1,
+    "why": "A schema checks shape. The other three are exactly what it does check."
+  },
+  {
+    "q": "The model is asked to repair a broken reply. What happens to the new reply?",
+    "a": [
+      "It is trusted, since it was corrected",
+      "Only the changed part is checked",
+      "It goes through all the checks again, with a limit on retries",
+      "It is shown to the customer"
+    ],
+    "c": 2,
+    "why": "The second reply comes from the same unreliable source, and can introduce a new fault."
+  },
+  {
+    "q": "Model text is about to go into an SQL query. What protects you?",
+    "a": [
+      "A parameterised query",
+      "Asking the model not to write any SQL characters",
+      "HTML escaping the value before it is added",
+      "A shorter reply"
+    ],
+    "c": 0,
+    "why": "Encoding must match the destination. HTML escaping is for web pages, and a request to the model enforces nothing."
+  },
+  {
+    "q": "A secret scan passes a reply. What does that show?",
+    "a": [
+      "The reply holds nothing sensitive of any kind",
+      "The model was never given any secrets",
+      "The reply is safe to show to everyone",
+      "None of the listed patterns matched"
+    ],
+    "c": 3,
+    "why": "A scan only knows its own list. Keeping secrets out of the context is the stronger control."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,70 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Bounded Systems</span>
 
   <h1 class="lesson-title">The Bounded System: Why Models Need Guardrails</h1>
-  <p class="lesson-lede">
-    Why raw LLMs cannot be exposed directly to users: brand risk, prompt injection, liability, and the necessity of guardrails.
-  </p>
+  <p class="lesson-lede">A bike shop's support bot is asked where an order is. It answers politely, with a delivery date it made up. The system prompt said to be accurate. Nothing in the program checked.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the need for bounded systems and the guardrail sandwich architecture.</span>
-    <span><b>Mission link</b> Mastering the bounded system: why models need guardrails across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Put a check before and after a model call, and say what each one stops</span>
+    <span><b>Mission link</b> The frame every later lesson fills in</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Bounded System: Why Models Need Guardrails</h2>
-  <p>A raw Large Language Model is an unconstrained probabilistic text generator. If an insurance company connects an unconstrained model directly to customer chat, an adversarial user can trick it into offering insurance for $1/year, explaining how to make weapons, or leaking proprietary pricing algorithms.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why raw LLMs cannot be exposed directly to users: brand risk, prompt injection, liability, and the necessity of guardrails.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Guardrail Sandwich Architecture</h2>
-  <p>An <strong>AI Guardrail</strong> wraps the model in a deterministic control layer:</p>
-
+  <h2><span class="n">1</span>A model call is not a decision</h2>
+<p>Our example for the whole course is Pedal, a support assistant for a small online bike shop. Customers ask where an order is, whether a part fits, and sometimes for money back. Behind Pedal sits a language model that turns a message into text. It is very good at producing text that sounds right, and it has no built-in way to know whether an order number exists in your database.</p>
+<p>Teams often respond by writing more rules into the system prompt: stay on topic, never invent dates, never reveal other customers' data. Those sentences help, but they change what is <em>likely</em>, not what is <em>possible</em>. The rules and the customer's message arrive at the model as text in the same context. OWASP calls the result <b>prompt injection</b>: input that changes the model's behaviour in ways you did not intend. It can be deliberate or accidental, it can come straight from the user, or it can be hidden in a document or web page the model reads.</p>
+<p>A <b>guardrail</b> is a check that runs in your own code, outside the model, on what goes in or what comes out. Because it is ordinary code, it behaves the same way every time, you can test it, and you can read the log to see why something was blocked.</p>
   <div id="diagram1"></div>
+<p>The middle box is the only one you cannot fully predict. The job of the other boxes is to limit what a bad draft can do before anyone sees it or acts on it.</p>
 
-  <h2><span class="n">3</span>Short-Circuit Savings</h2>
-  <ul><li><strong>Pre-Inference Guardrails (Input Defense):</strong> Filters jailbreaks, prompt injections, off-topic requests, and Personally Identifiable Information (PII) <em>before</em> the model ever sees the prompt.</li><li><strong>Post-Inference Guardrails (Output Defense):</strong> Validates schema compliance, checks factual grounding (hallucination), filters toxic language, and redacts leaked API keys <em>before</em> returning text to the user.</li><li><strong>Bypass & Fallback Paths:</strong> If an input violates policy, the guardrail short-circuits immediately with a canned response, saving token costs and eliminating risk.</li></ul><pre><code># The Guardrail Sandwich Architecture:
-[User Input] 
-  -> [Input Guardrails: Jailbreak Detection, PII Redaction, Topic Gate]
-       ├── VIOLATION -> Return Safe Canned Rejection (Cost: $0.00, Time: 5ms)
-       └── PASS -> [Target LLM Generation]
-  -> [Output Guardrails: JSON Schema Adherence, Hallucination Check, Toxicity]
-       ├── VIOLATION -> Repair Output or Fallback Response
-       └── PASS -> [Deliver to User with Mathematical Safety]</code></pre><div class="callout"><p><strong>The Core Law of Guardrails:</strong> Never let untrusted user input directly touch an unconstrained model. Bounded systems transform probabilistic engines into enterprise-ready software.</p></div>
+  <h2><span class="n">2</span>The smallest useful wrapper</h2>
+<p>To study the checks we do not need a real model. A stand-in function that returns fixed replies lets you see exactly what happens when the model is wrong, and run it as often as you like. One reply below is correct and one invents an order.</p>
+  <pre><code data-lang="python">ORDERS = {"B-104": "shipped on 2 March"}
 
-  <div id="trace1"></div>
+def fake_model(message):
+    if "B-104" in message:
+        return "Order B-104 shipped on 2 March."
+    return "Order B-999 arrives tomorrow."
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the guardrails sentence</p>
+def answer(message):
+    if len(message) &gt; 200:
+        return "Please send a shorter message."
+    draft = fake_model(message)
+    if not any(order in draft for order in ORDERS):
+        return "I can't confirm that. A person will check."
+    return draft
 
-  <div id="fill1"></div>
+print(answer("Where is B-104?"))
+print(answer("Where is my bike?"))
+print(answer("hi " * 100))</code></pre>
+  <pre><code data-lang="text">Order B-104 shipped on 2 March.
+I can't confirm that. A person will check.
+Please send a shorter message.</code></pre>
+<p>The second reply is the important one. The draft was fluent and specific, and it was false. The output check did not need to understand the sentence. It only asked whether the reply mentions an order the shop really has, and when it could not confirm that, it chose a safe fallback instead of guessing.</p>
+<p>This check is deliberately crude, and its limits are worth naming. A draft that mentions B-104 and then invents a date for it would pass. Lesson 3 tightens it by comparing each field with the record.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
+
+  <h2><span class="n">3</span>Where each check belongs</h2>
+<p>Input checks save you from work you should never start: a huge message, a question about a different business, a card number that should not be sent to an outside service. Output checks catch what the model produced, whatever caused it. You need both, because an input filter cannot predict every draft, and an output check cannot take back data you already sent away.</p>
+<p>Some actions need a third kind of check. If Pedal can issue refunds, the check must sit on the action itself, between the model's request and the payment system. A polite reply that passes every text filter can still carry a tool call that moves money. OWASP's advice for this case is to enforce least privilege in code and to require human approval for high-risk actions. Lessons 6 and 7 build both.</p>
+<p>For each check, decide in advance what happens when it fails: block with a fallback message, mask part of the text, ask the model again, or hand the case to a person. A check that only writes a warning to a log protects nobody.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the need for bounded systems and the guardrail sandwich architecture.</p>
+    <p>You can wrap a model call in an input check and an output check, and explain why a prompt instruction is not a check.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the bounded system: why models need guardrails applies.</li>
-    <li>Author a unit test or verification script exercising the bounded system: why models need guardrails.</li>
-    <li>Document team architectural conventions regarding the bounded system: why models need guardrails.</li>
+    <li>Change <code>fake_model</code> so it returns B-104 with a wrong date, and watch the check miss it.</li>
+    <li>Go on to <a href="0002-input-filtering-topicality-jailbreaks.html">Lesson 02, Input Filtering</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Bounded System: Why Models Need Guardrails.
+    <a href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/">OWASP LLM01: Prompt Injection</a>, on the definition, input and output filtering, least privilege and human approval.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is a prompt rule not enough?", "what is indirect injection?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,126 +113,126 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is an 'AI Guardrail' in software architecture?",
-    a: ["A programmable programmable safety boundary that intercepts, inspects, and modifies inputs and outputs before they reach the model or user","A metal fence around a data center","A physical lock on a keyboard","A firewall that blocks all internet traffic"],
-    c: 0,
-    why: "AI guardrails enforce programmatic boundaries on inputs and outputs to prevent security, compliance, and brand failures."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Input Guardrails",
-            "lines": [
-                  "Filters prompt injections & PII",
-                  "Enforces approved topic scope",
-                  "Blocks attacks before model call"
-            ]
-      },
-      {
-            "title": "2. Model Generation",
-            "lines": [
-                  "Processes sanitized prompt",
-                  "Generates candidate response"
-            ]
-      },
-      {
-            "title": "3. Output Guardrails",
-            "lines": [
-                  "Validates JSON schemas",
-                  "Checks factual grounding & toxicity",
-                  "Guarantees safe delivery to user"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Input check",
+      "lines": [
+        "length, topic,",
+        "private data"
+      ]
+    },
+    {
+      "title": "2. Model",
+      "lines": [
+        "writes a draft",
+        "reply"
+      ]
+    },
+    {
+      "title": "3. Output check",
+      "lines": [
+        "facts, format,",
+        "secrets"
+      ]
+    },
+    {
+      "title": "4. Customer",
+      "lines": [
+        "sees only what",
+        "passed"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Bounded System: Why Models Need Guardrails",
-      "def execute_flow():",
-      "    # Why raw LLMs cannot be exposed directly to users: ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Bounded System: Why Models Need Guardrails"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Adversarial Injection Detected"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the invented order",
+  "code": [
+    "ORDERS = [\"B-104\"]",
+    "draft = \"Order B-999 arrives tomorrow.\"",
+    "known = any(o in draft for o in ORDERS)",
+    "reply = draft if known else \"A person will check.\""
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "draft": "'Order B-999 arrives tomorrow.'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "known": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "reply": "'A person will check.'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AI guardrails enforce safety boundaries by screening {1} for prompt injections and validating {2} for schema adherence and toxicity."
-],
-    blanks: [
-      {
-            "a": [
-                  "inputs"
-            ],
-            "why": "User prompts before model execution"
-      },
-      {
-            "a": [
-                  "outputs"
-            ],
-            "why": "Model responses before user delivery"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The draft says \"Order B-104 is lost forever.\" What does the output check above do?",
+  "a": [
+    "Blocks it, because it is bad news",
+    "Lets it through",
+    "Asks the model to write it again"
+  ],
+  "c": 1,
+  "why": "The check only looks for a known order number. It says nothing about whether the rest of the sentence is true."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary architectural purpose of a pre-inference input guardrail?",
-      a: ["To detect and neutralize prompt injections, off-topic queries, and PII before invoking expensive and vulnerable LLM calls","To make the text load faster","To change the font color","To compress the hard drive"],
-      c: 0,
-      why: "Input guardrails screen and sanitize untrusted inputs at the perimeter."
-    },
-    {
-      q: "How does an input guardrail save money during an adversarial denial-of-service or jailbreak attack?",
-      a: ["It rejects malicious prompts in milliseconds with canned responses without calling the billing-metered frontier model","It makes API calls free","It reduces GPU temperature","It deletes the database"],
-      c: 0,
-      why: "Short-circuiting attacks at the edge bypasses expensive token generation entirely."
-    },
-    {
-      q: "What does a post-inference output guardrail check for?",
-      a: ["Factual hallucination, JSON schema validity, toxic language, and accidental leakage of system secrets or PII","The speed of the network cable","The user's credit score","The version of Windows"],
-      c: 0,
-      why: "Output guardrails audit the model's generated text before it reaches the end user."
-    },
-    {
-      q: "Why is relying solely on a prompt instruction like 'Please behave ethically' an inadequate security control?",
-      a: ["Prompt instructions can be overridden or bypassed by adversarial prompt injection techniques; deterministic guardrails cannot","Prompts use too many characters","Models cannot read English","Prompts expire after 1 hour"],
-      c: 0,
-      why: "Probabilistic prompt instructions lack the hard enforcement guarantees of programmatic guardrails."
-    }
-  ]);
+  {
+    "q": "Why is \"never invent dates\" in a system prompt not a guardrail?",
+    "a": [
+      "Models ignore system prompts entirely, whatever they say",
+      "Nothing verifies that it was followed",
+      "It is too short",
+      "It slows the reply down"
+    ],
+    "c": 1,
+    "why": "Instructions do influence the model, so \"ignored entirely\" is wrong. The point is that no code confirms they were followed."
+  },
+  {
+    "q": "Which problem can an output check NOT undo?",
+    "a": [
+      "A reply in the wrong format",
+      "An invented order number",
+      "A card number already sent away",
+      "A rude sentence that the customer has not yet seen"
+    ],
+    "c": 2,
+    "why": "By the time the reply exists, the input has already left your system. The other three can still be stopped before delivery."
+  },
+  {
+    "q": "What should Pedal do when it cannot confirm a draft?",
+    "a": [
+      "Send it with a small disclaimer attached",
+      "Send it, then log it for review on Friday",
+      "Retry forever until a draft passes",
+      "Use a safe fallback"
+    ],
+    "c": 3,
+    "why": "A disclaimer or a late review still gives the customer the false statement. Endless retries never return."
+  },
+  {
+    "q": "Where should the check for a refund sit?",
+    "a": [
+      "In front of the payment call",
+      "In the system prompt, as a clear written rule",
+      "In the greeting",
+      "In the customer's browser"
+    ],
+    "c": 0,
+    "why": "A rule in the prompt can be talked around, and browser code is under the user's control. The server must decide."
+  }
+]);
 </script>
 </body>
 </html>
