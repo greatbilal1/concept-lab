@@ -1220,7 +1220,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Instructions, examples, roles and constraints — getting reliable behaviour from a language model.",
     chips: ["Instructions", "Examples", "Roles"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "code-sweep",
-    status: "live", draft: true, href: "courses/prompt-engineering/course.html",
+    status: "live", href: "courses/prompt-engineering/course.html",
     lessons: { href: "courses/prompt-engineering/course.html", label: "Guided lessons" },
     glossary: "courses/prompt-engineering/reference/prompt-engineering-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

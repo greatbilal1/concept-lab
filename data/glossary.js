@@ -12747,7 +12747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Prompt",
-    "def": "A high-authority directive setting global persona, behavioral rules, constraints, and output formatting for an AI session.",
+    "def": "The standing briefing sent with a request, apart from the message being handled: role, job, context and output rules.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12757,7 +12757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structural Delimiters",
-    "def": "Explicit markup boundary tags (e.g. ) separating developer instructions from untrusted external text.",
+    "def": "Markers such as XML-style tags that show where a piece of content starts and ends. They clarify structure and are not a security boundary.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12767,7 +12767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conversational Filler",
-    "def": "Unnecessary introductory or closing chatter ('Sure, here is...') that wastes tokens and breaks JSON parsers.",
+    "def": "Greetings and chatter around the answer, which break a program expecting one exact value.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12777,7 +12777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Few-Shot Prompting",
-    "def": "Providing 2 to 5 concrete input-output demonstration examples in context to anchor formatting and accuracy.",
+    "def": "Including a few example inputs with the wanted answers in the prompt. No training happens.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12787,7 +12787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chain of Thought",
-    "def": "Prompting models to emit intermediate reasoning steps before arriving at a final logical or mathematical answer.",
+    "def": "Asking for intermediate reasoning steps before the final answer.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12797,7 +12797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Persona Steering",
-    "def": "Calibrating model vocabulary, skepticism, and depth by assigning an explicit professional domain identity.",
+    "def": "Giving the model a role to focus its behaviour and tone. A role adds no facts.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12807,7 +12807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Negative Prompting",
-    "def": "Explicitly stating what a model must NOT do to prevent scope creep, dependency hallucination, and rewrites.",
+    "def": "Stating what the model must not do. Usually clearer when paired with what to do instead and why.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12817,7 +12817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Clarification Protocol",
-    "def": "Instructing an agent to detect ambiguous requirements, propose options, and pause for human confirmation.",
+    "def": "A rule for when to ask the user a question, when to proceed with a stated assumption and when to leave the item for a person.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12827,7 +12827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scope Restraint",
-    "def": "A constraint forbidding an agent from modifying files or functions outside an explicitly declared task boundary.",
+    "def": "An instruction naming what the model may do and what is left to others. Code and permissions enforce it.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12837,7 +12837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Eval Pipeline",
-    "def": "An automated testing suite that evaluates prompt versions against golden benchmark datasets to prevent regressions.",
+    "def": "A repeatable run of one prompt version over labelled test cases, with grading and comparison.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12847,7 +12847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM-as-a-Judge",
-    "def": "Using a frontier model to score and evaluate candidate outputs against a structured grading rubric.",
+    "def": "Using a model with a rubric to grade another model's output. Check the grader before trusting it.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12857,7 +12857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Eval Dataset",
-    "def": "A curated benchmark set of representative input-output pairs used to test prompt accuracy and consistency.",
+    "def": "A set of realistic inputs, including edge cases, with the expected results.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
