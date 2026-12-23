@@ -26,67 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Safety Net</span>
 
   <h1 class="lesson-title">The Test Suite as the Mandatory Safety Net</h1>
-  <p class="lesson-lede">
-    Why comprehensive automated tests are the mandatory prerequisite before initiating large-scale AI refactoring.
-  </p>
+  <p class="lesson-lede">You ask an assistant to tidy your pricing function. It returns neater code and says the behaviour is unchanged. How would you know?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mandatory role of automated test suites as refactoring safety nets.</span>
-    <span><b>Mission link</b> Mastering the test suite as the mandatory safety net across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a characterization test that fails when an assistant changes behaviour by accident</span>
+    <span><b>Mission link</b> Every later lesson leans on this check</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Test Suite as the Mandatory Safety Net</h2>
-  <p>Refactoring without tests is not refactoring; it is an act of wild, reckless faith. When an AI agent performs sweeping structural modifications across a codebase, it can alter hundreds of lines in seconds. If you do not have an automated safety net, you are flying blind.</p>
+  <h2><span class="n">1</span>Neater is not the same</h2>
+<p>Throughout this course we work on one small shop program. Its pricing function takes a list of items, each a price in cents and a quantity, and adds them up. Orders of 5000 cents or more ship free; smaller ones pay 499. It is not pretty, so you ask an assistant to simplify it, and you get back three short lines.</p>
+<p><b>Refactoring</b> means changing the structure of code without changing what it does. The new version below looks like a refactoring. Run both against the same orders and it is not quite one.</p>
+  <pre><code data-lang="python">def total(items):
+    t = 0
+    for price, qty in items:
+        t = t + price * qty
+    if t &gt;= 5000:
+        return t
+    return t + 499
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why comprehensive automated tests are the mandatory prerequisite before initiating large-scale AI refactoring.
-  </div>
+def tidied(items):
+    t = sum(price * qty for price, qty in items)
+    return t if t &gt; 5000 else t + 499
 
-  <div id="predict1"></div>
+for order in [[(1200, 1)], [(3000, 2)], [(2500, 2)]]:
+    print(order, total(order), tidied(order))</code></pre>
+  <pre><code data-lang="text">[(1200, 1)] 1699 1699
+[(3000, 2)] 6000 6000
+[(2500, 2)] 5000 5499</code></pre>
+<p>Two orders agree. The third, exactly 5000 cents, is now charged shipping. One character changed, <code>&gt;=</code> became <code>&gt;</code>, and the diff looks entirely reasonable at a glance. Reading carefully might catch it in three lines. It is much less likely to catch it in three hundred.</p>
+<p>The point is not that assistants are careless. People make the same slip. The point is that a claim of "same behaviour" is only a claim until something runs and compares.</p>
 
-  <h2><span class="n">2</span>The Refactoring Safety Net</h2>
-  <p>Before embarking on any AI-assisted refactoring, you must establish the <strong>Safety Net Prerequisite</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Refactoring Without Tests (Danger)</h2>
-  <ul><li><strong>1. Baseline Green:</strong> Every existing test must pass 100% before changing a single line of code.</li><li><strong>2. High Behavioral Coverage:</strong> If the target module lacks tests, instruct the agent to write <strong>Characterization Tests</strong> first, locking down current inputs and outputs.</li><li><strong>3. Fast Execution:</strong> The test suite must run locally in seconds, allowing the agent to verify every micro-edit.</li></ul><pre><code># The Refactoring Golden Protocol:
-1. Run `pytest tests/test_billing.py` -> 100% GREEN (Baseline established)
-2. Agent performs targeted refactoring (e.g. Extract Service)
-3. Run `pytest tests/test_billing.py` -> 100% GREEN (Behavior preserved!)
-4. If ANY test fails -> Immediate `git checkout` revert. Take a smaller step.</code></pre><div class="callout"><p><strong>The Iron Law:</strong> Never allow an agent to refactor code without a passing test suite. If tests do not exist, writing characterization tests is Task #1.</p></div>
-
+  <h2><span class="n">2</span>Record what it does, not what it should do</h2>
+<p>A <b>characterization test</b> records the current output of code so that any change shows up. You do not need a specification. You call the old function, write down what it returned, and assert that the new one returns the same. If the old code has a quirk, the test records the quirk. Fixing it is a separate change with its own commit, so that nobody has to guess whether a difference was intended.</p>
+<p>Choose inputs at the edges of the rules you can see: an empty order, one just below the free-shipping line, one exactly on it, one above. Each <code>if</code> in the code is a place to test on both sides. You can ask the assistant to propose these inputs, which is a good use of it. You still take the expected values from running the old code, not from the assistant's description of what the code does.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the refactoring safety sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Give the assistant the check</h2>
+<p>Anthropic's guide for Claude Code puts it plainly: give the assistant something it can run that comes back pass or fail. With such a check it can make a change, run it, read the failure and try again, without you inspecting each attempt. Without one, you are the only check, and you have to notice every mistake yourself.</p>
+<p>A useful request names the check and protects it: <i>"Simplify total(). The tests in test_total.py must pass. Do not edit that file. Show me the test output when you are done."</i> The second sentence matters. A tool that is asked to make tests pass, and is allowed to edit them, has two ways to succeed. Asking for the output means you see evidence rather than a summary.</p>
+<p>A passing run has limits. It proves only that the inputs you chose still give the same results. It says nothing about logging, database writes or timing unless a test looks at them. So before a refactoring, ask what the code does besides returning a value, and decide which of those things also need a check. Run the tests once before any change too: if they already fail, you cannot tell your breakage from the old one.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mandatory role of automated test suites as refactoring safety nets.</p>
+    <p>You can pin down what code does today, hand the assistant that check, and read a failure as information.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the test suite as the mandatory safety net applies.</li>
-    <li>Author a unit test or verification script exercising the test suite as the mandatory safety net.</li>
-    <li>Document team architectural conventions regarding the test suite as the mandatory safety net.</li>
+    <li>Take a function of your own and write down five inputs at its boundaries before you ask anyone to change it.</li>
+    <li>Go on to <a href="0002-mechanical-refactorings.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Test Suite as the Mandatory Safety Net.
+    <a href="https://code.claude.com/docs/en/best-practices">Anthropic: Best practices for Claude Code</a>, under "Give Claude a check to run".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if the code has no tests at all?", "how do I test a function that writes to a database?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,130 +108,114 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens if you ask an AI agent to refactor a large legacy module that has zero automated tests?",
-    a: ["The agent may make breaking behavioral changes that go undetected until customers report outages in production","The agent will refuse to edit files","The operating system blocks refactoring","The git repository is deleted"],
-    c: 0,
-    why: "Without tests, neither the human nor the agent has any automated way to detect subtle regressions."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Baseline Established",
-            "lines": [
-                  "All tests pass 100%",
-                  "Current behavior locked"
-            ]
-      },
-      {
-            "title": "2. Agent Refactors",
-            "lines": [
-                  "Extracts classes & modules",
-                  "Tests run in 500ms"
-            ]
-      },
-      {
-            "title": "3. Immediate Feedback",
-            "lines": [
-                  "Green -> Commit safely",
-                  "Red -> Revert instantly"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Test Suite as the Mandatory Safety Net",
-      "def execute_flow():",
-      "    # Why comprehensive automated tests are the mandator...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Test Suite as the Mandatory Safety Net"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Untested Monolith"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Hidden Regression"
-            }
+  "label": "The boundary order through the tidied version",
+  "code": [
+    "items = [(2500, 2)]",
+    "t = sum(price * qty for price, qty in items)",
+    "free = t > 5000",
+    "result = t if free else t + 499"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "t": "5000"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "free": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "result": "5499"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Before initiating AI refactoring, developers must establish an automated {1} of tests that execute in {2} to catch regressions."
-],
-    blanks: [
-      {
-            "a": [
-                  "safety net"
-            ],
-            "why": "Protection against unintended changes"
-      },
-      {
-            "a": [
-                  "seconds"
-            ],
-            "why": "Fast local feedback loop"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Your only test is an order worth 1200 cents. Which mistake in the tidied version would it miss?",
+  "a": [
+    "Using > where >= was",
+    "Adding 500 instead of 499",
+    "Forgetting to multiply by qty, when qty is 3"
+  ],
+  "c": 0,
+  "why": "An order far from the boundary gets the same answer with either comparison. A wrong fee changes the result for every small order, and ignoring a quantity of 3 changes the sum."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "The assistant's version changed behaviour. Fix tidied so it matches total on every order, including the boundary.",
+  "starter": "def total(items):\n    t = 0\n    for price, qty in items:\n        t = t + price * qty\n    if t >= 5000:\n        return t\n    return t + 499\n\ndef tidied(items):\n    t = sum(price * qty for price, qty in items)\n    return t if t > 5000 else t + 499\n",
+  "solution": "def total(items):\n    t = 0\n    for price, qty in items:\n        t = t + price * qty\n    if t >= 5000:\n        return t\n    return t + 499\n\ndef tidied(items):\n    t = sum(price * qty for price, qty in items)\n    return t if t >= 5000 else t + 499\n",
+  "tests": [
+    {
+      "code": "for o in [[], [(4999, 1)], [(5001, 1)]]:\n    assert tidied(o) == total(o)",
+      "message": "Matches on the empty order and on both sides of the line"
+    },
+    {
+      "code": "assert tidied([(2500, 2)]) == 5000",
+      "message": "An order of exactly 5000 ships free"
+    }
+  ],
+  "hints": [
+    "Compare the two conditions character by character.",
+    "The old code uses >=."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What must you do first if an agent is tasked with refactoring an untested legacy file?",
-      a: ["Instruct the agent to write characterization tests to lock down current behavior before modifying production code","Start refactoring immediately","Delete the file and start over","Disable git version control"],
-      c: 0,
-      why: "Characterization tests create the necessary safety net before structural changes begin."
-    },
-    {
-      q: "How does a fast test suite empower an AI agent during refactoring?",
-      a: ["The agent can run tests after every single micro-edit, verifying structural changes in real time","It compiles code into assembly","It makes the internet faster","It reduces GPU temperature"],
-      c: 0,
-      why: "Sub-second feedback loops keep the agent operating within verified green boundaries."
-    },
-    {
-      q: "What should an agent do if a test fails during a refactoring step?",
-      a: ["Revert the last change immediately to return to the known green state, then try a smaller step","Change the test assertion so that it passes","Ignore the test failure and proceed","Delete the test suite"],
-      c: 0,
-      why: "Immediate reverts maintain codebase stability and prevent compound debugging confusion."
-    },
-    {
-      q: "Can fixing bugs be combined with a refactoring task?",
-      a: ["No; refactoring strictly preserves observable behavior; bug fixes change behavior and belong in separate commits","Yes; all edits should be combined into one massive commit","Only if the bug is small","Only in frontend code"],
-      c: 0,
-      why: "Separating behavior-preserving refactors from bug fixes ensures clean, risk-free reviews."
-    }
-  ]);
+  {
+    "q": "Where should a characterization test's expected values come from?",
+    "a": [
+      "The assistant's summary",
+      "Running the old code",
+      "What the code ideally ought to return after cleanup",
+      "Running the new code"
+    ],
+    "c": 1,
+    "why": "The test records today's behaviour. Values from the new code would agree with the new code by construction, mistakes included."
+  },
+  {
+    "q": "The old code has an odd rounding quirk. What do you do while refactoring?",
+    "a": [
+      "Fix it in the same change to save a review",
+      "Delete the test that covers it",
+      "Keep it, and change it separately later",
+      "Ask the assistant to decide"
+    ],
+    "c": 2,
+    "why": "Mixing a fix into a restructure makes every difference ambiguous. A separate change shows exactly what behaviour moved."
+  },
+  {
+    "q": "Why tell the assistant not to edit the test file?",
+    "a": [
+      "It could make the tests pass by changing them",
+      "Test files are too long for it to read",
+      "Edited tests run slower",
+      "It cannot write valid tests"
+    ],
+    "c": 0,
+    "why": "The test is the referee. Assistants can write tests well, but the one judging a change should not be rewritten by that change."
+  },
+  {
+    "q": "All tests pass after the change. What do you know?",
+    "a": [
+      "The behaviour is identical for every possible input",
+      "The code is now correct",
+      "Nothing at all",
+      "The tested cases still behave the same"
+    ],
+    "c": 3,
+    "why": "Tests sample behaviour. They are strong evidence for what they check and silent about the rest, such as side effects nobody asserted."
+  }
+]);
 </script>
 </body>
 </html>

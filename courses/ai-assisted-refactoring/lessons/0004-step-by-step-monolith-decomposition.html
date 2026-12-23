@@ -26,66 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Monolith Decomposition</span>
 
   <h1 class="lesson-title">Step-by-Step Monolith Decomposition</h1>
-  <p class="lesson-lede">
-    Decomposing 2,000-line god classes and monolithic files using safe, incremental slicing.
-  </p>
+  <p class="lesson-lede">You ask an assistant to split a long <code>shop.py</code> into clean modules. It rewrites everything at once, and now nine files have changed and something is broken somewhere.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to safely decompose monolithic files without breaking callers.</span>
-    <span><b>Mission link</b> Mastering step-by-step monolith decomposition across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Plan a split as small steps, each keeping old imports working</span>
+    <span><b>Mission link</b> Big restructures stay reviewable when each step is small</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Step-by-Step Monolith Decomposition</h2>
-  <p>Every legacy project has one: the 3,000-line `god_service.py` file that handles billing, user onboarding, email dispatch, and database queries. Trying to prompt an agent with: <em>'Split this 3,000-line file into clean micro-modules'</em> is a guaranteed recipe for disaster.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Decomposing 2,000-line god classes and monolithic files using safe, incremental slicing.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Incremental Slicing vs Big Bang</h2>
-  <p>The only safe way to decompose a monolith with AI is <strong>Step-by-Step Slicing</strong>:</p>
-
+  <h2><span class="n">1</span>Ask for a plan before code</h2>
+<p>A large file usually holds several jobs. Our <code>shop.py</code> prices orders, formats receipts, saves to the database and sends email. Asking for all of it to be reorganized in one request produces a diff nobody can review, and when a test fails you cannot tell which move caused it.</p>
+<p>Start by asking the assistant to read and report, not to edit: <i>"List the groups of functions in shop.py, what each group calls, and who imports it from outside. Propose an order for moving them. Change nothing yet."</i> Keeping exploration apart from editing gives you a place to catch a misunderstanding. A plan is cheap to correct. A thousand moved lines are not.</p>
+<p>Good first candidates are clusters that call little and are called from few places. Formatting money depends on nothing else, so it goes first. Saving orders touches the database and the order shape, so it waits. Check the list against your own search of the code, because an assistant may miss callers that use unusual import styles or build names at run time.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>The Re-Export Migration Seam</h2>
-  <ul><li><strong>Step 1: Identify One Cohesive Cluster:</strong> Find a self-contained group of helper functions (e.g. email notifications) with minimal external dependencies.</li><li><strong>Step 2: Extract to New Module:</strong> Create `src/services/notifications.py` and move the functions there.</li><li><strong>Step 3: Re-export from Monolith:</strong> In the monolith, import the functions from the new module (`from .notifications import send_email`). This preserves backward compatibility for all existing callers!</li><li><strong>Step 4: Verify Tests Pass:</strong> Run the test suite. If green, commit!</li><li><strong>Step 5: Repeat:</strong> Move on to the next cluster until the monolith is an empty shell.</li></ul><pre><code># The Backward-Compatible Re-Export Seam in god_service.py:
-# Instead of updating 50 caller files at once:
-from src.services.notifications import send_receipt_email # Re-exported!
-# Existing callers continue working seamlessly without breaking changes!</code></pre><div class="callout"><p><strong>The Golden Seam:</strong> Re-exporting extracted symbols from the original file allows you to decompose a monolith without modifying 50 caller files simultaneously!</p></div>
+  <h2><span class="n">2</span>Leave a way back to the old name</h2>
+<p>When a function moves, every <code>from shop import money</code> elsewhere breaks. You could update them all in the same step. It is often easier to import the function back into <code>shop</code>, so old callers keep working while you move them gradually. This is a <b>re-export</b>.</p>
+  <pre><code data-lang="python">import money, shop
 
-  <div id="trace1"></div>
+print(shop.money(1299))
+print(shop.money is money.money)</code></pre>
+  <pre><code data-lang="text">12.99
+True</code></pre>
+<p>Both names refer to the same function object. Re-exports have one trap that appears in tests. Code that replaces an attribute on the old module no longer affects the code that moved.</p>
+  <pre><code data-lang="python">import shop, mailer
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the monolith decomposition sentence</p>
+shop.send = lambda text: print("FAKE:", text)
+mailer.confirm("order 7")</code></pre>
+  <pre><code data-lang="text">REAL: order 7</code></pre>
+<p>The real sender ran. <code>confirm</code> now looks up <code>send</code> in <code>mailer</code>, so a fake installed on <code>shop</code> is ignored. A test that used to block real email may now send it while still passing. Ask the assistant to search the tests for patches of anything it moves, and check that list yourself. Judge each step by whether you could explain its diff to a colleague in a minute.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Temporary by design</h2>
+<p>Martin Fowler's strangler fig describes the same idea at system scale: build the new beside the old, find seams that separate one need from the rest, move behaviour over piece by piece, and accept some temporary code that will be removed later. A re-export is a tiny example of such temporary code.</p>
+<p>Temporary code needs an owner. Note it in a comment with what has to happen before it can go, and give the last step its own task: update the remaining imports, delete the re-exports, run the tests. An assistant handles that step well, since it is mechanical and easy to check with a search.</p>
+<p>Between steps, commit and start the next request with the plan and the current state, not the whole history of the conversation. Each step should leave the program runnable. If you are interrupted after step two of five, you have a slightly better program, not a half-built one.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to safely decompose monolithic files without breaking callers.</p>
+    <p>You can move one cluster out of a large file, leave a re-export behind, and check before moving on.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where step-by-step monolith decomposition applies.</li>
-    <li>Author a unit test or verification script exercising step-by-step monolith decomposition.</li>
-    <li>Document team architectural conventions regarding step-by-step monolith decomposition.</li>
+    <li>Ask an assistant to map one of your larger files without editing, then verify two of its callers claims by searching.</li>
+    <li>Go on to <a href="0005-extracting-services-modules.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Step-by-Step Monolith Decomposition.
+    <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">Martin Fowler: Strangler Fig</a>, on gradual replacement, seams and temporary code.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how small should one step be?", "when can I delete a re-export?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,131 +101,97 @@ from src.services.notifications import send_receipt_email # Re-exported!
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the biggest risk when attempting to break up a 2,000-line monolithic file with an AI agent?",
-    a: ["Attempting a big-bang rewrite in one turn, resulting in dropped methods, missing imports, and broken references","The agent's computer battery dying","The file being locked by git","Python running out of memory"],
-    c: 0,
-    why: "Big-bang refactoring of massive files overwhelms context and drops critical logic."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Big-Bang Extraction (Fails)",
-            "lines": [
-                  "Move 20 functions across 8 files",
-                  "50 broken imports & syntax errors",
-                  "Impossible to debug"
-            ]
-      },
-      {
-            "title": "Incremental Slicing (Succeeds)",
-            "lines": [
-                  "Extract 1 cohesive cluster",
-                  "Re-export from original file",
-                  "Tests pass green on every step"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Map",
+      "lines": [
+        "groups, calls",
+        "and callers",
+        "no edits"
+      ]
+    },
+    {
+      "title": "2. Move one",
+      "lines": [
+        "money helpers",
+        "to money.py"
+      ]
+    },
+    {
+      "title": "3. Re-export",
+      "lines": [
+        "shop.py imports",
+        "it back"
+      ]
+    },
+    {
+      "title": "4. Check, commit",
+      "lines": [
+        "then pick the",
+        "next group"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Step-by-Step Monolith Decomposition",
-      "def execute_flow():",
-      "    # Decomposing 2,000-line god classes and monolithic ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Step-by-Step Monolith Decomposition"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "New Clean Module"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Monolith Re-Export"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Safe Call Site Migration"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Safely decompose monolithic files by extracting one {1} cluster at a time and re-exporting symbols to maintain backward {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "cohesive"
-            ],
-            "why": "Closely related group of functions"
-      },
-      {
-            "a": [
-                  "compatibility"
-            ],
-            "why": "Ensuring existing callers don't break"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "After moving receipt() to receipts.py, a test still replaces shop.money with a fake. Does receipt() use the fake?",
+  "a": [
+    "Yes, re-exports share patches",
+    "No, it looks the name up in its own module",
+    "Only on the first call"
+  ],
+  "c": 1,
+  "why": "A function reads global names from the module where it is defined, not from modules that import it."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is re-exporting extracted functions from the original monolithic file so powerful during refactoring?",
-      a: ["Existing external callers continue to work without modification while internals are cleanly relocated","It makes the file size zero bytes","It speeds up Python imports by 10x","It disables type checking"],
-      c: 0,
-      why: "Re-exporting preserves caller compatibility, allowing extraction without massive multi-file ripple effects."
-    },
-    {
-      q: "How many functions should an agent extract in a single refactoring turn?",
-      a: ["A single cohesive cluster or class at a time, followed by immediate test verification","All 200 functions at once","Zero functions","As many as can fit in RAM"],
-      c: 0,
-      why: "Small, incremental steps keep changes manageable and verifiable."
-    },
-    {
-      q: "What should you do after each extraction step succeeds?",
-      a: ["Run tests and make an atomic git commit before proceeding to the next extraction","Push immediately to production without tests","Delete the git history","Shut down the computer"],
-      c: 0,
-      why: "Atomic commits create savepoints that can be reverted to if subsequent extractions encounter friction."
-    },
-    {
-      q: "When is a monolithic file officially considered decomposed?",
-      a: ["When its responsibilities have been cleanly relocated to cohesive domain modules and the original file is either deprecated or an orchestrator","After 2 hours of editing","When the file is renamed","When it is converted to JSON"],
-      c: 0,
-      why: "Decomposition is complete when domain responsibilities live in dedicated, cohesive modules."
-    }
-  ]);
+  {
+    "q": "What should the first request on a large file usually ask for?",
+    "a": [
+      "A full rewrite into a layered architecture",
+      "A map and a plan, with no edits",
+      "Shorter variable names",
+      "Deleting unused functions"
+    ],
+    "c": 1,
+    "why": "You can correct a plan in a minute. Editing first means discovering misunderstandings inside a large diff."
+  },
+  {
+    "q": "What does a re-export achieve?",
+    "a": [
+      "Old imports keep working",
+      "The function runs faster",
+      "Tests need no changes of any kind",
+      "The old module can be deleted at once"
+    ],
+    "c": 0,
+    "why": "The old name still exists. Patches in tests can behave differently, and the old module must stay while anyone imports from it."
+  },
+  {
+    "q": "Which cluster is the best first move?",
+    "a": [
+      "The one everything depends on",
+      "The longest one",
+      "One with few dependencies and callers",
+      "Whichever the assistant edits first"
+    ],
+    "c": 2,
+    "why": "A small, loosely connected group proves the process cheaply. Starting with the most tangled one mixes many problems."
+  },
+  {
+    "q": "A test patches shop.send after send moved to mailer. What is the risk?",
+    "a": [
+      "A syntax error",
+      "The import of shop fails",
+      "The patch applies twice",
+      "The real function runs during the test"
+    ],
+    "c": 3,
+    "why": "The moved caller reads mailer.send. The test can pass while real side effects happen."
+  }
+]);
 </script>
 </body>
 </html>
