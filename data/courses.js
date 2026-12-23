@@ -1090,7 +1090,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Layers, weights, gradients and backpropagation — why deep models learn what they learn.",
     chips: ["Layers", "Gradients", "Backprop"], colors: { c1: "#a855f7", c2: "#0ea5e9" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/neural-networks/course.html",
+    status: "live", href: "courses/neural-networks/course.html",
     lessons: { href: "courses/neural-networks/course.html", label: "Guided lessons" },
     glossary: "courses/neural-networks/reference/neural-networks-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

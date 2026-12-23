@@ -11667,7 +11667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Artificial Neuron",
-    "def": "A mathematical building block computing a weighted sum of inputs plus bias passed through a non-linear activation.",
+    "def": "Multiplies each input by a weight, adds them and a bias, and passes the total through an activation.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11677,7 +11677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReLU",
-    "def": "Rectified Linear Unit (max(0, x)) — the standard activation function providing constant gradient 1.0 for positive inputs.",
+    "def": "Rectified linear unit, max(0, x). Its slope is 1 for positive inputs and 0 for negative ones.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11687,7 +11687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Universal Approximation Theorem",
-    "def": "The mathematical proof that feedforward networks with non-linear activations can approximate any continuous function.",
+    "def": "With enough neurons in one hidden layer and a non-linear activation, a network can approximate any continuous function. It does not say training will find the weights.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11697,7 +11697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Layer Perceptron",
-    "def": "A feedforward neural network comprising multiple fully connected layers of neurons.",
+    "def": "A network of fully connected layers: inputs, one or more hidden layers and an output layer.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11707,7 +11707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Softmax",
-    "def": "A function that normalizes raw logits into a valid probability distribution that sums to 1.0.",
+    "def": "Turns raw scores into positive numbers that sum to 1.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11717,7 +11717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Loss Landscape",
-    "def": "The non-convex mathematical surface defining loss across high-dimensional parameter space.",
+    "def": "The loss seen as a surface over all the parameters. With hidden layers it is generally non-convex.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11727,7 +11727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Backpropagation",
-    "def": "An algorithm using the calculus chain rule in reverse to compute exact parameter gradients for all weights efficiently.",
+    "def": "Computes the gradient of every parameter by multiplying local slopes from the loss backwards.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11737,7 +11737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AdamW",
-    "def": "An adaptive optimization algorithm that decouples weight decay regularization from momentum step updates.",
+    "def": "A version of Adam that applies weight decay separately from the gradient step.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11747,7 +11747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Learning Rate Warmup",
-    "def": "A schedule gradually ramping learning rate from zero to protect early random weights from destructive gradient shock.",
+    "def": "Starting with a small learning rate and raising it over the first part of training.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11757,7 +11757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vanishing Gradient",
-    "def": "The exponential decay of error gradients across deep layers, causing early layers to cease learning.",
+    "def": "A gradient that shrinks as it is multiplied back through many layers, so early layers learn very slowly.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [
@@ -11767,7 +11767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Residual Skip Connection",
-    "def": "An architectural shortcut (y = F(x) + x) providing an uninterrupted gradient highway across deep layers.",
+    "def": "A block that outputs F(x) + x, giving the gradient a direct route back.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [
@@ -11777,7 +11777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Representation Learning",
-    "def": "The capability of deep networks to automatically discover hierarchical feature abstractions directly from raw data.",
+    "def": "Training that finds its own useful description of the input in the hidden layers.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [

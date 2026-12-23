@@ -26,67 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Backpropagation</span>
 
   <h1 class="lesson-title">Backpropagation: The Chain Rule in Action</h1>
-  <p class="lesson-lede">
-    The mathematical engine of deep learning: computing exact parameter gradients efficiently using the calculus chain rule.
-  </p>
+  <p class="lesson-lede">The XOR network answers 2 for (1,1) when it should answer 0. All of its weights had a hand in that. Backpropagation works out each one's share in a single sweep.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematics and computational mechanics of the backpropagation algorithm.</span>
-    <span><b>Mission link</b> Mastering backpropagation: the chain rule in action across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Run a backward pass through a small network by hand and check it by nudging</span>
+    <span><b>Mission link</b> This is how networks get their gradients</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Backpropagation: The Chain Rule in Action</h2>
-  <p>Forward propagation flows data from left to right: $x \rightarrow z_1 \rightarrow a_1 \rightarrow z_2 \rightarrow \hat{y} \rightarrow L$. To update our weights, we need to know: <em>how much does a tiny nudge to a weight in layer 1 change the final loss $L$?</em> In calculus: $\frac{\partial L}{\partial W_1}$.</p>
+  <h2><span class="n">1</span>Multiply the slopes along the path</h2>
+<p>A network is a chain of small operations. The <b>chain rule</b> says that if a weight changes a value, and that value changes the loss, the two slopes multiply. If y changes 2 times as fast as w, and the loss changes 4 times as fast as y, then the loss changes 8 times as fast as w.</p>
+<p><b>Backpropagation</b> applies this from the end. It starts with how the loss reacts to the output, then steps back one operation at a time. Each operation only needs its own <b>local slope</b> and the number arriving from above.</p>
+<p>Use input (1,1) and the untrained output weight from lesson 4, where <code>v2 = 0</code>. The loss for this one case is the output squared, since the target is 0.</p>
+  <pre><code data-lang="python"># forward
+x1, x2 = 1, 1
+h1 = max(0, x1 + x2)          # 2
+h2 = max(0, x1 + x2 - 1)      # 1
+v1, v2 = 1, 0                 # output weights
+y = v1 * h1 + v2 * h2
+loss = (y - 0) ** 2
+print("y =", y, "loss =", loss)
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The mathematical engine of deep learning: computing exact parameter gradients efficiently using the calculus chain rule.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Forward Pass vs Backward Pass</h2>
-  <p>Computing this directly for 100 billion parameters would take centuries. The breakthrough that unlocked modern AI is <strong>Backpropagation</strong> (Rumelhart, Hinton, & Williams, 1986). Backprop uses the <strong>Chain Rule</strong> to propagate error gradients backwards from the output to the input:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Computational Graph Node</h2>
-  <pre><code># The Chain Rule in Action:
-# Forward: x -> z -> a -> Loss
-# Backward (Backprop):
-# dLoss/dw = (dLoss/da) * (da/dz) * (dz/dw)
-# Each layer computes its local gradient and passes the error backwards!</code></pre><p>Backpropagation is dynamic programming for derivatives: by caching intermediate forward activations, it computes exact partial derivatives for <strong>all parameters in the network simultaneously</strong> in a single backward pass that costs only about twice the compute of the forward pass!</p><div class="callout"><p><strong>Autograd:</strong> Modern frameworks (PyTorch, JAX) build an internal computational graph during the forward pass and execute backprop automatically when you call `loss.backward()`.</p></div>
-
+# backward
+dy = 2 * (y - 0)
+dv1, dv2 = dy * h1, dy * h2
+dh1, dh2 = dy * v1, dy * v2
+print("dy =", dy)
+print("output weights:", dv1, dv2)
+print("hidden values: ", dh1, dh2)</code></pre>
+  <pre><code data-lang="text">y = 2 loss = 4
+dy = 4
+output weights: 8 4
+hidden values:  4 0</code></pre>
+<p>Read <code>dv2 = 4</code> as: raising v2 by a tiny amount raises the loss about four times as much. So v2 should go down, towards the correct -2. The weight v1 has a gradient of 8 because it multiplies a larger value, h1 = 2.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the backpropagation sentence</p>
+  <h2><span class="n">2</span>Going one layer deeper</h2>
+<p>The weights into the hidden neurons come one step further back. A hidden neuron's total is w times x plus its bias, so the local slope for a weight is the input x. ReLU passes the arriving number through if its total was positive and blocks it otherwise. For h1, the gradient of its first weight is dh1 &times; 1 &times; x1 = 4.</p>
+<p>For h2, the arriving number is dh2 = 0, because v2 is zero: at this moment changing h2 cannot change the output. So its incoming weights get zero gradient for this step. After v2 moves, they will start to receive signal.</p>
+<p>CS231n gives a way to read the simple operations: addition passes the gradient unchanged to both inputs, and multiplication gives each input the gradient times the other one. That second rule is why the size of the inputs affects the size of the weight gradients.</p>
+  <div id="predict2"></div>
+<p>One forward pass and one backward pass give every gradient. Compare that with lesson 4, where each weight cost two extra forward passes. The price is memory: the backward pass needs the values from the forward pass, such as h1 and h2, so they are kept.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: write the backward pass</h2>
+<p>The test compares your formulas with the slow nudging method, which is the gradient check from lesson 4.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematics and computational mechanics of the backpropagation algorithm.</p>
+    <p>You can multiply local slopes backwards from the loss to get the gradient of any weight.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where backpropagation: the chain rule in action applies.</li>
-    <li>Author a unit test or verification script exercising backpropagation: the chain rule in action.</li>
-    <li>Document team architectural conventions regarding backpropagation: the chain rule in action.</li>
+    <li>Work out the gradient of h1's bias in the XOR example.</li>
+    <li>Go on to <a href="0006-learning-rates-batch-sizes.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Backpropagation: The Chain Rule in Action.
+    <a href="https://cs231n.github.io/optimization-2/">CS231n: Backpropagation, intuitions</a> (Stanford), on local gradients, the chain rule and how add and multiply pass gradients back.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What happens when a value is used in two places?", "What does automatic differentiation do for me?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,125 +111,119 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What mathematical rule from calculus forms the foundational basis of the Backpropagation algorithm?",
-    a: ["The Chain Rule of calculus for composite functions: d(f(g(x)))/dx = f'(g(x)) * g'(x)","Pythagorean Theorem","Quadratic Formula","Euler's Identity"],
-    c: 0,
-    why: "Backpropagation is the reverse-mode automatic differentiation application of the calculus chain rule."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Forward Pass (Left -> Right)",
-            "lines": [
-                  "Compute Z1, A1, Z2, A2",
-                  "Evaluate Loss L against target y",
-                  "Cache activations in memory"
-            ]
-      },
-      {
-            "title": "Backward Pass (Right -> Left)",
-            "lines": [
-                  "dL/dA2 -> dL/dZ2 -> dL/dW2",
-                  "Apply Chain Rule to compute dL/dW1",
-                  "All gradients ready for optimizer"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Backpropagation: The Chain Rule in Action",
-      "def execute_flow():",
-      "    # The mathematical engine of deep learning: computin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Backpropagation: The Chain Rule in Action"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Incoming Gradient"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Local Derivative"
-            }
+  "label": "Backwards, one link at a time",
+  "code": [
+    "h2 = 1",
+    "y = 2",
+    "dy = 2 * y",
+    "dv2 = dy * h2",
+    "v2 = 0 - 0.5 * dv2"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "dy": "4"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "dv2": "4"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "v2": "-2.0"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Backpropagation computes parameter gradients by applying the calculus {1} rule in a reverse pass from {2} to input."
-],
-    blanks: [
-      {
-            "a": [
-                  "chain"
-            ],
-            "why": "Derivative of composite functions"
-      },
-      {
-            "a": [
-                  "loss"
-            ],
-            "why": "Final scalar error output"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In total = a * b, the arriving gradient is 3, a = 2 and b = 5. What is the gradient for a?",
+  "a": [
+    "6",
+    "15",
+    "3"
+  ],
+  "c": 1,
+  "why": "Multiplication hands a the arriving gradient times the other input, 3 × 5. Using a's own value gives 6, which is b's gradient."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "The neuron is y = relu(w*x + b) with loss (y - t)**2. Return the gradients for w and b. The starter ignores the ReLU and the input.",
+  "starter": "def grads(w, b, x, t):\n    total = w * x + b\n    y = max(0, total)\n    dy = 2 * (y - t)\n    dw = dy\n    db = dy\n    return dw, db\n\nprint(grads(1.0, 0.0, 3.0, 1.0))\n",
+  "solution": "def grads(w, b, x, t):\n    total = w * x + b\n    y = max(0, total)\n    dy = 2 * (y - t)\n    dtotal = dy if total > 0 else 0\n    dw = dtotal * x\n    db = dtotal\n    return dw, db\n\nprint(grads(1.0, 0.0, 3.0, 1.0))\n",
+  "tests": [
+    {
+      "code": "assert grads(1.0, 0.0, 3.0, 1.0) == (12.0, 4.0)",
+      "message": "For x = 3, t = 1 the gradients are 12 and 4"
+    },
+    {
+      "code": "assert grads(-1.0, 0.0, 3.0, 1.0) == (0, 0)",
+      "message": "A negative total blocks the gradient"
+    },
+    {
+      "code": "loss = lambda w: (max(0, w * 2 + 0.5) - 1) ** 2\nnum = (loss(1.001) - loss(0.999)) / 0.002\nassert abs(grads(1.0, 0.5, 2.0, 1.0)[0] - num) < 0.001",
+      "message": "The formula agrees with nudging"
+    }
+  ],
+  "hints": [
+    "If total is not above zero, nothing gets through the ReLU.",
+    "The local slope of w*x + b for w is x, and for b it is 1."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is Backpropagation vastly faster than calculating gradients numerically via perturbation (f(x+h) - f(x))/h?",
-      a: ["Numerical perturbation requires running the forward pass N separate times (once for every parameter), while backprop computes all gradients in a single pass","Backprop does not use math","Numerical perturbation is illegal in Python","Backprop uses less disk space"],
-      c: 0,
-      why: "Perturbation requires N forward passes; backprop computes all N derivatives in one backward pass."
-    },
-    {
-      q: "What does PyTorch do under the hood when a developer executes 'loss.backward()'?",
-      a: ["It traverses the dynamically constructed computational graph backwards, applying chain-rule derivatives to populate the .grad attribute of every tensor","It commits the code to git","It formats the file with Black","It reboots the computer"],
-      c: 0,
-      why: "loss.backward() runs reverse-mode automatic differentiation across the computational graph."
-    },
-    {
-      q: "Why does training a neural network consume significantly more GPU memory (VRAM) than running inference?",
-      a: ["Training must cache all intermediate forward-pass activations in VRAM to compute chain-rule gradients during the backward pass","Training downloads video files","Training uses uncompressed code","Inference deletes the model weights"],
-      c: 0,
-      why: "Activation caching across all layers is required for backprop and consumes large amounts of VRAM."
-    },
-    {
-      q: "What happens if a layer in a neural network has an activation function whose derivative is zero everywhere?",
-      a: ["The backward gradient is multiplied by zero, completely blocking error signals from reaching any earlier layers (Gradient Death)","The network trains 10x faster","The loss drops to zero","The computer runs out of power"],
-      c: 0,
-      why: "Because gradients multiply via the chain rule, a local zero gradient blocks all upstream learning."
-    }
-  ]);
+  {
+    "q": "What does the chain rule say to do with slopes along a path?",
+    "a": [
+      "Multiply them",
+      "Add them up",
+      "Keep only the largest of them",
+      "Average them"
+    ],
+    "c": 0,
+    "why": "Each link scales the effect of the one before it. Addition is used when a value reaches the loss by several separate paths."
+  },
+  {
+    "q": "What does backpropagation itself produce?",
+    "a": [
+      "New weights",
+      "The gradient for each parameter",
+      "A smaller dataset",
+      "The network's predictions for new inputs"
+    ],
+    "c": 1,
+    "why": "It only computes gradients. An optimizer then uses them to change the weights."
+  },
+  {
+    "q": "A ReLU's total was negative for this example. What reaches its incoming weights?",
+    "a": [
+      "The full gradient",
+      "The gradient with its sign flipped around",
+      "Zero",
+      "A small random value"
+    ],
+    "c": 2,
+    "why": "Its local slope is zero there, so the product is zero. A leaky ReLU would pass a small fraction."
+  },
+  {
+    "q": "Why are forward values kept until the backward pass?",
+    "a": [
+      "To show them to the user",
+      "So the loss can be skipped",
+      "To shuffle the data",
+      "The local slopes are computed from them"
+    ],
+    "c": 3,
+    "why": "A multiplication's slope is its other input, and ReLU's depends on the sign of its total."
+  }
+]);
 </script>
 </body>
 </html>

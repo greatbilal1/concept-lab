@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "neuron", title: "Neuron & Activations",
     terms: [
-      { term: "Artificial Neuron", def: "A mathematical building block computing a weighted sum of inputs plus bias passed through a non-linear activation.", lesson: 1, tags: ["neural-nets","foundations"] },
-      { term: "ReLU", def: "Rectified Linear Unit (max(0, x)) — the standard activation function providing constant gradient 1.0 for positive inputs.", lesson: 2, tags: ["activations","math"] },
-      { term: "Universal Approximation Theorem", def: "The mathematical proof that feedforward networks with non-linear activations can approximate any continuous function.", lesson: 2, tags: ["theory","math"] }
+      { term: "Artificial Neuron", def: "Multiplies each input by a weight, adds them and a bias, and passes the total through an activation.", lesson: 1, tags: ["neural-nets","foundations"] },
+      { term: "ReLU", def: "Rectified linear unit, max(0, x). Its slope is 1 for positive inputs and 0 for negative ones.", lesson: 2, tags: ["activations","math"] },
+      { term: "Universal Approximation Theorem", def: "With enough neurons in one hidden layer and a non-linear activation, a network can approximate any continuous function. It does not say training will find the weights.", lesson: 2, tags: ["theory","math"] }
     ]
   },
   {
     id: "forward-loss", title: "Forward Pass & Loss",
     terms: [
-      { term: "Multi-Layer Perceptron", def: "A feedforward neural network comprising multiple fully connected layers of neurons.", lesson: 3, tags: ["architecture","mlp"] },
-      { term: "Softmax", def: "A function that normalizes raw logits into a valid probability distribution that sums to 1.0.", lesson: 3, tags: ["math","classification"] },
-      { term: "Loss Landscape", def: "The non-convex mathematical surface defining loss across high-dimensional parameter space.", lesson: 4, tags: ["optimization","theory"] }
+      { term: "Multi-Layer Perceptron", def: "A network of fully connected layers: inputs, one or more hidden layers and an output layer.", lesson: 3, tags: ["architecture","mlp"] },
+      { term: "Softmax", def: "Turns raw scores into positive numbers that sum to 1.", lesson: 3, tags: ["math","classification"] },
+      { term: "Loss Landscape", def: "The loss seen as a surface over all the parameters. With hidden layers it is generally non-convex.", lesson: 4, tags: ["optimization","theory"] }
     ]
   },
   {
     id: "backprop", title: "Backprop & Training",
     terms: [
-      { term: "Backpropagation", def: "An algorithm using the calculus chain rule in reverse to compute exact parameter gradients for all weights efficiently.", lesson: 5, tags: ["algorithms","math"] },
-      { term: "AdamW", def: "An adaptive optimization algorithm that decouples weight decay regularization from momentum step updates.", lesson: 6, tags: ["optimizers","training"] },
-      { term: "Learning Rate Warmup", def: "A schedule gradually ramping learning rate from zero to protect early random weights from destructive gradient shock.", lesson: 6, tags: ["training","schedules"] }
+      { term: "Backpropagation", def: "Computes the gradient of every parameter by multiplying local slopes from the loss backwards.", lesson: 5, tags: ["algorithms","math"] },
+      { term: "AdamW", def: "A version of Adam that applies weight decay separately from the gradient step.", lesson: 6, tags: ["optimizers","training"] },
+      { term: "Learning Rate Warmup", def: "Starting with a small learning rate and raising it over the first part of training.", lesson: 6, tags: ["training","schedules"] }
     ]
   },
   {
     id: "stability", title: "Stability & Representations",
     terms: [
-      { term: "Vanishing Gradient", def: "The exponential decay of error gradients across deep layers, causing early layers to cease learning.", lesson: 7, tags: ["deep-learning","pitfalls"] },
-      { term: "Residual Skip Connection", def: "An architectural shortcut (y = F(x) + x) providing an uninterrupted gradient highway across deep layers.", lesson: 7, tags: ["architecture","resnets"] },
-      { term: "Representation Learning", def: "The capability of deep networks to automatically discover hierarchical feature abstractions directly from raw data.", lesson: 8, tags: ["deep-learning","representations"] }
+      { term: "Vanishing Gradient", def: "A gradient that shrinks as it is multiplied back through many layers, so early layers learn very slowly.", lesson: 7, tags: ["deep-learning","pitfalls"] },
+      { term: "Residual Skip Connection", def: "A block that outputs F(x) + x, giving the gradient a direct route back.", lesson: 7, tags: ["architecture","resnets"] },
+      { term: "Representation Learning", def: "Training that finds its own useful description of the input in the hidden layers.", lesson: 8, tags: ["deep-learning","representations"] }
     ]
   }
 ];

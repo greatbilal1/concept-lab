@@ -26,71 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Gradient Stability</span>
 
   <h1 class="lesson-title">Vanishing and Exploding Gradients</h1>
-  <p class="lesson-lede">
-    Conquering gradient failure modes: vanishing gradients, exploding gradients, residual skip connections, and LayerNorm.
-  </p>
+  <p class="lesson-lede">Make the XOR network twenty layers deep and backpropagation must multiply twenty slopes together. Twenty numbers below 1 leave almost nothing.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how residual skip connections and normalization conquer gradient instability in deep networks.</span>
-    <span><b>Mission link</b> Mastering vanishing and exploding gradients across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Estimate how a gradient shrinks or grows through many layers, and name three remedies</span>
+    <span><b>Mission link</b> This is why early deep networks were so hard to train</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Vanishing and Exploding Gradients</h2>
-  <p>Because backpropagation multiplies local derivatives layer by layer ($G_{layer1} = G_{out} \cdot J_L \cdot J_{L-1} \dots J_2$), deep networks face an exponential numerical stability challenge:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Conquering gradient failure modes: vanishing gradients, exploding gradients, residual skip connections, and LayerNorm.
-  </div>
-
+  <h2><span class="n">1</span>A long product</h2>
+<p>Lesson 5 showed that a gradient is a product of local slopes along the path back. In a chain with one neuron per layer, each layer contributes its weight times the activation's slope. If that factor is usually below 1, the product shrinks towards zero: a <b>vanishing gradient</b>. If it is above 1, the product grows out of control: an <b>exploding gradient</b>.</p>
+  <pre><code data-lang="python">for layers in [2, 5, 10, 20]:
+    sigmoid_best = 0.25 ** layers      # weight 1, slope at its maximum
+    relu_on = 1.0 ** layers            # weight 1, active ReLU
+    big = 1.5 ** layers                # weight 1.5, active ReLU
+    print(f"{layers:2} layers: {sigmoid_best:.1e}  {relu_on}  {big:.1f}")</code></pre>
+  <pre><code data-lang="text"> 2 layers: 6.2e-02  1.0  2.2
+ 5 layers: 9.8e-04  1.0  7.6
+10 layers: 9.5e-07  1.0  57.7
+20 layers: 9.1e-13  1.0  3325.3</code></pre>
+<p>The first column is the best case for a sigmoid with weight 1, because its slope never exceeds 0.25. After ten layers about one millionth is left. The early layers then learn very slowly while the late ones carry on. The last column shows the opposite failure: a modest weight of 1.5 gives more than three thousand after twenty layers, and updates that large wreck the weights.</p>
   <div id="predict1"></div>
+  <div id="trace2"></div>
 
-  <h2><span class="n">2</span>The Residual Gradient Highway</h2>
-  <ul><li><strong>Vanishing Gradients ($0.5^{50} \approx 10^{-15}$):</strong> If layer derivatives are less than 1, multiplying them across 50 layers causes gradients to shrink exponentially toward zero. Early layers receive no signal and stop learning!</li><li><strong>Exploding Gradients ($1.5^{50} \approx 637,000,000$):</strong> If layer derivatives exceed 1, multiplying them across 50 layers causes gradients to explode toward infinity, corrupting weights with `NaN` (Not a Number).</li></ul>
+  <h2><span class="n">2</span>Three remedies</h2>
+<p><b>Use a non-saturating activation.</b> An active ReLU has slope 1, so it does not shrink the product by itself. The weights still multiply in, and an inactive ReLU passes zero.</p>
+<p><b>Start with well-sized weights.</b> If every weight starts at zero, neurons in a layer compute the same thing, get the same update and never become different, so weights start random. Their size should depend on the number of inputs n. For ReLU layers, He and colleagues' rule draws them with standard deviation &radic;(2/n). Glorot and Bengio earlier showed why sigmoid networks with naive random starts trained badly, and proposed a scaling of their own. Normalisation layers such as batch normalisation also keep values in a workable range.</p>
+<p><b>Add a skip connection.</b> A <b>residual</b> block outputs F(x) + x instead of F(x). The slope of that is the slope of F plus 1. Even if F contributes almost nothing, the 1 keeps a direct route back.</p>
+  <pre><code data-lang="python">plain = 1.0
+residual = 1.0
+for layer in range(20):
+    f_slope = 0.05                # a weak layer
+    plain *= f_slope
+    residual *= f_slope + 1
+print(f"plain: {plain:.1e}   residual: {residual:.2f}")</code></pre>
+  <pre><code data-lang="text">plain: 9.5e-27   residual: 2.65</code></pre>
+<p>The residual product is not automatically safe. With large slopes it can grow, which is one reason normalisation is used alongside it. The ResNet paper by He and colleagues adds a related point: after initialisation and normalisation had largely dealt with vanishing gradients, very deep plain networks still reached higher training error than shallower ones. Skip connections made those deep networks much easier to optimise.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Layer Normalization Stability</h2>
-  <p>Modern deep learning conquered this using two architectural breakthroughs:</p><ul><li><strong>1. Residual Skip Connections (ResNets & Transformers):</strong> Adding the input directly to the layer output: $y = F(x) + x$. When taking the derivative, $\frac{d(F(x)+x)}{dx} = F'(x) + 1$. The $+1$ term provides an uninterrupted <strong>gradient highway</strong> that carries error signals directly back to early layers!</li><li><strong>2. Layer Normalization (LayerNorm):</strong> Normalizing activations across the feature dimension within each layer to maintain zero mean and unit variance, keeping numbers stable.</li></ul><pre><code># The Residual Skip Connection in PyTorch:
-class ResidualBlock(nn.Module):
-    def __init__(self, layer):
-        super().__init__()
-        self.layer = layer
-
-    def forward(self, x):
-        # y = F(x) + x (The '+ x' creates the gradient highway!)
-        return self.layer(x) + x</code></pre><div class="callout"><p><strong>The Transformer Secret:</strong> Every single transformer block in GPT-4 and Claude uses residual skip connections and LayerNorm. Without residual connections, deep transformers cannot train!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the gradient stability sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: measure the chain</h2>
+<p>In a real project, printing the size of the gradient in each layer is a quick diagnosis. Early layers far smaller than late ones point to vanishing. Huge values or nan point to exploding.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how residual skip connections and normalization conquer gradient instability in deep networks.</p>
+    <p>You can explain vanishing and exploding gradients as repeated multiplication and say how initialisation, ReLU and skip connections help.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where vanishing and exploding gradients applies.</li>
-    <li>Author a unit test or verification script exercising vanishing and exploding gradients.</li>
-    <li>Document team architectural conventions regarding vanishing and exploding gradients.</li>
+    <li>Change the weak layer's slope to 0.5 and see what happens to the residual product.</li>
+    <li>Go on to <a href="0008-representation-learning-hidden-layers.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Vanishing and Exploding Gradients.
+    <a href="https://arxiv.org/abs/1512.03385">He and others, Deep Residual Learning</a> (2015), on skip connections; <a href="https://proceedings.mlr.press/v9/glorot10a.html">Glorot and Bengio</a> (2010) on initialisation and saturation; <a href="https://cs231n.github.io/neural-networks-2/">CS231n Part 2</a> for the zero start and the &radic;(2/n) rule.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is gradient clipping?", "Why does batch normalisation help?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,124 +107,152 @@ class ResidualBlock(nn.Module):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What architectural innovation in ResNets (He et al., 2015) enabled neural networks to train past 100+ layers without vanishing gradients?",
-    a: ["Residual Skip Connections (y = F(x) + x), which provide an identity gradient highway directly back to early layers","Using larger computer monitors","Writing code in assembly language","Deleting negative numbers"],
-    c: 0,
-    why: "Residual skip connections allow gradients to flow back through identity highways without attenuation."
-  });
+  "q": "Each layer multiplies the gradient by 0.5. What is left after 4 layers?",
+  "a": [
+    "0.5",
+    "0.0625",
+    "2"
+  ],
+  "c": 1,
+  "why": "0.5 multiplied by itself four times is 1/16. The factors multiply, so they do not stay at 0.5."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Standard Deep Network",
-            "lines": [
-                  "Gradients multiply layer by layer",
-                  "Shrinks to 0.0000000001 (Vanished!)",
-                  "Early layers learn nothing"
-            ]
-      },
-      {
-            "title": "Residual Network (Skip)",
-            "lines": [
-                  "y = F(x) + x -> dy/dx = F'(x) + 1",
-                  "The '+ 1' term carries gradient 100% intact",
-                  "Trains 1,000+ layers smoothly"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Walking back through sigmoids",
+  "code": [
+    "grad = 1.0",
+    "for layer in [4, 3, 2, 1]:",
+    "    grad = grad * 0.25"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "grad": "1.0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "layer": "4"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "0.25"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "layer": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "0.0625"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "layer": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "0.015625"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "layer": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "0.00390625"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Vanishing and Exploding Gradients",
-      "def execute_flow():",
-      "    # Conquering gradient failure modes: vanishing gradi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Vanishing and Exploding Gradients"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unnormalized Layers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Layer Normalization"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Residual skip connections solve vanishing gradients by adding a shortcut connection, providing a gradient {1} with a constant {2} term."
-],
-    blanks: [
-      {
-            "a": [
-                  "highway"
-            ],
-            "why": "Unattenuated path for gradients"
-      },
-      {
-            "a": [
-                  "plus one"
-            ],
-            "why": "Derivative of the identity shortcut x"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Write chain_gradient so it multiplies the slopes, adding 1 to each when skip is True. The starter adds the slopes and ignores skip.",
+  "starter": "def chain_gradient(slopes, skip=False):\n    grad = 0.0\n    for s in slopes:\n        grad += s\n    return grad\n\nprint(chain_gradient([0.25] * 5))\n",
+  "solution": "def chain_gradient(slopes, skip=False):\n    grad = 1.0\n    for s in slopes:\n        grad *= s + 1 if skip else s\n    return grad\n\nprint(chain_gradient([0.25] * 5))\n",
+  "tests": [
+    {
+      "code": "assert chain_gradient([0.5, 0.5]) == 0.25",
+      "message": "Two slopes of 0.5 give 0.25"
+    },
+    {
+      "code": "assert chain_gradient([0.0, 0.0, 0.0], skip=True) == 1.0",
+      "message": "With skips, dead layers still pass the gradient"
+    },
+    {
+      "code": "assert chain_gradient([1.0, 1.0], skip=True) == 4.0",
+      "message": "Skips add 1 to every slope"
+    }
+  ],
+  "hints": [
+    "A product starts at 1, not 0.",
+    "With skip, each factor is s + 1."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What error value in training logs indicates that gradients have exploded and corrupted weights?",
-      a: ["Loss: NaN (Not a Number) or Inf (Infinity)","Loss: 0.0","Loss: 1.0","Exit code 0"],
-      c: 0,
-      why: "Exploding gradients produce numerical overflow, resulting in NaN or Inf values in weights and loss."
-    },
-    {
-      q: "Why does the derivative of y = F(x) + x prevent the gradient from vanishing?",
-      a: ["The derivative with respect to x is dF/dx + 1; the '+ 1' term ensures that gradient magnitude can never drop below 1.0 even if dF/dx is zero","It doubles the learning rate","It turns off the loss function","It deletes all negative numbers"],
-      c: 0,
-      why: "The identity shortcut provides an additive gradient path that cannot be attenuated to zero."
-    },
-    {
-      q: "What does Layer Normalization (LayerNorm) normalize in a transformer?",
-      a: ["The activation vector of each individual token across all hidden feature dimensions","The total size of the dataset on disk","The number of lines of code","The temperature of the GPU"],
-      c: 0,
-      why: "LayerNorm normalizes across the feature dimensions for each individual sequence element."
-    },
-    {
-      q: "What simple technique stops exploding gradients during backpropagation without changing architecture?",
-      a: ["Gradient clipping: clamping the maximum norm of the gradient vector to a fixed threshold","Increasing the batch size to 1 million","Deleting the training data","Turning off the computer monitor"],
-      c: 0,
-      why: "Gradient clipping scales down gradients whose L2 norm exceeds a maximum threshold."
-    }
-  ]);
+  {
+    "q": "Why do the early layers suffer most from vanishing gradients?",
+    "a": [
+      "Their path back is longest",
+      "They have the fewest weights",
+      "They are computed last in the forward pass",
+      "They use no bias"
+    ],
+    "c": 0,
+    "why": "The product grows longer the further back you go. In the forward pass they are computed first, not last."
+  },
+  {
+    "q": "What is wrong with starting every weight at zero?",
+    "a": [
+      "The gradients explode at once",
+      "Neurons stay identical",
+      "ReLU turns negative",
+      "The loss cannot be computed"
+    ],
+    "c": 1,
+    "why": "They get the same input and the same update, so nothing ever tells them apart. The loss can still be computed."
+  },
+  {
+    "q": "What is the slope of F(x) + x with respect to x?",
+    "a": [
+      "The slope of F alone",
+      "Always exactly 1",
+      "F' + 1",
+      "x plus 1"
+    ],
+    "c": 2,
+    "why": "The x term adds a slope of 1 on top of whatever F contributes, so it is not fixed at 1."
+  },
+  {
+    "q": "Gradients in the last layer are normal and those in the first are about a millionth as large. What is this?",
+    "a": [
+      "Exploding gradients",
+      "A batch that is far too large",
+      "Overfitting",
+      "Vanishing gradients"
+    ],
+    "c": 3,
+    "why": "Shrinking towards the input is the sign of a product of small factors. Exploding would grow instead."
+  }
+]);
 </script>
 </body>
 </html>
