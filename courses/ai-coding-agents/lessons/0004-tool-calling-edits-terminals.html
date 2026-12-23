@@ -26,68 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Tool Execution</span>
 
   <h1 class="lesson-title">Tool Calling: Editing Files and Running Terminals</h1>
-  <p class="lesson-lede">
-    Examining how agents apply precise file edits (replace string vs AST rewrites) and manage terminal sessions.
-  </p>
+  <p class="lesson-lede">The agent asked to replace <code>return price</code>. The file had two. The wrong one changed, and the tests for the other function started failing.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how agents use file editing and terminal execution tools safely.</span>
-    <span><b>Mission link</b> Mastering tool calling: editing files and running terminals across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Write an edit tool that refuses ambiguous changes and reports command failures</span>
+    <span><b>Mission link</b> Tools are where words turn into changes</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tool Calling: Editing Files and Running Terminals</h2>
-  <p>To do real work, an agent must reach beyond text generation into the filesystem and the operating system. This is enabled by <strong>Tool Calling</strong> (also known as Function Calling).</p>
+  <h2><span class="n">1</span>A request, not an action</h2>
+<p>A model cannot touch your disk. Anthropic's documentation puts it directly: it emits a structured request, and your code, or the provider's servers, runs the operation. The request names a tool and gives arguments as JSON. The result goes back into the conversation.</p>
+<p>That makes your program the place to check things. It can reject a bad path, ask for approval or return an error that explains what to try instead.</p>
+  <pre><code data-lang="json">{"name": "str_replace",
+ "input": {"path": "shop/price.py",
+           "old_str": "return price - percent",
+           "new_str": "return price * (1 - percent / 100)"}}</code></pre>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Examining how agents apply precise file edits (replace string vs AST rewrites) and manage terminal sessions.
-  </div>
+  <h2><span class="n">2</span>Replace exactly one match</h2>
+<p>One common way to edit is to give the old text and the new text. Anthropic's text editor tool requires the old text to match exactly, including whitespace and indentation, and its guide recommends making sure a replacement matches exactly one location. Zero matches or several should return an error. Other agents use other edit formats, such as patches, but the same worry applies.</p>
+  <pre><code data-lang="python">source = """def apply_discount(price, percent):
+    return price - percent
 
-  <div id="predict1"></div>
+def no_discount(price):
+    return price
+"""
 
-  <h2><span class="n">2</span>File Editing Strategies</h2>
-  <p>When modifying existing code, agents face a choice of editing strategies:</p>
+def str_replace(text, old, new):
+    count = text.count(old)
+    if count != 1:
+        return text, f"error: {count} matches, need exactly 1"
+    return text.replace(old, new), "ok"
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Terminal Execution Safety</h2>
-  <ul><li><strong>Full File Overwrite:</strong> The agent generates the entire 800-line file from scratch. <em>Dangerous!</em> Models frequently hallucinate missing sections, omit methods with comments like `// ...rest of code unchanged...`, and burn thousands of tokens.</li><li><strong>Exact String Replacement (replace_string_in_file):</strong> The agent specifies the exact target string to replace, along with 3-5 lines of surrounding context. Safe, precise, and minimal token usage.</li><li><strong>Terminal Commands (run_in_terminal):</strong> Executing build scripts, running unit tests, installing packages, or inspecting git diffs.</li></ul><pre><code># Anatomy of a Safe String Replacement Tool Call:
-{
-  "filePath": "/workspace/src/auth.py",
-  "oldString": "    if not token:\n        return False\n    return verify(token)",
-  "newString": "    if not token:\n        raise AuthenticationRequired()\n    return verify(token)"
-}</code></pre><p>Notice that `oldString` contains sufficient surrounding context lines to ensure the match is 100% unique in the file.</p><div class="callout"><p><strong>Safety Seam:</strong> Never allow an agent to run destructive commands like rm -rf or push directly to production without human confirmation gates.</p></div>
-
+for old in ["return price", "return total", "return price - percent"]:
+    _, message = str_replace(source, old, "return 0")
+    print(repr(old), "-&gt;", message)</code></pre>
+  <pre><code data-lang="text">'return price' -&gt; error: 2 matches, need exactly 1
+'return total' -&gt; error: 0 matches, need exactly 1
+'return price - percent' -&gt; ok</code></pre>
+<p>The first request is the trap from the opening: <code>return price</code> appears on both functions, once on its own and once as the start of a longer line. An error here is helpful. It tells the model to send more surrounding text so the target is unique. A silent guess would change the wrong function.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool calling sentence</p>
+  <h2><span class="n">3</span>Running commands</h2>
+<p>A terminal tool runs a command and hands back what it printed and its exit code. By convention zero means success. Both matter: a command can print friendly text and still fail, so the harness should report the code and the error output, not just the normal output.</p>
+  <pre><code data-lang="python">import subprocess, sys
 
-  <div id="fill1"></div>
+code = "assert 50 - 10 == 45.0, 'discount is wrong'"
+done = subprocess.run([sys.executable, "-c", code],
+                      capture_output=True, text=True, timeout=10)
+print("exit code:", done.returncode)
+print(done.stderr.strip().splitlines()[-1])</code></pre>
+  <pre><code data-lang="text">exit code: 1
+AssertionError: discount is wrong</code></pre>
+<p>The timeout matters too. A command that waits for keyboard input or starts a server would otherwise hang the loop. And because commands can delete, publish or pay, they need stricter control than reading a file. Lesson 08 returns to that.</p>
+<p>Good tool design also prevents mistakes before they happen. Anthropic found that relative paths caused errors once their agent moved out of the root folder, and changed the tool to require absolute paths.</p>
+  <div id="predict2"></div>
+<p>An edit tool should also say what happened in words the model can act on. "Error" alone invites the same request again. "Found 2 matches, include more surrounding lines" tells it what to change. The same applies to a missing file or a refused path.</p>
+<p>After an edit succeeds, the agent knows only that the text was replaced. It does not know that the program still works. That takes a second tool call, usually a command that runs the tests, and its exit code and output go back into the history like any other result.</p>
+<p>Keep the set of tools small and their purposes distinct. Reading, searching, editing and running commands already cover most coding tasks, and each one is a separate place where you can check, log or refuse a request.</p>
+
+  <h2><span class="n">4</span>Practice: make the edit safe</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how agents use file editing and terminal execution tools safely.</p>
+    <p>The model requests, your program checks and runs, the result goes back</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tool calling: editing files and running terminals applies.</li>
-    <li>Author a unit test or verification script exercising tool calling: editing files and running terminals.</li>
-    <li>Document team architectural conventions regarding tool calling: editing files and running terminals.</li>
+    <li>Give the lab tool a second error message that reports how many matches there were.</li>
+    <li>Go on to <a href="0005-working-memory-vs-history.html">Lesson 05</a>: where does the agent keep what it learns?</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tool Calling: Editing Files and Running Terminals.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool">Anthropic: Text editor tool</a>, on exact and unique matching. See also <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a> and, for absolute paths, <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why not let the model rewrite the whole file?", "what is an exit code?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,131 +126,135 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is exact string replacement (with context lines) preferred over rewriting entire files during agent edits?",
-    a: ["Full-file rewrites burn massive tokens and frequently introduce accidental truncation or missing code markers","Exact string replacement is forbidden in JavaScript","Operating systems cannot overwrite existing files","Rewriting files changes git ownership"],
-    c: 0,
-    why: "Full-file rewrites risk truncating code with '...existing code...' and waste huge token budgets."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Full File Overwrite",
-            "lines": [
-                  "Sends all 800 lines",
-                  "Risk of lazy truncation",
-                  "High token cost"
-            ]
-      },
-      {
-            "title": "Targeted Replacement",
-            "lines": [
-                  "Sends oldString & newString",
-                  "Context lines ensure uniqueness",
-                  "Low token cost, zero truncation"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tool Calling: Editing Files and Running Terminals",
-      "def execute_flow():",
-      "    # Examining how agents apply precise file edits (rep...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tool Calling: Editing Files and Running Terminals"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Command Request"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Terminal Capture"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Tool Result"
-            }
+  "label": "Count before changing",
+  "code": [
+    "text = \"return price - percent; return price\"",
+    "for old in [\"return price\", \"return total\", \"- percent\"]:",
+    "    count = text.count(old)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "old": "'return price'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "count": "2"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "old": "'return total'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "count": "0"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "old": "'- percent'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "count": "1"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Agents use targeted {1} with context lines to safely modify code without risking accidental code {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "string replacement"
-            ],
-            "why": "Precise substring substitution tool"
-      },
-      {
-            "a": [
-                  "truncation"
-            ],
-            "why": "Dropping code with comments like ...rest of code..."
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "old_str has four spaces of indentation, but the file uses a tab. What should the edit tool do?",
+  "a": [
+    "Replace the closest line",
+    "Report that nothing matched",
+    "Append the new text"
+  ],
+  "c": 1,
+  "why": "Exact matching includes whitespace. An error lets the model reread the file and correct itself."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "edit replaces every match and never complains. Make it return the text unchanged with the string \"error\" unless old appears exactly once, and the new text with \"ok\" otherwise.",
+  "starter": "def edit(text, old, new):\n    return text.replace(old, new), \"ok\"\n",
+  "solution": "def edit(text, old, new):\n    if text.count(old) != 1:\n        return text, \"error\"\n    return text.replace(old, new), \"ok\"\n",
+  "tests": [
+    {
+      "code": "assert edit(\"a b a\", \"a\", \"x\") == (\"a b a\", \"error\")",
+      "message": "Two matches are refused and nothing changes"
+    },
+    {
+      "code": "assert edit(\"abc\", \"z\", \"x\") == (\"abc\", \"error\")",
+      "message": "No match is an error, not a silent success"
+    },
+    {
+      "code": "assert edit(\"abc\", \"b\", \"x\") == (\"axc\", \"ok\")",
+      "message": "A single match is replaced"
+    }
+  ],
+  "hints": [
+    "text.count(old) tells you how many matches there are.",
+    "Return early with the original text."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why must 'oldString' in replace_string_in_file include 3-5 lines of context?",
-      a: ["To guarantee that the target replacement location is uniquely identified within the file","To make the file size larger on disk","Because Python syntax requires 5-line blocks","To satisfy git commit message rules"],
-      c: 0,
-      why: "Context lines eliminate ambiguity if identical function names or variable patterns exist elsewhere in the file."
-    },
-    {
-      q: "What is the danger of using 'full-file rewrite' tools on large legacy files?",
-      a: ["Models often lazily emit comments like '// ... existing code ...', deleting large chunks of working functionality","Full-file rewrites disable git version control","Files become read-only","The CPU fan speeds up"],
-      c: 0,
-      why: "Models frequently summarize or omit unchanged middle sections when regenerating large files."
-    },
-    {
-      q: "How does an agent know whether a terminal command succeeded?",
-      a: ["By inspecting the numeric process exit code (0 for success, non-zero for failure) and stdout/stderr output","By asking the user in chat","By waiting 5 minutes","By checking the system clock"],
-      c: 0,
-      why: "Standard POSIX process exit codes provide unambiguous verification of command success."
-    },
-    {
-      q: "Why should interactive commands (like waiting for password prompts) be handled with care in agent terminals?",
-      a: ["Terminal commands run without a human TTY; interactive prompts can hang indefinitely without dedicated input handlers","Passwords are automatically deleted by the shell","Interactive commands overheat the CPU","Shells cannot accept input"],
-      c: 0,
-      why: "Non-interactive agent terminal runners hang if a command blocks waiting for stdin."
-    }
-  ]);
+  {
+    "q": "What does a model produce when it uses a tool?",
+    "a": [
+      "A structured request for your program",
+      "A direct change written straight to your disk",
+      "A new program that runs itself",
+      "A screenshot"
+    ],
+    "c": 0,
+    "why": "It only asks. Something else executes and returns the result."
+  },
+  {
+    "q": "old_str matches three places. What is the right response?",
+    "a": [
+      "Change the first one",
+      "Return an error asking for more context",
+      "Change all three places and report success",
+      "Stop the whole session"
+    ],
+    "c": 1,
+    "why": "The model can add surrounding lines. Picking one is a guess."
+  },
+  {
+    "q": "A command prints \"Starting build\" and exits with code 1. What happened?",
+    "a": [
+      "It succeeded",
+      "It is still running",
+      "It failed",
+      "Nothing was run"
+    ],
+    "c": 2,
+    "why": "A non-zero exit code signals failure even when the printed text sounds fine."
+  },
+  {
+    "q": "Why set a timeout on commands?",
+    "a": [
+      "It makes passing tests faster",
+      "It gives the model more context",
+      "It removes the need for anyone to approve risky commands",
+      "A command that waits forever would hang the loop"
+    ],
+    "c": 3,
+    "why": "The timeout returns control so the agent can react."
+  }
+]);
 </script>
 </body>
 </html>

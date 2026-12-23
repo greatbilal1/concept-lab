@@ -26,70 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Collaboration</span>
 
   <h1 class="lesson-title">Human-in-the-Loop: Guiding and Steering the Agent</h1>
-  <p class="lesson-lede">
-    Effective human-agent collaboration: steering, clarifying ambiguities, setting boundaries, and reviewing diffs.
-  </p>
+  <p class="lesson-lede">The agent fixed the discount. It also renamed a database column, "while it was there". The tests passed. Would you have noticed before merging?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the How AI Coding Agents Work course.</span>
-    <span><b>Mission link</b> Mastering human-in-the-loop: guiding and steering the agent across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> State a goal, limit what runs without you, and review the diff</span>
+    <span><b>Mission link</b> You stay responsible for the change</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Human-in-the-Loop: Guiding and Steering the Agent</h2>
-  <p>The most successful software engineers in the AI era do not view coding agents as replacements, nor as toys. They view the agent as a <strong>force multiplier</strong> within a structured partnership.</p>
+  <h2><span class="n">1</span>Say what done means</h2>
+<p>Most steering happens before the first edit. A useful request names the goal, the limits and the check. For the shop:</p>
+  <pre><code data-lang="text">Goal: apply_discount(50, 10) returns 45.0.
+Limits: change only shop/price.py. Do not touch the database or tests.
+Check: run python -m unittest and show me the result.</code></pre>
+<p>For a larger or unclear change, ask for a plan first and read it before anything is edited. Several tools have a mode for this; Claude Code calls it Plan mode, where it explores and proposes before starting. Correcting a sentence in a plan is cheaper than undoing ten files.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Effective human-agent collaboration: steering, clarifying ambiguities, setting boundaries, and reviewing diffs.
-  </div>
+  <h2><span class="n">2</span>Gate the risky actions</h2>
+<p>Not every action needs the same trust. Reading a file is easy to live with. Pushing code, deleting data or calling a live service is not. Agents offer permission settings so that some actions run freely, some ask and some are blocked. The names and defaults differ and change, so check your tool's current documentation.</p>
+  <pre><code data-lang="python">def decide(command):
+    if command.startswith(("rm ", "git push")):
+        return "ask"
+    if command.startswith(("ls", "git status")):
+        return "allow"
+    return "ask"
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Division of Labor</h2>
-  <p>In this partnership, the division of labor is clear:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Effective Steering Techniques</h2>
-  <ul><li><strong>What the Human Does Best:</strong> High-level system architecture, evaluating business trade-offs, judging UX aesthetics, verifying security boundaries, and providing clear specifications.</li><li><strong>What the Agent Does Best:</strong> Reading hundreds of files, making mechanical multi-file edits, writing repetitive boilerplate, running test suites, and resolving compiler errors.</li></ul><pre><code># The Tech Lead / Agent Dynamic
-Human: "Refactor the User model to support multi-tenant organizations. 
-        Here are the constraints: 
-        - Do NOT alter existing API schemas.
-        - Add organization_id with foreign key to organizations table.
-        - Write unit tests covering tenant isolation."
-Agent: Explores repo -> Drafts migration -> Updates model -> Adds tests -> Verifies green.
-Human: Reviews git diff with critical eye -> Approves and merges!</code></pre><div class="callout"><p><strong>The Ultimate Responsibility:</strong> The human engineer is 100% accountable for every line of code merged to main. Never approve an agent diff you do not understand!</p></div>
-
+for command in ["git status", "git push", "curl example.com"]:
+    print(f"{command!r}: {decide(command)}")</code></pre>
+  <pre><code data-lang="text">'git status': allow
+'git push': ask
+'curl example.com': ask</code></pre>
+<p>Note the last line of the function: anything unknown asks. A list of forbidden commands alone is weak, since the same effect can be reached another way. This toy gate only checks how a command starts, so <code>ls; rm -r shop</code> would be allowed. Real permission systems and sandboxes exist because string checks are not enough.</p>
+<p>Undo has limits too. Claude Code can restore files that its editing tools changed, but says actions on remote systems such as databases and deployments cannot be checkpointed. Ask before those, not after.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the collaboration sentence</p>
+  <h2><span class="n">3</span>Interrupt, then review</h2>
+<p>Watch the first steps. If the agent opens the wrong folder or starts solving a different problem, stop it and redirect. In Claude Code, pressing <code>Esc</code> stops the current turn and keeps what was done so far. Anthropic also describes agents pausing for human feedback at checkpoints or when blocked, so invite questions when something is ambiguous.</p>
+<p>Then read the diff, not only the summary. The summary says what the agent believes it did; the diff shows what changed. Look for files outside the task, edited tests, new dependencies and removed error handling.</p>
+  <pre><code data-lang="python">import difflib
 
-  <div id="fill1"></div>
+before = ["column = 'price'\n", "rate = price - percent\n"]
+after = ["column = 'amount'\n", "rate = price * (1 - percent / 100)\n"]
+print("".join(difflib.unified_diff(before, after, "old", "new")), end="")</code></pre>
+  <pre><code data-lang="text">--- old
++++ new
+@@ -1,2 +1,2 @@
+-column = 'price'
+-rate = price - percent
++column = 'amount'
++rate = price * (1 - percent / 100)</code></pre>
+<p>The second change is the fix you asked for. The first is the surprise. A fresh reviewer, human or a separate agent session that has not seen the first one's reasoning, can help, but the decision to merge is yours.</p>
+  <div id="predict2"></div>
+  <div id="fill3"></div>
+<p>Keep each task small enough that you can read the whole diff. A change that touches one function gets a real review; a change that touches forty files tends to get a glance. If a task is large, split it, and commit after each part that works, so there is always a known good point to return to.</p>
+<p>Version control is the safety net here. Start from a clean working tree, so that everything in the diff came from this task.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the How AI Coding Agents Work course.</p>
+    <p>Say what done means, gate risky actions, interrupt early and read the diff</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where human-in-the-loop: guiding and steering the agent applies.</li>
-    <li>Author a unit test or verification script exercising human-in-the-loop: guiding and steering the agent.</li>
-    <li>Document team architectural conventions regarding human-in-the-loop: guiding and steering the agent.</li>
+    <li>Write the goal, limits and check for a real task before you next open an agent.</li>
+    <li>Review the glossary and cheat sheet to revisit the whole loop.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Human-in-the-Loop: Guiding and Steering the Agent.
+    <a href="https://code.claude.com/docs/en/how-claude-code-works">Claude Code: How Claude Code works</a>, on permissions, checkpoints and interrupting. Human checkpoints are discussed in <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I ever skip approvals?", "how do I review a very large diff?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,131 +119,114 @@ Human: Reviews git diff with critical eye -> Approves and merges!</code></pre><d
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the most effective mental model for collaborating with an AI coding agent?",
-    a: ["The engineer acts as a Tech Lead / Senior Architect, while the agent acts as an exceptionally fast, tireless Junior Engineer","The engineer sits back and does nothing while the agent replaces all software development","The agent is an adversary to be tricked","The agent is a search engine like Google"],
-    c: 0,
-    why: "You direct architecture, provide specifications, and review diffs; the agent does the heavy typing and iteration."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Human (Architect)",
-            "lines": [
-                  "Business requirements & intent",
-                  "System architecture & trade-offs",
-                  "Final review & verification"
-            ]
-      },
-      {
-            "title": "Agent (Implementation Engine)",
-            "lines": [
-                  "Multi-file navigation & editing",
-                  "Boilerplate generation",
-                  "Continuous test execution loop"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Human-in-the-Loop: Guiding and Steering the Agent",
-      "def execute_flow():",
-      "    # Effective human-agent collaboration: steering, cla...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Human-in-the-Loop: Guiding and Steering the Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Provide Constraints"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Incremental Slices"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Critical Diff Review"
-            }
+  "label": "Default to asking",
+  "code": [
+    "allowed = [\"ls\", \"git status\"]",
+    "for command in [\"ls\", \"rm -r shop\"]:",
+    "    verdict = \"allow\" if command in allowed else \"ask\""
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "command": "'ls'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "verdict": "'allow'"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "command": "'rm -r shop'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "verdict": "'ask'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In human-in-the-loop engineering, the developer provides {1} and reviews diffs, while the agent performs {2} and test iterations."
-],
-    blanks: [
-      {
-            "a": [
-                  "specifications"
-            ],
-            "why": "Clear architectural requirements and constraints"
-      },
-      {
-            "a": [
-                  "mechanical edits"
-            ],
-            "why": "Writing and modifying source code files"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The summary says \"Fixed the discount\". The diff also shows a renamed column. What do you do?",
+  "a": [
+    "Merge, since tests pass",
+    "Ask for the rename to be reverted",
+    "Delete the tests"
+  ],
+  "c": 1,
+  "why": "It was outside the limits, and tests may not cover everything that reads that column."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "Finish the habit",
+  "lines": [
+    "Before merging, read the <0>, not just the summary."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "diff",
+        "changes"
+      ],
+      "why": "Only the diff shows every changed line."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Who is ultimately accountable for bugs or security vulnerabilities introduced by an AI coding agent?",
-      a: ["The human engineer who reviewed and merged the code into the repository","The AI company that trained the model","The operating system vendor","No one, because software bugs are inevitable"],
-      c: 0,
-      why: "Professional engineering accountability always rests with the human who approves and merges changes."
-    },
-    {
-      q: "What should a developer do when an agent generates a 500-line diff that seems to work but is hard to understand?",
-      a: ["Reject or ask the agent to simplify and explain the change; never merge code you cannot explain","Merge it immediately since tests passed","Delete the git repository","Push directly to production"],
-      c: 0,
-      why: "Unchecked complex code accumulates cognitive debt and hidden vulnerabilities."
-    },
-    {
-      q: "Why is specifying 'Non-Goals' (what the agent should NOT do) so effective in steering prompts?",
-      a: ["It prevents the agent from making speculative architectural changes or touching unrelated files","It makes the model generate code in C","It speeds up network download speeds","It disables the linter"],
-      c: 0,
-      why: "Negative constraints keep agents focused on tight task boundaries without scope creep."
-    },
-    {
-      q: "How does breaking a massive task into small verified milestones improve agent success rates?",
-      a: ["It keeps context clean, limits the blast radius of errors, and allows the human to steer direction early","It makes the task take 10x longer","It increases cloud hosting costs","It deletes intermediate files"],
-      c: 0,
-      why: "Milestone-based execution prevents compound error cascades and preserves context quality."
-    }
-  ]);
+  {
+    "q": "Which request is the easiest to steer?",
+    "a": [
+      "A goal, limits and a check to run",
+      "Please improve whatever you find in the shop",
+      "Do whatever you think",
+      "Fix it fast"
+    ],
+    "c": 0,
+    "why": "It gives the agent a target and you a way to judge the result."
+  },
+  {
+    "q": "What should an unknown command do in a permission gate?",
+    "a": [
+      "Run silently",
+      "Ask you first",
+      "Delete the history",
+      "Always crash"
+    ],
+    "c": 1,
+    "why": "Defaulting to asking means a gap in your list does not become permission."
+  },
+  {
+    "q": "Why read the diff if tests pass?",
+    "a": [
+      "Tests are always wrong",
+      "It runs the code a second time on your machine",
+      "Tests may not cover every change",
+      "It saves context"
+    ],
+    "c": 2,
+    "why": "A passing test says nothing about lines it never exercises."
+  },
+  {
+    "q": "Which action is hardest to undo from a file checkpoint?",
+    "a": [
+      "Editing a source file",
+      "Adding a comment",
+      "Renaming a local variable in a source file",
+      "Changing rows in a live database"
+    ],
+    "c": 3,
+    "why": "Checkpoints restore files, not remote systems."
+  }
+]);
 </script>
 </body>
 </html>

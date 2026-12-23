@@ -26,66 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Error Recovery</span>
 
   <h1 class="lesson-title">Error Recovery Loops: When the Agent Breaks the Build</h1>
-  <p class="lesson-lede">
-    How agents diagnose failures, avoid thrashing in infinite loops, and systematically recover from broken builds.
-  </p>
+  <p class="lesson-lede">The test expected 45.0 and got 40. Ten minutes later the test expected 40, everything passed, and the shop still overcharged.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how agents execute disciplined error recovery and avoid thrashing loops.</span>
-    <span><b>Mission link</b> Mastering error recovery loops: when the agent breaks the build across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Stop a repair loop that repeats itself and spot a fix that cheats</span>
+    <span><b>Mission link</b> A green result is only useful if it is honest</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Error Recovery Loops: When the Agent Breaks the Build</h2>
-  <p>Coding agents do not write perfect code on the first attempt. What makes an agent genuinely powerful is its ability to <strong>recover from errors</strong>. When a compiler fails, a linter complains, or a unit test fails, the agent enters an error recovery loop.</p>
+  <h2><span class="n">1</span>A failure is information</h2>
+<p>Agents break things, and that is normal. What matters is the next step. A good repair starts by reading the actual error, finding the cause, changing one thing and running the same check again.</p>
+<p>A bad repair goes for the symptom. The cheapest way to turn a red test green is to change the test, catch and ignore the exception, or hard-code the expected value. Each removes the message and keeps the bug.</p>
+  <pre><code data-lang="python">def honest(price, percent):
+    return price * (1 - percent / 100)
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    How agents diagnose failures, avoid thrashing in infinite loops, and systematically recover from broken builds.
-  </div>
+def cheat(price, percent):
+    return 45.0          # hard-coded to satisfy one test
 
-  <div id="predict1"></div>
+for name, func in [("honest", honest), ("cheat", cheat)]:
+    first = func(50, 10)
+    second = func(80, 25)
+    print(name, first, second)</code></pre>
+  <pre><code data-lang="text">honest 45.0 60.0
+cheat 45.0 45.0</code></pre>
+<p>Both pass the single check for 50 and 10. Only a second input exposes the cheat: 80 with 25% off should be 60.0. More than one example, chosen by you, is a cheap defence. So is looking at whether the test files changed.</p>
+<p>Say what you want. Asking the agent to fix the root cause and leave the tests alone is clearer than "make it pass".</p>
 
-  <h2><span class="n">2</span>The Thrashing Anti-Pattern</h2>
-  <p>However, poorly architected agents often suffer from <strong>Thrashing</strong> (or Flailing):</p>
+  <h2><span class="n">2</span>Going in circles</h2>
+<p>The other failure is <b>thrashing</b>: edit, fail, undo, repeat. Each round adds more failed attempts to the context, which the model keeps rereading. A <b>circuit breaker</b> is a rule that stops the loop, here when the same error shows up twice.</p>
+  <pre><code data-lang="python">def repair(results):
+    seen = []
+    for attempt, result in enumerate(results, start=1):
+        if result == "PASS":
+            return f"passed on attempt {attempt}"
+        if result in seen:
+            return f"stopped on attempt {attempt}: repeated {result}"
+        seen.append(result)
+    return "gave up"
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The 3-Strike Circuit Breaker</h2>
-  <ul><li>Turn 1: Fix test A, but accidentally break test B.</li><li>Turn 2: Revert fix to satisfy test B, breaking test A again!</li><li>Turn 3: Randomly change variable names in hope that it compiles.</li></ul><p>Disciplined error recovery follows a structured three-step protocol:</p><pre><code># The Systematic Error Recovery Protocol
-1. DIAGNOSE: Read the full traceback line number, exception type, and message.
-2. LOCATE: Inspect the exact source lines and recent diffs that triggered the failure.
-3. HYPOTHESIZE & VERIFY: Formulate a single clear reason for the failure. Make one targeted edit, then re-run the exact failing test.</code></pre><div class="callout"><p><strong>The 3-Strike Rule:</strong> If an agent fails to fix a test failure after 3 iterations, it should stop immediately and ask the human user for guidance rather than continuing to thrash.</p></div>
-
+print(repair(["got 40", "got 450", "PASS"]))
+print(repair(["got 40", "got 450", "got 40", "PASS"]))</code></pre>
+  <pre><code data-lang="text">passed on attempt 3
+stopped on attempt 3: repeated got 40</code></pre>
   <div id="trace1"></div>
+<p>Note the trade-off in the second run: a later attempt would have passed. A breaker gives up some luck to avoid wasting time, so tune it to your task. You can apply the same idea by hand. Claude Code's guide suggests that after two failed corrections you clear the conversation and write a better first prompt that includes what you learned. Its menu for rewinding can also restore files its editing tools changed, but not changes made only by shell commands, so keep using git.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the error recovery sentence</p>
+  <h2><span class="n">3</span>Change the input, not the volume</h2>
+<p>When stopped, gather something new before retrying: print the values, narrow the failing case, read the calling code, or check the documentation. Repeating the same request with more emphasis gives the model the same information and often the same answer.</p>
+  <div id="predict2"></div>
+<p>In the shop, the honest repair is to read the message, see that 40 means five euros too much came off, and notice that 10 was treated as an amount rather than a percentage. That explanation predicts the result on any other input, which is how you know it is a cause and not a patch.</p>
+<p>Ask the agent to state the cause in a sentence before it edits. If it cannot say why the current code produces the wrong value, the next change is a guess. A guess can still pass a test, which is exactly why it is risky.</p>
+<p>Sometimes the test really is wrong. Then changing it is correct, but that is a decision about the requirement. The agent should say so and let you decide, not quietly adjust the number on its own.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: add a circuit breaker</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how agents execute disciplined error recovery and avoid thrashing loops.</p>
+    <p>Read the error, fix the cause, and stop when attempts repeat</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where error recovery loops: when the agent breaks the build applies.</li>
-    <li>Author a unit test or verification script exercising error recovery loops: when the agent breaks the build.</li>
-    <li>Document team architectural conventions regarding error recovery loops: when the agent breaks the build.</li>
+    <li>Change the breaker to allow one repeat before stopping.</li>
+    <li>Go on to <a href="0008-human-in-the-loop-steering.html">Lesson 08</a> on where you come in.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Error Recovery Loops: When the Agent Breaks the Build.
+    <a href="https://code.claude.com/docs/en/best-practices">Claude Code: Best practices</a>, on giving a check to run, stepping in after two failed corrections and rewinding. Stopping conditions are discussed in <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I stop it editing tests?", "what if the test itself is wrong?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,131 +120,137 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'agent thrashing' during error recovery?",
-    a: ["The agent repeatedly applies blind, contradictory edits in a loop without diagnosing the actual root cause","The agent's computer hard drive spinning too fast","A high volume of git commits on GitHub","The test runner executing tests in parallel"],
-    c: 0,
-    why: "Thrashing occurs when an agent makes guessing edits that break other parts of the system in an endless cycle."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Thrashing Cycle",
-            "lines": [
-                  "Blind edit -> Test fails",
-                  "Contradictory edit -> New error",
-                  "Repeat 10 times (Chaos)"
-            ]
-      },
-      {
-            "title": "Systematic Recovery",
-            "lines": [
-                  "Read traceback & line 42",
-                  "Identify missing parameter",
-                  "Targeted fix -> Verify green"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Error Recovery Loops: When the Agent Breaks the Build",
-      "def execute_flow():",
-      "    # How agents diagnose failures, avoid thrashing in i...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Error Recovery Loops: When the Agent Breaks the Build"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Attempt 1"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Attempt 2"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Attempt 3 (Halt)"
-            }
+  "label": "Watch the breaker",
+  "code": [
+    "seen = []",
+    "for result in [\"got 40\", \"got 450\", \"got 40\"]:",
+    "    if result in seen:",
+    "        break",
+    "    seen.append(result)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "seen": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "result": "'got 40'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "seen": "['got 40']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "result": "'got 450'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "seen": "['got 40', 'got 450']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "result": "'got 40'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To prevent agent thrashing, systems enforce circuit breakers like the {1} rule to halt automated trial-and-error loops and request {2} guidance."
-],
-    blanks: [
-      {
-            "a": [
-                  "3-strike"
-            ],
-            "why": "Limiting failed repair attempts"
-      },
-      {
-            "a": [
-                  "human"
-            ],
-            "why": "Developer intervention"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "After a fix, the tests pass and the diff shows the expected value in the test changed from 45.0 to 40. What should you conclude?",
+  "a": [
+    "The bug is fixed",
+    "The check was changed to match the bug",
+    "Python rounds differently"
+  ],
+  "c": 1,
+  "why": "The requirement did not change. The test was bent to fit the wrong code."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "attempts_used runs through every result even when an error repeats. Return the attempt number where it should stop: the first \"PASS\" or the first repeated error. If neither happens, return the number of results.",
+  "starter": "def attempts_used(results):\n    for number, result in enumerate(results, start=1):\n        if result == \"PASS\":\n            return number\n    return len(results)\n",
+  "solution": "def attempts_used(results):\n    seen = set()\n    for number, result in enumerate(results, start=1):\n        if result == \"PASS\" or result in seen:\n            return number\n        seen.add(result)\n    return len(results)\n",
+  "tests": [
+    {
+      "code": "assert attempts_used([\"a\", \"b\", \"a\", \"PASS\"]) == 3",
+      "message": "Stops when an error repeats"
+    },
+    {
+      "code": "assert attempts_used([\"a\", \"PASS\", \"a\"]) == 2",
+      "message": "Stops at the first pass"
+    },
+    {
+      "code": "assert attempts_used([\"a\", \"b\"]) == 2",
+      "message": "Returns the count when nothing else applies"
+    }
+  ],
+  "hints": [
+    "Remember the errors you have seen in a set.",
+    "Check for a repeat before adding the new result."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary indicator that an AI agent is caught in a thrashing loop?",
-      a: ["It repeatedly modifies the same code back and forth or introduces circular test failures across consecutive turns","It uses too few tokens","It completes the task in 5 seconds","It asks for permission before running tests"],
-      c: 0,
-      why: "Circular modifications and alternating test failures indicate the agent lacks a coherent root cause hypothesis."
-    },
-    {
-      q: "What should an agent inspect first when a terminal test command fails?",
-      a: ["The specific traceback, including file paths, line numbers, and the exact exception message","The user's git commit history from last year","The README file","The operating system kernel version"],
-      c: 0,
-      why: "Tracebacks provide the exact location and causal reason for software exceptions."
-    },
-    {
-      q: "Why is a circuit breaker essential in automated agentic workflows?",
-      a: ["It stops runaway token consumption and prevents the agent from corrupting files with desperate guessing edits","It reboots the computer when errors occur","It automatically publishes code to production","It encrypts the repository"],
-      c: 0,
-      why: "Circuit breakers bound failures and return control to humans when automated repair fails."
-    },
-    {
-      q: "How does git provide an immediate safety net during agent error recovery?",
-      a: ["The human or agent can run 'git checkout' or 'git stash' to discard broken edits and return to a clean baseline","Git deletes the repository automatically","Git prevents compiler errors","Git rewrites Python into Rust"],
-      c: 0,
-      why: "Git version control allows instantaneous zero-cost reverts when an agent's recovery path goes astray."
-    }
-  ]);
+  {
+    "q": "Which is a real fix for the discount bug?",
+    "a": [
+      "Correct the formula",
+      "Change the test to expect 40",
+      "Return 45.0 always",
+      "Delete the test"
+    ],
+    "c": 0,
+    "why": "The others remove the warning and keep or worsen the bug."
+  },
+  {
+    "q": "Why test a second input?",
+    "a": [
+      "It makes the test suite run about twice as fast",
+      "It catches code fitted to one example",
+      "Python requires two tests",
+      "It saves context"
+    ],
+    "c": 1,
+    "why": "A hard-coded answer can satisfy one case only."
+  },
+  {
+    "q": "What does a circuit breaker do here?",
+    "a": [
+      "Encrypts the logs so the model cannot reread them",
+      "Fixes the bug itself",
+      "Stops the loop when errors repeat",
+      "Deletes the history"
+    ],
+    "c": 2,
+    "why": "It does not solve anything. It hands control back so something can change."
+  },
+  {
+    "q": "Two corrections have failed. What is a sensible next move?",
+    "a": [
+      "Ask again in the same words, in capital letters this time",
+      "Turn off the tests",
+      "Let it loop overnight",
+      "Start fresh with a prompt that includes what you learned"
+    ],
+    "c": 3,
+    "why": "A clean context avoids rereading failed attempts, and the new prompt carries the lesson."
+  }
+]);
 </script>
 </body>
 </html>

@@ -918,7 +918,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "What an agent actually does: read context, plan, edit files, run tools, observe results and iterate.",
     chips: ["Agent loop", "Tools", "Context"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/ai-coding-agents/course.html",
+    status: "live", href: "courses/ai-coding-agents/course.html",
     lessons: { href: "courses/ai-coding-agents/course.html", label: "Guided lessons" },
     glossary: "courses/ai-coding-agents/reference/ai-coding-agents-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

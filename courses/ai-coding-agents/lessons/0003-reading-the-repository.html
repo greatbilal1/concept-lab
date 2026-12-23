@@ -26,67 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Code Navigation</span>
 
   <h1 class="lesson-title">Reading the Repository: File Tree, Grep, Semantic Search</h1>
-  <p class="lesson-lede">
-    How coding agents navigate large codebases: balancing file trees, exact text grep, and semantic vector search.
-  </p>
+  <p class="lesson-lede">"Fix the coupon bug." The agent searches for <code>coupon</code> and finds nothing, because the code calls it a discount. The file exists. The word was wrong.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how AI coding agents navigate large codebases with precision.</span>
-    <span><b>Mission link</b> Mastering reading the repository: file tree, grep, semantic search across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose between a file listing, a text search and a search by meaning</span>
+    <span><b>Mission link</b> An agent can only fix code it has found</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Reading the Repository: File Tree, Grep, Semantic Search</h2>
-  <p>A real software repository contains hundreds or thousands of files. An agent cannot read the entire codebase into its context window at once. Just like an expert human engineer entering a new codebase, the agent must <strong>navigate strategically</strong>.</p>
+  <h2><span class="n">1</span>Look before reading</h2>
+<p>An agent starts a session knowing nothing about your project's files until it looks. Reading every file is wasteful, because everything read takes up room in the model's limited context. A common approach is to hold on to cheap pointers, such as file paths, and load contents only when needed. Anthropic calls this <b>just-in-time</b> retrieval.</p>
+<p>The cheapest look is the list of files. Names alone often narrow the search: in the shop, something about prices is probably in <code>price.py</code>. Its article notes that Claude Code uses <code>glob</code>, which matches file name patterns, and <code>grep</code>, which searches text, to do this.</p>
+  <pre><code data-lang="python">from fnmatch import fnmatch
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    How coding agents navigate large codebases: balancing file trees, exact text grep, and semantic vector search.
-  </div>
+files = {
+    "shop/price.py": "def apply_discount(price, percent):\n    return price - percent\n",
+    "shop/cart.py": "from shop.price import apply_discount\n",
+    "docs/faq.md": "Coupons are not supported yet.\n",
+}
 
-  <div id="predict1"></div>
+print([p for p in files if fnmatch(p, "shop/*.py")])
 
-  <h2><span class="n">2</span>Three-Tier Code Retrieval</h2>
-  <p>Effective agents use a three-tier retrieval hierarchy:</p>
+def grep(word):
+    return [f"{path}:{n}: {line}"
+            for path, text in files.items()
+            for n, line in enumerate(text.splitlines(), 1)
+            if word.lower() in line.lower()]
 
-  <div id="diagram1"></div>
+for word in ["coupon", "apply_discount"]:
+    print(word, grep(word))</code></pre>
+  <pre><code data-lang="text">['shop/price.py', 'shop/cart.py']
+coupon ['docs/faq.md:1: Coupons are not supported yet.']
+apply_discount ['shop/price.py:1: def apply_discount(price, percent):', 'shop/cart.py:1: from shop.price import apply_discount']</code></pre>
+<p>Read the output carefully. Searching for <code>coupon</code> does return a hit, but in the FAQ, not in the code. A tempting wrong conclusion is that the shop has no discount logic at all. Searching for the function name finds the definition and the place that calls it, which is exactly what you need before changing it.</p>
 
-  <h2><span class="n">3</span>Token Efficiency Comparison</h2>
-  <ul><li><strong>1. Structural Orientation (File Tree & Directory Listing):</strong> Inspecting directory structure (list_dir, file_search) to locate architecture boundaries, entry points, and module layouts.</li><li><strong>2. Exact Lexical Search (Grep):</strong> Finding exact function names, class definitions, error constants, or import statements across files. Grep is fast, deterministic, and accurate.</li><li><strong>3. Semantic Search (Vector Embeddings):</strong> Finding conceptual functionality when the exact symbol name is unknown (e.g. <em>'where is user billing calculated?'</em>).</li></ul><pre><code># Strategic Code Exploration Flow:
-# 1. Orient: list_dir('src/') -> discovers [auth/, billing/, api/]
-# 2. Pinpoint: grep_search('class TokenManager') -> finds src/auth/tokens.py:42
-# 3. Read Slice: read_file('src/auth/tokens.py', startLine=40, endLine=80)
-# Total tokens consumed: ~400 tokens (vs 150,000 for whole repo!)</code></pre><div class="callout"><p><strong>Targeted Reading:</strong> Always read meaningful slices of code (40-100 lines) around target symbols rather than single lines or entire 5,000-line files.</p></div>
+  <h2><span class="n">2</span>Words versus meaning</h2>
+<p>Text search is exact and predictable: it matches the characters you give it, or a pattern. It cannot know that coupon, rebate and discount are related.</p>
+<p><b>Semantic search</b> handles that case. Code is indexed ahead of time using an embedding model, and a question such as "where do we take money off?" is matched by meaning. Cursor reports that its agent uses grep and semantic search together, and that the combination works best, especially in large codebases. That is one vendor's measurement of its own product, so treat it as a reason to have both, not as a law. Not every agent has a semantic index.</p>
+  <div id="cards1"></div>
+<p>Without an index, an agent can get part of the way by guessing several words: discount, coupon, rebate, percent. Each miss is information, and each hit suggests the next term. Follow imports and callers until you understand how the pieces connect.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the repository navigation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Help the search</h2>
+<p>You can shorten this whole step. Name the file or the function in your request, or give the exact error message, which makes an excellent search term. Clear names in the code help as well: a function called <code>apply_discount</code> is far easier to find than one called <code>calc2</code>.</p>
+<p>A search result is a starting point, not an answer. A single matching line does not show what surrounds it, so the agent should open the file and read before editing. Text in documentation or comments can also be out of date: the FAQ above says coupons are unsupported, while the code already takes money off.</p>
+  <div id="fill4"></div>
+<p>Order matters less than feedback. An agent may search first and list later, or open an obvious file straight away. What counts is that it has seen the definition and the places that depend on it before it edits.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how AI coding agents navigate large codebases with precision.</p>
+    <p>List to see the shape, grep for exact words, search by meaning when you do not know the word</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where reading the repository: file tree, grep, semantic search applies.</li>
-    <li>Author a unit test or verification script exercising reading the repository: file tree, grep, semantic search.</li>
-    <li>Document team architectural conventions regarding reading the repository: file tree, grep, semantic search.</li>
+    <li>Add a rebate function to the dictionary and search for it by two different words.</li>
+    <li>Go on to <a href="0004-tool-calling-edits-terminals.html">Lesson 04</a> to change the file you found.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Reading the Repository: File Tree, Grep, Semantic Search.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on just-in-time retrieval with glob and grep. Semantic search results are from <a href="https://cursor.com/blog/semsearch">Cursor: Improving agent with semantic search</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is an embedding?", "does my agent build an index?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,130 +113,141 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is feeding an entire 100,000-line repository into an agent's prompt impractical?",
-    a: ["It blows through context limits, costs massive token fees, and degrades reasoning with irrelevant noise","Language models refuse to read files with more than 10 lines","Operating systems block files larger than 1MB","Python files cannot be converted to tokens"],
-    c: 0,
-    why: "Context windows are finite budgets; indiscriminate bulk loading destroys signal-to-noise ratio."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "List files",
+      "body": "What is here? Cheap, gives the shape of the project."
+    },
+    {
+      "title": "Text search",
+      "body": "Where is this exact name? Precise and repeatable."
+    },
+    {
+      "title": "Search by meaning",
+      "body": "Where is the idea, when you do not know the word?"
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Macro Structure",
-            "lines": [
-                  "Directory tree & file search",
-                  "Discovers module layout"
-            ]
-      },
-      {
-            "title": "2. Lexical Pinpointing",
-            "lines": [
-                  "Exact regex / text grep",
-                  "Finds symbols & call sites"
-            ]
-      },
-      {
-            "title": "3. Targeted Reading",
-            "lines": [
-                  "Read specific line ranges",
-                  "Extracts pure signal"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Try words until one hits",
+  "code": [
+    "code = \"def apply_discount(price, percent):\"",
+    "for word in [\"coupon\", \"rebate\", \"discount\"]:",
+    "    found = word in code",
+    "    if found:",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "word": "'coupon'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "found": "False"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "word": "'rebate'"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "word": "'discount'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "found": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Reading the Repository: File Tree, Grep, Semantic Search",
-      "def execute_flow():",
-      "    # How coding agents navigate large codebases: balanc...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Reading the Repository: File Tree, Grep, Semantic Search"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Bulk Dump (Wasteful)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Targeted Grep (Precise)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "You search for apply_discount and get two hits: the definition and an import in cart.py. You plan to rename it. What must you edit?",
+  "a": [
+    "Only the definition",
+    "The definition and cart.py",
+    "Only the FAQ"
+  ],
+  "c": 1,
+  "why": "The import would break if it kept the old name. Searching first is how you learn that."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Agents explore codebases by discovering structure with {1}, pinpointing symbols with {2}, and reading targeted line slices."
-],
-    blanks: [
-      {
-            "a": [
-                  "directory listings"
-            ],
-            "why": "Folder structure tools like list_dir"
-      },
-      {
-            "a": [
-                  "grep search"
-            ],
-            "why": "Fast text and regex scanning"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Pick the tool",
+  "lines": [
+    "You know the exact function name, so you use a <0> search."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "text",
+        "grep",
+        "lexical",
+        "exact"
+      ],
+      "why": "An exact name is what text search is best at."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary strength of grep search for an agent navigating a codebase?",
-      a: ["It quickly locates exact symbol names, imports, and error strings across thousands of files without loading them into context","It executes Python code in parallel","It automatically fixes syntax errors","It generates unit tests"],
-      c: 0,
-      why: "Grep performs lightning-fast exact text matching without token overhead."
-    },
-    {
-      q: "When is semantic vector search superior to grep search?",
-      a: ["When you are searching for a concept or behavior but do not know the exact symbol or variable name used in code","When searching for an exact variable name like 'user_id'","When finding syntax errors in CSS","When running pytest"],
-      c: 0,
-      why: "Semantic search matches meaning and concepts rather than exact literal character strings."
-    },
-    {
-      q: "Why is reading specific line ranges better than reading entire massive files?",
-      a: ["It preserves the context window budget and keeps the model focused on relevant logic without distraction","Text editors crash when opening whole files","Python files can only be read in 50-line chunks","It reduces network bandwidth by 99%"],
-      c: 0,
-      why: "Reading focused slices maximizes signal-to-noise ratio in the model context window."
-    },
-    {
-      q: "What is the first tool call an agent should make when exploring an unfamiliar project?",
-      a: ["Examine directory structure or README/manifest files to understand overall project layout","Edit the main configuration file","Delete all test files","Run git commit"],
-      c: 0,
-      why: "Understanding top-level architecture and directories guides all subsequent investigations."
-    }
-  ]);
+  {
+    "q": "Why not read every file first?",
+    "a": [
+      "Files cannot be read twice",
+      "It fills the limited context",
+      "Reading changes them",
+      "Agents can only open one file"
+    ],
+    "c": 1,
+    "why": "Everything read takes room that the rest of the task needs."
+  },
+  {
+    "q": "Text search for \"coupon\" finds only the FAQ. What is the best next step?",
+    "a": [
+      "Conclude the feature does not exist",
+      "Rewrite the shop from scratch",
+      "Try related words or search by meaning",
+      "Delete the FAQ"
+    ],
+    "c": 2,
+    "why": "The code may use another word. A missing hit is not a missing feature."
+  },
+  {
+    "q": "What is grep good at?",
+    "a": [
+      "Finding an exact name or pattern",
+      "Guessing what you meant by a vague idea",
+      "Running tests",
+      "Renaming files safely"
+    ],
+    "c": 0,
+    "why": "It matches text. Meaning is what semantic search is for."
+  },
+  {
+    "q": "Which request is easiest for an agent to search from?",
+    "a": [
+      "Something is off",
+      "Fix the money thing",
+      "Make it better",
+      "apply_discount(50, 10) returns 40, expected 45.0"
+    ],
+    "c": 3,
+    "why": "It names a function and values, both of which can be searched and tested."
+  }
+]);
 </script>
 </body>
 </html>

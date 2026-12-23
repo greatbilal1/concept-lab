@@ -26,66 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Agent Memory</span>
 
   <h1 class="lesson-title">Working Memory vs Conversation History</h1>
-  <p class="lesson-lede">
-    Managing agent memory tiers: transient chat history, scratchpad working memory, and persistent project memory files.
-  </p>
+  <p class="lesson-lede">Yesterday you told the agent that prices are stored in cents. Today it wrote euros again. It did not ignore you. It never got the message.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the memory hierarchy that keeps AI agents coherent across long tasks.</span>
-    <span><b>Mission link</b> Mastering working memory vs conversation history across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Put each fact in the history, a task note or a project file, on purpose</span>
+    <span><b>Mission link</b> An agent only knows what is in front of it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Working Memory vs Conversation History</h2>
-  <p>A common failure mode in AI coding agents is <strong>context amnesia</strong>. As an agent works through a 20-step refactoring, the conversation history grows to tens of thousands of tokens. Eventually, the model context window fills up, triggering summarization or eviction. The agent forgets the initial architectural rules or previous debugging findings!</p>
+  <h2><span class="n">1</span>Three places to keep things</h2>
+<p>The model does not learn your project by talking to you. Everything it can use in a turn is in what the harness sends. That gives three useful places for information.</p>
+  <div id="cards1"></div>
+<p>History records everything that happened, including dead ends. Working notes hold what still matters: what is done, what is next, what was decided. Anthropic describes this as structured note-taking: the agent writes notes outside the context window and reads them back later, like a to-do list or a <code>NOTES.md</code> file.</p>
+<p>The difference shows as soon as a new session starts. History is gone. A file on disk is still there.</p>
+  <pre><code data-lang="python">disk = {"AGENTS.md": "Prices are stored in cents."}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing agent memory tiers: transient chat history, scratchpad working memory, and persistent project memory files.
-  </div>
+def new_session(user_message):
+    history = [user_message]
+    instructions = disk.get("AGENTS.md", "")
+    return instructions + " | " + " ".join(history)
 
-  <div id="predict1"></div>
+first = new_session("Also round discounts down.")
+second = new_session("Add a gift card.")
+print(first)
+print(second)</code></pre>
+  <pre><code data-lang="text">Prices are stored in cents. | Also round discounts down.
+Prices are stored in cents. | Add a gift card.</code></pre>
+<p>The second session still knows about cents, because that rule lives in the file. It knows nothing about rounding down, which was only said in the first conversation. If a rule should apply next week, it has to be written somewhere that will be loaded next week.</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">2</span>Three Tiers of Agent Memory</h2>
-  <p>Professional agent architectures solve this using <strong>Three-Tier Memory</strong>:</p>
+  <h2><span class="n">2</span>Write instructions that work</h2>
+<p>Claude Code reads <code>CLAUDE.md</code> at the start of each session, and can read <code>AGENTS.md</code> instead when there is no <code>CLAUDE.md</code>. Other tools have their own rules about which file they load, so check your tool's documentation. Some agents also keep notes of their own automatically.</p>
+<p>Claude Code's memory guide gives advice that is sensible anywhere. Be concrete enough to verify: <i>use 2-space indentation</i> works better than <i>format code properly</i>. Keep the file short, since longer files use more context and are followed less reliably. It suggests staying under 200 lines. Remove rules that contradict each other.</p>
+<p>One warning: these files are guidance, not locks. The same guide says they are treated as context, not enforced configuration. If something must never happen, use a permission rule or a hook that blocks it.</p>
+  <pre><code data-lang="markdown"># Shop rules
+- Money is an integer number of cents.
+- Discounts round down.
+- Run: python -m unittest before saying you are done.</code></pre>
+  <div id="predict3"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Context Eviction Protection</h2>
-  <ul><li><strong>1. Ephemeral Conversation History:</strong> The back-and-forth messages of the current session. Fast, immediate, but transient and easily evicted.</li><li><strong>2. Working Memory (Scratchpad / Todo List):</strong> A structured in-session checklist (like manage_todo_list) where the agent tracks which subtasks are completed and which is currently in-progress.</li><li><strong>3. Persistent Repository Memory (/memories/repo/ or Markdown files):</strong> Notes committed to the repository that survive across conversations—documenting project conventions, verified build commands, and architectural invariants.</li></ul><pre><code># The Memory Hierarchy
-Tier 1: Conversation Turns   -> Ephemeral (evicted after N turns)
-Tier 2: Active Todo List     -> Dynamic working state (in-progress, done)
-Tier 3: Repo Memory Files    -> Persistent files (conventions.md, adr-001.md)</code></pre><div class="callout"><p><strong>Best Practice:</strong> When an agent discovers an unexpected quirk (e.g. <em>'Tests must run with pytest -m unit'</em>), record it into a persistent memory file so future agent sessions never repeat the discovery work.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the agent memory tiers</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Keep notes honest</h2>
+<p>Notes go stale. A to-do item marked done that was never tested, or an instruction about a folder that has since moved, will mislead a later session with great confidence. Update notes when the work changes, and delete what is no longer true. Record a fact only after checking it, for example that the tests really do run with that command.</p>
+<p>A good habit at the end of a task: ask which thing you had to explain twice. That is the line to add.</p>
+  <div id="fill4"></div>
+<p>Each place has a cost. History costs room on every later step. Notes cost a little effort to keep current. Project instructions are read in new sessions even when the task does not need them, so every line there should earn its place. Before adding one, ask whether the agent could find the same fact by reading the code.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the memory hierarchy that keeps AI agents coherent across long tasks.</p>
+    <p>History is the session, notes track the task, project files survive to next time</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where working memory vs conversation history applies.</li>
-    <li>Author a unit test or verification script exercising working memory vs conversation history.</li>
-    <li>Document team architectural conventions regarding working memory vs conversation history.</li>
+    <li>Write three checkable rules for a project of your own and remove any the agent could read from the code.</li>
+    <li>Go on to <a href="0006-context-exhaustion-and-compaction.html">Lesson 06</a>: what happens when the history gets too big?</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Working Memory vs Conversation History.
+    <a href="https://code.claude.com/docs/en/memory">Claude Code: How Claude remembers your project</a>, on instruction files. Note-taking is described in <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I commit these files?", "what if two rules conflict?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,136 +110,134 @@ Tier 3: Repo Memory Files    -> Persistent files (conventions.md, adr-001.md)</c
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is relying solely on conversation history insufficient for complex, multi-step engineering tasks?",
-    a: ["As conversations grow long, history gets truncated or summarized, losing critical architectural decisions and facts","Conversation history is deleted after 5 messages","Chat history cannot store code snippets","Language models forget words older than 2 minutes"],
-    c: 0,
-    why: "Conversation history is ephemeral and subject to context limits; persistent memory files survive compaction."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Conversation history",
+      "body": "Every message and tool result of this session. Grows with each step."
+    },
+    {
+      "title": "Working notes",
+      "body": "A to-do list or notes file for the current task. Short and updated."
+    },
+    {
+      "title": "Project instructions",
+      "body": "A file such as CLAUDE.md or AGENTS.md, loaded in new sessions."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Chat History",
-            "lines": [
-                  "Immediate dialog turns",
-                  "Subject to context eviction"
-            ]
-      },
-      {
-            "title": "2. Working Todo List",
-            "lines": [
-                  "Dynamic task progress",
-                  "Prevents skipped steps"
-            ]
-      },
-      {
-            "title": "3. Persistent Files",
-            "lines": [
-                  "Repo memory & conventions",
-                  "Survives across all sessions"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "What survives a new session",
+  "code": [
+    "disk = [\"use cents\"]",
+    "history = [\"round down\", \"tried A, failed\"]",
+    "disk.append(\"round down\")",
+    "history = []"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "disk": "['use cents']"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "history": "['round down', 'tried A, failed']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "disk": "['use cents', 'round down']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "history": "[]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Working Memory vs Conversation History",
-      "def execute_flow():",
-      "    # Managing agent memory tiers: transient chat histor...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Working Memory vs Conversation History"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Context Compaction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Memory Files Intact"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Result"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Which belongs in the project instructions file?",
+  "a": [
+    "The stack trace from ten minutes ago",
+    "Money is stored as integer cents",
+    "A half-finished idea you rejected"
+  ],
+  "c": 1,
+  "why": "It is a lasting fact that every future session needs. The others matter only for now, or not at all."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While conversation history is {1} and easily evicted, persistent repository notes stored on {2} survive across sessions."
-],
-    blanks: [
-      {
-            "a": [
-                  "ephemeral"
-            ],
-            "why": "Transient and short-lived"
-      },
-      {
-            "a": [
-                  "disk"
-            ],
-            "why": "Physical filesystem storage"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Choose the place",
+  "lines": [
+    "A rule needed in every future session goes in a project <0> file."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "instructions",
+        "instruction",
+        "memory",
+        "rules"
+      ],
+      "why": "It is loaded when a new session starts, unlike the old conversation."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What problem does an active todo list (working memory) solve for an agent?",
-      a: ["It prevents the agent from losing track of multi-step plans and skipping critical intermediate verification steps","It makes the model generate code in French","It speeds up Python compilation","It eliminates the need for unit tests"],
-      c: 0,
-      why: "Structured todo tracking anchors agent focus during complex multi-phase tasks."
-    },
-    {
-      q: "Where should project-specific architectural rules and build quirks be stored for an agent?",
-      a: ["In repository documentation or persistent memory files like conventions.md or copilot-instructions.md","In the user's browser history","Only in the initial chat prompt message","In temporary operating system caches"],
-      c: 0,
-      why: "Persistent files in the workspace ensure all agent sessions adhere to verified project facts."
-    },
-    {
-      q: "What happens when an agent conversation exceeds the model's context window limit?",
-      a: ["Earlier messages are truncated or summarized, potentially losing initial constraints or nuances","The computer reboots","The agent charges double billing rates","The repository is reverted to git HEAD"],
-      c: 0,
-      why: "Context limits force eviction or lossy summarization of older dialogue turns."
-    },
-    {
-      q: "Why is recording lessons learned into memory files considered a compounding investment?",
-      a: ["Subsequent agent sessions read the notes immediately, avoiding repeating identical debugging mistakes","Memory files increase hard drive resale value","Memory files replace software documentation","Memory files speed up CPU clock speed"],
-      c: 0,
-      why: "Documented lessons preserve institutional knowledge across all future automated sessions."
-    }
-  ]);
+  {
+    "q": "Why did the agent forget the cents rule?",
+    "a": [
+      "It was only said in an earlier session",
+      "The model decided the rule was not important enough",
+      "Cents are unsupported",
+      "The tests passed"
+    ],
+    "c": 0,
+    "why": "A new session starts without the old conversation."
+  },
+  {
+    "q": "Which instruction is most useful?",
+    "a": [
+      "Write nice code",
+      "Run python -m unittest before finishing",
+      "Be smart and careful whenever you deal with money",
+      "Follow good practices"
+    ],
+    "c": 1,
+    "why": "It is concrete, so both of you can tell whether it happened."
+  },
+  {
+    "q": "Are project instruction files enforced?",
+    "a": [
+      "Yes, the agent cannot break them",
+      "Only on weekends",
+      "No, they are guidance",
+      "Only if they are very long"
+    ],
+    "c": 2,
+    "why": "To truly block an action, use permissions or a hook. Longer files are followed less reliably."
+  },
+  {
+    "q": "What belongs in working notes?",
+    "a": [
+      "A full copy of every tool output from the start",
+      "The whole repository",
+      "Nothing, notes are useless",
+      "Done, next and decisions for this task"
+    ],
+    "c": 3,
+    "why": "Notes are a short summary of what still matters, not a second history."
+  }
+]);
 </script>
 </body>
 </html>
