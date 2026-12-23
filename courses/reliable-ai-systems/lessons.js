@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "reliability-foundations", title: "Pillars & Idempotency",
     terms: [
-      { term: "AI Reliability", def: "The discipline of engineering systems that remain dependable, safe, and available despite probabilistic non-determinism and outages.", lesson: 1, tags: ["reliability","systems"] },
-      { term: "Silent Semantic Failure", def: "A failure where a system returns HTTP 200 without code errors, but the generated answer is factually false or harmful.", lesson: 1, tags: ["failures","semantics"] },
-      { term: "Idempotent Action", def: "An operation that produces the exact same state mutation when executed once or multiple times with the same key.", lesson: 2, tags: ["idempotency","architecture"] }
+      { term: "AI Reliability", def: "Keeping a system that uses AI giving usable, correct enough answers when parts fail, inputs change and outputs vary.", lesson: 1, tags: ["reliability","systems"] },
+      { term: "Silent Semantic Failure", def: "A request that succeeds, for example with HTTP 200, but whose content is wrong.", lesson: 1, tags: ["failures","semantics"] },
+      { term: "Idempotent Action", def: "An action that leaves the same result whether it is done once or several times.", lesson: 2, tags: ["idempotency","architecture"] }
     ]
   },
   {
     id: "resilience-degradation", title: "Resilience & Degradation",
     terms: [
-      { term: "Graceful Degradation", def: "Maintaining core user functionality using cached answers or rule-based search during upstream AI outages.", lesson: 3, tags: ["resilience","fallbacks"] },
-      { term: "Degradation Pyramid", def: "A multi-tier resilience hierarchy: Frontier LLM -> Backup LLM -> Semantic Cache -> Deterministic Search.", lesson: 3, tags: ["architecture","pyramid"] },
-      { term: "Exponential Backoff with Full Jitter", def: "A retry algorithm combining exponential wait times with randomized time spread to prevent thundering herds.", lesson: 5, tags: ["retries","algorithms"] }
+      { term: "Graceful Degradation", def: "Doing less on purpose, such as serving a saved answer, instead of failing completely.", lesson: 3, tags: ["resilience","fallbacks"] },
+      { term: "Degradation Pyramid", def: "This course's name for ordered fallback tiers: main model, second model, saved answer, plain unavailable message.", lesson: 3, tags: ["architecture","pyramid"] },
+      { term: "Exponential Backoff with Full Jitter", def: "Waiting a random time between zero and a capped ceiling that doubles with each attempt.", lesson: 5, tags: ["retries","algorithms"] }
     ]
   },
   {
     id: "drift-release", title: "Drift & Safe Releases",
     terms: [
-      { term: "Data Drift", def: "A shift in the distribution of incoming user prompts (new slang, languages, speech-to-text typos) over time.", lesson: 4, tags: ["monitoring","drift"] },
-      { term: "Concept Drift", def: "A shift in real-world ground-truth rules where previously correct answers become factually obsolete.", lesson: 4, tags: ["monitoring","drift"] },
-      { term: "Shadow Deployment", def: "Duplicating live user traffic to test a new candidate model in the background with zero user exposure.", lesson: 6, tags: ["releases","devops"] }
+      { term: "Data Drift", def: "A change over time in the inputs a system receives.", lesson: 4, tags: ["monitoring","drift"] },
+      { term: "Concept Drift", def: "A change over time in the relationship being modelled, so that an input now has a different right answer.", lesson: 4, tags: ["monitoring","drift"] },
+      { term: "Shadow Deployment", def: "Copying live requests to a candidate whose replies are logged or discarded, never shown to users.", lesson: 6, tags: ["releases","devops"] }
     ]
   },
   {
     id: "chaos-fivenines", title: "Chaos & Five-Nines",
     terms: [
-      { term: "Canary Rollout", def: "Incrementally routing a tiny percentage of live user traffic (1% -> 5% -> 100%) to a new model candidate.", lesson: 6, tags: ["releases","canary"] },
-      { term: "AI Chaos Engineering", def: "Proactively injecting synthetic rate limits, latency delays, and corrupted payloads into staging to verify defenses.", lesson: 7, tags: ["chaos","testing"] },
-      { term: "Five-Nines Availability", def: "99.999% operational uptime, allowing no more than 5.26 minutes of total unplanned downtime per year.", lesson: 8, tags: ["sla","availability"] }
+      { term: "Canary Rollout", def: "A partial, time-limited release to some users, compared with the rest before going further.", lesson: 6, tags: ["releases","canary"] },
+      { term: "AI Chaos Engineering", def: "Experiments that inject faults such as timeouts or bad replies to test a hypothesis about steady behaviour.", lesson: 7, tags: ["chaos","testing"] },
+      { term: "Five-Nines Availability", def: "99.999% availability, about 5.26 minutes of downtime a year.", lesson: 8, tags: ["sla","availability"] }
     ]
   }
 ];

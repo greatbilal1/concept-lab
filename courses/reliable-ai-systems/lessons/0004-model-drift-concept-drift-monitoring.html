@@ -26,70 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Drift Monitoring</span>
 
   <h1 class="lesson-title">Model Drift and Concept Drift Monitoring in Production</h1>
-  <p class="lesson-lede">
-    Detecting silent degradation: Data Drift (input distribution shifts), Concept Drift (changing real-world ground truth), and embedding shift.
-  </p>
+  <p class="lesson-lede">In March the shop bot answered 97 of 100 test questions correctly. In June customers complain, although nobody has touched the code. No error log will tell you why.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to monitor and detect data drift, concept drift, and upstream provider updates.</span>
-    <span><b>Mission link</b> Mastering model drift and concept drift monitoring in production across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Measure how far this week's questions have moved from last month's, and tell that apart from stale answers</span>
+    <span><b>Mission link</b> Slow decline is invisible to anything that only counts errors</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Model Drift and Concept Drift Monitoring in Production</h2>
-  <p>A machine learning model deployed today will not perform with the same accuracy in two years. The world evolves constantly: new regulations pass, products change names, and user vocabularies shift. Without <strong>Drift Monitoring</strong>, your AI will slowly turn into a confident relic reciting obsolete facts.</p>
+  <h2><span class="n">1</span>Two ways to get worse</h2>
+<p>Nothing crashed, so look at what changed around the system. There are two different things to look at.</p>
+<p><b>Data drift</b> is a change in what arrives. In the spring, customers mostly asked about returns. In summer they ask about delivery to holiday addresses, a topic your prompt and tests never covered. The model is the same; the questions are not.</p>
+<p><b>Concept drift</b> is a change in what the right answer is. The shop moves the return period from 30 days to 14. The questions look exactly as before, so a monitor that only watches inputs sees nothing, while every reply that says 30 is now wrong. A review by Lu and others defines concept drift more formally, as unforeseeable changes in the underlying distribution of streaming data over time. In everyday use the term usually points at the relationship between input and correct output.</p>
+  <div id="cards1"></div>
+<p>Google's Vertex AI monitoring documentation draws a related line between <i>training-serving skew</i>, where production data differs from the training data, and <i>drift</i>, where production data differs from earlier production data. If you use a hosted model you did not train, you have no training data to compare with, so comparing against your own past traffic is the practical choice.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Detecting silent degradation: Data Drift (input distribution shifts), Concept Drift (changing real-world ground truth), and embedding shift.
-  </div>
+  <h2><span class="n">2</span>Put a number on it</h2>
+<p>Suppose you label each question with a topic. You can then compare the share of each topic in two periods. One simple score is the <b>L-infinity distance</b>: take the difference in share for every category and keep the largest. Vertex AI uses it for categorical features.</p>
+  <pre><code data-lang="python">from collections import Counter
 
-  <div id="predict1"></div>
+march = ["returns"] * 70 + ["delivery"] * 25 + ["other"] * 5
+june = ["returns"] * 40 + ["delivery"] * 52 + ["other"] * 8
 
-  <h2><span class="n">2</span>Data Drift vs Concept Drift</h2>
-  <p>The Three Dimensions of Production Drift:</p>
+def shares(topics):
+    return {t: n / len(topics) for t, n in Counter(topics).items()}
 
-  <div id="diagram1"></div>
+a, b = shares(march), shares(june)
+for topic in sorted(set(a) | set(b)):
+    print(topic, a.get(topic, 0), b.get(topic, 0))
+print(round(max(abs(a.get(t, 0) - b.get(t, 0)) for t in set(a) | set(b)), 2))</code></pre>
+  <pre><code data-lang="text">delivery 0.25 0.52
+other 0.05 0.08
+returns 0.7 0.4
+0.3</code></pre>
+<p>Returns fell by 30 points and delivery rose by 27, so the score is 0.3. Is that a lot? No score answers that alone. You set a threshold, and Vertex AI's first version used 0.3 as its default for each feature. Treat such defaults as a starting point: run the score on several ordinary weeks first and see how much it moves when nothing is wrong. Numbers such as message length need a different measure; Vertex AI uses Jensen-Shannon divergence for those.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">3</span>Upstream Provider Drift</h2>
-  <ul><li><strong>1. Data Drift (Covariate Shift):</strong> The distribution of incoming user prompts changes: $P(X)$ shifts. E.g. A surge in non-English queries, new slang, or mobile voice transcripts with speech-to-text typos. Detectable via embedding distribution distance (Maximum Mean Discrepancy).</li><li><strong>2. Concept Drift:</strong> The relationship between inputs and ground-truth answers changes: $P(Y | X)$ shifts. E.g. <em>'What is our return policy?'</em> used to be 30 days, but company policy changed to 14 days yesterday. The model continues reciting 30 days!</li><li><strong>3. Upstream Provider Drift:</strong> Cloud vendors deploy quantized weights or subtle system prompt updates to models behind existing API names, altering output lengths or formatting behavior.</li></ul><pre><code># Monitoring Embedding Data Drift with Population Stability Index (PSI):
-def check_for_input_data_drift(current_week_embeddings, baseline_embeddings):
-    # Compute distance between centroid clusters
-    distance = wasserstein_distance(
-        current_week_embeddings.mean(axis=0), baseline_embeddings.mean(axis=0)
-    )
-    if distance > DRIFT_THRESHOLD:
-        alert_data_science_team("DATA DRIFT ALERT: User prompt distribution has shifted!")</code></pre><div class="callout"><p><strong>The Re-indexing Trigger:</strong> When concept drift occurs (company policy updates), trigger an automated pipeline to re-chunk and re-embed documentation immediately.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the drift monitoring sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Watch the answers too</h2>
+<p>Keep a small set of questions with known answers, often called a golden set, and run it on a schedule. When the policy changes, update the expected answers in the same change. A falling pass rate then points at concept drift or at a changed model. Also sample real conversations for people to read, because a golden set only covers what someone thought of.</p>
+<p>Stale answers often start in your own files. The bot gets the policy from the text you put in its prompt or its search index, so give that text an owner and a review date. When the shop changes a rule, the person changing it should know the bot has a copy. A date on each document also lets you list the ones nobody has checked for months.</p>
+<p>A score tells you that something moved, not why. When it crosses the threshold, read some of the questions from the category that grew. The cure may be a new paragraph in the prompt, a new tool, or nothing at all, if the change is a seasonal one you already handle.</p>
+<p>Keep the counts beside the score. A share that jumps on twenty questions means much less than the same jump on twenty thousand, and the score alone does not say which you have.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to monitor and detect data drift, concept drift, and upstream provider updates.</p>
+    <p>You can compare two weeks of traffic with a distance score and check answers against current truth.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where model drift and concept drift monitoring in production applies.</li>
-    <li>Author a unit test or verification script exercising model drift and concept drift monitoring in production.</li>
-    <li>Document team architectural conventions regarding model drift and concept drift monitoring in production.</li>
+    <li>Label a few dozen real questions from two different weeks and compare the shares.</li>
+    <li>Go on to <a href="0005-self-healing-automated-retry-strategies.html">Lesson 05</a>, on retrying without making things worse.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Model Drift and Concept Drift Monitoring in Production.
+    <a href="https://docs.cloud.google.com/vertex-ai/docs/model-monitoring/overview">Vertex AI Model Monitoring overview</a> (Google Cloud), on skew, drift, distance measures and thresholds. Concept drift: <a href="https://arxiv.org/abs/2004.05785">Learning under Concept Drift: A Review</a> (Lu et al.).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I label topics automatically?", "how often should the golden set run?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,119 +109,162 @@ def check_for_input_data_drift(current_week_embeddings, baseline_embeddings):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the difference between 'Data Drift' and 'Concept Drift' in production AI systems?",
-    a: ["Data Drift is when input prompts change (new user jargon/languages); Concept Drift is when the real-world truth changes (a new law changes tax rules)","They are identical terms","Data drift happens in hardware; concept drift in software","Drift only occurs in video games"],
-    c: 0,
-    why: "Data drift shifts input distributions; concept drift changes the relationship between inputs and correct real-world answers."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Data drift",
+      "body": "The inputs move. Seen by comparing what arrives now with what arrived before."
+    },
+    {
+      "title": "Concept drift",
+      "body": "The right answer moves. Seen only by checking answers against current truth."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Data Drift (Input Shift)",
-            "lines": [
-                  "User phrasing changes: new slang, typos",
-                  "Model receives unfamiliar distribution",
-                  "Detected via embedding distance"
-            ]
-      },
-      {
-            "title": "Concept Drift (Truth Shift)",
-            "lines": [
-                  "Company policy changes: 30 -> 14 days",
-                  "Input is identical, but correct answer changed!",
-                  "Detected via golden eval benchmarks"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Find the biggest move",
+  "code": [
+    "old = {\"returns\": 70, \"delivery\": 25, \"other\": 5}",
+    "new = {\"returns\": 40, \"delivery\": 52, \"other\": 8}",
+    "biggest = 0",
+    "for topic in old:",
+    "    move = abs(new[topic] - old[topic])",
+    "    if move > biggest:",
+    "        biggest = move",
+    "print(biggest)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "biggest": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "topic": "'returns'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "move": "30"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "biggest": "30"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "topic": "'delivery'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "move": "27"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "topic": "'other'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "move": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Model Drift and Concept Drift Monitoring in Production",
-      "def execute_flow():",
-      "    # Detecting silent degradation: Data Drift (input di...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Model Drift and Concept Drift Monitoring in Production"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Provider Updates Weights"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The return period changes from 30 to 14 days, and the mix of topics stays the same. What does the distance score show?",
+  "a": [
+    "A large rise",
+    "About no change",
+    "An error"
+  ],
+  "c": 1,
+  "why": "The score looks only at what arrives. Stale answers need a separate test against the current policy."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production drift monitoring detects {1} drift when user prompt vocabularies shift, and {2} drift when real-world ground-truth facts change."
-],
-    blanks: [
-      {
-            "a": [
-                  "data"
-            ],
-            "why": "Input distribution changes"
-      },
-      {
-            "a": [
-                  "concept"
-            ],
-            "why": "Shifts in the underlying truth or rules"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Which drift?",
+  "lines": [
+    "Customers start writing in Spanish: <0> drift",
+    "The delivery fee doubles and old answers are wrong: <1> drift"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "data"
+      ],
+      "why": "What arrives has changed."
+    },
+    {
+      "a": [
+        "concept"
+      ],
+      "why": "The correct answer has changed."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a company updates its employee travel expense policy, but never updates its RAG vector database?",
-      a: ["Concept drift: the AI assistant will continue to recite obsolete reimbursement rules with high confidence, misinforming employees","The database catches fire","The model deletes the policy","The server crashes"],
-      c: 0,
-      why: "Outdated retrieval indexes cause models to generate answers based on obsolete facts."
-    },
-    {
-      q: "How can an engineering team detect Data Drift in user prompts automatically?",
-      a: ["By comparing the statistical distribution and clustering of weekly query embedding vectors against a baseline reference dataset","By reading every query manually","By asking the model if drift occurred","By checking computer clock speed"],
-      c: 0,
-      why: "Tracking embedding vector cluster centroids over time exposes distribution shifts mathematically."
-    },
-    {
-      q: "What is 'Upstream Provider Drift'?",
-      a: ["When an external LLM vendor silently updates model weights, optimizations, or safety filters, altering behavior on existing prompts","When the internet provider disconnects cables","When the computer hardware wears out","When software licenses expire"],
-      c: 0,
-      why: "Provider weight updates can alter formatting, verbosity, and reasoning on established prompts."
-    },
-    {
-      q: "What automated action should be triggered when an evaluation suite detects severe performance drift on production prompts?",
-      a: ["Alert the on-call engineering team, block automated deployments, and inspect failing test cases to update prompts or documentation","Ignore the alert","Delete the test cases","Shut down the company website"],
-      c: 0,
-      why: "Drift alerts require engineering review to adapt prompts, tools, or retrieval indexes to new realities."
-    }
-  ]);
+  {
+    "q": "Only the correct answers have changed. What detects it?",
+    "a": [
+      "Comparing topic shares between months",
+      "Counting HTTP errors",
+      "Testing answers against current expected facts",
+      "Watching response latency"
+    ],
+    "c": 2,
+    "why": "Inputs, status codes and speed can all be unchanged while the answers are stale."
+  },
+  {
+    "q": "Topic shares move from 70/30 to 50/50. What is the L-infinity distance?",
+    "a": [
+      "0.4, the two moves added together",
+      "0.2",
+      "0.5",
+      "0.7"
+    ],
+    "c": 1,
+    "why": "Each share moved by 0.2 and the score keeps the largest single move, not the sum."
+  },
+  {
+    "q": "How should you choose an alert threshold?",
+    "a": [
+      "Copy any published default and never revisit it",
+      "Use zero, so nothing is ever missed by the monitor",
+      "Start from how much the score moves in normal weeks",
+      "Wait until a customer complains and pick that value"
+    ],
+    "c": 2,
+    "why": "Normal variation differs between products. Zero alerts constantly, and teams stop reading it."
+  },
+  {
+    "q": "You use a hosted model you did not train. What baseline can you compare inputs with?",
+    "a": [
+      "Your own earlier production traffic",
+      "The provider's private training data",
+      "No baseline is possible",
+      "The model's temperature"
+    ],
+    "c": 0,
+    "why": "Vertex AI calls this drift, as opposed to skew against training data, which you do not have."
+  }
+]);
 </script>
 </body>
 </html>
