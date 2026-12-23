@@ -1447,7 +1447,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Sending each request to the right model, and degrading gracefully when a provider fails.",
     chips: ["Routing", "Fallbacks", "Retries"], stageArt: "flow",
-    status: "live", draft: true, href: "courses/ai-model-routing/course.html",
+    status: "live", href: "courses/ai-model-routing/course.html",
     lessons: { href: "courses/ai-model-routing/course.html", label: "Guided lessons" },
     glossary: "courses/ai-model-routing/reference/ai-model-routing-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

@@ -26,71 +26,95 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · SLA Routing</span>
 
   <h1 class="lesson-title">Cost-Constrained Optimization and SLA Routing</h1>
-  <p class="lesson-lede">
-    Balancing business budgets: Service Level Agreements (SLAs), routing by customer tier (Free vs Enterprise), and cost ceilings.
-  </p>
+  <p class="lesson-lede">The invoicing app sells a free plan and a business plan that promises quick, reliable answers. Sending both to the large model loses money on one and misses the promise of speed on the other.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design tier-based SLA routing that protects margins and satisfies contracts.</span>
-    <span><b>Mission link</b> Mastering cost-constrained optimization and sla routing across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose the cheapest model that still meets a plan's quality and time limits</span>
+    <span><b>Mission link</b> Turn promises to customers into rules the router can check</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Cost-Constrained Optimization and SLA Routing</h2>
-  <p>In a SaaS application, not all requests are created equal. A user on a $0/month Free Tier should not consume $0.05 of GPT-4o compute on every click; your business will go bankrupt. Conversely, an Enterprise customer paying $50,000/year expects sub-second responses and flawless frontier intelligence.</p>
+  <h2><span class="n">1</span>Constraints first, price second</h2>
+<p>An <b>SLA</b>, service level agreement, is a written promise to a customer, such as an answer within two seconds. A routing rule that serves it has a simple shape: remove every model that would break a promise, then take the cheapest of those left. Price never buys its way past a limit, and a limit is never traded away silently.</p>
+<p>You need three facts per model: what a request costs, how long it takes, and how good its answers are on your task. The first comes from the price list, the second from your latency scores in Lesson 05. The third is the hard one. Collect test messages with expected answers, run each model on them, and record the share it gets right. The quality numbers below are invented to show the mechanics.</p>
+  <pre><code data-lang="python"># price per request (1,000 in, 500 out; 2026-12-23 list prices)
+# score and seconds are made up: measure your own
+MODELS = [
+    {"name": "small",  "cost": 0.00035, "score": 0.78, "seconds": 0.8},
+    {"name": "middle", "cost": 0.007,   "score": 0.90, "seconds": 1.6},
+    {"name": "large",  "cost": 0.014,   "score": 0.95, "seconds": 3.0},
+]
+PLANS = {"free": {"score": 0.75, "seconds": 5.0},
+         "business": {"score": 0.88, "seconds": 2.0},
+         "premium": {"score": 0.94, "seconds": 5.0}}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Balancing business budgets: Service Level Agreements (SLAs), routing by customer tier (Free vs Enterprise), and cost ceilings.
-  </div>
+def choose(plan):
+    need = PLANS[plan]
+    ok = [m for m in MODELS
+          if m["score"] &gt;= need["score"] and m["seconds"] &lt;= need["seconds"]]
+    return min(ok, key=lambda m: m["cost"])["name"] if ok else None
 
+for plan in PLANS:
+    print(f"{plan:&lt;9}{choose(plan)}")</code></pre>
+  <pre><code data-lang="text">free     small
+business middle
+premium  large</code></pre>
+<p>The free plan takes the small model. The business plan needs 0.88 within two seconds, which only the middle model meets. Premium needs 0.94 and will wait, so it gets the large one.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Customer Tier Routing Architecture</h2>
-  <p><strong>Cost-Constrained & SLA Routing</strong> enforces business tiering:</p>
+  <h2><span class="n">2</span>When nothing fits</h2>
+<p><code>None</code> is a result you must handle. Choose in advance which promise bends: serve the higher-quality model a little late, serve a faster weaker one, or tell the customer it will take longer. This is a product decision, so write it down and ask whoever owns the promise. A router that quietly picks something hides a broken SLA until the customer finds it.</p>
+<p>Also watch how quality behaves as you save money. Routing research frames this as a trade-off with a dial. The RouteLLM paper (Ong and others, 2024) trains routers that choose between a stronger and a weaker model from human preference data, and reports cost reductions of more than 2x on standard benchmarks without a noticeable quality drop, in some cases. The router predicts which model is needed for this particular message, where our table only knows the plan.</p>
+<p>The two combine well. The plan sets the floor and the time limit. A per-message estimate, from Lesson 02 or Lesson 03, decides how hard this message is, so a business customer asking how to change a password need not cost 20 times more than necessary. Then the quality floor should be checked per message kind, because a model that is fine for passwords may be poor at billing disputes.</p>
+  <pre><code data-lang="python"># price per request (1,000 in, 500 out; 2026-12-23 list prices)
+# score and seconds are made up: measure your own
+MODELS = [
+    {"name": "small",  "cost": 0.00035, "score": 0.78, "seconds": 0.8},
+    {"name": "middle", "cost": 0.007,   "score": 0.90, "seconds": 1.6},
+    {"name": "large",  "cost": 0.014,   "score": 0.95, "seconds": 3.0},
+]
+PLANS = {"free": {"score": 0.75, "seconds": 5.0},
+         "business": {"score": 0.88, "seconds": 2.0},
+         "premium": {"score": 0.94, "seconds": 5.0}}
 
-  <div id="diagram1"></div>
+def choose(plan):
+    need = PLANS[plan]
+    ok = [m for m in MODELS
+          if m["score"] &gt;= need["score"] and m["seconds"] &lt;= need["seconds"]]
+    return min(ok, key=lambda m: m["cost"])["name"] if ok else None
 
-  <h2><span class="n">3</span>Monthly Budget Envelopes</h2>
-  <ul><li><strong>1. Customer Tier Alignment:</strong> Tag requests with `user_tier`:<ul><li><em>Free / Anonymous Tier:</em> Routed to self-hosted Llama-3-8B or GPT-4o-mini. Strict max_tokens=150. Enforces low cost ($0.0001/query).</li><li><em>Pro / Enterprise Tier:</em> Routed to Claude 3.5 Sonnet or GPT-4o. High token budgets, prioritized concurrency queues, and strict latency SLAs (&lt; 1.5s).</li></ul></li><li><strong>2. Real-Time Monthly Budget Envelopes:</strong> If a customer's usage approaches 90% of their monthly contract budget, smoothly degrade non-critical queries to the workhorse tier while alerting their account manager!</li><li><strong>3. Service Level Agreement (SLA) Guarantees:</strong> Route queries dynamically to satisfy contractual latency SLAs (e.g. 99.9% of VIP queries must return in &lt; 2.0s).</li></ul><pre><code># Tier-Based SLA Dispatcher in Python:
-async def route_by_customer_tier(request: QueryRequest, customer: Customer) -> str:
-    # Free tier -> High throughput, ultra-low cost
-    if customer.tier == "FREE":
-        return await dispatch_model("gpt-4o-mini", request.prompt, max_tokens=200)
-        
-    # Enterprise tier -> Frontier reasoning with priority queue
-    if customer.tier == "ENTERPRISE":
-        return await dispatch_model("claude-3-5-sonnet", request.prompt, max_tokens=1000, priority="HIGH")</code></pre><div class="callout"><p><strong>The Unit Economics Rule:</strong> Never serve free users with frontier models. Align model intelligence and compute cost directly with contract revenue.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the SLA routing sentence</p>
-
-  <div id="fill1"></div>
+monthly = {"free": 40_000, "business": 8_000, "premium": 500}
+cost = {m["name"]: m["cost"] for m in MODELS}
+total = sum(n * cost[choose(p)] for p, n in monthly.items())
+everything_large = sum(monthly.values()) * cost["large"]
+print(f"routed {total:.0f} USD, all large {everything_large:.0f} USD")</code></pre>
+  <pre><code data-lang="text">routed 77 USD, all large 679 USD</code></pre>
+<p>This estimate counts requests of one size only. Real messages vary, so log token counts per plan and recompute from those before you quote a saving to anyone.</p>
+  <div id="fill2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design tier-based SLA routing that protects margins and satisfies contracts.</p>
+    <p>You can filter models by a quality floor and a time limit, take the cheapest that passes, and decide what happens when none does.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cost-constrained optimization and sla routing applies.</li>
-    <li>Author a unit test or verification script exercising cost-constrained optimization and sla routing.</li>
-    <li>Document team architectural conventions regarding cost-constrained optimization and sla routing.</li>
+    <li>Write the two limits you would promise for one feature, and which one bends first.</li>
+    <li>Go on to <a href="0007-enterprise-gateway-proxies-litellm.html">Lesson 07</a>: putting these rules in one place for every team.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Cost-Constrained Optimization and SLA Routing.
+    <a href="https://arxiv.org/abs/2406.18665">RouteLLM: Learning to Route LLMs with Preference Data</a> (Ong et al., 2024), on routing between a stronger and a weaker model to trade cost for quality.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I score answers automatically?", "what if quality differs by language?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,124 +132,86 @@ async def route_by_customer_tier(request: QueryRequest, customer: Customer) -> s
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "How should an enterprise AI architecture route requests based on customer tier (e.g. Free Tier vs Enterprise VIP)?",
-    a: ["Route Free users to fast, inexpensive models (mini/open-source) and reserve expensive frontier reasoning models for paying Enterprise users","Give Free users fake answers","Ban Free users completely","Charge Free users after the query"],
-    c: 0,
-    why: "Tier-based SLA routing aligns infrastructure cost directly with customer revenue, protecting SaaS gross margins."
-  });
+  "q": "The middle model slows to 2.5 seconds. Which model does a business customer get?",
+  "a": [
+    "large",
+    "None",
+    "small"
+  ],
+  "c": 1,
+  "why": "Middle is now over the time limit, large takes 3.0 s, and small scores below 0.88, so no model passes."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Free Tier User ($0/mo)",
-            "lines": [
-                  "Route: Llama-3-8B / GPT-4o-mini",
-                  "Cost: $0.0001 per query",
-                  "Protects SaaS gross margins"
-            ]
-      },
-      {
-            "title": "Enterprise VIP ($50k/yr)",
-            "lines": [
-                  "Route: Claude 3.5 Sonnet / GPT-4o",
-                  "Priority queue, high token budgets",
-                  "Delivers premium flagship SLA"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Cost-Constrained Optimization and SLA Routing",
-      "def execute_flow():",
-      "    # Balancing business budgets: Service Level Agreemen...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Cost-Constrained Optimization and SLA Routing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Budget < 80%"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Budget >= 95%"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "SLA routing protects business gross margins by routing free users to high-efficiency models and reserving {1} intelligence for paying {2} customers."
-],
-    blanks: [
-      {
-            "a": [
-                  "frontier"
-            ],
-            "why": "Top flagship model capabilities"
-      },
-      {
-            "a": [
-                  "enterprise"
-            ],
-            "why": "High-value paying accounts"
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Order of the rule",
+  "lines": [
+    "First remove models that break a <0>.",
+    "Then take the <1> of what is left."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "limit",
+        "constraint",
+        "promise"
+      ],
+      "why": "Quality and time are hard conditions."
+    },
+    {
+      "a": [
+        "cheapest"
+      ],
+      "why": "Price only ranks models that already qualify."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens to a SaaS startup's profit margins if it serves free trial users with unconstrained GPT-4o frontier calls?",
-      a: ["Gross margins turn negative; the company loses money on every free user interaction, creating an unsustainable business model","The company gets acquired","Servers become free","The model gets smarter"],
-      c: 0,
-      why: "Frontier models on free tiers incur unsustainable costs that quickly deplete capital."
-    },
-    {
-      q: "How does priority queueing support Enterprise Service Level Agreements (SLAs)?",
-      a: ["Enterprise requests bypass standard worker queues and are processed immediately by dedicated GPU pools","It makes queries free","It deletes other users","It turns off logging"],
-      c: 0,
-      why: "Priority queues guarantee rapid processing for contractually bound VIP users."
-    },
-    {
-      q: "What is a 'Soft Budget Degradation' in AI SaaS billing?",
-      a: ["When a user exceeds their quota, non-critical queries are routed to faster, cheaper models rather than cutting off access entirely","Deleting the customer's account","Sending a legal notice","Restarting the database"],
-      c: 0,
-      why: "Soft degradation maintains user productivity on a lower-cost tier without abrupt service termination."
-    },
-    {
-      q: "Why is tagging every request with 'customer_id' and 'tier' essential for the router?",
-      a: ["It enables the routing engine to apply tier-specific model policies, rate limits, and cost accounting rules dynamically","It is required by git","It formats the text in HTML","It encrypts the hard drive"],
-      c: 0,
-      why: "Metadata tags drive policy decisions and financial accounting across the routing layer."
-    }
-  ]);
+  {
+    "q": "Which order does the router use?",
+    "a": [
+      "Cheapest, then check limits",
+      "Filter by limits, then cheapest",
+      "Best score, then cheapest",
+      "Fastest, then best score"
+    ],
+    "c": 1,
+    "why": "Picking cheapest first and checking after can leave you with a model that fails, and no rule for the next."
+  },
+  {
+    "q": "Where should a model's quality score come from?",
+    "a": [
+      "Its price on the provider's pricing page",
+      "Its position in the provider's list",
+      "Your own test messages with expected answers",
+      "The length of its answers"
+    ],
+    "c": 2,
+    "why": "Quality depends on the task. Neither price nor length measures it."
+  },
+  {
+    "q": "No model meets a premium customer's limits. What is right?",
+    "a": [
+      "Silently return the small model",
+      "Retry until one passes",
+      "Raise the price and carry on as if nothing had happened",
+      "Apply the fallback you decided in advance"
+    ],
+    "c": 3,
+    "why": "The choice of which promise bends was made beforehand, and it should be logged."
+  },
+  {
+    "q": "What does the RouteLLM approach add to a plan-based table?",
+    "a": [
+      "It picks a model from the message",
+      "It removes the need for any test data",
+      "It guarantees an SLA",
+      "It lowers list prices"
+    ],
+    "c": 0,
+    "why": "It predicts which of two models a given message needs. It is trained on preference data and guarantees nothing."
+  }
+]);
 </script>
 </body>
 </html>

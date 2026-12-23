@@ -26,68 +26,98 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Adaptive Routing</span>
 
   <h1 class="lesson-title">Active Latency and Error Rate Routing</h1>
-  <p class="lesson-lede">
-    Adaptive traffic routing: real-time health scoring, EWMA latency tracking, and routing to the fastest available region or provider.
-  </p>
+  <p class="lesson-lede">Both providers are up. One has started taking four seconds where it took one. No breaker trips, because nothing fails, and half your customers are quietly waiting.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement adaptive latency and error-rate routing using EWMA health scoring.</span>
-    <span><b>Mission link</b> Mastering active latency and error rate routing across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Keep a running score of each provider and send traffic to the better one without losing sight of the other</span>
+    <span><b>Mission link</b> React to slowness, not only to outages</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Active Latency and Error Rate Routing</h2>
-  <p>Cloud provider performance fluctuates constantly. At 2:00 PM, OpenAI's US-East region might have a 3-second p95 latency due to peak traffic, while Europe-West has a 400ms latency. Static routing sends traffic blindly into the traffic jam; <strong>Adaptive Routing</strong> routes around it.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Adaptive traffic routing: real-time health scoring, EWMA latency tracking, and routing to the fastest available region or provider.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Static Routing vs Adaptive Routing</h2>
-  <p>How Adaptive Latency & Health Routing works:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>EWMA Rolling Health Score</h2>
-  <ul><li><strong>1. Exponentially Weighted Moving Average (EWMA):</strong> Maintain a real-time rolling latency score for every provider endpoint: $\text{EWMA}_t = \alpha \cdot \text{Latency}_t + (1 - \alpha) \cdot \text{EWMA}_{t-1}$. Gives heavy weight to recent seconds!</li><li><strong>2. Health & Error Penalty:</strong> If an endpoint returns an HTTP 500 or 429, artificially inflate its virtual latency score by 5,000ms. Traffic naturally steers away from degraded endpoints!</li><li><strong>3. Dynamic Weight Distribution:</strong> Dispatch 80% of traffic to the current lowest-latency winner, and 20% exploration traffic to secondary providers to continuously measure their recovery.</li></ul><pre><code># EWMA Adaptive Latency Router Scorecard:
-# Endpoint                | Rolling EWMA Latency | Error Rate | Traffic Weight
-# ----------------------------------------------------------------------------
-# OpenAI us-east          | 2,400ms (Congested)  | 0.2%       | 10%
-# OpenAI eu-west          | 380ms (Fast & Clear) | 0.0%       | 65% (WINNER!)
-# Anthropic claude-sonnet | 420ms (Healthy)      | 0.0%       | 25%</code></pre><div class="callout"><p><strong>The Global Performance Edge:</strong> Adaptive routing reduces global p95 user latency by up to 45% compared to static single-region endpoints.</p></div>
-
+  <h2><span class="n">1</span>A memory that fades</h2>
+<p>A plain average of every request ever made reacts too slowly: an hour of good calls hides a bad last minute. An <b>exponentially weighted moving average</b>, or EWMA, gives recent observations more weight. The NIST handbook writes it as new score = α × latest value + (1 − α) × old score, where α is between 0 and 1. A larger α forgets old values faster.</p>
+<p>You only need to keep one number per provider, and updating it is one line. Here the provider's latency goes from about one second to four.</p>
   <div id="trace1"></div>
+<p>After one slow call the score moves from 1.0 to 1.9, and after three it is 2.97. A single odd call nudges the score, and a real change keeps pushing it. Choose α by asking how many bad calls should be needed before you react. There is no correct value; test it on your own logs.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the adaptive routing sentence</p>
+  <h2><span class="n">2</span>Score, choose, and keep exploring</h2>
+<p>Keep two scores per provider: latency of successful calls, and the share of failures, where a failure counts as 1 and a success as 0. Failed calls are left out of the latency score, because an instant error would otherwise look like a very fast provider.</p>
+  <pre><code data-lang="python">class Stats:
+    def __init__(self, alpha=0.3):
+        self.alpha = alpha
+        self.latency = None
+        self.errors = 0.0
 
-  <div id="fill1"></div>
+    def record(self, seconds, ok):
+        a = self.alpha
+        self.errors = a * (0 if ok else 1) + (1 - a) * self.errors
+        if ok:
+            self.latency = seconds if self.latency is None else a * seconds + (1 - a) * self.latency
+
+providers = {"A": Stats(), "B": Stats()}
+for seconds in [1.0, 1.1, 4.0, 4.2, 3.9]:
+    providers["A"].record(seconds, True)
+for seconds in [1.6, 1.5, 1.7, 1.6, 1.5]:
+    providers["B"].record(seconds, True)
+
+for name, s in providers.items():
+    print(name, round(s.latency, 2), round(s.errors, 2))</code></pre>
+  <pre><code data-lang="text">A 2.99 0.0
+B 1.57 0.0</code></pre>
+<p>A was the faster provider and is now the slower one. A router that always takes the lowest score switches to B. Then it has a new problem: it stops calling A, so A's score never changes, and A looks slow forever even after it recovers. The fix is <b>exploration traffic</b>: send a small share of requests to a provider that is not currently best, so its score stays fresh. How small is a choice between how quickly you notice recovery and how many customers get the slower route.</p>
+  <pre><code data-lang="python">class Stats:
+    def __init__(self, alpha=0.3):
+        self.alpha = alpha
+        self.latency = None
+        self.errors = 0.0
+
+    def record(self, seconds, ok):
+        a = self.alpha
+        self.errors = a * (0 if ok else 1) + (1 - a) * self.errors
+        if ok:
+            self.latency = seconds if self.latency is None else a * seconds + (1 - a) * self.latency
+
+def pick(providers, request_number, every=20):
+    healthy = {n: s for n, s in providers.items() if s.errors &lt; 0.5}
+    names = sorted(healthy or providers, key=lambda n: providers[n].latency or 0)
+    if len(names) &gt; 1 and request_number % every == 0:
+        return names[1]
+    return names[0]
+
+providers = {"A": Stats(), "B": Stats()}
+providers["A"].record(3.0, True)
+providers["B"].record(1.5, True)
+print([pick(providers, n) for n in [18, 19, 20, 21]])</code></pre>
+  <pre><code data-lang="text">['B', 'B', 'A', 'B']</code></pre>
+<p>A provider with no latency yet sorts first here, so a new one gets tried. Note what a slow-but-working provider needs that a broken one does not: comparison. Envoy, a widely used proxy, calls this <b>outlier detection</b>. It ejects a host that does worse than its peers, returns it after an ejection time that grows with repeat offences, and limits what share of the group can be ejected at once. That limit matters for you too. If every provider is slow, ejecting them all leaves nothing.</p>
+<p>LiteLLM offers latency-based routing as a setting. Its documentation describes a buffer so that providers close to the fastest stay in rotation, which avoids pushing all traffic onto one until it slows down.</p>
+  <div id="cards3"></div>
+<p>Models differ in how long they take to answer long prompts. Compare like with like: keep separate scores for short questions and long summaries, or you will punish whichever provider happens to get the hard ones.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement adaptive latency and error-rate routing using EWMA health scoring.</p>
+    <p>You can track latency and error rate with a moving average, pick the best healthy provider and keep sending a trickle to the rest.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where active latency and error rate routing applies.</li>
-    <li>Author a unit test or verification script exercising active latency and error rate routing.</li>
-    <li>Document team architectural conventions regarding active latency and error rate routing.</li>
+    <li>Run the Stats class on 20 real latencies from your logs with α at 0.1 and 0.5 and compare how fast each reacts.</li>
+    <li>Go on to <a href="0006-cost-constrained-sla-routing.html">Lesson 06</a>: choosing under a budget and a promise.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Active Latency and Error Rate Routing.
+    <a href="https://www.itl.nist.gov/div898/handbook/pmc/section4/pmc431.htm">NIST/SEMATECH e-Handbook: EWMA smoothing</a>, for the formula and α. Ejection is described in <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier">Envoy: Outlier detection</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I use a percentile instead of an average?", "how do two servers share these scores?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +134,127 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Adaptive Latency-Based Routing' in distributed AI infrastructure?",
-    a: ["Dynamically directing requests to the model provider or cloud region currently exhibiting the lowest rolling response latency","Changing the color of the application based on speed","Slow down user requests on purpose","A feature in Wi-Fi routers"],
-    c: 0,
-    why: "Adaptive routing directs requests to the lowest-latency, healthiest available provider in real time."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Static Routing (Brittle)",
-            "lines": [
-                  "100% traffic sent to US-East",
-                  "US-East gets congested (3s latency)",
-                  "All users suffer slow responses"
-            ]
-      },
-      {
-            "title": "Adaptive Routing (Intelligent)",
-            "lines": [
-                  "Detects US-East congestion via EWMA",
-                  "Dynamically steers 70% traffic to EU-West",
-                  "Maintains sub-500ms latency globally!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Active Latency and Error Rate Routing",
-      "def execute_flow():",
-      "    # Adaptive traffic routing: real-time health scoring...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Active Latency and Error Rate Routing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Recent Latency Drops"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Error Spike Detected"
-            }
+  "label": "Follow the score",
+  "code": [
+    "score = 1.0",
+    "for latest in [1.0, 4.0, 4.0, 4.0]:",
+    "    score = round(0.3 * latest + 0.7 * score, 2)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "score": "1.0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "latest": "1.0"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "latest": "4.0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "score": "1.9"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "score": "2.53"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "score": "2.97"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Adaptive routing monitors rolling {1} response times using EWMA metrics to steer user traffic dynamically toward the {2} available provider."
-],
-    blanks: [
-      {
-            "a": [
-                  "latency"
-            ],
-            "why": "Round-trip execution duration"
-      },
-      {
-            "a": [
-                  "fastest"
-            ],
-            "why": "Lowest latency endpoint"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With α = 1.0, what is the score after the values 1.0, 9.0, 1.0?",
+  "a": [
+    "9.0",
+    "1.0",
+    "About 3.7"
+  ],
+  "c": 1,
+  "why": "With α = 1 the old score has weight 0, so the score is just the latest value."
+});
+
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "Only latency",
+      "body": "A provider failing instantly looks fast. Track errors separately."
+    },
+    {
+      "title": "No exploration",
+      "body": "A recovered provider is never called, so its score stays bad."
+    },
+    {
+      "title": "Too large an alpha",
+      "body": "One slow call flips all traffic, then flips it back."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the advantage of using an Exponentially Weighted Moving Average (EWMA) over a simple 24-hour average for latency tracking?",
-      a: ["EWMA gives higher mathematical weight to recent seconds, reacting immediately to sudden traffic spikes or performance degradations","EWMA runs in C++","EWMA uses fewer variables","EWMA works without numbers"],
-      c: 0,
-      why: "EWMA rapidly adapts to recent fluctuations while filtering out single-query noise."
-    },
-    {
-      q: "Why should an adaptive router send 10-20% 'exploration traffic' to slower secondary providers?",
-      a: ["To continuously measure whether those secondary providers have recovered and become fast again, preventing permanent traffic lockout","To waste money","To crash the secondary providers","It is required by law"],
-      c: 0,
-      why: "Exploration traffic provides active telemetry on alternative endpoints so the router knows when they recover."
-    },
-    {
-      q: "How does an adaptive router respond if a cloud region begins returning HTTP 503 Service Unavailable?",
-      a: ["It immediately applies a severe latency penalty to that endpoint, draining active user traffic away within milliseconds","It crashes the application","It sends all traffic to the failing region","It deletes the database"],
-      c: 0,
-      why: "Penalizing failing endpoints automatically shifts traffic to healthy alternatives."
-    },
-    {
-      q: "What is the primary benefit of multi-region deployment for global SaaS AI applications?",
-      a: ["Lower geographic network latency and resilience against single-datacenter regional cloud outages","Cheaper electricity bills","Fewer lines of code","Free computer hardware"],
-      c: 0,
-      why: "Multi-region architecture optimizes client-server proximity and isolates regional failures."
-    }
-  ]);
+  {
+    "q": "Old score 2.0, latest 6.0, α = 0.25. What is the new EWMA?",
+    "a": [
+      "3.0",
+      "4.0",
+      "5.0",
+      "6.0"
+    ],
+    "c": 0,
+    "why": "0.25 x 6 + 0.75 x 2 = 3.0. 4.0 is the plain average and 5.0 swaps the weights."
+  },
+  {
+    "q": "Why leave failed calls out of the latency score?",
+    "a": [
+      "They are never retried",
+      "Fast failures would look like fast service",
+      "EWMA cannot take them",
+      "Errors take no tokens, so they do not matter to anyone"
+    ],
+    "c": 1,
+    "why": "An error returned in 50 ms is not a good answer. Count it in the error rate instead."
+  },
+  {
+    "q": "Without exploration traffic, what happens to a provider that slowed down?",
+    "a": [
+      "Its score slowly returns to normal by itself",
+      "Its breaker closes",
+      "Its score never updates",
+      "It gets every request"
+    ],
+    "c": 2,
+    "why": "No calls means no new observations, so the old bad score stays."
+  },
+  {
+    "q": "Why limit how many providers can be ejected at once?",
+    "a": [
+      "To raise α",
+      "So the buffer in the configuration file can be set to zero",
+      "To save memory",
+      "A shared slowdown would otherwise remove them all"
+    ],
+    "c": 3,
+    "why": "When all are slow, a slow answer beats no provider at all."
+  }
+]);
 </script>
 </body>
 </html>

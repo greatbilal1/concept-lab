@@ -33,57 +33,75 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Semantic Router Utterance Matcher</a>
-    <a href="#sec-2">LiteLLM Proxy Multi-Provider Fallback</a>
-    <a href="#sec-3">Circuit Breaker Failover Logic</a>
-    <a href="#sec-4">EWMA Latency Update Calculation</a>
+    <a href="#sec-1">Price one request</a>
+    <a href="#sec-2">Route by intent</a>
+    <a href="#sec-3">Cascade and break-even</a>
+    <a href="#sec-4">Circuit breaker</a>
+    <a href="#sec-5">Moving average</a>
+    <a href="#sec-6">Plan limits</a>
+    <a href="#sec-7">LiteLLM fallback</a>
+    <a href="#sec-8">The router loop</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Semantic Router Utterance Matcher</h2>
+  <h2 id="sec-1"><span class="n">1</span>Price one request</h2>
   <div class="snippet">
-    <div class="lbl">12ms vector space intent dispatch</div>
-    <pre><code>from semantic_router import Route, RouteLayer
-from semantic_router.encoders import OpenAIEncoder
-code_route = Route(name="code", utterances=["fix KeyError", "write python code"])
-router = RouteLayer(encoder=OpenAIEncoder(), routes=[code_route])
-choice = router("Syntax error in line 42")
-if choice.name == 'code': dispatch_to_sonnet()</code></pre>
+    <pre><code>cost = (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+# $ per MTok in/out, 2026-12-23: Haiku 5.5 0.10/0.50 (prompts up to 100k),
+# Sonnet 5.6 2/10, Opus 5.6 4/20 (platform.claude.com pricing page)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-semantic-intent-request-routing.html">Lesson 02 — Semantic and Intent-Based Request Routing</a>.</p>
+  <p class="see">See <a href="../lessons/0001-the-multi-model-spectrum.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>LiteLLM Proxy Multi-Provider Fallback</h2>
+  <h2 id="sec-2"><span class="n">2</span>Route by intent</h2>
   <div class="snippet">
-    <div class="lbl">Declarative YAML config</div>
-    <pre><code>model_list:
-  - model_name: gpt-4o
-    litellm_params: { model: openai/gpt-4o, api_key: os.environ/OPENAI_KEY }
-  - model_name: gpt-4o
-    litellm_params: { model: anthropic/claude-3-5-sonnet, api_key: os.environ/ANTHROPIC_KEY }
+    <pre><code>best = max(scores, key=scores.get)
+route = best if scores[best] &gt;= threshold else None</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-semantic-intent-request-routing.html">Lesson 02</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Cascade and break-even</h2>
+  <div class="snippet">
+    <pre><code>average = small_cost + escalation_rate * large_cost
+break_even = 1 - small_cost / large_cost</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-complexity-based-cascades.html">Lesson 03</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Circuit breaker</h2>
+  <div class="snippet">
+    <pre><code>closed    -&gt; calls pass, failures counted
+open      -&gt; skip the provider until the wait ends
+half-open -&gt; trial calls; success closes, failure reopens
+retry or fall back: 408, 409, 429, 500+   fix the request: 400, 401</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-provider-fallbacks-circuit-breakers.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Moving average</h2>
+  <div class="snippet">
+    <pre><code>score = alpha * latest + (1 - alpha) * score
+# keep a little traffic on the others so their scores stay fresh</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-active-latency-error-routing.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Plan limits</h2>
+  <div class="snippet">
+    <pre><code>ok = [m for m in models if m['score'] &gt;= floor and m['seconds'] &lt;= limit]
+choice = min(ok, key=lambda m: m['cost']) if ok else None</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-cost-constrained-sla-routing.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>LiteLLM fallback</h2>
+  <div class="snippet">
+    <pre><code># Needs: pip install "litellm[proxy]"
 router_settings:
-  fallbacks: [{"gpt-4o": ["claude-3-5-sonnet"]}]</code></pre>
+  fallbacks: [{"helpdesk": ["helpdesk-strong"]}]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-enterprise-gateway-proxies-litellm.html">Lesson 07 — Enterprise Gateway Proxies: LiteLLM, Portkey</a>.</p>
+  <p class="see">See <a href="../lessons/0007-enterprise-gateway-proxies-litellm.html">Lesson 07</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Circuit Breaker Failover Logic</h2>
+  <h2 id="sec-8"><span class="n">8</span>The router loop</h2>
   <div class="snippet">
-    <div class="lbl">Instant failover on degradation</div>
-    <pre><code>for provider in [primary, backup_1, backup_2]:
-    if breaker[provider.id].is_open(): continue
-    try:
-        return await provider.call(prompt)
-    except (RateLimitError, APIConnectionError):
-        breaker[provider.id].record_failure()</code></pre>
+    <pre><code>classify -&gt; candidates -&gt; skip unhealthy -&gt; call -&gt; check -&gt; log
+if every candidate fails: return a fixed reply</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-provider-fallbacks-circuit-breakers.html">Lesson 04 — Provider Fallbacks and Circuit Breakers</a>.</p>
-
-  <h2 id="sec-4"><span class="n">4</span>EWMA Latency Update Calculation</h2>
-  <div class="snippet">
-    <div class="lbl">Real-time rolling latency tracker</div>
-    <pre><code>ALPHA = 0.3
-def update_ewma(current_ewma, latest_latency_ms):
-    return (ALPHA * latest_latency_ms) + ((1.0 - ALPHA) * current_ewma)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0005-active-latency-error-routing.html">Lesson 05 — Active Latency and Error Rate Routing</a>.</p>
+  <p class="see">See <a href="../lessons/0008-building-intelligent-model-router.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
