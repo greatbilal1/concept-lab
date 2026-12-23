@@ -1577,7 +1577,7 @@ window.COURSES = [
     tag: "DEVOPS", category: "devops", level: "advanced", tier: 10,
     desc: "Automate build, test and deploy so every change ships safely and repeatably.",
     chips: ["Pipelines", "Build", "Deploy"], stageArt: "gear-flow",
-    status: "live", draft: true, href: "courses/ci-cd/course.html",
+    status: "live", href: "courses/ci-cd/course.html",
     lessons: { href: "courses/ci-cd/course.html", label: "Guided lessons" },
     glossary: "courses/ci-cd/reference/ci-cd-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

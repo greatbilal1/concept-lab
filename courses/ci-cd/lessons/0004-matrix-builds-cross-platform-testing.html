@@ -26,80 +26,94 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Matrix Builds</span>
 
   <h1 class="lesson-title">Matrix Builds and Cross-Platform Testing</h1>
-  <p class="lesson-lede">
-    Scaling test coverage: the matrix strategy (`strategy.matrix`), cross-version testing (Python 3.10, 3.11, 3.12), and multi-OS runners.
-  </p>
+  <p class="lesson-lede">The shop's tests pass on your Mac with Python 3.13. A colleague on Windows with 3.11 gets an error. One machine proved one machine.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to scale testing coverage using GitHub Actions matrix strategies and cross-platform runners.</span>
-    <span><b>Mission link</b> Mastering matrix builds and cross-platform testing across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a matrix, count the jobs it creates, and choose what one failure does to the rest</span>
+    <span><b>Mission link</b> A gate is only as good as the environments it checks</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Matrix Builds and Cross-Platform Testing</h2>
-  <p>If you build an open-source library, a CLI tool, or an enterprise SDK, your users don't all run Python 3.12 on Ubuntu. Some run Python 3.10 on Windows; others run Python 3.11 on macOS. How do you guarantee your code works across all of them without writing 9 separate workflow files? <strong>You use a Matrix Build</strong>.</p>
+  <h2><span class="n">1</span>One job, several machines</h2>
+<p>Copying a job for each system works until you change one copy and forget the others. A <b>matrix</b> writes the job once and lists what varies. GitHub creates one job for each combination.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest</code></pre>
+<p>The <code>${{ matrix.os }}</code> expression takes a different value in each job. Quote version numbers: unquoted, YAML reads <code>3.10</code> as the number 3.1.</p>
+  <pre><code data-lang="python">from itertools import product
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Scaling test coverage: the matrix strategy (`strategy.matrix`), cross-version testing (Python 3.10, 3.11, 3.12), and multi-OS runners.
-  </div>
-
+matrix = {"os": ["ubuntu", "windows"], "python": ["3.11", "3.12", "3.13"]}
+jobs = list(product(*matrix.values()))
+for job in jobs:
+    print(job)
+print(len(jobs), "jobs")</code></pre>
+  <pre><code data-lang="text">('ubuntu', '3.11')
+('ubuntu', '3.12')
+('ubuntu', '3.13')
+('windows', '3.11')
+('windows', '3.12')
+('windows', '3.13')
+6 jobs</code></pre>
+<p>Two systems times three versions is six jobs. Add macOS and it is nine. The count multiplies, so each new line costs more than the last, and a matrix may not generate more than 256 jobs in one workflow run.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Combinatorial Matrix Expansion</h2>
-  <p>How the GitHub Actions Matrix Strategy works:</p>
+  <h2><span class="n">2</span>Trim and extend</h2>
+<p><code>exclude</code> removes combinations you do not support. <code>include</code> adds extra values or whole combinations, such as one experimental version on one system. Pick the list from what your users actually run, not from everything that exists.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
+strategy:
+  fail-fast: false
+  matrix:
+    os: [ubuntu-latest, windows-latest]
+    python: ["3.11", "3.13"]
+    exclude:
+      - os: windows-latest
+        python: "3.11"</code></pre>
+<p>This gives three jobs. A sensible economy is a small matrix on each pull request and a wider one less often, for example on a schedule. The narrow one gives authors quick answers, while the wide one still catches problems on rarer setups. Write down why each excluded cell is excluded, so that nobody has to guess later whether it was a decision or an accident.</p>
+<p>Read the job names in the run page as a table: one row per system, one column per version. A whole row failing points at the operating system, for example a path written with the wrong separator. A whole column failing points at the Python version, for example a feature that does not exist in the older one. A single red cell is the odd case, and may be a flaky test.</p>
+<p>Do not add a cell unless you would act on its result. If nobody runs the shop on macOS and you would not fix a macOS-only failure, those jobs cost minutes and attention for nothing. Add the system when the first user of it appears, and drop old versions when you stop supporting them.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">3</span>When one job fails</h2>
+<p><code>fail-fast</code> defaults to <code>true</code>: if any job in the matrix fails, GitHub cancels the ones still running or queued. That saves minutes. It also hides information. If Windows fails first, you do not learn whether Python 3.11 was broken too.</p>
+  <div id="trace2"></div>
+<p>The model runs jobs one at a time, while real matrix jobs run in parallel as runners allow, so which ones get cancelled depends on timing. Turn <code>fail-fast</code> off while hunting a platform bug, so every cell reports.</p>
 
-  <h2><span class="n">3</span>Fail-Fast Strategy</h2>
-  <ul><li><strong>1. The Matrix Dimension:</strong> Define arrays of variables under `strategy.matrix`: language versions, database engines, or operating systems.</li><li><strong>2. Combinatorial Expansion:</strong> GitHub Actions automatically multiplies the dimensions: 3 Python versions $\times$ 2 OS runners = <strong>6 parallel jobs spawned instantly!</strong></li><li><strong>3. Fail-Fast Control (`fail-fast: false`):</strong> By default, if Job #1 fails, GitHub cancels all other matrix jobs. Setting `fail-fast: false` allows all jobs to complete so you can see the complete compatibility scorecard!</li><li><strong>4. Inclusions and Exclusions:</strong> Customize specific matrix permutations using `include` and `exclude` keys.</li></ul><pre><code># Multi-Version Cross-OS Matrix Workflow:
-jobs:
-  compatibility-matrix:
-    name: Test (Python ${{ matrix.python-version }} on ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false # Let all combinations finish!
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.10", "3.11", "3.12"]
-
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: pip install -r requirements.txt && pytest</code></pre><div class="callout"><p><strong>The Matrix Power:</strong> A 10-line matrix block tests your application across 9 independent platform permutations concurrently in under 2 minutes.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the matrix builds sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: expand a matrix</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to scale testing coverage using GitHub Actions matrix strategies and cross-platform runners.</p>
+    <p>You can expand a matrix by hand and decide on fail-fast.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where matrix builds and cross-platform testing applies.</li>
-    <li>Author a unit test or verification script exercising matrix builds and cross-platform testing.</li>
-    <li>Document team architectural conventions regarding matrix builds and cross-platform testing.</li>
+    <li>Add a two-version matrix to your test workflow and compare the job list with your own count.</li>
+    <li>Go on to <a href="0005-artifacts-dependency-caching-acceleration.html">Lesson 05</a> to stop those jobs downloading the same things again.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Matrix Builds and Cross-Platform Testing.
+    <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations">GitHub Docs: Running variations of jobs</a>, on matrix, include, exclude and failure handling; the 256-job limit is in the <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">syntax reference</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I limit how many matrix jobs run at once?", "what does include do to existing combinations?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,123 +131,188 @@ jobs:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'Matrix Build' in GitHub Actions?",
-    a: ["A configuration strategy that automatically duplicates a single job definition across a matrix of multiple operating systems and language versions in parallel","A movie about virtual reality","A mathematical array calculation tool","A method for encrypting code"],
-    c: 0,
-    why: "Matrix builds run a single job across permutations of OSs and runtimes (e.g. Ubuntu, Windows, macOS x Python 3.10, 3.11, 3.12)."
-  });
+  "q": "A matrix has 3 operating systems, 4 versions and 2 database settings. How many jobs is that?",
+  "a": [
+    "9",
+    "24",
+    "12"
+  ],
+  "c": 1,
+  "why": "3 × 4 × 2 = 24. Adding the sizes gives 9, which is the common mistake."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Matrix Definition",
-            "lines": [
-                  "os: [ubuntu, macos, windows]",
-                  "python: [3.10, 3.11, 3.12]"
-            ]
-      },
-      {
-            "title": "Automated Job Expansion (9 Parallel Runners!)",
-            "lines": [
-                  "Job 1: Ubuntu + 3.10 | Job 2: Ubuntu + 3.11 | Job 3: Ubuntu + 3.12",
-                  "Job 4: macOS + 3.10  | Job 5: macOS + 3.11  | Job 6: macOS + 3.12",
-                  "Job 7: Windows + 3.10| Job 8: Windows + 3.11| Job 9: Windows + 3.12"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Six jobs, one fails",
+  "code": [
+    "jobs = [\"u11\", \"u12\", \"u13\", \"w11\", \"w12\", \"w13\"]",
+    "fail_fast = True",
+    "results = {}",
+    "for job in jobs:",
+    "    if fail_fast and \"failed\" in results.values():",
+    "        results[job] = \"cancelled\"",
+    "    elif job == \"u12\":",
+    "        results[job] = \"failed\"",
+    "    else:",
+    "        results[job] = \"passed\"",
+    "print(results)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "results": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'u11'"
+      }
+    },
+    {
+      "line": 9,
+      "vars": {
+        "results": "{'u11': 'passed'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'u12'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "results": "{'u11': 'passed', 'u12': 'failed'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'u13'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "results": "{'u11': 'passed', 'u12': 'failed', 'u13': 'cancelled'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'w11'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "results": "{'u11': 'passed', 'u12': 'failed', 'u13': 'cancelled', 'w11': 'cancelled'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'w12'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "results": "{'u11': 'passed', 'u12': 'failed', 'u13': 'cancelled', 'w11': 'cancelled', 'w12': 'cancelled'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "job": "'w13'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "results": "{'u11': 'passed', 'u12': 'failed', 'u13': 'cancelled', 'w11': 'cancelled', 'w12': 'cancelled', 'w13': 'cancelled'}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Matrix Builds and Cross-Platform Testing",
-      "def execute_flow():",
-      "    # Scaling test coverage: the matrix strategy (`strat...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Matrix Builds and Cross-Platform Testing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "fail-fast: true (Default)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "fail-fast: false (Diagnostic)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "GitHub Actions matrix strategies spawn parallel jobs across combinations of operating systems and runtime versions, using {1} controls to collect full {2} scorecards."
-],
-    blanks: [
-      {
-            "a": [
-                  "fail-fast"
-            ],
-            "why": "Option controlling whether to abort sibling jobs on failure"
-      },
-      {
-            "a": [
-                  "compatibility"
-            ],
-            "why": "Multi-platform verification results"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Apply exclude",
+  "task": "Finish <code>expand(oses, versions, exclude)<\/code>. Return every (os, version) pair, in order, except those listed in <code>exclude<\/code>.",
+  "starter": "def expand(oses, versions, exclude):\n    return list(zip(oses, versions))\n",
+  "solution": "def expand(oses, versions, exclude):\n    return [(o, v) for o in oses for v in versions if (o, v) not in exclude]\n",
+  "tests": [
+    {
+      "code": "assert len(expand([\"u\", \"w\"], [\"11\", \"12\", \"13\"], [])) == 6",
+      "message": "2 by 3 gives 6 jobs"
+    },
+    {
+      "code": "assert expand([\"u\", \"w\"], [\"11\"], []) == [(\"u\", \"11\"), (\"w\", \"11\")]",
+      "message": "Pairs in order"
+    },
+    {
+      "code": "assert (\"w\", \"11\") not in expand([\"u\", \"w\"], [\"11\", \"13\"], [(\"w\", \"11\")])",
+      "message": "Excluded pair is gone"
+    },
+    {
+      "code": "assert len(expand([\"u\", \"w\"], [\"11\", \"13\"], [(\"w\", \"11\")])) == 3",
+      "message": "The others remain"
+    }
+  ],
+  "hints": [
+    "<code>zip<\/code> pairs items position by position. You need every combination.",
+    "Use two <code>for<\/code> clauses and an <code>if<\/code>."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How many total parallel jobs will be spawned by a matrix defining 'os: [ubuntu, windows]' and 'node: [18, 20, 22]'?",
-      a: ["6 jobs (2 operating systems x 3 Node versions)","5 jobs","1 job","18 jobs"],
-      c: 0,
-      why: "Matrix configurations compute the Cartesian product of all defined variable dimensions (2 x 3 = 6)."
-    },
-    {
-      q: "What happens when 'fail-fast: false' is configured in a matrix strategy?",
-      a: ["If one permutation fails (e.g. Python 3.10 on Windows), the other matrix jobs continue running to completion rather than being cancelled","The build runs twice as fast","The pipeline ignores all failures","The build never times out"],
-      c: 0,
-      why: "fail-fast: false ensures all matrix permutations run to completion for diagnostic visibility."
-    },
-    {
-      q: "Why is testing across multiple operating systems critical for CLI utilities or file-processing libraries?",
-      a: ["Different operating systems handle file path separators (\\ vs /), line endings (CRLF vs LF), and permissions differently","Windows runs Python in French","macOS does not have terminals","Linux cannot read files"],
-      c: 0,
-      why: "Path separators, line endings, and OS-specific syscalls frequently cause cross-platform defects."
-    },
-    {
-      q: "How does GitHub Actions charge compute minutes for macOS runners compared to standard Linux runners?",
-      a: ["macOS runners consume 10x more billing minutes per minute of execution compared to Linux runners","macOS runners are free","Both cost exactly the same","Linux costs 10x more than macOS"],
-      c: 0,
-      why: "macOS runners carry a 10x multiplier on GitHub Actions billing due to specialized Apple hardware costs."
-    }
-  ]);
+  {
+    "q": "How many jobs does a 3 by 2 matrix create?",
+    "a": [
+      "5",
+      "3",
+      "6",
+      "2"
+    ],
+    "c": 2,
+    "why": "Sizes multiply: one job for each combination."
+  },
+  {
+    "q": "What does the default fail-fast do?",
+    "a": [
+      "Cancels the other matrix jobs after a failure",
+      "Retries the failed job",
+      "Skips slow tests",
+      "Marks the whole matrix as passed if most of its jobs succeeded"
+    ],
+    "c": 0,
+    "why": "It stops in-progress and queued jobs. It never turns a failure into a pass."
+  },
+  {
+    "q": "Why quote \"3.10\" in a matrix?",
+    "a": [
+      "Actions rejects all numbers",
+      "So that YAML keeps it as text, not the number 3.1",
+      "Quotes make it run faster",
+      "It is style only"
+    ],
+    "c": 1,
+    "why": "As a number, the trailing zero is lost and you would test a different version."
+  },
+  {
+    "q": "When is turning fail-fast off worth the minutes?",
+    "a": [
+      "When the repository is private",
+      "When there is one job",
+      "When you need to see which platforms are broken and which still pass",
+      "Never"
+    ],
+    "c": 2,
+    "why": "Letting every job finish shows the whole pattern, which points at the cause."
+  }
+]);
 </script>
 </body>
 </html>

@@ -23,78 +23,79 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 07</span> · IaC & GitOps</span>
+  <span class="lesson-kicker"><span class="n">Lesson 07</span> · IaC &amp; GitOps</span>
 
   <h1 class="lesson-title">Infrastructure as Code (IaC) and GitOps Principles</h1>
-  <p class="lesson-lede">
-    Automated infrastructure: Terraform / OpenTofu (declarative cloud provisioning), GitOps principles (ArgoCD, Flux), and reconciliation loops.
-  </p>
+  <p class="lesson-lede">Green was set up by hand in March. Blue was set up by hand in June. They are supposed to be identical.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define cloud infrastructure using IaC and implement GitOps reconciliation workflows.</span>
-    <span><b>Mission link</b> Mastering infrastructure as code (iac) and gitops principles across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Describe infrastructure as desired state, read a plan, and spot drift</span>
+    <span><b>Mission link</b> Safe switching between environments needs environments you can reproduce</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Infrastructure as Code (IaC) and GitOps Principles</h2>
-  <p>Configuring cloud infrastructure by clicking buttons in the AWS or Azure web console is an anti-pattern known as <strong>'ClickOps'</strong>. ClickOps is non-reproducible, lacks change history, and makes disaster recovery impossible: if your AWS region is destroyed, nobody remembers which 40 checkboxes were clicked in the console.</p>
+  <h2><span class="n">1</span>Write down what you want</h2>
+<p><b>Infrastructure as code</b> means describing servers, networks and settings in files that live in version control. The style that matters here is <b>declarative</b>: the file states the result you want, not the clicks or commands to get there. A tool compares that with what exists and works out the difference.</p>
+<p>The idea fits in a few lines. Here the shop wants two web servers running version 2.</p>
+  <pre><code data-lang="python">desired = {"web-1": "v2", "web-2": "v2"}
+actual = {"web-1": "v2", "web-2": "v1", "test-box": "v1"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Automated infrastructure: Terraform / OpenTofu (declarative cloud provisioning), GitOps principles (ArgoCD, Flux), and reconciliation loops.
-  </div>
+for name in sorted(desired.keys() | actual.keys()):
+    if name not in actual:
+        print("create", name)
+    elif name not in desired:
+        print("delete", name)
+    elif desired[name] != actual[name]:
+        print("update", name, actual[name], "-&gt;", desired[name])</code></pre>
+  <pre><code data-lang="text">delete test-box
+update web-2 v1 -&gt; v2</code></pre>
+<p>Run it again after applying those changes and it prints nothing. That is the useful property: applying the same description twice does not give you four servers.</p>
+<p>Terraform works this way. A configuration looks like the block below, and <code>terraform plan</code> previews the changes without carrying them out. <code>terraform apply</code> makes them.</p>
+  <pre><code data-lang="hcl"># Needs: Terraform and a configured AWS account; the AMI id is a placeholder
+resource "aws_instance" "web" {
+  count         = 2
+  ami           = "ami-REPLACE_ME"
+  instance_type = "t3.micro"
+}</code></pre>
+<p>Read the plan before applying it. A line that says a resource will be destroyed or replaced deserves a second look, especially if it holds data.</p>
 
+  <h2><span class="n">2</span>Drift</h2>
+<p>Someone fixes a problem at night in the cloud console. Now the real system and the file disagree. That gap is <b>drift</b>. HashiCorp's advice is not to change Terraform-managed resources by hand, because the next run tries to reconcile them with the configuration, and may undo the fix.</p>
   <div id="predict1"></div>
+<p>Keep the description of both environments in the same files, with the differences written as variables, such as the size or the name. Then green is not a memory of what someone did in March. It is the same text as blue with a few declared changes, and a reviewer can see those changes in a pull request before anything happens.</p>
+<p>Treat that pull request like code. Run the plan in CI and read it next to the diff: the diff says what you meant, and the plan says what the tool intends to do. When the two disagree, stop and find out why. The usual causes are drift, a change someone else made, or a setting that forces a resource to be replaced instead of updated.</p>
 
-  <h2><span class="n">2</span>ClickOps vs Infrastructure as Code</h2>
-  <p>The Paradigm of <strong>Infrastructure as Code (Terraform / OpenTofu)</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The GitOps Reconciliation Loop</h2>
-  <ul><li><strong>1. Declarative State:</strong> You write code describing the <em>desired state</em>: <code>resource "aws_s3_bucket" "invoices" { bucket = "company-invoices-prod" }</code>. Terraform computes the mathematical diff (`terraform plan`) and creates it (`terraform apply`).</li><li><strong>2. Version-Controlled Cloud:</strong> Your entire infrastructure lives in a Git repository. Adding an S3 bucket or scaling a database is done via a Pull Request with peer review!</li><li><strong>3. What is GitOps (ArgoCD / Flux)?</strong> Git is the single source of truth for <strong>both infrastructure and application state</strong>. An in-cluster operator (ArgoCD) continuously monitors the Git repository. When a commit changes the image tag, ArgoCD automatically syncs and deploys the change to Kubernetes!</li><li><strong>4. Automated Reconciliation:</strong> If someone manually modifies a production container, the GitOps operator detects the drift and <strong>automatically reverts it back to match Git</strong>!</li></ul><pre><code># Declarative Infrastructure with Terraform (HCL):
-resource "aws_security_group" "api_ingress" {
-  name        = "api-production-sg"
-  description = "Allow HTTPS inbound traffic"
-
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-}
-# Executing `terraform apply` provisions the exact security group reproducibly in any region!</code></pre><div class="callout"><p><strong>The GitOps Law:</strong> If it isn't in Git, it doesn't exist. Never modify production systems manually. Change the code in Git, and let automated CI/CD and GitOps sync the world.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the IaC sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>GitOps</h2>
+<p><b>GitOps</b> applies the same idea continuously. The OpenGitOps project states four principles.</p>
+  <div id="cards2"></div>
+  <div id="trace3"></div>
+<p>Argo CD is one such agent, for Kubernetes. Check its settings before assuming behaviour: by default, automated sync does not delete resources removed from Git, and a change made directly to the cluster does not trigger a sync. Pruning and self-heal turn those on.</p>
+<p>The pay-off is that a rollback is a commit. Reverting the change to the desired state sends the system back, with a record of who did it and why.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define cloud infrastructure using IaC and implement GitOps reconciliation workflows.</p>
+    <p>You can compare desired and actual state and say what a tool would change.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where infrastructure as code (iac) and gitops principles applies.</li>
-    <li>Author a unit test or verification script exercising infrastructure as code (iac) and gitops principles.</li>
-    <li>Document team architectural conventions regarding infrastructure as code (iac) and gitops principles.</li>
+    <li>Pick one setting you once changed by hand. Where would it be written down so a second environment gets it too?</li>
+    <li>Go on to <a href="0008-building-automated-cicd-pipeline.html">Lesson 08</a> and join the parts into one pipeline.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Infrastructure as Code (IaC) and GitOps Principles.
+    <a href="https://opengitops.dev/">OpenGitOps: GitOps Principles v1.0.0</a> (CNCF project). Plan behaviour is in the <a href="https://developer.hashicorp.com/terraform/cli/commands/plan">terraform plan reference</a>, sync defaults in the <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD docs</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where does Terraform keep its state?", "how do secrets fit into GitOps?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,124 +113,178 @@ resource "aws_security_group" "api_ingress" {
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Infrastructure as Code' (IaC) and why has it replaced manual cloud console clicking?",
-    a: ["Defining and provisioning cloud infrastructure (VPCs, databases, clusters) using declarative, version-controlled code files rather than manual console clicks","Writing code in Microsoft Word","Building physical servers by hand","A technique for speeding up Wi-Fi"],
-    c: 0,
-    why: "IaC replaces error-prone manual cloud console clicking with declarative, version-controlled, reproducible code."
-  });
+  "q": "The file says 2 servers. Someone adds a third by hand and records it nowhere. You run the small script above with that server in actual. What does it say?",
+  "a": [
+    "delete web-3",
+    "create web-3",
+    "Nothing"
+  ],
+  "c": 0,
+  "why": "It is in actual but not in desired. Real tools differ: Terraform only manages resources it knows about, so it may not notice an extra one."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "ClickOps (Fragile Anti-Pattern)",
-            "lines": [
-                  "Clicking buttons in AWS web console",
-                  "Zero audit trail of who changed what",
-                  "Disaster recovery is impossible to replicate"
-            ]
-      },
-      {
-            "title": "Infrastructure as Code (Terraform)",
-            "lines": [
-                  "Declarative HCL checked into Git",
-                  "Peer-reviewed Pull Requests for infra changes",
-                  "100% reproducible in any cloud region!"
-            ]
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Declarative",
+      "body": "The desired state is described, not scripted."
+    },
+    {
+      "title": "Versioned and immutable",
+      "body": "It is stored with its full history."
+    },
+    {
+      "title": "Pulled automatically",
+      "body": "Software agents fetch it from the source."
+    },
+    {
+      "title": "Continuously reconciled",
+      "body": "Agents keep comparing and applying."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Infrastructure as Code (IaC) and GitOps Principles",
-      "def execute_flow():",
-      "    # Automated infrastructure: Terraform / OpenTofu (de...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Infrastructure as Code (IaC) and GitOps Principles"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Git Repository (Desired State)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "ArgoCD In-Cluster Operator"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "An agent corrects drift",
+  "code": [
+    "desired = 2",
+    "actual = 2",
+    "log = []",
+    "for event in [\"none\", \"one server dies\", \"none\"]:",
+    "    if event == \"one server dies\":",
+    "        actual -= 1",
+    "    if actual != desired:",
+    "        log.append(f\"add {desired - actual}\")",
+    "        actual = desired",
+    "print(log)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "actual": "2"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "log": "[]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "event": "'none'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "event": "'one server dies'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "actual": "1"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "log": "['add 1']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "actual": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "event": "'none'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Infrastructure as Code defines cloud resources declaratively in version-controlled repositories, while GitOps operators continuously reconcile production to match {1} as the single source of {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Git"
-            ],
-            "why": "Distributed version control system"
-      },
-      {
-            "a": [
-                  "truth"
-            ],
-            "why": "Authoritative state baseline"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Name the idea",
+  "lines": [
+    "The file states the <0> state",
+    "A gap between file and reality is <1>",
+    "terraform <2> previews changes"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "desired"
+      ],
+      "why": "Declarative files describe the result you want."
+    },
+    {
+      "a": [
+        "drift"
+      ],
+      "why": "Manual changes are a common cause."
+    },
+    {
+      "a": [
+        "plan"
+      ],
+      "why": "plan previews; apply changes things."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What problem does 'ClickOps' (manually creating cloud resources in web consoles) cause for engineering teams?",
-      a: ["Configuration drift, lack of audit trails, inability to replicate environments, and high human error during disaster recovery","It makes cloud bills cheaper","It speeds up computers","It deletes source code"],
-      c: 0,
-      why: "Manual configuration lacks auditability and cannot be reliably reproduced or automated."
-    },
-    {
-      q: "What does 'terraform plan' do before applying infrastructure changes?",
-      a: ["It computes the execution diff between current cloud infrastructure and desired code, showing exactly what resources will be created, modified, or destroyed","It applies the changes immediately","It shuts down the cloud","It reboots the servers"],
-      c: 0,
-      why: "terraform plan previews all proposed modifications before making real-world cloud mutations."
-    },
-    {
-      q: "What is 'Configuration Drift' in cloud infrastructure?",
-      a: ["When the real-world state of a cloud resource diverges from the code defined in Git (e.g. someone manually edited a security group in the console)","Computers drifting on a desk","A bug in the mouse driver","A slow network connection"],
-      c: 0,
-      why: "Configuration drift occurs when manual out-of-band changes alter resources outside version control."
-    },
-    {
-      q: "How does an automated GitOps operator (like ArgoCD) react when manual configuration drift occurs in a Kubernetes cluster?",
-      a: ["It detects the discrepancy between Git and the live cluster, automatically reverting the unauthorized change to match the Git repository","It crashes the cluster","It sends an angry email","It shuts down GitHub"],
-      c: 0,
-      why: "GitOps continuously enforces the Git repository as the authoritative desired state, overwriting drift."
-    }
-  ]);
+  {
+    "q": "What does declarative mean here?",
+    "a": [
+      "You describe the end state",
+      "You list every command in order",
+      "You click through a console and record it",
+      "You declare who may deploy"
+    ],
+    "c": 0,
+    "why": "The tool works out the steps. A list of commands is the imperative style."
+  },
+  {
+    "q": "What does terraform plan do?",
+    "a": [
+      "Applies the changes at once without asking",
+      "Previews the changes without making them",
+      "Deletes the state",
+      "Writes your configuration for you"
+    ],
+    "c": 1,
+    "why": "It is the review step before apply."
+  },
+  {
+    "q": "Why are hand edits to managed resources risky?",
+    "a": [
+      "The cloud forbids them",
+      "They cost more",
+      "The next run may undo them, and the file no longer tells the truth",
+      "They are too slow"
+    ],
+    "c": 2,
+    "why": "Put the fix in the file so that it survives and others can see it."
+  },
+  {
+    "q": "With Argo CD's default automated sync, you delete a resource from Git. What happens?",
+    "a": [
+      "It is deleted from the cluster at once, along with everything that depends on it",
+      "The sync fails",
+      "It is not deleted unless pruning is enabled",
+      "Git restores it"
+    ],
+    "c": 2,
+    "why": "Not pruning is a safety default."
+  }
+]);
 </script>
 </body>
 </html>

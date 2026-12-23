@@ -26,69 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Deployment Strategies</span>
 
   <h1 class="lesson-title">CD Strategies: Blue-Green Deployments and Canary Releases</h1>
-  <p class="lesson-lede">
-    Eliminating deployment downtime: Rolling Updates, Blue-Green Deployments (instant traffic cutover), and Canary Releases (gradual exposure).
-  </p>
+  <p class="lesson-lede">The new checkout passed every test. In production it fails for some coupons nobody thought of. How many customers find out before you do?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design and execute Rolling Updates, Blue-Green cutovers, and Canary releases.</span>
-    <span><b>Mission link</b> Mastering cd strategies: blue-green deployments and canary releases across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Compare blue-green and canary releases, and write the rule that decides whether a canary goes on</span>
+    <span><b>Mission link</b> Tests cannot catch everything, so limit what a miss costs</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of CD Strategies: Blue-Green Deployments and Canary Releases</h2>
-  <p>In the early days of the web, deploying meant stopping the server, replacing the binary, and starting it again. Users saw a <code>502 Bad Gateway</code> maintenance screen for 3 minutes. In modern cloud engineering, <strong>deployment downtime is unacceptable</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Eliminating deployment downtime: Rolling Updates, Blue-Green Deployments (instant traffic cutover), and Canary Releases (gradual exposure).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Deployment Strategies</h2>
-  <p>The Three Modern Production Deployment Strategies:</p>
-
+  <h2><span class="n">1</span>Blue-green: two copies, one switch</h2>
+<p>In a <b>blue-green deployment</b> you keep two production environments, as alike as possible. Say blue is live. You install the new release on green, test it there, then switch the router so all requests go to green. If something is wrong, you switch back. Blue is still standing.</p>
   <div id="diagram1"></div>
+<p>The switch and the way back are both quick. The price is running two environments, and a bad release reaches everyone at once until you switch back.</p>
 
-  <h2><span class="n">3</span>Database Backward Compatibility</h2>
-  <ul><li><strong>1. Rolling Updates (Standard Kubernetes / ECS):</strong> Incrementally replaces old container pods with new ones one by one. Traffic is routed only to pods whose healthchecks have passed. Zero downtime, but old and new versions run concurrently for a few minutes.</li><li><strong>2. Blue-Green Deployments (Instant Atomic Cutover):</strong><ul><li><em>Blue (Active):</em> Currently serving 100% of live production traffic.</li><li><em>Green (Idle):</em> Deploy the new version here. Run end-to-end smoke tests against Green in isolation.</li><li><em>The Cutover:</em> Flip the load balancer / CDN router from Blue to Green in <strong>under 1 second</strong>! If an issue arises, flip back to Blue instantly!</li></ul></li><li><strong>3. Canary Releases (Risk-Bounded Rollout):</strong> Route 1% of live traffic to the new version (the Canary). If error rates remain flat for 15 minutes, increase to 10%, 50%, and finally 100%.</li></ul><pre><code># Blue-Green Router Traffic Cutover (NGINX / Cloudflare): 
-# Step 1: Green environment verified healthy via smoke tests.
-# Step 2: Update upstream pointer and reload router:
-upstream production_backend {
-    # server blue-app.internal:8000; # PREVIOUS ACTIVE (Standby for rollback)
-    server green-app.internal:8000;  # NEW ACTIVE (Instant 1-second cutover!)
-}</code></pre><div class="callout"><p><strong>The Database Migration Caveat:</strong> In Blue-Green and Rolling deployments, old and new code run at the same time. Database migrations must always be backwards-compatible (expand before contract)!</p></div>
+  <h2><span class="n">2</span>Canary: a few users first</h2>
+<p>A <b>canary release</b> sends the new version to a small share of users before rolling it out to everyone. You watch it, then widen the share step by step. If problems appear, you route those users back to the old version.</p>
+  <pre><code data-lang="python">def version(user_id, percent):
+    return "new" if user_id % 100 &lt; percent else "old"
 
-  <div id="trace1"></div>
+for percent in [5, 25, 100]:
+    users = sum(version(u, percent) == "new" for u in range(1000))
+    print(percent, "percent -&gt;", users, "of 1000 users")</code></pre>
+  <pre><code data-lang="text">5 percent -&gt; 50 of 1000 users
+25 percent -&gt; 250 of 1000 users
+100 percent -&gt; 1000 of 1000 users</code></pre>
+<p>Choosing by user id keeps each person on one version, and a user in the 5 percent stays in at 25. Picking at random per request would bounce one shopper between two checkouts.</p>
+  <div id="predict2"></div>
+<p>The two methods combine well with the artifact from lesson 5, because both need the same built file installed in more than one place. They also need something to route traffic, such as a load balancer or a setting in the application that sends a share of users to the new code. A workflow file does not give you either by itself.</p>
+<p>Pick by what you can afford and observe. Blue-green suits a release you can test well on the idle side and want to reverse in one move. A canary suits a service with enough traffic to tell a bad error rate from bad luck. For a shop with ten orders a day, a five percent canary would see roughly one order every two days, which proves very little.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the deployment strategies sentence</p>
+  <h2><span class="n">3</span>Deciding with numbers</h2>
+<p>Watching is not a rule. Write down what would stop the rollout before you start. A simple one: the canary's error rate must not exceed the old version's by more than a chosen margin. Also require enough requests, because one error in three tells you little.</p>
+  <div id="trace3"></div>
+<p>The margin and the steps are your choice for your shop, not standards. Note also that a bug seen only under load may appear at 50 percent and not at 5.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>The database is shared</h2>
+<p>Switching back is easy for code and hard for data. If the new release renames a column, the old release breaks the moment you return to it. Change the schema in separate steps: first make the database work with both versions and deploy that, then deploy the new code, and only later remove the old column.</p>
+
+  <h2><span class="n">5</span>Practice: the canary rule</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design and execute Rolling Updates, Blue-Green cutovers, and Canary releases.</p>
+    <p>You can switch or ramp traffic, and decide from error rates whether to continue.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">6</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">7</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cd strategies: blue-green deployments and canary releases applies.</li>
-    <li>Author a unit test or verification script exercising cd strategies: blue-green deployments and canary releases.</li>
-    <li>Document team architectural conventions regarding cd strategies: blue-green deployments and canary releases.</li>
+    <li>Write your own stop rule for a service you know: which number, how large a margin, after how many requests.</li>
+    <li>Go on to <a href="0007-infrastructure-as-code-iac-gitops.html">Lesson 07</a> to describe those environments in files.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for CD Strategies: Blue-Green Deployments and Canary Releases.
+    <a href="https://martinfowler.com/bliki/CanaryRelease.html">Danilo Sato: Canary Release</a> (martinfowler.com, 2014). Blue-green and the database steps follow <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Martin Fowler: Blue Green Deployment</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is a feature flag compared with a canary?", "what if the canary has very little traffic?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,139 +105,182 @@ upstream production_backend {
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Blue-Green Deployment' in continuous delivery architecture?",
-    a: ["Running two identical production environments (Blue and Green); deploying the new version to Green, testing it, and switching router traffic instantly","Painting the servers blue and green","Deploying software on Earth Day","A type of color-blindness test"],
-    c: 0,
-    why: "Blue-Green deployments maintain two identical environments, enabling instant cutover and zero-downtime rollbacks."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Rolling Update",
-            "lines": [
-                  "Pod 1 -> Pod 2 -> Pod 3 updated incrementally",
-                  "Standard K8s default, zero downtime",
-                  "Old & new versions run simultaneously"
-            ]
-      },
-      {
-            "title": "Blue-Green Cutover",
-            "lines": [
-                  "Two identical environments (Blue & Green)",
-                  "Instant 1-second router traffic switch",
-                  "Instant one-click rollback if bugs occur!"
-            ]
-      },
-      {
-            "title": "Canary Rollout",
-            "lines": [
-                  "1% -> 10% -> 50% -> 100% gradual traffic",
-                  "Limits blast radius of bugs to tiny audience",
-                  "Automated rollback on error rate spikes"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Blue live",
+      "lines": [
+        "green is idle"
+      ]
+    },
+    {
+      "title": "2. Deploy",
+      "lines": [
+        "to green, test"
+      ]
+    },
+    {
+      "title": "3. Switch",
+      "lines": [
+        "router to green"
+      ]
+    },
+    {
+      "title": "4. Rollback",
+      "lines": [
+        "switch to blue"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing CD Strategies: Blue-Green Deployments and Canary Releases",
-      "def execute_flow():",
-      "    # Eliminating deployment downtime: Rolling Updates, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "CD Strategies: Blue-Green Deployments and Canary Releases"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Step 1: Expand"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Step 2: Deploy"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Step 3: Contract"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A bug affects every request to the new version, and the canary is at 5 percent. Of 1000 users, how many are exposed?",
+  "a": [
+    "1000",
+    "50",
+    "5"
+  ],
+  "c": 1,
+  "why": "5 percent of 1000 is 50. That limit on damage is the point of starting small."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Blue-Green deployments eliminate downtime by switching load balancer traffic between identical environments, while {1} releases gradually route small traffic percentages to limit {2} radius."
-],
-    blanks: [
-      {
-            "a": [
-                  "canary"
-            ],
-            "why": "Gradual percentage traffic rollout"
-      },
-      {
-            "a": [
-                  "blast"
-            ],
-            "why": "Scope of potential failure impact"
+  TeachWidgets.trace("#trace3", {
+  "label": "A rollout that stops",
+  "code": [
+    "errors = {5: 0.01, 25: 0.01, 50: 0.08, 100: 0.0}",
+    "old = 0.01",
+    "live = 0",
+    "for percent, rate in errors.items():",
+    "    if rate > old + 0.02:",
+    "        live = 0",
+    "        break",
+    "    live = percent",
+    "print(\"canary at\", live)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "live": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "percent": "5",
+        "rate": "0.01"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "live": "5"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "percent": "25"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "live": "25"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "percent": "50",
+        "rate": "0.08"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "live": "0"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Continue, wait or roll back",
+  "task": "Finish <code>decide(errors, requests, old_rate)<\/code>. Return <code>\"wait\"<\/code> below 100 requests, <code>\"rollback\"<\/code> if the canary's error rate is more than 0.02 above <code>old_rate<\/code>, else <code>\"continue\"<\/code>.",
+  "starter": "def decide(errors, requests, old_rate):\n    if errors / requests > old_rate:\n        return \"rollback\"\n    return \"continue\"\n",
+  "solution": "def decide(errors, requests, old_rate):\n    if requests < 100:\n        return \"wait\"\n    if errors / requests > old_rate + 0.02:\n        return \"rollback\"\n    return \"continue\"\n",
+  "tests": [
+    {
+      "code": "assert decide(1, 3, 0.01) == \"wait\"",
+      "message": "Too few requests to judge"
+    },
+    {
+      "code": "assert decide(0, 0, 0.01) == \"wait\"",
+      "message": "No requests yet must not crash"
+    },
+    {
+      "code": "assert decide(20, 1000, 0.01) == \"continue\"",
+      "message": "Inside the margin"
+    },
+    {
+      "code": "assert decide(80, 1000, 0.01) == \"rollback\"",
+      "message": "Well above the margin"
+    }
+  ],
+  "hints": [
+    "Check the number of requests before dividing.",
+    "Compare against <code>old_rate + 0.02<\/code>."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of a Blue-Green deployment over a standard rolling update?",
-      a: ["Instantaneous atomic cutover and instantaneous rollback: if a defect is found, traffic can be redirected back to the old environment in one second","Blue-Green uses half the servers","Blue-Green requires no load balancer","Blue-Green is free of charge"],
-      c: 0,
-      why: "Flipping load balancer pointers enables instantaneous rollback to the warm standby environment."
-    },
-    {
-      q: "Why must database migrations be backwards-compatible during Rolling and Blue-Green deployments?",
-      a: ["Both the old version and new version of the application run concurrently against the same database during the transition period","Databases cannot run migrations","Old code deletes new tables","Migrations only run on Linux"],
-      c: 0,
-      why: "Concurrent version execution requires schemas that satisfy both old and new code contracts simultaneously."
-    },
-    {
-      q: "What is the 'Expand and Contract' pattern in database schema migrations?",
-      a: ["A multi-step migration practice where new columns/tables are added first without breaking old code, and deprecated fields are deleted only after rollout completes","Compressing database files","Expanding hard drive partitions","A technique for shrinking RAM"],
-      c: 0,
-      why: "Expand and contract decouples database schema evolution from application code rollouts."
-    },
-    {
-      q: "How does an automated Canary deployment decide when to roll back?",
-      a: ["By continuously comparing Prometheus/Datadog error rates, HTTP 500s, and latency between the canary and control pools","By checking user tweets","By waiting 3 weeks","By asking the developer"],
-      c: 0,
-      why: "Automated canaries monitor telemetry deltas, triggering rollbacks if canary error rates exceed thresholds."
-    }
-  ]);
+  {
+    "q": "In blue-green, how do you roll back?",
+    "a": [
+      "Rebuild the old version from its commit and deploy it once more",
+      "Point the router back at the old environment",
+      "Delete the database",
+      "Wait for users to reload"
+    ],
+    "c": 1,
+    "why": "The old environment is still running, so switching the router is enough, if the data still suits it."
+  },
+  {
+    "q": "What is the main gain of a canary over an all-at-once switch?",
+    "a": [
+      "Fewer users meet a bad release",
+      "It needs no monitoring",
+      "It is always faster to finish than any other method of release",
+      "It removes the need for tests"
+    ],
+    "c": 0,
+    "why": "It limits exposure. It is slower and depends on watching the results."
+  },
+  {
+    "q": "Why pick canary users by id rather than per request?",
+    "a": [
+      "It is encrypted",
+      "Ids are random",
+      "Each person keeps seeing the same version",
+      "Servers require it"
+    ],
+    "c": 2,
+    "why": "Random per request mixes old and new pages inside one visit."
+  },
+  {
+    "q": "A new release needs a renamed column. What keeps rollback possible?",
+    "a": [
+      "Rename it during the switch",
+      "First let the database serve both old and new code, and remove the old form later",
+      "Take a much longer test run on green before anyone touches the router, then switch",
+      "Roll back the router only"
+    ],
+    "c": 1,
+    "why": "Both versions must work with the data while either may be live."
+  }
+]);
 </script>
 </body>
 </html>

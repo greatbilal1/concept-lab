@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 03 — Automated Testing & Linting Gates in CI</title>
+<title>Lesson 03 — Automated Testing &amp; Linting Gates in CI</title>
 <link rel="icon" type="image/svg+xml" href="../../../assets/icons/favicon.svg">
 <link rel="stylesheet" href="../../../assets/css/tokens.css">
 <link rel="stylesheet" href="../../../assets/css/components.css">
@@ -25,75 +25,86 @@
 
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · CI Quality Gates</span>
 
-  <h1 class="lesson-title">Automated Testing & Linting Gates in CI</h1>
-  <p class="lesson-lede">
-    Gating code quality: linters (Ruff, ESLint), type checkers (MyPy, Pyright), test runners (pytest), and GitHub Branch Protection Rules.
-  </p>
+  <h1 class="lesson-title">Automated Testing &amp; Linting Gates in CI</h1>
+  <p class="lesson-lede">The tests went red. The pull request was merged anyway. A report that nobody has to obey is not a gate.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce automated linting, typing, test gates, and branch protection rules.</span>
-    <span><b>Mission link</b> Mastering automated testing & linting gates in ci across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Make a failing check fail the job, and block the merge when it does</span>
+    <span><b>Mission link</b> Gates are what make frequent releases safe enough to do</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Automated Testing & Linting Gates in CI</h2>
-  <p>Code reviews by human engineers are vital for architecture, readability, and design. But human reviewers should <strong>never spend time checking for missing semicolons, unused imports, or broken formatting</strong>. Automated CI gates handle trivial mechanical verification in seconds.</p>
+  <h2><span class="n">1</span>A gate is an exit code</h2>
+<p>A CI step does not read your test output. It looks at the command's <b>exit code</b>: zero means success, anything else means failure. When a step fails, the job fails. Here is a gate for the shop's <code>total</code> function, written so you can see the number.</p>
+  <pre><code data-lang="python">def total(cents, percent_off=0):
+    return sum(cents) - percent_off   # the bug
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Gating code quality: linters (Ruff, ESLint), type checkers (MyPy, Pyright), test runners (pytest), and GitHub Branch Protection Rules.
-  </div>
+def gate():
+    got = total([1000, 500], percent_off=10)
+    if got != 1350:
+        print("FAIL: expected 1350, got", got)
+        return 1
+    print("PASS")
+    return 0
 
+print("exit code", gate())</code></pre>
+  <pre><code data-lang="text">FAIL: expected 1350, got 1490
+exit code 1</code></pre>
+<p>In a real script you would end with <code>sys.exit(gate())</code>. Tools such as test runners and linters already do this, which is why one <code>run</code> line is usually enough.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Four Automated CI Quality Gates</h2>
-  <p>The Four Automated CI Quality Gates:</p>
+  <h2><span class="n">2</span>Ways to lose the failure</h2>
+<p>A shell can swallow a bad exit code. In <code>pytest | tee log.txt</code>, a pipeline normally reports the last command, here <code>tee</code>, which succeeds. GitHub's default shell on Linux is <code>bash -e</code> when you name none. Writing <code>shell: bash</code> also turns on <code>pipefail</code>, so a failure anywhere in the pipe fails the step.</p>
+<p>Adding <code>|| true</code> after a command does the same damage on purpose: the step can no longer fail. If you find one next to a test command, the gate is switched off.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository, ruff and pytest in requirements.txt
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: pytest | tee log.txt
+        shell: bash</code></pre>
+<p>Put the quick checks first. A linter that finds an unused variable in seconds saves you from waiting for a long test run to learn something smaller.</p>
+  <div id="trace2"></div>
+<p>The build never ran, so nothing was made from code that failed its tests.</p>
+<p>Choose gates that answer a question someone cares about. For the shop: does the code pass its lint rules, and does a coupon still take off the right amount? A check that fails at random teaches people to press the retry button, and after a while nobody reads it. Fix or remove such a check, and do it openly, so the team knows what is no longer being verified.</p>
+<p>A gate only knows what you told it. If no test uses a coupon, the bug from lesson 1 passes every check with a green mark. When a mistake does reach users, add the test that would have caught it, watch it fail on the broken code, and then fix the code. The gate grows from real failures.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">3</span>Make the merge wait</h2>
+<p>A red job alone only informs. To enforce it, protect the main branch and turn on <b>Require status checks before merging</b>, then pick your job. The required check must be successful, skipped or neutral before the change can land. Note the middle word: a skipped job does not block, so watch conditions that skip your gate.</p>
+<p>The <i>strict</i> option also requires the branch to be up to date with main. Without it, two pull requests can each pass and still break main together. Keep job names unique across workflows, or GitHub cannot tell which check you meant. By default the rules do not apply to administrators; you can change that.</p>
 
-  <h2><span class="n">3</span>Human Review vs Machine Verification</h2>
-  <ul><li><strong>1. Code Formatting & Linting Gate (Ruff / Black):</strong> Verifies that code conforms to formatting standards in under 1 second. Fast feedback on stylistic consistency!</li><li><strong>2. Static Type Checking Gate (MyPy / Pyright):</strong> Proves type safety across function calls, return types, and schema boundaries without executing the code.</li><li><strong>3. Automated Unit & Integration Tests (pytest / Vitest):</strong> Executes hundreds of test cases covering edge cases, business logic, and error handlers. Must exit with code 0!</li><li><strong>4. GitHub Branch Protection:</strong> Protect `main`! Require: <em>1. Pull Request required before merging</em>, <em>2. Require status checks to pass (test-and-lint)</em>, <em>3. Require at least 1 approved code review</em>.</li></ul><pre><code># The Complete CI Quality Gate Step Sequence:
-      - name: Run Linter (Ruff)
-        run: ruff check . # Fast: 0.2s
-
-      - name: Verify Code Formatting (Ruff Format)
-        run: ruff format --check .
-
-      - name: Static Type Checking (Pyright / MyPy)
-        run: pyright src/
-
-      - name: Execute Pytest Suite with Coverage Gate
-        run: pytest --cov=src --cov-fail-under=85 # Blocks PR if test coverage < 85%!</code></pre><div class="callout"><p><strong>The Gatekeeper Rule:</strong> If the CI build is red, the pull request cannot be merged. Zero exceptions, zero bypasses. A green build is the minimum entry price for production.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the CI quality gates sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: write the runner</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce automated linting, typing, test gates, and branch protection rules.</p>
+    <p>You can build a gate from exit codes and require it on the main branch.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where automated testing & linting gates in ci applies.</li>
-    <li>Author a unit test or verification script exercising automated testing & linting gates in ci.</li>
-    <li>Document team architectural conventions regarding automated testing & linting gates in ci.</li>
+    <li>In a test repository, make one test fail on purpose and check that the merge is blocked.</li>
+    <li>Go on to <a href="0004-matrix-builds-cross-platform-testing.html">Lesson 04</a> to run the gate on more than one system.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Automated Testing & Linting Gates in CI.
+    <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">GitHub Docs: About protected branches</a>, on required status checks. Shell behaviour is in the <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">workflow syntax reference</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should a linter be a required check?", "how do I test a gate itself?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,136 +122,148 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why should an engineering team enforce 'Branch Protection Rules' in GitHub requiring CI checks to pass before merging?",
-    a: ["To mathematically guarantee that no broken code, syntax error, or failing test can ever be merged into the production branch","To slow down engineering velocity","To charge developers for pull requests","It is required by the computer operating system"],
-    c: 0,
-    why: "Branch protection rules enforce that PRs must pass automated CI quality gates before code can be merged."
-  });
+  "q": "A script prints FAIL in capital letters and then ends normally. What does the CI step report?",
+  "a": [
+    "Success",
+    "Failure",
+    "A warning"
+  ],
+  "c": 0,
+  "why": "Ending normally gives exit code 0. The runner judges the code, not the words."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Gate 1: Lint & Format (Ruff)",
-            "lines": [
-                  "Checks syntax & style in 0.2s",
-                  "Zero bike-shedding in PR reviews"
-            ]
-      },
-      {
-            "title": "Gate 2: Static Types (Pyright)",
-            "lines": [
-                  "Proves type safety across functions",
-                  "Catches NoneType bugs at compile time"
-            ]
-      },
-      {
-            "title": "Gate 3: Unit Tests (pytest)",
-            "lines": [
-                  "Executes full test suite",
-                  "Enforces 85%+ code coverage threshold"
-            ]
-      },
-      {
-            "title": "Gate 4: Branch Protection",
-            "lines": [
-                  "GitHub blocks the 'Merge' button",
-                  "Strictly requires all 3 checks to be GREEN!"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "A job stops at the first failing step",
+  "code": [
+    "steps = [(\"lint\", 0), (\"test\", 1), (\"build\", 0)]",
+    "ran = []",
+    "job = \"success\"",
+    "for name, code in steps:",
+    "    ran.append(name)",
+    "    if code != 0:",
+    "        job = \"failure\"",
+    "        break",
+    "print(job, ran)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "ran": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "job": "'success'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'lint'",
+        "code": "0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ran": "['lint']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'test'",
+        "code": "1"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ran": "['lint', 'test']"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "job": "'failure'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Automated Testing & Linting Gates in CI",
-      "def execute_flow():",
-      "    # Gating code quality: linters (Ruff, ESLint), type ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Automated Testing & Linting Gates in CI"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "What Machines Check (CI)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "What Humans Review"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "CI pipelines enforce automated quality gates using linters, type checkers, and test suites, backed by GitHub branch {1} rules to block failing code from {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "protection"
-            ],
-            "why": "Repository settings guarding branches"
-      },
-      {
-            "a": [
-                  "merging"
-            ],
-            "why": "Integrating pull requests into main"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Stop at the first failure",
+  "task": "Finish <code>run_job(steps)<\/code>. Each step is a (name, function) pair and the function returns an exit code. Run them in order, stop after the first non-zero code, and return the result and the names that ran.",
+  "starter": "def run_job(steps):\n    ran = []\n    for name, step in steps:\n        ran.append(name)\n        step()\n    return \"success\", ran\n",
+  "solution": "def run_job(steps):\n    ran = []\n    for name, step in steps:\n        ran.append(name)\n        if step() != 0:\n            return \"failure\", ran\n    return \"success\", ran\n",
+  "tests": [
+    {
+      "code": "assert run_job([(\"a\", lambda: 0), (\"b\", lambda: 0)]) == (\"success\", [\"a\", \"b\"])",
+      "message": "All zeros means success"
+    },
+    {
+      "code": "assert run_job([(\"a\", lambda: 1), (\"b\", lambda: 0)]) == (\"failure\", [\"a\"])",
+      "message": "Stops after the first failure"
+    },
+    {
+      "code": "assert run_job([(\"a\", lambda: 2)])[0] == \"failure\"",
+      "message": "Any non-zero code fails"
+    }
+  ],
+  "hints": [
+    "The return value of <code>step()<\/code> is being thrown away.",
+    "Return \"failure\" from inside the loop."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens in GitHub when a status check fails on a pull request protected by Branch Protection Rules?",
-      a: ["The 'Merge' button is disabled, physically preventing any engineer from merging the failing code into the protected branch","The pull request is automatically deleted","The developer's account is suspended","The computer restarts"],
-      c: 0,
-      why: "Branch protection rules enforce that all status checks must pass before merging is permitted."
-    },
-    {
-      q: "Why is 'Ruff' widely adopted as the modern linter and formatter for Python CI pipelines?",
-      a: ["Written in Rust, Ruff executes 10x to 100x faster than legacy Python linters (Flake8, Black), finishing in milliseconds in CI","Ruff writes code automatically","Ruff replaces Python with C","Ruff eliminates the need for tests"],
-      c: 0,
-      why: "Ruff's extreme speed slashes CI feedback loops from minutes to fractions of a second."
-    },
-    {
-      q: "What does a test coverage gate like '--cov-fail-under=85' enforce?",
-      a: ["The test runner fails the CI build if the automated tests execute less than 85% of the codebase's statements","It checks if the computer has 85% battery","It requires 85 developers to approve","It runs 85 tests only"],
-      c: 0,
-      why: "Coverage gates ensure new code includes corresponding automated tests before merging."
-    },
-    {
-      q: "Why is automating formatting checks in CI superior to discussing code style in human pull request reviews?",
-      a: ["It eliminates subjective debates and interpersonal friction over stylistic choices, allowing human reviewers to focus on architecture and logic","Humans cannot see code formatting","Style guides are illegal in Git","It makes servers run for free"],
-      c: 0,
-      why: "Automating stylistic rules frees human reviewers to focus on business logic and architecture."
-    }
-  ]);
+  {
+    "q": "What tells a runner that a step failed?",
+    "a": [
+      "The word ERROR in the log",
+      "A non-zero exit code",
+      "Any output on screen",
+      "A slow run"
+    ],
+    "c": 1,
+    "why": "The exit code is the signal. Log text is for people."
+  },
+  {
+    "q": "Why is pytest | tee log.txt risky without pipefail?",
+    "a": [
+      "tee deletes the tests",
+      "The pipeline can report tee's success",
+      "pytest will not start when its output goes to another program",
+      "The log stays empty"
+    ],
+    "c": 1,
+    "why": "The pipe's status is normally the last command's. pipefail keeps the earlier failure."
+  },
+  {
+    "q": "A test job fails, but the merge button still works. What is missing?",
+    "a": [
+      "A required status check on the branch",
+      "A second runner",
+      "A louder log",
+      "A schedule"
+    ],
+    "c": 0,
+    "why": "The workflow reports a result. Branch protection is what refuses the merge."
+  },
+  {
+    "q": "Which status does NOT block a required check?",
+    "a": [
+      "failure",
+      "pending",
+      "cancelled",
+      "skipped"
+    ],
+    "c": 3,
+    "why": "GitHub accepts successful, skipped or neutral. A gate skipped by a condition lets the change through."
+  }
+]);
 </script>
 </body>
 </html>

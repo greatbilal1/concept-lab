@@ -26,78 +26,105 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Pipeline Acceleration</span>
 
   <h1 class="lesson-title">Artifacts, Dependency Caching, and Pipeline Acceleration</h1>
-  <p class="lesson-lede">
-    Optimizing CI performance: caching package dependencies (`actions/cache`), sharing build artifacts (`actions/upload-artifact`), and sub-minute builds.
-  </p>
+  <p class="lesson-lede">Six matrix jobs each download the same packages, and the deploy job cannot find the file the build job made.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to accelerate CI/CD pipelines using dependency caching, artifacts, and concurrency cancellation.</span>
-    <span><b>Mission link</b> Mastering artifacts, dependency caching, and pipeline acceleration across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Choose between a cache and an artifact, and write a cache key that changes when it should</span>
+    <span><b>Mission link</b> A slow pipeline tempts people to batch changes, which undoes lesson 1</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Artifacts, Dependency Caching, and Pipeline Acceleration</h2>
-  <p>A pipeline that takes 12 minutes to run destroys developer velocity: engineers get distracted, open Twitter, and lose their train of thought. A world-class CI pipeline should finish in <strong>under 60 seconds</strong>. The secret to sub-minute pipelines is <strong>Aggressive Caching and Artifact Sharing</strong>.</p>
+  <h2><span class="n">1</span>Two ways to keep a file</h2>
+<p>Runners are fresh, so anything a job wants to keep must be stored outside it. GitHub offers two tools that look alike and are not interchangeable.</p>
+  <div id="cards1"></div>
+<p>The test for choosing: if it vanished, would you only lose time, or would you lose the thing itself? Your pipeline must still pass with an empty cache.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Optimizing CI performance: caching package dependencies (`actions/cache`), sharing build artifacts (`actions/upload-artifact`), and sub-minute builds.
-  </div>
+  <h2><span class="n">2</span>The key decides</h2>
+<p>A cache is found by its <b>key</b>. An exact match is a <i>cache hit</i>. An existing cache cannot be changed; to store new contents you need a new key. So build the key from whatever determines the contents, usually a hash of the dependency file.</p>
+  <pre><code data-lang="python">import hashlib
 
-  <div id="predict1"></div>
+def key(system, requirements):
+    digest = hashlib.sha256(requirements.encode()).hexdigest()[:8]
+    return f"{system}-pip-{digest}"
 
-  <h2><span class="n">2</span>Uncached vs Cached CI Execution</h2>
-  <p>Two Acceleration Techniques in GitHub Actions:</p>
+print(key("Linux", "requests==2.0"))
+print(key("Linux", "requests==2.0"))
+print(key("Linux", "requests==2.1"))
+print(key("Windows", "requests==2.0"))</code></pre>
+  <pre><code data-lang="text">Linux-pip-744531b2
+Linux-pip-744531b2
+Linux-pip-fc1daf7d
+Windows-pip-744531b2</code></pre>
+<p>Same file, same key. Change one character in the requirements and the key moves, so the old packages are not mistaken for the new ones. The system name keeps Linux and Windows files apart.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
+- uses: actions/cache@v6
+  with:
+    path: ~/.cache/pip
+    key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+    restore-keys: |
+      ${{ runner.os }}-pip-
+- run: pip install -r requirements.txt</code></pre>
+<p><code>restore-keys</code> are fallbacks: with no exact hit, an older cache with a matching prefix is restored and pip downloads only what differs. For plain pip projects, <code>actions/setup-python</code> with <code>cache: 'pip'</code> does the caching for you.</p>
+  <div id="predict2"></div>
+<p>Caches unused for over 7 days are removed, and each repository has a size limit, 10 GB by default (GitHub docs, checked December 2026). Never put secrets in a cached path: people who can open a pull request can get at cache contents.</p>
+<p>Measure before you speed anything up. The run page shows how long each step took. If installing packages takes most of the job, a cache is worth having. If the tests themselves take most of it, a cache will not help, and you should look at the tests or split them across jobs instead. Compare the same step on a cold run and a warm one, so that you know the cache is really being used.</p>
+<p>An artifact also gives you evidence. Upload the test log when a job fails and you can read it after the runner is gone. Give each artifact a clear name, and in a matrix include the system and version in it, so that six jobs do not try to write the same one.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Sharing Build Artifacts Across Jobs</h2>
-  <ul><li><strong>1. Dependency Caching (`actions/setup-python` / `actions/cache`):</strong> Hash your lockfile (`hashFiles('**/requirements.txt')` or `poetry.lock`). If the lockfile has not changed, GitHub Actions restores the cached `~/.cache/pip` directory in <strong>2 seconds</strong> instead of downloading packages from the internet!</li><li><strong>2. Passing Build Artifacts (`actions/upload-artifact`):</strong> A workflow might have two jobs: Job A (Build frontend bundle `dist/`) and Job B (Deploy to CDN). Instead of re-building the frontend in Job B, Job A uploads the `dist/` folder as an artifact, and Job B downloads it in 1 second!</li><li><strong>3. Concurrency Cancellation:</strong> If an engineer pushes 3 rapid commits to the same PR, cancel older running builds automatically: <code>concurrency: { group: pr-${{ github.ref }}, cancel-in-progress: true }</code>!</li></ul><pre><code># Fast Dependency Caching & Concurrency Cancellation:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true # Cancels redundant outdated builds!
-
+  <h2><span class="n">3</span>Hand a build to the next job</h2>
+<p>Build the shop once, upload the result, and let the deploy job download that exact file. Rebuilding in the deploy job could produce something that was never tested.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Python with Built-In Pip Cache
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - run: tar czf shop.tar.gz total.py
+      - uses: actions/upload-artifact@v7
         with:
-          python-version: "3.12"
-          cache: "pip" # Automatically caches ~/.cache/pip based on requirements.txt!
-      - run: pip install -r requirements.txt # Restored from cache in 1.8 seconds!</code></pre><div class="callout"><p><strong>The Cancel-In-Progress Rule:</strong> Always enable <code>cancel-in-progress: true</code> on pull request workflows. It saves 40% of your company's monthly CI compute bill by terminating obsolete runs.</p></div>
+          name: shop
+          path: shop.tar.gz
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: shop
+      - run: tar tzf shop.tar.gz</code></pre>
+  <div id="diagram3"></div>
+<p>The <code>needs</code> line matters here too. Without it the download could start before the upload exists.</p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the pipeline acceleration sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Stop work nobody wants</h2>
+<p>Push twice in a minute and the first run is testing old code. A concurrency group cancels it. Use this for pull request checks. Think twice before cancelling a deployment halfway.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true</code></pre>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to accelerate CI/CD pipelines using dependency caching, artifacts, and concurrency cancellation.</p>
+    <p>You can use a cache for downloads and an artifact for results.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where artifacts, dependency caching, and pipeline acceleration applies.</li>
-    <li>Author a unit test or verification script exercising artifacts, dependency caching, and pipeline acceleration.</li>
-    <li>Document team architectural conventions regarding artifacts, dependency caching, and pipeline acceleration.</li>
+    <li>Add caching to a workflow, run it twice, and compare the install step's log.</li>
+    <li>Go on to <a href="0006-cd-strategies-blue-green-canary.html">Lesson 06</a>: the file is built, now release it without breaking the shop.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Artifacts, Dependency Caching, and Pipeline Acceleration.
+    <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching">GitHub Docs: Dependency caching</a>, on keys, restore-keys, limits and safety. See also <a href="https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts">Workflow artifacts</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why was my cache not found on a new branch?", "how long are artifacts kept?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,123 +141,127 @@ jobs:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is dependency caching (`actions/cache`) essential for fast CI/CD pipelines?",
-    a: ["It avoids re-downloading and recompiling hundreds of megabytes of third-party packages on every commit, shrinking CI runtime from minutes to seconds","It makes code run without electricity","It deletes old test files","It is required by git"],
-    c: 0,
-    why: "Dependency caching reuses previously downloaded packages based on lockfile checksums, bypassing network downloads."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Cache",
+      "body": "Files you could fetch again, such as downloaded packages. Kept to save time. It may be missing."
+    },
+    {
+      "title": "Artifact",
+      "body": "Files a run produced, such as a built package or test log. Kept to pass between jobs or to read later."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Uncached Pipeline (Slow: 8m 30s)",
-            "lines": [
-                  "Clones repo -> Downloads 200MB wheels over internet",
-                  "Compiles C-extensions -> Wastes 7 minutes every commit"
-            ]
-      },
-      {
-            "title": "Cached Pipeline (Blazing: 48s)",
-            "lines": [
-                  "Restores cached wheels from GitHub storage (2s)",
-                  "Executes tests immediately -> Instant feedback!"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The key is just the word deps. You upgrade a package in requirements.txt. What does the next run restore?",
+  "a": [
+    "The old cache",
+    "An empty folder",
+    "An updated cache"
+  ],
+  "c": 0,
+  "why": "The key still matches, and an existing cache cannot be changed. The stale files stay until the cache is removed."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Artifacts, Dependency Caching, and Pipeline Acceleration",
-      "def execute_flow():",
-      "    # Optimizing CI performance: caching package depende...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Artifacts, Dependency Caching, and Pipeline Acceleration"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Job 1: Build Application"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Job 2: Deploy to Cloud"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. build",
+      "lines": [
+        "makes shop.tar.gz"
+      ]
+    },
+    {
+      "title": "2. upload",
+      "lines": [
+        "artifact: shop"
+      ]
+    },
+    {
+      "title": "3. download",
+      "lines": [
+        "on a new runner"
+      ]
+    },
+    {
+      "title": "4. deploy",
+      "lines": [
+        "same bytes"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Pipeline acceleration restores third-party packages from cache based on {1} hashes and uses cancel-in-progress to terminate {2} builds."
-],
-    blanks: [
-      {
-            "a": [
-                  "lockfile"
-            ],
-            "why": "File containing exact pinned dependency checksums"
-      },
-      {
-            "a": [
-                  "redundant"
-            ],
-            "why": "Obsolete out-of-date runs"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Cache or artifact?",
+  "lines": [
+    "Downloaded pip packages go in a <0>",
+    "A built release file goes in an <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "cache"
+      ],
+      "why": "They can be downloaded again."
+    },
+    {
+      "a": [
+        "artifact"
+      ],
+      "why": "It is a product of the run that another job must receive."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does 'cache-key: ${{ hashFiles('requirements.txt') }}' determine when to invalidate a dependency cache?",
-      a: ["If requirements.txt changes, its SHA-256 hash changes, resulting in a cache miss that triggers a clean re-download of dependencies","It checks the date on the file","It asks the developer","It deletes the repository"],
-      c: 0,
-      why: "HashFiles computes a cryptographic digest of the file; any edit produces a new cache key."
-    },
-    {
-      q: "What is the purpose of 'cancel-in-progress: true' in workflow concurrency settings?",
-      a: ["It automatically cancels older, in-flight runs of the same workflow branch when a newer commit is pushed, saving compute minutes","It cancels the entire git repository","It deletes the pull request","It turns off the developer's laptop"],
-      c: 0,
-      why: "Cancel-in-progress aborts obsolete intermediate builds, freeing runners for the latest commit."
-    },
-    {
-      q: "What action is used to pass compiled binary or web bundles between separate jobs in GitHub Actions?",
-      a: ["actions/upload-artifact and actions/download-artifact","actions/send-email","actions/save-cookie","actions/print"],
-      c: 0,
-      why: "The upload/download artifact actions persist and retrieve files across independent job environments."
-    },
-    {
-      q: "Where does GitHub Actions store cached dependencies?",
-      a: ["In GitHub-managed cloud cache storage, retained for up to 7 days per repository branch","On the developer's desktop","In the user's browser cache","On a floppy disk"],
-      c: 0,
-      why: "GitHub maintains a cloud cache storage tier scoped to repository branches with a 7-day retention window."
-    }
-  ]);
+  {
+    "q": "What belongs in an artifact?",
+    "a": [
+      "Packages that pip can download again at any time",
+      "The built file the deploy job needs",
+      "A password",
+      "The runner itself"
+    ],
+    "c": 1,
+    "why": "Artifacts carry results between jobs. Re-downloadable packages suit a cache."
+  },
+  {
+    "q": "Why hash the dependency file into the cache key?",
+    "a": [
+      "To encrypt the cache",
+      "To make it smaller",
+      "So a changed file gets a new key",
+      "So that the cache is shared by every repository on the site"
+    ],
+    "c": 2,
+    "why": "Existing caches cannot be changed, so new contents need a new name."
+  },
+  {
+    "q": "What should happen on a cache miss?",
+    "a": [
+      "The job still passes, only slower",
+      "The job fails",
+      "The merge is blocked until someone restores the old cache",
+      "Nothing runs"
+    ],
+    "c": 0,
+    "why": "A cache is an optimisation. If the pipeline needs it to pass, something is wrong."
+  },
+  {
+    "q": "What do restore-keys do?",
+    "a": [
+      "Delete old caches",
+      "Offer prefix fallbacks when the exact key misses",
+      "Unlock secrets",
+      "Retry tests"
+    ],
+    "c": 1,
+    "why": "They restore a near match so less has to be downloaded."
+  }
+]);
 </script>
 </body>
 </html>
