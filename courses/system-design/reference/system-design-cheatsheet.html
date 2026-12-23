@@ -33,60 +33,59 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Back-of-the-Envelope QPS & Storage Formulas</a>
-    <a href="#sec-2">Cache-Aside with Explicit Invalidation</a>
-    <a href="#sec-3">SRE Error Budget Calculation</a>
-    <a href="#sec-4">Planetary System Design Invariants</a>
+    <a href="#sec-1">Requirements and estimate</a>
+    <a href="#sec-2">First design and storage</a>
+    <a href="#sec-3">Cache and queue</a>
+    <a href="#sec-4">Failure</a>
+    <a href="#sec-5">Objectives and decisions</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Back-of-the-Envelope QPS & Storage Formulas</h2>
+  <h2 id="sec-1"><span class="n">1</span>Requirements and estimate</h2>
   <div class="snippet">
-    <div class="lbl">Universal system design constants</div>
-    <pre><code># 1 Day = 86,400 seconds (Approx 100k for mental math)
-# QPS = Total Daily Requests / 86,400
-# Peak QPS = Average QPS * 2 (or * 3 for surges)
-# Storage/Year = Daily Requests * Size_per_Request * 365</code></pre>
+    <pre><code>Functional: what it does. Also list what is left out.
+Non-functional: how well, as something measurable.
+per second = per day / 86,400
+peak = average * peak factor      (an assumption: write it down)
+storage = items per day * bytes * days kept   (before indexes and copies)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0001-the-system-design-framework-scale-estimation.html">Lesson 01 — The System Design Framework: Requirements, Scale, and Estimation</a>.</p>
+  <p class="see">See <a href="../lessons/0001-the-system-design-framework-scale-estimation.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Cache-Aside with Explicit Invalidation</h2>
+  <h2 id="sec-2"><span class="n">2</span>First design and storage</h2>
   <div class="snippet">
-    <div class="lbl">Safe high-throughput caching pattern</div>
-    <pre><code>async def get_user(uid):
-    cached = await redis.get(f'user:{uid}')
-    if cached: return json.loads(cached)
-    data = await db.fetch_user(uid)
-    await redis.set(f'user:{uid}', json.dumps(data), ex=3600)
-    return data
-
-async def update_user(uid, updates):
-    await db.update_user(uid, updates)
-    await redis.delete(f'user:{uid}') # Invalidate immediately!</code></pre>
+    <pre><code>client -&gt; load balancer -&gt; stateless app servers -&gt; database
+Keep anything another server needs outside the app process.
+List the reads and writes first, then choose the data model.
+Enforce uniqueness in the database, not with check-then-insert.
+Replica = copy (may lag). Shard = slice (chosen by shard key).</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-caching-strategies-invalidation-patterns.html">Lesson 04 — Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation</a>.</p>
+  <p class="see">See <a href="../lessons/0003-storage-tier-sql-nosql-sharding.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>SRE Error Budget Calculation</h2>
+  <h2 id="sec-3"><span class="n">3</span>Cache and queue</h2>
   <div class="snippet">
-    <div class="lbl">Permissible monthly downtime formula</div>
-    <pre><code># 99.9% Availability (Three Nines):
-# Error Budget = 0.1% = 43.8 minutes of downtime / month
-# 99.99% Availability (Four Nines):
-# Error Budget = 0.01% = 4.38 minutes of downtime / month
-# 99.999% Availability (Five Nines):
-# Error Budget = 0.001% = 26 seconds of downtime / month</code></pre>
+    <pre><code>read:   cache -&gt; miss -&gt; database -&gt; fill cache with an expiry
+update: write database, then delete the cache key
+Queue work the caller does not wait for.
+Delivery may repeat: make consumers idempotent.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-monitoring-slos-incident-response.html">Lesson 07 — Monitoring, SLOs, and Incident Response in Production</a>.</p>
+  <p class="see">See <a href="../lessons/0004-caching-strategies-invalidation-patterns.html">Lesson 04</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Planetary System Design Invariants</h2>
+  <h2 id="sec-4"><span class="n">4</span>Failure</h2>
   <div class="snippet">
-    <div class="lbl">Core principles of high-scale systems</div>
-    <pre><code># 1. Stateless App Nodes -&gt; Scales horizontally with load balancers
-# 2. Multi-AZ Everything -&gt; Survives datacenter physical destruction
-# 3. Cache-Aside + Redis -&gt; Sub-millisecond reads, shields database
-# 4. Asynchronous Queues  -&gt; Decouples slow tasks, fast 40ms user response
-# 5. Circuit Breakers    -&gt; Halts cascading failures under stress</code></pre>
+    <pre><code>Every network call has a timeout.
+Retry in one layer, few times, with backoff and jitter, only if safe to repeat.
+Breaker: closed -&gt; open -&gt; half-open
+Bulkhead: separate pools per dependency.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-designing-planetary-scale-system-end-to-end.html">Lesson 08 — Designing a Planetary-Scale Distributed System End-to-End</a>.</p>
+  <p class="see">See <a href="../lessons/0006-resilient-communication-circuit-breakers-bulkheads.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Objectives and decisions</h2>
+  <div class="snippet">
+    <pre><code>SLI = measurement, SLO = target, error budget = 100% - SLO
+99.9% over 30 days = 43.2 minutes
+Signals: latency, traffic, errors, saturation
+Decision record: context, options, decision, trade-off, confidence</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-monitoring-slos-incident-response.html">Lesson 07</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

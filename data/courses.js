@@ -1619,7 +1619,7 @@ window.COURSES = [
     tag: "ARCHITECTURE", category: "architecture", level: "advanced", tier: 10,
     desc: "Caching, queues, sharding and trade-offs — designing a system end to end and defending the choices.",
     chips: ["Caching", "Queues", "Sharding"], stageArt: "layers-orbit",
-    status: "live", draft: true, href: "courses/system-design/course.html",
+    status: "live", href: "courses/system-design/course.html",
     lessons: { href: "courses/system-design/course.html", label: "Guided lessons" },
     glossary: "courses/system-design/reference/system-design-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

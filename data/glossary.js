@@ -16107,7 +16107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Design",
-    "def": "The process of defining architecture, components, modules, interfaces, and data for a system to satisfy specified requirements.",
+    "def": "Deciding, from stated requirements and limits, what parts a system has and how they work together.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16117,7 +16117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Back-of-the-Envelope Math",
-    "def": "Rapid mathematical estimations of QPS, storage capacity, and bandwidth using foundational constants.",
+    "def": "A rough estimate from written assumptions, good enough to compare design choices.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16127,7 +16127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Functional Requirements",
-    "def": "System operational qualities such as latency, availability, fault tolerance, consistency, and security.",
+    "def": "How well the system must do its job, such as latency or availability, stated so it can be measured.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16137,7 +16137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stateless Architecture",
-    "def": "Designing application servers to hold zero session state in local memory, enabling horizontal scale-out.",
+    "def": "App servers keep nothing between requests that another copy would need, so any copy can answer.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16147,7 +16147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Database Sharding",
-    "def": "Partitioning a database horizontally across multiple physical servers using a high-cardinality shard key.",
+    "def": "Splitting rows across several database machines, chosen by a shard key.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16157,7 +16157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hot Shard",
-    "def": "A single database partition overwhelmed by traffic due to an unevenly distributed shard key.",
+    "def": "One partition receiving a disproportionate share of the load.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16167,7 +16167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cache-Aside",
-    "def": "A caching pattern querying cache first, lazily loading data from the database on miss, and evicting on write.",
+    "def": "Read the cache, on a miss load the database and store a copy; on update write the database, then delete the copy.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16177,7 +16177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Apache Kafka",
-    "def": "A distributed, partitioned, append-only commit log platform optimized for high-throughput event streaming.",
+    "def": "An event platform where events are appended to partitioned topics and kept for a set time after being read.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16187,7 +16187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bulkhead Pattern",
-    "def": "Isolating thread and connection pools into discrete compartments so failure in one cannot sink the system.",
+    "def": "Separate resource pools, so one failing dependency cannot use up what the others need.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16197,7 +16197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Service Level Objective",
-    "def": "A target reliability goal (e.g. 99.9% uptime) agreed upon by engineering and product teams (SLO).",
+    "def": "A target for a measured indicator, such as 99.9% of redirects succeeding over 30 days.",
     "course": "system-design",
     "section": "sre-synthesis",
     "tags": [
@@ -16207,7 +16207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Error Budget",
-    "def": "The allowable margin of failure (100% - SLO) used to balance rapid feature deployment against stability.",
+    "def": "The failures the objective allows: 100% minus the target.",
     "course": "system-design",
     "section": "sre-synthesis",
     "tags": [

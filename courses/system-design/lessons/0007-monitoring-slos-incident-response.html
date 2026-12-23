@@ -23,72 +23,78 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 07</span> · SLOs & Incident Response</span>
+  <span class="lesson-kicker"><span class="n">Lesson 07</span> · SLOs &amp; Incident Response</span>
 
   <h1 class="lesson-title">Monitoring, SLOs, and Incident Response in Production</h1>
-  <p class="lesson-lede">
-    Site Reliability Engineering (SRE): Service Level Indicators (SLIs), Service Level Objectives (SLOs), Error Budgets, and incident playbooks.
-  </p>
+  <p class="lesson-lede">Every snip dashboard is green: processors idle, memory fine. A user writes that links have returned errors all morning. You measured the machines, and nobody measured the promise.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define SLIs, set realistic SLOs, manage error budgets, and run blameless incident response post-mortems.</span>
-    <span><b>Mission link</b> Mastering monitoring, slos, and incident response in production across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write an SLO for a user action and work out its error budget</span>
+    <span><b>Mission link</b> Requirements only matter if you can tell whether you are meeting them</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Monitoring, SLOs, and Incident Response in Production</h2>
-  <p>100% uptime is the wrong target: it is astronomically expensive and paralyzes engineering innovation. Site Reliability Engineering (SRE), pioneered by Google, replaces perfectionism with <strong>Service Level Objectives (SLOs) and Error Budgets</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Site Reliability Engineering (SRE): Service Level Indicators (SLIs), Service Level Objectives (SLOs), Error Budgets, and incident playbooks.
-  </div>
-
+  <h2><span class="n">1</span>From requirement to objective</h2>
+<p>Lesson 01 asked for measurable requirements. Now measure them. Google's SRE book separates two terms. A <b>service level indicator</b> (SLI) is a number describing the service as experienced, such as the share of redirects that succeed. A <b>service level objective</b> (SLO) is the target for it: 99.9% of redirects succeed over 30 days. An agreement with customers that has consequences for missing it is an SLA, a different thing.</p>
+<p>For latency, avoid the average. A few very slow requests disappear inside it. The book recommends percentiles: the 99th percentile is the time that 99% of requests beat.</p>
+  <pre><code data-lang="python">times = [20] * 98 + [3000] * 2     # milliseconds, 100 requests
+ordered = sorted(times)
+print("average:", sum(times) / len(times), "ms")
+print("median: ", ordered[49], "ms")
+print("p99:    ", ordered[98], "ms")</code></pre>
+  <pre><code data-lang="text">average: 79.6 ms
+median:  20 ms
+p99:     3000 ms</code></pre>
+<p>The average looks acceptable and describes no real request. The 99th percentile shows that some people wait three seconds.</p>
   <div id="predict1"></div>
+<p>Say exactly what counts. Is a request for a code that does not exist a failure? For snip it is not: answering 404 is correct behaviour. A server error or a timeout is a failure. Measure as close to the user as you can, because requests that never reach your servers cannot appear in their logs. Agreeing these details turns an SLI from a vague idea into a query someone can run.</p>
 
-  <h2><span class="n">2</span>The SRE Reliability Trinity</h2>
-  <p>The SRE Trinity of Reliability Metrics:</p>
+  <h2><span class="n">2</span>Spend the error budget</h2>
+<p>The book argues that 100% is the wrong target. It cannot be reached, and chasing it costs more than users notice. The gap between your target and 100% is the <b>error budget</b>: the failures you have decided you can afford.</p>
+  <pre><code data-lang="python">slo = 0.999
+redirects = 1_000_000 * 100 * 30     # Lesson 01: 30 days of reads
+budget = round(redirects * (1 - slo))
+failed = 1_200_000
+print("allowed failures:", budget)
+print("used:", f"{failed / budget:.0%}")
+print("downtime equivalent:", round(30 * 24 * 60 * (1 - slo), 1), "minutes")</code></pre>
+  <pre><code data-lang="text">allowed failures: 3000000
+used: 40%
+downtime equivalent: 43.2 minutes</code></pre>
+<p>While budget remains, ship changes. When it is nearly gone, slow down and work on reliability. That turns an argument about feelings into a shared number, provided the team agrees the rule before it is needed.</p>
+  <div id="trace2"></div>
+<p>Set the first target from what users need and what the system does today, then revise it. A target far above what you can deliver will be spent in the first week and soon be ignored. One far below what users expect will stay green while they complain. Count budget by requests where you can, since an outage at the busiest hour hurts more people than one at night.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Error Budget Policy</h2>
-  <ul><li><strong>1. Service Level Indicator (SLI):</strong> A quantifiable measure of service performance. E.g. <em>'The percentage of HTTP requests returning status &lt; 500 in under 200ms over 30 days.'</em></li><li><strong>2. Service Level Objective (SLO):</strong> The target reliability goal agreed upon by engineering and product: <code>SLO = 99.9%</code> (three nines allows 43 minutes of downtime per month).</li><li><strong>3. Error Budget ($100\% - \text{SLO}$):</strong> The allowable downtime cushion ($0.1\% = 43\text{ minutes}$). If you have error budget left, deploy features rapidly! <strong>If error budget is exhausted, freeze feature deployments and focus 100% on reliability engineering!</strong></li><li><strong>4. Incident Response Playbooks:</strong> Clear, step-by-step diagnostic runbooks. When PagerDuty triggers an alert at 2 AM, the on-call engineer follows a verified runbook rather than guessing under stress.</li></ul><pre><code># The SRE Error Budget Policy:
-# SLO Target: 99.9% Uptime over rolling 30 days
-# Error Budget: 0.1% (43 minutes of allowable failure)
-#
-# Scenario A: 10 minutes used this month (33 mins remaining) -> Ship features boldly!
-# Scenario B: 45 minutes used this month (BUDGET BREACHED!)   -> Feature freeze engaged!
-#             All engineering sprints redirect to automated tests, circuit breakers, & infra!</code></pre><div class="callout"><p><strong>The Blameless Post-Mortem:</strong> After an outage, never blame human error. Humans make mistakes. Fix the underlying tooling, safeguards, and automated tests so that identical human mistakes cannot cause an outage again.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the SRE sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Page on symptoms, then stop the damage</h2>
+<p>The SRE book names four golden signals to watch for a user-facing system: <b>latency, traffic, errors and saturation</b> (how full the service is). Alert a person when users are hurt or soon will be. A busy processor with happy users can wait for working hours, and an alert that needs no action teaches people to ignore alerts.</p>
+<p>When something does break, first reduce the harm, for example by rolling back the last release or turning off the failing feature. Finding the cause can follow. For a large incident, give one person the role of <b>incident commander</b>, who coordinates and keeps the overall picture, while others fix and communicate. Afterwards, write down what happened and what will change.</p>
+<p>Put this in the design document too: for snip, the signals are redirect success, redirect latency, request rate, database connections in use and the backlog from Lesson 05. Each box you drew should show up somewhere in that list.</p>
+  <div id="cards3"></div>
+<p>Dashboards answer questions after the page arrives: what changed, when it started and which box is involved. Mark releases on the graphs, because a change you just made is a sensible first suspect.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define SLIs, set realistic SLOs, manage error budgets, and run blameless incident response post-mortems.</p>
+    <p>You can choose an indicator, set a target, count the budget and alert on user pain.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where monitoring, slos, and incident response in production applies.</li>
-    <li>Author a unit test or verification script exercising monitoring, slos, and incident response in production.</li>
-    <li>Document team architectural conventions regarding monitoring, slos, and incident response in production.</li>
+    <li>Write one availability SLO and one latency SLO for link creation.</li>
+    <li>Go on to <a href="0008-designing-planetary-scale-system-end-to-end.html">Lesson 08</a>: put the design together and defend it.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Monitoring, SLOs, and Incident Response in Production.
+    <a href="https://sre.google/sre-book/service-level-objectives/">Google, Site Reliability Engineering: Service Level Objectives</a>, on indicators, objectives, percentiles and error budgets. See also <a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> and <a href="https://sre.google/sre-book/managing-incidents/">Managing Incidents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where should latency be measured?", "what if we have very little traffic?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,129 +112,145 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is an 'Error Budget' in Site Reliability Engineering (SRE)?",
-    a: ["The allowable amount of unreliability or downtime a service can experience over a period (e.g. 0.01% for 99.99% availability) before deployments must halt","The amount of money paid to fix bugs","A budget for buying new computers","A fine paid to customers"],
-    c: 0,
-    why: "An error budget defines allowable unreliability, balancing rapid feature deployment against system stability."
-  });
+  "q": "Two requests in a hundred fail to meet 100 ms. Does snip meet \"99% within 100 ms\"?",
+  "a": [
+    "Yes, the average is under 100",
+    "No, only 98% are within 100 ms",
+    "It cannot be measured"
+  ],
+  "c": 1,
+  "why": "The objective counts requests, not the average time."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. SLI (Measurement)",
-            "lines": [
-                  "Real-world metric: % of requests < 200ms",
-                  "Quantitative telemetry from Datadog"
-            ]
-      },
-      {
-            "title": "2. SLO (Target)",
-            "lines": [
-                  "Agreed reliability target: 99.9% availability",
-                  "Contract between Product and Engineering"
-            ]
-      },
-      {
-            "title": "3. Error Budget (Cushion)",
-            "lines": [
-                  "Allowable failure: 0.1% (43 mins/mo)",
-                  "Balances feature velocity with stability"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "The budget drains",
+  "code": [
+    "budget = 1000",
+    "for failures in [100, 250, 700]:",
+    "    budget = budget - failures",
+    "    keep_shipping = budget > 0"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "budget": "1000"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "failures": "100"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "budget": "900"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "keep_shipping": "True"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "failures": "250"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "budget": "650"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "failures": "700"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "budget": "-50"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "keep_shipping": "False"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Monitoring, SLOs, and Incident Response in Production",
-      "def execute_flow():",
-      "    # Site Reliability Engineering (SRE): Service Level ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Monitoring, SLOs, and Incident Response in Production"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Budget Remaining (Green)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Budget Exhausted (Red)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Site Reliability Engineering balances feature velocity against system stability by measuring Service Level {1} against target SLOs and tracking remaining {2} budgets."
-],
-    blanks: [
-      {
-            "a": [
-                  "Indicators"
-            ],
-            "why": "SLIs — quantitative performance metrics"
-      },
-      {
-            "a": [
-                  "error"
-            ],
-            "why": "Allowable failure allowance (100% - SLO)"
-      }
-]
-  });
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "Page now",
+      "body": "Redirect errors are spending the budget fast."
+    },
+    {
+      "title": "Ticket",
+      "body": "A disk will be full next month."
+    },
+    {
+      "title": "Dashboard only",
+      "body": "One server is busy, users are fine."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary purpose of an 'Error Budget' in Site Reliability Engineering?",
-      a: ["To establish an agreed mathematical threshold that balances shipping new features quickly against maintaining system stability","To pay developers overtime","To buy backup servers","To calculate customer refunds"],
-      c: 0,
-      why: "Error budgets provide an objective governance mechanism balancing development velocity and reliability."
-    },
-    {
-      q: "What should an engineering team do when its service exhausts its monthly Error Budget?",
-      a: ["Halt new feature deployments and dedicate engineering capacity exclusively to fixing reliability defects and automated tests","Fire the on-call engineer","Increase the error budget to 100%","Delete the monitoring dashboard"],
-      c: 0,
-      why: "Exhausted error budgets trigger feature freezes to prioritize stability and prevent outages."
-    },
-    {
-      q: "What is a 'Blameless Post-Mortem' following a production outage?",
-      a: ["A retrospective analysis focused on identifying systemic architectural and process flaws rather than punishing individuals","A meeting where nobody speaks","A legal deposition","A performance review"],
-      c: 0,
-      why: "Blameless post-mortems build psychological safety, focusing on systemic defenses rather than individual blame."
-    },
-    {
-      q: "What is an 'Incident Runbook' (Playbook) used for in production operations?",
-      a: ["A documented, step-by-step troubleshooting guide that on-call engineers follow during specific alert incidents to restore service quickly","A book of programming jokes","An employee contract","A marketing brochure"],
-      c: 0,
-      why: "Runbooks provide clear, tested procedures for rapid incident remediation under operational stress."
-    }
-  ]);
+  {
+    "q": "What is the difference between an SLI and an SLO?",
+    "a": [
+      "The SLI is the target",
+      "They are two names for one and the same target value",
+      "The SLI is the measurement, the SLO is its target",
+      "The SLO is a contract with penalties"
+    ],
+    "c": 2,
+    "why": "An agreement with consequences is an SLA."
+  },
+  {
+    "q": "Why prefer a percentile to the average for latency?",
+    "a": [
+      "It exposes slow requests that the average hides",
+      "It always gives a smaller number than the average would",
+      "It needs no data",
+      "It measures errors"
+    ],
+    "c": 0,
+    "why": "Tail latency is what some users actually feel."
+  },
+  {
+    "q": "The error budget is used up. What is the sensible response?",
+    "a": [
+      "Quietly lower the target until the budget looks healthy again",
+      "Slow risky changes and work on reliability",
+      "Ship faster",
+      "Delete the alerts"
+    ],
+    "c": 1,
+    "why": "That is the agreed use of the budget. Moving the target to fit the failure removes its meaning."
+  },
+  {
+    "q": "Which deserves a page at night?",
+    "a": [
+      "One server at high CPU",
+      "A disk filling next month",
+      "A slow weekly report",
+      "Many redirects failing right now"
+    ],
+    "c": 3,
+    "why": "It is urgent, users are hurt and someone can act. The others can wait."
+  }
+]);
 </script>
 </body>
 </html>
