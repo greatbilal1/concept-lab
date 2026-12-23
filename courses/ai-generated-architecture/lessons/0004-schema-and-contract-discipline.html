@@ -26,70 +26,96 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Contracts</span>
 
   <h1 class="lesson-title">Schema and Contract Discipline</h1>
-  <p class="lesson-lede">
-    Enforcing schema discipline: Pydantic, Zod, OpenAPI, and database migration contracts.
-  </p>
+  <p class="lesson-lede">The web form sends <code>loan_days: 30</code>. Your code reads <code>days</code>. Every loan quietly gets the default of 14, and no error appears anywhere.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce schema and contract discipline across AI contributions.</span>
-    <span><b>Mission link</b> Mastering schema and contract discipline across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Reject wrong, missing and unknown fields where data enters</span>
+    <span><b>Mission link</b> A contract turns silent mistakes into loud ones</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Schema and Contract Discipline</h2>
-  <p>Dynamic, loosely typed dictionaries (`dict` in Python, plain `object` in JavaScript) are the enemy of AI-generated architecture. When data flows through a system as unstructured dictionaries, agents will guess property names: one file uses `user_id`, another uses `userId`, and a third uses `uid`.</p>
+  <h2><span class="n">1</span>The silent default</h2>
+<p>A <b>contract</b> says what shape data must have when it crosses from one part of a system to another: which fields, which types, which are required. Without one, each side guesses. An agent that writes the form in one session and the handler in another can guess two different names.</p>
+  <pre><code data-lang="python">def make_loan(data):
+    return {"book": data.get("book"), "days": data.get("days", 14)}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Enforcing schema discipline: Pydantic, Zod, OpenAPI, and database migration contracts.
-  </div>
-
+request = {"book": "Dune", "loan_days": 30}
+print(make_loan(request))</code></pre>
+  <pre><code data-lang="text">{'book': 'Dune', 'days': 14}</code></pre>
+<p>The handler is forgiving. <code>get</code> with a default turns a missing field into a normal value, and the unexpected <code>loan_days</code> is never looked at. The member asked for 30 days and will be fined from day 15.</p>
   <div id="predict1"></div>
+<p>Errors like this are hard to trace because the symptom appears far from the cause. The member complains about a fine two weeks later, the fine code is correct, and the stored number of days looks like a perfectly ordinary number. The only clue was a key that nobody read, and it is gone once the request has been handled.</p>
 
-  <h2><span class="n">2</span>Schema Discipline vs Raw Dictionaries</h2>
-  <p><strong>Schema Discipline</strong> anchors system contracts using strongly-typed data validation libraries (Pydantic, Zod, Marshmallow):</p>
+  <h2><span class="n">2</span>Check at the door</h2>
+<p>Put one function at the point where outside data enters. It names every field, demands the right type and refuses anything else. Code behind it can then trust the data and drop its own guesses and defaults.</p>
+  <pre><code data-lang="python">def parse_loan(data):
+    fields = {"book": str, "member": str, "days": int}
+    extra = sorted(set(data) - set(fields))
+    if extra:
+        raise ValueError(f"unknown fields: {extra}")
+    for name, kind in fields.items():
+        if name not in data:
+            raise ValueError(f"missing: {name}")
+        if type(data[name]) is not kind:
+            raise ValueError(f"{name} must be {kind.__name__}")
+    return data
 
-  <div id="diagram1"></div>
+for data in [{"book": "Dune", "member": "Ana", "days": 30},
+             {"book": "Dune", "member": "Ana", "loan_days": 30},
+             {"book": "Dune", "member": "Ana", "days": "30"}]:
+    try:
+        print(parse_loan(data))
+    except ValueError as error:
+        print("rejected:", error)</code></pre>
+  <pre><code data-lang="text">{'book': 'Dune', 'member': 'Ana', 'days': 30}
+rejected: unknown fields: ['loan_days']
+rejected: days must be int</code></pre>
+<p>The misspelt field is now named in the error, so the person or the agent reading it knows what to change. Rejecting unknown fields matters as much as requiring known ones. It is how you catch a field that was invented rather than agreed.</p>
+  <div id="diagram2"></div>
+  <div id="lab3"></div>
+<p>Note the order of the checks. Unknown fields are reported first, so a misspelling shows up as the strange name and not only as a missing one. Both messages are useful, but the first one tells the sender exactly which word to fix.</p>
 
-  <h2><span class="n">3</span>Boundary Validation Gate</h2>
-  <ul><li><strong>Explicit Attributes & Types:</strong> Every field is declared with strict types, defaults, and validation constraints.</li><li><strong>Runtime Parsing & Validation:</strong> Invalid data is rejected at the API boundary before reaching domain logic.</li><li><strong>Automatic Serialization:</strong> Enforces consistent JSON keys and casing (e.g. `camelCase` aliases for frontend consumption).</li><li><strong>OpenAPI Documentation:</strong> Auto-generates living API schemas that client agents can inspect.</li></ul><pre><code># Strict Schema Contract (Pydantic v2)
-class UserCreateRequest(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
+  <h2><span class="n">3</span>Let a library do it</h2>
+<p>Writing checks by hand is fine for one small input. For many, use a schema library. In Pydantic, extra fields are ignored by default, which is the same silence you just removed. Set <code>extra='forbid'</code> to reject them. Pydantic also converts some values, such as the text <code>'20'</code> to a number; strict mode turns that off.</p>
+  <pre><code data-lang="python"># Needs: pip install pydantic
+from pydantic import BaseModel, ConfigDict
 
-    email: EmailStr
-    full_name: str = Field(min_length=2, max_length=100)
-    tier: Literal["free", "pro", "enterprise"] = "free"
-    # extra='forbid' guarantees agents cannot pass unapproved random fields!</code></pre><div class="callout"><p><strong>Extra Protection:</strong> Use `extra="forbid"` in Pydantic. This immediately raises a validation error if an agent attempts to pass hallucinated or unrecognized fields!</p></div>
+class Loan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
 
-  <div id="trace1"></div>
+    book: str
+    member: str
+    days: int
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the schema discipline sentence</p>
-
-  <div id="fill1"></div>
+Loan(book="Dune", member="Ana", loan_days=30)  # raises ValidationError</code></pre>
+<p>Keep one definition of each contract and have both sides use it. If the form and the handler each keep their own list of fields, you have two copies of one rule again, as in Lesson 03. Review changes to a schema with more care than other lines: a field renamed there affects every sender.</p>
+<p>A contract checks shape, not sense. <code>days: -5</code> is a whole number and passes the checks above. Whether a loan may be negative is a rule, and it belongs with the other rules in the domain, or as an explicit range on the field.</p>
+<p>Data does not only come from web forms. A reply from another service, a line from a file and the arguments a language model supplies to a tool all cross a boundary, and each deserves the same treatment. For model output in particular, a rejection with a clear message gives the model something it can act on when you send it back for another try.</p>
+<p>When a contract has to change, decide what happens to senders that have not changed yet. Adding an optional field is usually the gentle route. Renaming or removing one breaks them, so change both sides together or accept the old name for a while, on purpose and with a test, not by quietly ignoring it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce schema and contract discipline across AI contributions.</p>
+    <p>You can guard one boundary so that a misspelt field fails at once</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where schema and contract discipline applies.</li>
-    <li>Author a unit test or verification script exercising schema and contract discipline.</li>
-    <li>Document team architectural conventions regarding schema and contract discipline.</li>
+    <li>Pick one input of your app and list its fields, types and which are required.</li>
+    <li>Go on to <a href="0005-keeping-domain-models-pure.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Schema and Contract Discipline.
+    <a href="https://pydantic.dev/docs/validation/latest/api/pydantic/config/">Pydantic: configuration</a>, on the extra setting and strict mode.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Where should range checks go?", "How do I change a contract without breaking callers?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +133,113 @@ class UserCreateRequest(BaseModel):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why are strict schemas (like Pydantic v2 or Zod) essential when working with AI coding agents?",
-    a: ["They provide machine-enforceable contracts that validate data shapes at runtime and prevent silent property mutations","They make Python run in web browsers","They reduce database storage by 90%","They turn off compiler warnings"],
-    c: 0,
-    why: "Schemas provide concrete type and validation contracts that catch invalid data before it corrupts application state."
-  });
+  "q": "The form sends days as the text \"30\". What does this handler store?",
+  "a": [
+    "The number 30",
+    "The text \"30\"",
+    "The default 14"
+  ],
+  "c": 1,
+  "why": "get returns whatever is there. Nothing checks or converts it, so the text travels on until some calculation trips over it."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Raw Dictionaries (Chaos)",
-            "lines": [
-                  "{'user_id': 123} vs {'uid': 123}",
-                  "No validation, silent type mismatches",
-                  "Runtime crashes in downstream modules"
-            ]
-      },
-      {
-            "title": "Strict Schemas (Pydantic/Zod)",
-            "lines": [
-                  "Explicit UserCreateRequest schema",
-                  "extra='forbid' blocks hallucinated fields",
-                  "100% deterministic type safety"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Outside",
+      "lines": [
+        "form, API, model",
+        "not trusted"
+      ]
+    },
+    {
+      "title": "2. Contract",
+      "lines": [
+        "names and types",
+        "reject the rest"
+      ]
+    },
+    {
+      "title": "3. Inside",
+      "lines": [
+        "clean data",
+        "no guessing"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Schema and Contract Discipline",
-      "def execute_flow():",
-      "    # Enforcing schema discipline: Pydantic, Zod, OpenAP...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Schema and Contract Discipline"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Incoming JSON"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Schema Validation"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Clean Domain"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Strict schemas provide machine-enforceable {1} that reject unexpected fields and guarantee {2} safety across modules."
-],
-    blanks: [
-      {
-            "a": [
-                  "contracts"
-            ],
-            "why": "Explicit interface agreements"
-      },
-      {
-            "a": [
-                  "type"
-            ],
-            "why": "Data shape and validation integrity"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Close the gap",
+  "task": "This parser accepts fields it does not know. Make it raise ValueError for any field other than book and member.",
+  "starter": "def parse(data):\n    if \"book\" not in data or \"member\" not in data:\n        raise ValueError(\"missing field\")\n    return data\n\nprint(parse({\"book\": \"Dune\", \"member\": \"Ana\", \"vip\": True}))\n",
+  "solution": "def parse(data):\n    if \"book\" not in data or \"member\" not in data:\n        raise ValueError(\"missing field\")\n    extra = set(data) - {\"book\", \"member\"}\n    if extra:\n        raise ValueError(f\"unknown fields: {extra}\")\n    return data\n\ntry:\n    parse({\"book\": \"Dune\", \"member\": \"Ana\", \"vip\": True})\nexcept ValueError as error:\n    print(error)\n",
+  "tests": [
+    {
+      "code": "assert parse({\"book\": \"D\", \"member\": \"A\"}) == {\"book\": \"D\", \"member\": \"A\"}",
+      "message": "A correct request passes"
+    },
+    {
+      "code": "\ntry:\n    parse({\"book\": \"D\", \"member\": \"A\", \"vip\": True})\n    raise AssertionError(\"accepted\")\nexcept ValueError:\n    pass",
+      "message": "An unknown field is rejected"
+    },
+    {
+      "code": "\ntry:\n    parse({\"book\": \"D\"})\n    raise AssertionError(\"accepted\")\nexcept ValueError:\n    pass",
+      "message": "A missing field is still rejected"
+    }
+  ],
+  "hints": [
+    "Subtract the set of allowed names from set(data).",
+    "Raise if anything is left."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does the 'extra=\"forbid\"' setting do in a Pydantic model?",
-      a: ["It raises a validation error if the input payload contains any unexpected fields not declared in the schema","It forbids other developers from editing the file","It blocks network traffic","It deletes the database"],
-      c: 0,
-      why: "extra='forbid' prevents agents and callers from passing unexpected or hallucinated properties."
-    },
-    {
-      q: "Why are strongly typed schemas better for agents than raw dictionaries?",
-      a: ["Schemas provide unambiguous autocomplete, exact field names, and type requirements that models can read directly","Dictionaries take 10x more RAM","Python cannot parse dictionaries","Dictionaries are deprecated"],
-      c: 0,
-      why: "Typed schemas eliminate guessing around dictionary keys and expected data types."
-    },
-    {
-      q: "How does OpenAPI schema generation benefit an AI-assisted engineering team?",
-      a: ["It provides an authoritative machine-readable contract that frontend and backend agents can use to stay in sync","It writes code without a human","It makes servers run in parallel","It replaces the database"],
-      c: 0,
-      why: "OpenAPI contracts ensure frontend and backend developers and agents share an authoritative specification."
-    },
-    {
-      q: "What should happen when an external client sends invalid data to an API endpoint?",
-      a: ["The schema validator rejects the request immediately with an informative 4xx error before reaching domain logic","The server crashes with an uncaught 500 error","The server silently ignores the error and saves nulls","The server reboots"],
-      c: 0,
-      why: "Validating at the boundary protects inner domain layers from malformed data."
-    }
-  ]);
+  {
+    "q": "Why did the 30 day request become 14 days?",
+    "a": [
+      "Python rounds the number of days down to the nearest fortnight",
+      "The field name differed and a default filled the gap",
+      "The database limits loans",
+      "The request was rejected"
+    ],
+    "c": 1,
+    "why": "get fell back to 14 because days was absent. Nothing was rejected, which is the problem."
+  },
+  {
+    "q": "Why reject unknown fields?",
+    "a": [
+      "To save memory by keeping request dictionaries as small as possible",
+      "To make requests faster",
+      "So an invented or misspelt name fails loudly",
+      "Because dictionaries cannot hold them"
+    ],
+    "c": 2,
+    "why": "An ignored field looks like success to the sender. Dictionaries hold any key without complaint."
+  },
+  {
+    "q": "What does Pydantic do with extra fields by default?",
+    "a": [
+      "Ignores them",
+      "Raises an error",
+      "Stores them in a separate log file",
+      "Converts them"
+    ],
+    "c": 0,
+    "why": "The default is ignore. You must ask for forbid to get an error."
+  },
+  {
+    "q": "A strict schema accepts days: -5. What does that show?",
+    "a": [
+      "The schema is broken",
+      "Strict mode was off",
+      "Unknown fields were allowed",
+      "Type checks do not check business rules"
+    ],
+    "c": 3,
+    "why": "-5 is a valid integer. A range or a domain rule must say it is not allowed."
+  }
+]);
 </script>
 </body>
 </html>

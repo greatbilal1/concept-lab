@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "drift", title: "Drift & Boundaries",
     terms: [
-      { term: "Architectural Drift", def: "The gradual erosion of clean system design caused by accumulated local shortcuts and inconsistent patterns.", lesson: 1, tags: ["architecture","quality"] },
-      { term: "Inward Dependency Rule", def: "The principle that source code dependencies must point inward toward business domain logic, never outward.", lesson: 2, tags: ["architecture","clean"] },
-      { term: "Layer Contamination", def: "The anti-pattern of importing infrastructure or delivery libraries directly into core domain entities.", lesson: 2, tags: ["architecture","smells"] }
+      { term: "Architectural Drift", def: "The gap that grows between the intended design and the code, often one reasonable-looking shortcut at a time.", lesson: 1, tags: ["architecture","quality"] },
+      { term: "Inward Dependency Rule", def: "Imports point from outer code (web, database) toward the domain rules, never the other way.", lesson: 2, tags: ["architecture","clean"] },
+      { term: "Layer Contamination", def: "Core rule code importing a database, web or other outer module, which ties the rules to that tool.", lesson: 2, tags: ["architecture","smells"] }
     ]
   },
   {
     id: "schemas", title: "Schemas & Purity",
     terms: [
-      { term: "Schema Discipline", def: "Enforcing strict, strongly typed data contracts (Pydantic, Zod) to validate data shapes at system boundaries.", lesson: 4, tags: ["contracts","types"] },
-      { term: "Pure Domain Model", def: "A business entity implemented with vanilla language constructs, isolated completely from databases and web frameworks.", lesson: 5, tags: ["architecture","domain"] },
-      { term: "Extra Forbid", def: "A schema validation setting that rejects unexpected or hallucinated fields with an immediate error.", lesson: 4, tags: ["pydantic","validation"] }
+      { term: "Schema Discipline", def: "Stating the fields and types of data that crosses a boundary, and rejecting anything that does not match.", lesson: 4, tags: ["contracts","types"] },
+      { term: "Pure Domain Model", def: "Business types and rules that need only the values passed in: no database, web request, file or clock.", lesson: 5, tags: ["architecture","domain"] },
+      { term: "Extra Forbid", def: "A Pydantic setting that raises an error for unknown fields. The default is to ignore them.", lesson: 4, tags: ["pydantic","validation"] }
     ]
   },
   {
     id: "hardening", title: "Production Hardening",
     terms: [
-      { term: "Happy-Path Myopia", def: "The tendency of prototypes to handle ideal scenarios while failing on network timeouts, bad inputs, or concurrency.", lesson: 6, tags: ["reliability","prototypes"] },
-      { term: "Idempotency", def: "The property of an operation producing the exact same result even if invoked multiple times with identical arguments.", lesson: 6, tags: ["api","reliability"] },
-      { term: "Structured Logging", def: "Emitting diagnostic logs as structured JSON key-value pairs to enable automated filtering and querying.", lesson: 6, tags: ["observability","devops"] }
+      { term: "Happy-Path Myopia", def: "Code written as if input is always correct, requests arrive once and nothing fails halfway.", lesson: 6, tags: ["reliability","prototypes"] },
+      { term: "Idempotency", def: "Repeating the same request has no extra effect beyond the first time.", lesson: 6, tags: ["api","reliability"] },
+      { term: "Structured Logging", def: "Writing each log event as named fields, such as JSON, so it can be filtered.", lesson: 6, tags: ["observability","devops"] }
     ]
   },
   {
     id: "governance", title: "Fitness & Maintainability",
     terms: [
-      { term: "Architectural Fitness Function", def: "An automated test or check in CI verifying that code adheres to defined structural and dependency invariants.", lesson: 7, tags: ["ci","architecture"] },
-      { term: "Circular Dependency", def: "An anti-pattern where two or more modules depend directly or indirectly upon each other, tangling architecture.", lesson: 7, tags: ["architecture","smells"] },
-      { term: "Sustainable Velocity", def: "The engineering capability to ship software rapidly and reliably year after year without accumulating crippling debt.", lesson: 8, tags: ["culture","craft"] }
+      { term: "Architectural Fitness Function", def: "An automated, objective check that the code still has a chosen structural or quality property.", lesson: 7, tags: ["ci","architecture"] },
+      { term: "Circular Dependency", def: "Modules that import each other, directly or through other modules.", lesson: 7, tags: ["architecture","smells"] },
+      { term: "Sustainable Velocity", def: "Being able to keep shipping at a steady pace because code health does not keep falling.", lesson: 8, tags: ["culture","craft"] }
     ]
   }
 ];

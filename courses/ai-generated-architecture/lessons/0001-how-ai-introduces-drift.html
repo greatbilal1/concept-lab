@@ -26,73 +26,113 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Architectural Drift</span>
 
   <h1 class="lesson-title">How AI Agents Introduce Architectural Drift</h1>
-  <p class="lesson-lede">
-    Why AI agents introduce subtle architectural drift: copy-pasting patterns, creating sprawling helpers, and bypassing domain models.
-  </p>
+  <p class="lesson-lede">You ask an AI agent for a reservation feature. It works on the first try. Three weeks later your library app lends one book to two people, and nobody can say which change caused it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the causes and risks of AI-induced architectural drift.</span>
-    <span><b>Mission link</b> Mastering how ai agents introduce architectural drift across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Spot drift: a second copy of a rule that already exists, before it ships</span>
+    <span><b>Mission link</b> Every later lesson is a way to stop this</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of How AI Agents Introduce Architectural Drift</h2>
-  <p>When an engineer asks an agent to add a feature, the agent's objective function is narrow: <em>make this specific feature work right now</em>. The agent does not inherently care about your 5-year maintainability vision, module boundaries, or domain purity.</p>
+  <h2><span class="n">1</span>One rule, one home</h2>
+<p>This course follows one small program: a library that lends books. It has one rule that matters. A book that is already out cannot be lent again. In the first version the rule lives in one function, <code>lend</code>, and every part of the program that lends a book calls it.</p>
+  <pre><code data-lang="python">loans = {}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why AI agents introduce subtle architectural drift: copy-pasting patterns, creating sprawling helpers, and bypassing domain models.
-  </div>
+def lend(book, member):
+    if book in loans:
+        return "taken"
+    loans[book] = member
+    return "ok"
 
+print(lend("Dune", "Ana"))
+print(lend("Dune", "Ben"))
+print(loans)</code></pre>
+  <pre><code data-lang="text">ok
+taken
+{'Dune': 'Ana'}</code></pre>
+<p>The second call is refused and Ana keeps the book. That is the whole design, and it is a good one for its size. Anyone who wants to know when a loan is allowed reads one <code>if</code> statement.</p>
+<p>Keep the three lines of output in mind: an answer of ok, a refusal, and a record that still names Ana. They are your definition of correct behaviour. When a later change prints something else for the same situation, you have found a difference worth explaining, whatever the new code looks like.</p>
+
+  <h2><span class="n">2</span>Then an agent adds a feature</h2>
+<p>Now you ask an agent to add reservation pickup: a member who reserved a book collects it at the desk. A likely answer is a new function that records the loan itself. It reads well, it passes the test you had in mind, and it never calls <code>lend</code>.</p>
+  <pre><code data-lang="python">loans = {}
+
+def lend(book, member):
+    if book in loans:
+        return "taken"
+    loans[book] = member
+    return "ok"
+
+reservations = {"Dune": "Ben"}
+
+def pick_up(book, member):
+    if reservations.get(book) == member:
+        loans[book] = member
+        return "ok"
+    return "not reserved"
+
+lend("Dune", "Ana")
+print(pick_up("Dune", "Ben"))
+print(loans)</code></pre>
+  <pre><code data-lang="text">ok
+{'Dune': 'Ben'}</code></pre>
+<p>Ben now holds a book that Ana still has at home. The dictionary silently overwrote her loan. No line of <code>pick_up</code> looks wrong on its own. The defect is in what the function does not do, which is why a quick review of the new lines tends to miss it.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>How Drift Accumulates</h2>
-  <p>This narrow focus leads to <strong>Architectural Drift</strong>:</p>
+  <h2><span class="n">3</span>Why agents do this</h2>
+<p><b>Architectural drift</b> is the slow gap that opens between the design you intended and the code you have. People cause it too. Agents can cause it faster, for reasons you can watch in your own sessions. An agent works from what it has read for this task. If it never opened the file with <code>lend</code>, it cannot call it. If it did read the code, it tends to copy what it finds.</p>
+<p>OpenAI described this after building a product with their Codex agent: the agent repeats patterns that already exist in the repository, including uneven or weak ones, and over time this leads to drift. So the first shortcut is not only one bug. It is also an example that the next request may imitate.</p>
+  <div id="diagram2"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">4</span>The repair</h2>
+<p>The fix is small. Pickup should decide only what is special about pickup, which is whether the reservation belongs to this member, and then hand the loan to the function that owns the rule.</p>
+  <pre><code data-lang="python">loans = {}
 
-  <h2><span class="n">3</span>Enforcing Boundary Disciplines</h2>
-  <ul><li><strong>Sprawling Utility Files:</strong> Creating `utils.py`, `helpers.py`, or `common.py` that become dumping grounds for random unrelated functions.</li><li><strong>Bypassing Domain Entities:</strong> Writing direct SQL queries or database updates inside route handlers rather than invoking domain services.</li><li><strong>Inconsistent Patterns:</strong> Using functional composition in one file and deep OOP inheritance in an adjacent file.</li></ul><pre><code># The Anatomy of Drift:
-# Prompt: "Allow users to tag products"
-# AGENT'S EXPEDIENT SHORTCUT (Drift):
-# Inside src/api/routes.py:
-@router.post("/products/{id}/tags")
-def add_tag(id: int, tag: str, db: Session = Depends(get_db)):
-    # Directly executing SQL inside an API route handler! Bypasses product domain model!
-    db.execute("INSERT INTO product_tags (product_id, tag) VALUES (:id, :tag)", ...)
+def lend(book, member):
+    if book in loans:
+        return "taken"
+    loans[book] = member
+    return "ok"
 
-# ARCHITECTURAL STANDARD (Clean):
-# The route handler delegates to the ProductDomainService, preserving layer purity.</code></pre><div class="callout"><p><strong>The Law of Drift:</strong> Left unchecked, an AI agent will always choose local expedience over global architectural consistency. The human architect must provide the boundaries.</p></div>
+reservations = {"Dune": "Ben"}
 
-  <div id="trace1"></div>
+def pick_up(book, member):
+    if reservations.get(book) != member:
+        return "not reserved"
+    return lend(book, member)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the architectural drift sentence</p>
-
-  <div id="fill1"></div>
+lend("Dune", "Ana")
+print(pick_up("Dune", "Ben"))
+print(loans)</code></pre>
+  <pre><code data-lang="text">taken
+{'Dune': 'Ana'}</code></pre>
+<p>When you review agent work, ask one question before reading style or naming: <em>which existing rule should this have gone through?</em> Then search for every place that changes the same data. Here, searching for <code>loans[</code> would have found two writers, and two writers of a guarded value is the warning sign. In a bigger project you can put the same request into your instructions to the agent: name the function that owns the rule, and ask it to read that file before writing.</p>
+<p>Drift is easiest to remove on the day it arrives, while there is one copy and you still remember why the rule exists. After several features have imitated the shortcut, you must compare the copies and work out which behaviour your members now rely on.</p>
+<p>It also helps to write the check as a test. Lend a book, let another member try to collect it through pickup, and expect a refusal. The test names the behaviour you care about, so it keeps working if someone rewrites <code>pick_up</code> from the beginning. It only covers this one path, though. A third way of lending would need its own test, or a design in which there is no third way.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the causes and risks of AI-induced architectural drift.</p>
+    <p>You can name drift, show it failing and point to the rule that was copied</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where how ai agents introduce architectural drift applies.</li>
-    <li>Author a unit test or verification script exercising how ai agents introduce architectural drift.</li>
-    <li>Document team architectural conventions regarding how ai agents introduce architectural drift.</li>
+    <li>In a project of yours, pick one rule and search for every place that changes the data it guards.</li>
+    <li>Go on to <a href="0002-enforcing-module-boundaries.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for How AI Agents Introduce Architectural Drift.
+    <a href="https://openai.com/index/harness-engineering/">Harness engineering</a> (Ryan Lopopolo, OpenAI, 2026), on agents repeating existing patterns and the drift that follows.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How do I tell drift from a deliberate design change?", "Should the agent instructions list my rules?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,129 +150,95 @@ def add_tag(id: int, tag: str, db: Session = Depends(get_db)):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why do AI coding agents tend to cause architectural drift over time if left unconstrained?",
-    a: ["Agents optimize for solving the immediate prompt locally without global architectural awareness, taking expedient shortcuts","Language models forget how to code after 3 turns","Compilers randomly shuffle directories","Git branches merge on their own"],
-    c: 0,
-    why: "Agents solve the local problem by taking the shortest path, which often bypasses global design invariants."
-  });
+  "q": "Suppose lend later gains a second rule: at most 3 books per member. What happens to pickups?",
+  "a": [
+    "They follow the new limit too",
+    "They ignore the limit",
+    "They fail with an error"
+  ],
+  "c": 1,
+  "why": "pick_up writes to loans directly, so nothing added inside lend can reach it. Each copy of a rule has to be found and changed separately."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Day 1: Direct SQL in Route",
-            "lines": [
-                  "Saves 5 lines of code",
-                  "Bypasses domain service"
-            ]
-      },
-      {
-            "title": "Day 30: 15 Route SQLs",
-            "lines": [
-                  "Domain model is bypassed",
-                  "Business rules duplicated in API layer"
-            ]
-      },
-      {
-            "title": "Day 90: Architectural Rot",
-            "lines": [
-                  "Tightly coupled spaghetti",
-                  "Refactoring becomes terrifying"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing How AI Agents Introduce Architectural Drift",
-      "def execute_flow():",
-      "    # Why AI agents introduce subtle architectural drift...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "How AI Agents Introduce Architectural Drift"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Expedient AI Choice"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Architectural Guardrail"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AI agents introduce architectural drift by prioritizing {1} expedience over global {2} consistency."
-],
-    blanks: [
-      {
-            "a": [
-                  "local"
-            ],
-            "why": "Immediate file or prompt scope"
-      },
-      {
-            "a": [
-                  "system"
-            ],
-            "why": "Whole-codebase architecture"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Request",
+      "lines": [
+        "add pickup",
+        "rule not mentioned"
+      ]
+    },
+    {
+      "title": "2. Local answer",
+      "lines": [
+        "writes to loans",
+        "tests pass"
+      ]
+    },
+    {
+      "title": "3. Copy",
+      "lines": [
+        "next feature",
+        "imitates pickup"
+      ]
+    },
+    {
+      "title": "4. Drift",
+      "lines": [
+        "rule in 3 places",
+        "they disagree"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Architectural Drift' in an AI-assisted codebase?",
-      a: ["The gradual divergence of the system from its intended clean design due to accumulated shortcuts and inconsistent patterns","The movement of cloud servers across data centers","The depreciation of computer hardware over time","A feature in git version control"],
-      c: 0,
-      why: "Drift is the erosion of clean system architecture caused by uncoordinated local shortcuts."
-    },
-    {
-      q: "Why is dumping shared code into a generic 'utils.py' file an architectural smell?",
-      a: ["It becomes an uncohesive dumping ground that hides dependencies and encourages chaotic coupling","Python forbids files named utils","It prevents code from being tested","It uses too much memory"],
-      c: 0,
-      why: "Generic utility files obscure domain cohesion and become tangled dependency hubs."
-    },
-    {
-      q: "How can an engineering team prevent agents from introducing architectural drift?",
-      a: ["Provide explicit architectural boundary rules, enforce ADRs, and use automated layer linters","Tell the agent to be smart","Stop writing software","Only use one programming language"],
-      c: 0,
-      why: "Firm boundary constraints and automated architectural linters keep agents aligned with system design."
-    },
-    {
-      q: "What layer should encapsulate core business logic in a clean architecture?",
-      a: ["The domain layer, completely decoupled from HTTP frameworks and database drivers","The API route handlers","The CSS stylesheets","The Dockerfile"],
-      c: 0,
-      why: "Pure domain models keep business rules isolated from delivery mechanisms and infrastructure."
-    }
-  ]);
+  {
+    "q": "What made pick_up wrong?",
+    "a": [
+      "It stored the loan in a plain dictionary instead of a database",
+      "It bypassed the function that owns the lending rule",
+      "Its name was unclear",
+      "It returned a string"
+    ],
+    "c": 1,
+    "why": "The new code wrote to loans itself. The data structure and return type were the same ones lend already used."
+  },
+  {
+    "q": "Why can a review of only the new lines miss this?",
+    "a": [
+      "New code is usually short",
+      "Reviewers skip functions",
+      "The fault is a missing call, which the new lines do not show",
+      "Python hides dictionary overwrites, so no reader can ever see them"
+    ],
+    "c": 2,
+    "why": "You must know the existing rule to notice it was skipped. Python does overwrite silently, but that is visible in any code review of the dictionary write; the missing check is not."
+  },
+  {
+    "q": "An agent copies a shortcut already in your code. What does this suggest?",
+    "a": [
+      "Fix weak patterns early, because they get imitated as examples",
+      "Never let agents read code",
+      "Use longer prompts for every task",
+      "Rewrite the app"
+    ],
+    "c": 0,
+    "why": "Existing code acts as an example. Hiding it from the agent makes it more likely to write duplicates."
+  },
+  {
+    "q": "Which search best finds other bypasses here?",
+    "a": [
+      "Every def line",
+      "Every return statement in the project",
+      "Every import",
+      "Every write to loans"
+    ],
+    "c": 3,
+    "why": "The rule protects loans, so each writer must respect it. Function definitions and returns say nothing about who changes the data."
+  }
+]);
 </script>
 </body>
 </html>

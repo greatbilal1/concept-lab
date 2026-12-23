@@ -10947,7 +10947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The gradual erosion of clean system design caused by accumulated local shortcuts and inconsistent patterns.",
+    "def": "The gap that grows between the intended design and the code, often one reasonable-looking shortcut at a time.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10957,7 +10957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inward Dependency Rule",
-    "def": "The principle that source code dependencies must point inward toward business domain logic, never outward.",
+    "def": "Imports point from outer code (web, database) toward the domain rules, never the other way.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10967,7 +10967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Layer Contamination",
-    "def": "The anti-pattern of importing infrastructure or delivery libraries directly into core domain entities.",
+    "def": "Core rule code importing a database, web or other outer module, which ties the rules to that tool.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10977,7 +10977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Schema Discipline",
-    "def": "Enforcing strict, strongly typed data contracts (Pydantic, Zod) to validate data shapes at system boundaries.",
+    "def": "Stating the fields and types of data that crosses a boundary, and rejecting anything that does not match.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -10987,7 +10987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pure Domain Model",
-    "def": "A business entity implemented with vanilla language constructs, isolated completely from databases and web frameworks.",
+    "def": "Business types and rules that need only the values passed in: no database, web request, file or clock.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -10997,7 +10997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Extra Forbid",
-    "def": "A schema validation setting that rejects unexpected or hallucinated fields with an immediate error.",
+    "def": "A Pydantic setting that raises an error for unknown fields. The default is to ignore them.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -11007,7 +11007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Happy-Path Myopia",
-    "def": "The tendency of prototypes to handle ideal scenarios while failing on network timeouts, bad inputs, or concurrency.",
+    "def": "Code written as if input is always correct, requests arrive once and nothing fails halfway.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11017,7 +11017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Idempotency",
-    "def": "The property of an operation producing the exact same result even if invoked multiple times with identical arguments.",
+    "def": "Repeating the same request has no extra effect beyond the first time.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11027,7 +11027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structured Logging",
-    "def": "Emitting diagnostic logs as structured JSON key-value pairs to enable automated filtering and querying.",
+    "def": "Writing each log event as named fields, such as JSON, so it can be filtered.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11037,7 +11037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Fitness Function",
-    "def": "An automated test or check in CI verifying that code adheres to defined structural and dependency invariants.",
+    "def": "An automated, objective check that the code still has a chosen structural or quality property.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [
@@ -11047,7 +11047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circular Dependency",
-    "def": "An anti-pattern where two or more modules depend directly or indirectly upon each other, tangling architecture.",
+    "def": "Modules that import each other, directly or through other modules.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [
@@ -11057,7 +11057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sustainable Velocity",
-    "def": "The engineering capability to ship software rapidly and reliably year after year without accumulating crippling debt.",
+    "def": "Being able to keep shipping at a steady pace because code health does not keep falling.",
     "course": "ai-generated-architecture",
     "section": "governance",
     "tags": [

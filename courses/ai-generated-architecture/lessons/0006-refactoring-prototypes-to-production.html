@@ -26,68 +26,99 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Production Hardening</span>
 
   <h1 class="lesson-title">Refactoring AI Prototyped Code into Production Shape</h1>
-  <p class="lesson-lede">
-    Hardening AI-generated prototypes: extracting interfaces, adding error handling, and eliminating shortcuts.
-  </p>
+  <p class="lesson-lede">A member taps Borrow on a slow phone, sees nothing happen and taps again. The prototype now shows two loans of the same book.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to systematically harden AI prototypes into production-grade systems.</span>
-    <span><b>Mission link</b> Mastering refactoring ai prototyped code into production shape across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Make a repeated request safe with a request id</span>
+    <span><b>Mission link</b> A demo survives one user; a product survives retries</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Refactoring AI Prototyped Code into Production Shape</h2>
-  <p>AI coding agents are world-class rapid prototypers. In thirty minutes, an agent can build a functioning full-stack prototype that would take a human two days. But <strong>a working prototype is not production-ready software</strong>.</p>
+  <h2><span class="n">1</span>Keep the prototype, list its gaps</h2>
+<p>A prototype built with an agent usually answers one question: can this work at all? It tends to assume that the network delivers each request once, that input is well formed and that nothing fails halfway. Those assumptions are fine for a demo. Before real use, go through them one at a time rather than rewriting everything.</p>
+  <div id="cards1"></div>
+<p>First, write a test for what the prototype already does correctly. Then change one thing and run it again. Without that net, a hardening pass done by an agent can change behaviour you wanted.</p>
+<p>Ordering matters. Protect data first: input checks and safe writes come before nicer error pages, because a wrong record stays wrong until somebody finds it. Ask the agent for one gap at a time, so each change is small enough to review and can be undone on its own.</p>
+<p>Keep a short list of the gaps you chose not to close yet, with one line on why. A known gap can be planned. A forgotten one is found by a member, usually at a busy moment and with no log to explain it.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Hardening AI-generated prototypes: extracting interfaces, adding error handling, and eliminating shortcuts.
-  </div>
+  <h2><span class="n">2</span>The double tap</h2>
+  <pre><code data-lang="python">loans = []
 
-  <div id="predict1"></div>
+def borrow(member, book):
+    loans.append((member, book))
+    return f"loan {len(loans)}"
 
-  <h2><span class="n">2</span>Prototype vs Production Reality</h2>
-  <p>AI prototypes almost always take dangerous shortcuts:</p>
+print(borrow("Ana", "Dune"))
+print(borrow("Ana", "Dune"))
+print(loans)</code></pre>
+  <pre><code data-lang="text">loan 1
+loan 2
+[('Ana', 'Dune'), ('Ana', 'Dune')]</code></pre>
+<p>The server cannot know whether the second call is a retry or a real second loan. The client can tell it. It creates one id per intention, such as one press of the button, and sends the same id again when it retries. An operation that can be repeated with no extra effect is called <b>idempotent</b>.</p>
+<p>Amazon describes this pattern for its APIs: the caller supplies a unique request identifier, the service stores it, and a repeat gets an answer meaning the same as the first one. If the same id arrives with different details, the service returns an error, because the intent no longer matches.</p>
+  <pre><code data-lang="python">loans = []
+done = {}
 
-  <div id="diagram1"></div>
+def borrow(request_id, member, book):
+    wanted = (member, book)
+    if request_id in done:
+        first, reply = done[request_id]
+        return reply if first == wanted else "error: id reused"
+    loans.append(wanted)
+    done[request_id] = (wanted, f"loan {len(loans)}")
+    return done[request_id][1]
 
-  <h2><span class="n">3</span>Hardening Checklist Flow</h2>
-  <ul><li><strong>Happy-Path Myopia:</strong> Code assumes network calls never fail, database records always exist, and users never supply invalid data.</li><li><strong>Missing Telemetry:</strong> No structured logging, metrics, or distributed tracing headers.</li><li><strong>Hardcoded Configurations:</strong> Magic numbers and hardcoded timeouts scattered throughout functions.</li><li><strong>Missing Boundary Defenses:</strong> Missing rate limiting, payload size caps, and input sanitization.</li></ul><pre><code># The Hardening Checklist: Prototype -> Production
-1. ERROR BOUNDARIES: Replace generic `except: pass` with explicit exception hierarchies.
-2. CONFIGURATION: Move magic numbers to environment variables / pydantic-settings.
-3. LOGGING: Add structured JSON logging (logger.info("order_created", order_id=id)).
-4. TIME OUTS: Ensure every network call and DB query has explicit timeout bounds.
-5. IDEMPOTENCY: Add idempotency keys to financial and state-mutating operations.</code></pre><div class="callout"><p><strong>The 80/20 Rule:</strong> The agent gets you to 80% completion in minutes. The human engineer's true craft is in directing the remaining 20%: hardening, security, and operational reliability.</p></div>
+print(borrow("r1", "Ana", "Dune"))
+print(borrow("r1", "Ana", "Dune"))
+print(borrow("r1", "Ana", "Emma"))
+print(len(loans))</code></pre>
+  <pre><code data-lang="text">loan 1
+loan 1
+error: id reused
+1</code></pre>
+  <div id="predict2"></div>
+<p>Amazon stresses exactly that: recording the identifier and making the change must be all or nothing. In a database, put both in one transaction and make the id column unique.</p>
+  <div id="lab3"></div>
+<p>Why not simply refuse a second loan of the same book by the same member? That rule helps here, but it is a business rule, not retry protection. Other writes, such as adding a payment, can legitimately happen twice with identical details, and only the request id separates a repeat from a new intention.</p>
+<p>Check the three calls in the output. The retry returns the same reply as the first call, so the client needs no special handling. The reused id with a different book is refused. One loan exists at the end.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Leave a trail</h2>
+<p>When a member says a loan vanished, a line of text such as <em>borrow failed</em> helps little. Write each event as data with named fields, so you can filter by member or request id. The standard library is enough to show the idea.</p>
+  <pre><code data-lang="python">import json
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the production hardening sentence</p>
+def log(event, **fields):
+    print(json.dumps({"event": event, **fields}))
 
-  <div id="fill1"></div>
+log("loan_created", request_id="r1", member="Ana", book="Dune")
+log("loan_repeat_ignored", request_id="r1")</code></pre>
+  <pre><code data-lang="text">{"event": "loan_created", "request_id": "r1", "member": "Ana", "book": "Dune"}
+{"event": "loan_repeat_ignored", "request_id": "r1"}</code></pre>
+<p>Keep passwords and other secrets out of these lines, since logs are copied widely.</p>
+<p>Include the request id in every line about one request. With it you can follow a single tap from arrival to result, and see that the second tap was recognised and ignored. Log the outcome as well as the attempt, or you will know that something started and not how it ended.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to systematically harden AI prototypes into production-grade systems.</p>
+    <p>You can find missing failure handling and make one write safe to repeat</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where refactoring ai prototyped code into production shape applies.</li>
-    <li>Author a unit test or verification script exercising refactoring ai prototyped code into production shape.</li>
-    <li>Document team architectural conventions regarding refactoring ai prototyped code into production shape.</li>
+    <li>Find one write in your app and ask what happens if it arrives twice.</li>
+    <li>Go on to <a href="0007-architectural-fitness-functions.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Refactoring AI Prototyped Code into Production Shape.
+    <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Making retries safe with idempotent APIs</a> (Amazon Builders' Library), on caller-supplied request identifiers.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How long should a server remember an id?", "What else can fail halfway?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,131 +135,109 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What distinguishes an AI prototype from production-ready software?",
-    a: ["Prototypes focus on the happy path; production code requires robust error handling, telemetry, logging, and security boundaries","Prototypes are written in HTML while production is written in C","Production code cannot contain functions","Prototypes run 10x faster"],
-    c: 0,
-    why: "Prototypes prove feasibility; production hardening adds observability, edge-case safety, and error handling."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Input",
+      "body": "What if a field is missing or wrong? (Lesson 04)"
+    },
+    {
+      "title": "Retry",
+      "body": "What if the same request arrives twice?"
+    },
+    {
+      "title": "Partial failure",
+      "body": "What if step two fails after step one?"
+    },
+    {
+      "title": "Trace",
+      "body": "How will you find out what happened?"
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "AI Prototype (Happy Path)",
-            "lines": [
-                  "Works on localhost with valid inputs",
-                  "Hardcoded configs, zero timeouts",
-                  "Silent crashes on unexpected data"
-            ]
-      },
-      {
-            "title": "Production Hardened",
-            "lines": [
-                  "Explicit exception boundaries",
-                  "Structured logging & telemetry",
-                  "Idempotent, rate-limited, timeout-bounded"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The server restarts between the first call and the retry. done lives only in memory. What happens?",
+  "a": [
+    "The retry is still recognised",
+    "A second loan can be created",
+    "The request is rejected"
+  ],
+  "c": 1,
+  "why": "The record of r1 is gone. In a real system the id must be saved together with the loan, both or neither."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Refactoring AI Prototyped Code into Production Shape",
-      "def execute_flow():",
-      "    # Hardening AI-generated prototypes: extracting inte...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Refactoring AI Prototyped Code into Production Shape"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Configuration"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Timeouts & Retries"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Observability"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Transforming an AI prototype into production software requires adding explicit error boundaries, timeouts, and structured {1} for operational {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "logging"
-            ],
-            "why": "Recording execution events and diagnostics"
-      },
-      {
-            "a": [
-                  "observability"
-            ],
-            "why": "Ability to monitor system health in production"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Stop the double loan",
+  "task": "Make borrow ignore a repeated request id: return the first reply and add no second loan.",
+  "starter": "loans = []\ndone = {}\n\ndef borrow(request_id, book):\n    loans.append(book)\n    reply = f\"loan {len(loans)}\"\n    done[request_id] = reply\n    return reply\n\nprint(borrow(\"r1\", \"Dune\"), borrow(\"r1\", \"Dune\"))\n",
+  "solution": "loans = []\ndone = {}\n\ndef borrow(request_id, book):\n    if request_id in done:\n        return done[request_id]\n    loans.append(book)\n    reply = f\"loan {len(loans)}\"\n    done[request_id] = reply\n    return reply\n\nprint(borrow(\"r1\", \"Dune\"), borrow(\"r1\", \"Dune\"))\n",
+  "tests": [
+    {
+      "code": "loans.clear(); done.clear()\nassert borrow(\"a\", \"X\") == borrow(\"a\", \"X\")",
+      "message": "A retry gets the first reply"
+    },
+    {
+      "code": "loans.clear(); done.clear()\nborrow(\"a\", \"X\"); borrow(\"a\", \"X\")\nassert len(loans) == 1",
+      "message": "A retry adds no loan"
+    },
+    {
+      "code": "loans.clear(); done.clear()\nborrow(\"a\", \"X\"); borrow(\"b\", \"X\")\nassert len(loans) == 2",
+      "message": "A new id is a new request"
+    }
+  ],
+  "hints": [
+    "Look in done before changing anything.",
+    "Return the stored reply early."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Happy-Path Myopia' in AI-generated prototypes?",
-      a: ["Writing code that functions under ideal conditions but crashes when external services fail or inputs are invalid","A defect where code is too fast","An optical condition from reading monitors","A feature in modern IDEs"],
-      c: 0,
-      why: "Prototypes typically demonstrate ideal scenarios while overlooking edge-case failures."
-    },
-    {
-      q: "Why must every outbound network request in production code have an explicit timeout?",
-      a: ["Without timeouts, stalled third-party connections hang worker threads, causing cascading server thread pool exhaustion","Timeouts are required by Python syntax","Timeouts make network connections free","Timeouts delete database records"],
-      c: 0,
-      why: "Unbounded network calls hold system resources indefinitely, causing service-wide outages."
-    },
-    {
-      q: "What is an idempotency key and why is it essential in payment endpoints?",
-      a: ["A unique token ensuring that duplicate network retries do not charge a customer twice for the same transaction","An encryption password","A database primary key integer","A git commit hash"],
-      c: 0,
-      why: "Idempotency prevents duplicate side effects when network retries occur."
-    },
-    {
-      q: "How does structured JSON logging improve operational debugging in production?",
-      a: ["It allows log aggregation systems (Datadog, Elastic) to query and filter events by user_id, status, and latency","It reduces file sizes by 99%","It prints colorful text in the terminal","It compiles Python to C"],
-      c: 0,
-      why: "Structured key-value logs enable instant querying across distributed production fleets."
-    }
-  ]);
+  {
+    "q": "Who creates the request id for a retry to work?",
+    "a": [
+      "The server, freshly each time a request arrives",
+      "The client, once per intention",
+      "The database, after saving",
+      "The logger, when it writes"
+    ],
+    "c": 1,
+    "why": "A new id on each arrival would make every retry look new. It must be fixed before the first send."
+  },
+  {
+    "q": "The same id arrives with a different book. What is the safe reply?",
+    "a": [
+      "The first reply, unchanged",
+      "A new loan",
+      "An error",
+      "Silence"
+    ],
+    "c": 2,
+    "why": "The intent differs from what was recorded. Returning the old reply would tell the caller the new book was lent."
+  },
+  {
+    "q": "Why save the id and the loan in one transaction?",
+    "a": [
+      "So that a failure cannot leave one without the other",
+      "It makes logs shorter",
+      "It removes the need for ids",
+      "Transactions are always faster than two separate writes to disk"
+    ],
+    "c": 0,
+    "why": "A saved loan without its id would be duplicated by a retry."
+  },
+  {
+    "q": "What should you do before an agent hardens a working prototype?",
+    "a": [
+      "Delete it and start over with a longer prompt",
+      "Turn off logging",
+      "Add the remaining features first, so hardening happens once",
+      "Write tests for the behaviour you want to keep"
+    ],
+    "c": 3,
+    "why": "Tests show whether the hardening changed something. A rewrite discards behaviour you have not listed."
+  }
+]);
 </script>
 </body>
 </html>
