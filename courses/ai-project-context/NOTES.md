@@ -1,3 +1,4 @@
 # Notes — Giving AI Agents the Right Project Context
 
-What you leave unsaid, the model will invent from internet averages. Ground agents with explicit conventions, golden examples, and architecture invariants.
+Running example: a library loan app with three house rules: money is int cents, failures raise LoanError, domain/ never imports storage/.
+Tool file names and size advice change; they were checked against the sources in December 2026.

@@ -23,76 +23,80 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Tooling & Scripts</span>
+  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Tooling &amp; Scripts</span>
 
   <h1 class="lesson-title">Tool Definitions and Workflow Scripts</h1>
-  <p class="lesson-lede">
-    Providing agents with explicit workflow scripts (make, npm, just) and custom tool configurations.
-  </p>
+  <p class="lesson-lede">The agent says the change is done. It ran nothing. Or it ran <code>pytest</code>, your project uses a different command, and the failure was never seen.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to provide standardized workflow scripts that streamline agent execution.</span>
-    <span><b>Mission link</b> Mastering tool definitions and workflow scripts across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Give an agent one command that says pass or fail, and describe a tool so it is used correctly</span>
+    <span><b>Mission link</b> Turn rules into feedback the agent can act on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tool Definitions and Workflow Scripts</h2>
-  <p>Every software project has specific execution rituals: <em>'Before running tests, you must set PYTHONPATH=. and export TEST_DB_URL=...'</em>. If an agent tries to run `pytest` naively, it will fail with import errors or missing database connections.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Providing agents with explicit workflow scripts (make, npm, just) and custom tool configurations.
-  </div>
-
+  <h2><span class="n">1</span>One command, one verdict</h2>
+<p>Written rules ask for good behaviour. A command checks it. Claude Code's best-practices guide says that if a repository already has tests, the most useful line in its instructions is the command that runs them. The library keeps a single script, <code>check.py</code>, that runs every check and reports once:</p>
+  <pre><code data-lang="python">checks = {
+    "cents are int": lambda: isinstance(3 * 10, int),
+    "fee for 3 days": lambda: 3 * 10 == 30,
+    "missing loan raises": lambda: False,
+}
+failed = [name for name, test in checks.items() if not test()]
+for name in failed:
+    print("FAIL", name)
+print("ok" if not failed else f"{len(failed)} failed")</code></pre>
+  <pre><code data-lang="text">FAIL missing loan raises
+1 failed</code></pre>
+<p>The third check fails on purpose here. The output names what broke, so an agent can act on it without you reading the diff first. A real script would call your test runner, linter and type checker and finish with a non-zero exit code if any fails; tools and CI systems use that code to tell success from failure.</p>
+<p>Wrapping the commands matters because flags and environment variables are easy to guess wrong. <code>python check.py</code> in the instruction file is one short line that hides all of that, and it stays right when the underlying tools change.</p>
   <div id="predict1"></div>
+<p>Think about what the agent does with the output. A good failure message names the check, and where possible the file and the line, so that the next step is obvious. A wall of thousands of lines is almost as unhelpful as silence, because the important part is buried and takes up context. If your tools are noisy, have the script show only failures and a short summary, and keep the full log in a file that can be opened when needed.</p>
+<p>Also decide what the script is allowed to do. A check that quietly rewrites files can surprise both you and the agent. Keeping checking and fixing as separate commands makes each one's effect clear. If you do offer a fixing command, say in its description that it changes files, so that it is not run by accident during a task that was meant only to look. The same care applies to anything that touches a real database or sends a message: keep it out of the everyday check script altogether.</p>
 
-  <h2><span class="n">2</span>Workflow Scripts as Agent Interfaces</h2>
-  <p>The solution is to provide <strong>standardized workflow scripts</strong> using tools like `Makefile`, `justfile`, or `npm scripts`:</p>
+  <h2><span class="n">2</span>Describing a tool</h2>
+<p>If you connect your script as a tool that a model can call, the definition is the only manual it gets. In the Claude API a tool has a name, a plain-text description and an input schema. Anthropic's documentation says detailed descriptions are by far the most important factor in tool performance, and that they should cover what the tool does, when to use it and how it behaves.</p>
+  <pre><code data-lang="json">{
+  "name": "run_checks",
+  "description": "Runs all library checks (tests and import rules) and returns the names of failures. Use after changing any code. It does not fix anything or change files.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "folder": {"type": "string", "description": "Folder to check, for example domain/"}
+    },
+    "required": []
+  }
+}</code></pre>
+<p>Compare it with a description of just "runs checks". The model would not know when to call it, what comes back, or whether it changes files. Say what the tool will <i>not</i> do, too, so that the model does not rely on it for something it cannot deliver.</p>
+  <div id="fill2"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The One-Command Verification Gate</h2>
-  <pre><code># Makefile / justfile: Project Workflow Contract
-test-unit:
-    @PYTHONPATH=. pytest -m unit --tb=short
-
-test-integration:
-    @docker compose up -d test-db
-    @PYTHONPATH=. pytest -m integration
-
-lint:
-    @ruff check src/ tests/
-    @mypy src/</code></pre><p>In your agent instructions, simply state: <em>'To run unit tests, execute `make test-unit`. To run linter, execute `make lint`.'</em> The agent now has zero friction, zero command guessing, and guaranteed environment parity.</p><div class="callout"><p><strong>One-Command Verification:</strong> Provide a single `make check` command that runs linters, type checks, and fast tests together. The agent can run this single command to verify all gates!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the workflow script sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Instructions and guarantees</h2>
+<p>A line saying <i>run python check.py before finishing</i> is still a request the model decides whether to follow. The same Claude Code guide separates advice from enforcement: when a step must happen every time, use a hook that runs a command at that point, or a CI job that blocks the merge. Use the instruction file for knowledge and judgement, and automation for rules with no exceptions.</p>
+  <div id="trace3"></div>
+<p>Keep the command fast enough to run often. If the full suite takes many minutes, offer a quick variant for single changes and keep the full one for CI, and say in the instructions which is which.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to provide standardized workflow scripts that streamline agent execution.</p>
+    <p>One command for all checks, named in the instructions, and tool descriptions that say when to use them.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tool definitions and workflow scripts applies.</li>
-    <li>Author a unit test or verification script exercising tool definitions and workflow scripts.</li>
-    <li>Document team architectural conventions regarding tool definitions and workflow scripts.</li>
+    <li>Make one script that runs your project's checks, and name it in the instruction file.</li>
+    <li>Go on to <a href="0007-keeping-context-fresh-and-concise.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tool Definitions and Workflow Scripts.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools">Define tools</a> (Anthropic docs), on tool descriptions. See also <a href="https://code.claude.com/docs/en/best-practices">Claude Code best practices</a>, on checks and hooks.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the script fix problems itself?", "what goes in CI versus a hook?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,118 +114,125 @@ lint:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is giving an agent standardized workflow scripts (e.g. 'make test', 'npm run lint') safer than letting it guess terminal commands?",
-    a: ["Standard scripts encapsulate exact environment variables, flags, and paths required by your specific project setup","Terminal commands are illegal in commercial code","Agents cannot execute bash commands","Standard scripts run without CPU power"],
-    c: 0,
-    why: "Project scripts wrap complex environment flags and setup commands into predictable, reliable invocations."
-  });
+  "q": "A project has three separate commands for lint, types and tests, none written down. What is likely?",
+  "a": [
+    "The agent runs all three in the right way",
+    "The agent runs a guess, or only some of them",
+    "The agent cannot write code"
+  ],
+  "c": 1,
+  "why": "It may find them by looking, but nothing promises it will. One named command removes the guessing."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Naive Terminal Guessing",
-            "lines": [
-                  "pytest -> Fails (missing PYTHONPATH)",
-                  "pytest -v -> Fails (no DB env var)",
-                  "Wasted turns debugging the runner"
-            ]
-      },
-      {
-            "title": "Standardized Workflow Script",
-            "lines": [
-                  "make test-unit",
-                  "Pre-configured flags & environment",
-                  "Executes cleanly in 1 turn"
-            ]
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Complete the description",
+  "lines": [
+    "Runs all checks. Use <0> changing code.",
+    "Returns the names of <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "after"
+      ],
+      "why": "It states when to call the tool."
+    },
+    {
+      "a": [
+        "failures"
+      ],
+      "why": "It states what comes back."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tool Definitions and Workflow Scripts",
-      "def execute_flow():",
-      "    # Providing agents with explicit workflow scripts (m...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tool Definitions and Workflow Scripts"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "make check"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Collect the failures",
+  "code": [
+    "results = [(\"types\", True), (\"tests\", False)]",
+    "failed = []",
+    "for name, ok in results:",
+    "    if not ok:",
+    "        failed.append(name)",
+    "exit_code = 1 if failed else 0",
+    "print(failed, exit_code)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "failed": "[]"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Standard workflow scripts like makefiles encapsulate {1} variables and flags into predictable {2} that agents can run cleanly."
-],
-    blanks: [
-      {
-            "a": [
-                  "environment"
-            ],
-            "why": "Configuration settings like PYTHONPATH"
-      },
-      {
-            "a": [
-                  "commands"
-            ],
-            "why": "Shell invocations like make test"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'types'",
+        "ok": "True"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'tests'",
+        "ok": "False"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "failed": "['tests']"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is 'make check' or 'npm test' superior to having an agent compose raw shell commands?",
-      a: ["It prevents the agent from forgetting project-specific flags, environment variables, or path configurations","It speeds up the internet connection","It compiles Python into assembly language","It bypasses all failing tests"],
-      c: 0,
-      why: "Encapsulating flags and environment variables inside scripts ensures consistent, reproducible test execution."
-    },
-    {
-      q: "What happens if an agent tries to run integration tests without the required environment variables?",
-      a: ["The test runner fails immediately with connection or configuration errors, wasting time and turns","The computer restarts","The database automatically repairs itself","The agent invents new environment variables"],
-      c: 0,
-      why: "Missing environment variables cause confusing false failures that derail agent progress."
-    },
-    {
-      q: "What tool helps manage project workflow scripts on modern cross-platform development stacks?",
-      a: ["A Makefile, justfile, or npm package.json scripts","A Microsoft Word document","A spreadsheet","A PDF viewer"],
-      c: 0,
-      why: "Makefiles, justfiles, and npm scripts are standard execution runners recognized across all platforms."
-    },
-    {
-      q: "Where should the primary workflow commands be documented for the agent?",
-      a: ["In the repository's copilot-instructions.md or README.md","In the user's browser bookmarks","On a sticky note","In git commit messages"],
-      c: 0,
-      why: "Documenting build and test commands in instruction files primes the agent with the exact execution commands."
-    }
-  ]);
+  {
+    "q": "Why give the agent one check command?",
+    "a": [
+      "It removes guessing about which tools and flags to run",
+      "It makes tests unnecessary",
+      "It forces the agent to obey",
+      "It shortens the code"
+    ],
+    "c": 0,
+    "why": "The command is a known way to verify work. It does not replace tests and does not force anyone to run it."
+  },
+  {
+    "q": "What should a tool description include?",
+    "a": [
+      "The author's name",
+      "Only the tool's name repeated in a longer, friendlier sentence",
+      "What it does, when to use it and how it behaves",
+      "Your full source code"
+    ],
+    "c": 2,
+    "why": "The model chooses and uses tools from this text. Repeating the name adds nothing."
+  },
+  {
+    "q": "A check must run before every merge. Where does it belong?",
+    "a": [
+      "In a chat message",
+      "In CI or a hook",
+      "In the README only",
+      "In an ADR"
+    ],
+    "c": 1,
+    "why": "Automation runs it regardless of what the model decides. Text can be overlooked."
+  },
+  {
+    "q": "What should a failing check print?",
+    "a": [
+      "Nothing",
+      "A single word such as error, so the output stays as short as it can be",
+      "The name of what failed",
+      "A random id"
+    ],
+    "c": 2,
+    "why": "A specific name lets the agent find and fix the problem. A bare word gives it nothing to work with."
+  }
+]);
 </script>
 </body>
 </html>

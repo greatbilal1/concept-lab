@@ -26,73 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Repo Maps</span>
 
   <h1 class="lesson-title">Repository Maps and Architecture Guides</h1>
-  <p class="lesson-lede">
-    Creating concise repository maps and architecture overviews that orient agents in seconds.
-  </p>
+  <p class="lesson-lede">Asked to show overdue books on the screen, the agent reads the database straight from a business rule. It works, and now the rules cannot be tested without a database.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to create concise repository maps that orient AI agents immediately.</span>
-    <span><b>Mission link</b> Mastering repository maps and architecture guides across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a short repository map with a dependency rule, and check that rule with code</span>
+    <span><b>Mission link</b> Tell the agent where things go</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Repository Maps and Architecture Guides</h2>
-  <p>When an agent enters a 200,000-line repository, it is blind. It does not know that `apps/web` is the Next.js frontend, `packages/core` is the business logic, and `services/worker` is the Celery background queue. Without a map, it must guess.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Creating concise repository maps and architecture overviews that orient agents in seconds.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Power of a Repository Map</h2>
-  <p>A <strong>Repository Map</strong> (often documented in `ARCHITECTURE.md` or embedded in instruction files) provides an immediate mental model:</p>
-
+  <h2><span class="n">1</span>Where does this code go?</h2>
+<p>A new request usually raises a location question before a code question. Should the overdue query live with the rules, the database code or the web pages? An agent that has only seen one folder will tend to put everything there. A <b>repository map</b> is a few lines saying what each folder is responsible for.</p>
+  <pre><code data-lang="markdown">## Map
+- domain/   loan rules. Imports nothing from storage/ or web/.
+- storage/  database reads and writes.
+- web/      pages. Calls domain/, never the database directly.
+- tests/    mirrors the folders above.</code></pre>
+<p>The second half of each line is a <b>dependency direction invariant</b>: a statement of which part may import which. Here the rules sit in the middle and know nothing about the database, so they can be tested with plain values. That is a choice an agent cannot read from one file, because the absence of an import is invisible.</p>
   <div id="diagram1"></div>
+<p>The map also helps with the opposite problem, duplication. An agent that does not know a helper exists will write a second one. A line such as <i>money formatting lives in domain/money.py</i> prevents that, and it is worth including for the few things people most often rewrite. Resist adding a line for every helper, though. The agent can search the code, and each extra line is one more that can fall out of date.</p>
+<p>When the structure is wrong, the map should still describe the truth. If some old pages still query the database directly, say so: <i>web/reports.py is an old exception; do not copy it</i>. Pretending the rule holds everywhere leads the agent to trust the exception as an example. Naming it tells the agent which way the project is heading, and gives you a list of things to tidy when you have time.</p>
 
-  <h2><span class="n">3</span>Dependency Direction Invariants</h2>
-  <pre><code># ARCHITECTURE.md: Repository Map
-## Directory Layout & Responsibilities
-- `src/api/`        -> FastAPI HTTP endpoints and routing.
-- `src/domain/`     -> Pure business entities and business rules (zero I/O!).
-- `src/storage/`    -> Database models, migrations, and repository implementations.
-- `src/workers/`    -> Celery tasks and event consumers.
-- `tests/`          -> pytest test suite (mirrors `src/` layout).
+  <h2><span class="n">2</span>Generated maps and written maps</h2>
+<p>Some tools build a map for you. Aider, for example, sends the model a map of the repository listing files with the important symbols they define, and when a repository is large it picks the most relevant parts using a graph of which files depend on which, within a token budget. That is good at answering <i>what exists</i>. It cannot say <i>what is allowed</i>. A generated map would report that a rule imports storage; only a written one says that it must not.</p>
+<p>Keep the written map short and at the level that rarely changes: folders and their jobs, not every file. A list of files goes stale at once, and the agent can list a directory itself. Add a line only when the location is not obvious from the names, or when something surprising lives there, such as old code that is still in use but should not be copied.</p>
+  <div id="predict2"></div>
 
-## Dependency Invariants
-- `domain/` must NEVER import from `api/` or `storage/`.
-- `api/` calls `domain/` and `storage/` through dependency injection.</code></pre><p>This 15-line map saves thousands of tokens of blind directory listing tool calls and stops the agent from violating architectural boundaries.</p><div class="callout"><p><strong>Boundary Defense:</strong> Explicitly stating dependency directions (e.g. <em>'Domain never imports Storage'</em>) keeps your architectural layers pure.</p></div>
+  <h2><span class="n">3</span>Check the arrow</h2>
+<p>An invariant that is only written down can be broken quietly. Python's standard library can parse a file and list its imports, so checking the rule takes a few lines. The checker below reads source text and reports any import of <code>storage</code>.</p>
+  <pre><code data-lang="python">import ast
 
-  <div id="trace1"></div>
+def bad_imports(source, banned):
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""]
+        else:
+            continue
+        found += [n for n in names if n.split(".")[0] == banned]
+    return found
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the repository map sentence</p>
-
-  <div id="fill1"></div>
+rule = "from storage.db import loans\nimport datetime\n"
+print(bad_imports(rule, "storage"))
+print(bad_imports("import datetime\n", "storage"))</code></pre>
+  <pre><code data-lang="text">['storage.db']
+[]</code></pre>
+<p>Run over every file in <code>domain/</code>, this becomes part of the project's checks, and the agent gets an exact failure to fix instead of a polite reminder. It is deliberately simple: relative imports and imports built from strings slip past it. A dedicated tool can do more, but this is enough to make the rule real.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
+<p>Finally, check the map the way you would check any claim. Ask the agent where a new piece of work should go, before it writes anything. If its answer surprises you, either the map is missing a line or the folders do not say what you think they say. Fixing that costs far less than moving code after review.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to create concise repository maps that orient AI agents immediately.</p>
+    <p>A map says what each folder is for and which way imports may point; a check keeps it honest.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where repository maps and architecture guides applies.</li>
-    <li>Author a unit test or verification script exercising repository maps and architecture guides.</li>
-    <li>Document team architectural conventions regarding repository maps and architecture guides.</li>
+    <li>Write a four-line map of one of your projects, with one import rule in it.</li>
+    <li>Go on to <a href="0006-tool-definitions-and-scripts.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Repository Maps and Architecture Guides.
+    <a href="https://aider.chat/docs/repomap.html">Repository map</a> (aider docs), how a generated map is built and fitted to a token budget.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can the map be generated?", "what about relative imports?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,125 +116,147 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Repository Map' in agent context engineering?",
-    a: ["A concise, structured overview of directory structure, module responsibilities, and system entry points","A geographical map of where developers live","A diagram of the company office building","A satellite photo of the data center"],
-    c: 0,
-    why: "A repository map provides a bird's-eye view of how modules, directories, and entry points relate."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Without Repo Map",
-            "lines": [
-                  "Agent lists 20 directories",
-                  "Guesses module relationships",
-                  "Imports cross layers blindly"
-            ]
-      },
-      {
-            "title": "With Repo Map",
-            "lines": [
-                  "Reads 20-line architecture summary",
-                  "Understands boundaries immediately",
-                  "Zero illegal imports"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. web/",
+      "lines": [
+        "pages"
+      ]
+    },
+    {
+      "title": "2. domain/",
+      "lines": [
+        "loan rules",
+        "imports nobody"
+      ]
+    },
+    {
+      "title": "3. storage/",
+      "lines": [
+        "database",
+        "may use domain"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Repository Maps and Architecture Guides",
-      "def execute_flow():",
-      "    # Creating concise repository maps and architecture ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Repository Maps and Architecture Guides"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "API Layer"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Domain Layer"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The map says domain/ never imports storage/. You ask for an overdue report that needs loans from the database. What should the agent do?",
+  "a": [
+    "Import storage into domain/ because it is shorter",
+    "Fetch loans outside domain/ and pass them in",
+    "Copy the database into domain/"
+  ],
+  "c": 1,
+  "why": "The rule takes values as input. Something outer does the fetching."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A repository map describes directory responsibilities and enforces {1} direction invariants across architectural {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "dependency"
-            ],
-            "why": "Which layer can import from which"
-      },
-      {
-            "a": [
-                  "layers"
-            ],
-            "why": "Architectural tiers like domain and storage"
+  TeachWidgets.trace("#trace3", {
+  "label": "Find the banned import",
+  "code": [
+    "modules = [\"storage.db\", \"datetime\"]",
+    "bad = []",
+    "for name in modules:",
+    "    if name.split(\".\")[0] == \"storage\":",
+    "        bad.append(name)",
+    "print(bad)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "bad": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'storage.db'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "bad": "['storage.db']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'datetime'"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Make crosses(imports, banned) return the imports whose first part equals banned. It must not flag 'storages'.",
+  "starter": "def crosses(imports, banned):\n    return [m for m in imports if banned in m]\n\nprint(crosses([\"storage.db\", \"storages_util\"], \"storage\"))\n",
+  "solution": "def crosses(imports, banned):\n    return [m for m in imports if m.split(\".\")[0] == banned]\n\nprint(crosses([\"storage.db\", \"storages_util\"], \"storage\"))\n",
+  "tests": [
+    {
+      "code": "assert crosses([\"storage.db\"], \"storage\") == [\"storage.db\"]",
+      "message": "A submodule of storage is flagged"
+    },
+    {
+      "code": "assert crosses([\"storages_util\", \"datetime\"], \"storage\") == []",
+      "message": "A similar name is not flagged"
+    }
+  ],
+  "hints": [
+    "'in' matches any substring.",
+    "Split on the dot and compare the first piece."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is declaring dependency directions in an architecture guide critical for AI agents?",
-      a: ["It prevents the agent from creating circular dependencies or contaminating pure domain logic with database calls","It makes Python run faster","It reduces git repo disk space","It prevents computers from crashing"],
-      c: 0,
-      why: "Explicit layer rules prevent agents from taking expedient shortcuts that violate clean architecture."
-    },
-    {
-      q: "What should be the primary content of a repository map?",
-      a: ["A concise mapping of top-level directories to their core responsibilities and dependency rules","A list of all git branches","Every variable name in the project","The names of all developers who ever committed"],
-      c: 0,
-      why: "Directory responsibilities and boundary rules provide maximum architectural orientation."
-    },
-    {
-      q: "How does a repository map reduce token consumption during agent sessions?",
-      a: ["It prevents the agent from making dozens of exploratory file search and directory listing tool calls","It compresses text into binary format","It encrypts files","It removes unit tests"],
-      c: 0,
-      why: "Providing the map upfront eliminates blind, exploratory tool calling."
-    },
-    {
-      q: "Where should the repository map ideally be stored?",
-      a: ["In an ARCHITECTURE.md file in the root of the repository or linked directly from copilot-instructions.md","In the user's private email inbox","In a temporary operating system cache","In a closed issue ticket"],
-      c: 0,
-      why: "Version-controlled files in the repo root ensure all developers and AI agents can read them."
-    }
-  ]);
+  {
+    "q": "What does a written map tell an agent that a list of files does not?",
+    "a": [
+      "Each folder's job and which imports are forbidden",
+      "The exact size in bytes of every file and folder in the whole repository",
+      "Who wrote it",
+      "The date of the last commit"
+    ],
+    "c": 0,
+    "why": "Intent and limits are not visible in a listing. The other facts do not guide where code goes."
+  },
+  {
+    "q": "Why keep the map at folder level?",
+    "a": [
+      "Agents cannot read file names",
+      "Folders are faster to import",
+      "File-level lists go stale quickly and can be listed on demand",
+      "Maps may not mention files"
+    ],
+    "c": 2,
+    "why": "Stale detail misleads. Naming an important file is fine; listing all of them is not worth it."
+  },
+  {
+    "q": "domain/ must not import storage/. What makes this hold in practice?",
+    "a": [
+      "Writing it in capital letters at the start of the instruction file for every agent",
+      "A check that fails when it happens",
+      "A longer map",
+      "Asking the agent to promise"
+    ],
+    "c": 1,
+    "why": "A failing check gives exact feedback. Emphasis is still only guidance."
+  },
+  {
+    "q": "What does aider's repository map mainly provide?",
+    "a": [
+      "Rules about what is forbidden",
+      "Key symbols within a budget",
+      "A full copy of all code",
+      "A replacement for tests"
+    ],
+    "c": 1,
+    "why": "It summarises what exists. Rules about allowed imports still have to be written or checked."
+  }
+]);
 </script>
 </body>
 </html>
