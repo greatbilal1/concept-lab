@@ -26,69 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · NIAH Testing</span>
 
   <h1 class="lesson-title">Needle-in-a-Haystack: Retrieval Degradation in Long Contexts</h1>
-  <p class="lesson-lede">
-    Auditing long-context recall: the Needle-in-a-Haystack test, depth percentages, and attention retrieval degradation.
-  </p>
+  <p class="lesson-lede">The fact you need is in the prompt, the prompt fits in the window, and the model still misses it. Does it matter <i>where</i> the fact sits?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate and interpret Needle-in-a-Haystack long-context retrieval benchmarks.</span>
-    <span><b>Mission link</b> Mastering needle-in-a-haystack: retrieval degradation in long contexts across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Design a small needle test that measures recall by position and length</span>
+    <span><b>Mission link</b> Fitting in the window is not the same as being used</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Needle-in-a-Haystack: Retrieval Degradation in Long Contexts</h2>
-  <p>Just because a model provider advertises a 128,000-token context window does not mean the model can effectively <em>use</em> all 128k tokens. In late 2023, independent AI researcher Greg Kamradt popularized the <strong>Needle-in-a-Haystack (NIAH) Test</strong> to empirically measure long-context retrieval fidelity.</p>
+  <h2><span class="n">1</span>What researchers found</h2>
+<p>A 2023 paper titled <i>Lost in the Middle</i> tested how models use long inputs, on question answering over several documents and on looking up a value by its key. Performance could change a lot when only the <b>position</b> of the relevant information changed. It was often highest near the beginning or the end, and dropped noticeably in the middle, even for models built for long context.</p>
+<p>Those results are about the models of that time. Newer models may behave differently, and no curve from a paper tells you what your model does with your documents. What carries over is the method: hold everything fixed, move the fact, and measure.</p>
+<p>The common name for this is a <b>needle in a haystack</b> test. The needle is a fact you invent, so the model cannot know it from training. The haystack is unrelated filler. Anthropic's writing on context engineering refers to such studies when describing context rot.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Auditing long-context recall: the Needle-in-a-Haystack test, depth percentages, and attention retrieval degradation.
-  </div>
+  <h2><span class="n">2</span>Build the haystack</h2>
+<p>Depth is where the needle goes, from 0.0 (start) to 1.0 (end). Ten filler lines keep the output readable. A real test would use thousands.</p>
+  <pre><code data-lang="python">NEEDLE = "The spare key is under the blue atlas."
 
-  <div id="predict1"></div>
+def make_haystack(depth, total=10):
+    lines = [f"Shelf {i} holds ordinary books." for i in range(total)]
+    lines.insert(round(depth * total), NEEDLE)
+    return lines
 
-  <h2><span class="n">2</span>The NIAH Heatmap Grid</h2>
-  <p>The test protocol is straightforward:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Single-Needle vs Multi-Hop Reasoning</h2>
-  <ul><li><strong>The Haystack:</strong> A massive collection of neutral text (e.g. Paul Graham essays or public documents) scaled from 1,000 to 128,000 tokens.</li><li><strong>The Needle:</strong> A completely random, isolated fact inserted at a specific depth percentage (e.g. <em>'The best thing to do in San Francisco is eat a sandwich in Dolores Park on a sunny day.'</em>).</li><li><strong>The Query:</strong> At the very end of the prompt, ask: <em>'What is the best thing to do in San Francisco?'</em></li></ul><pre><code># The NIAH Pressure Grid (Context Length vs Depth %):
-# Length \ Depth |  0% (Top) | 25% | 50% (Mid) | 75% | 100% (Bottom)
-# 8k tokens       |   GREEN   | GREEN |   GREEN   | GREEN |    GREEN
-# 32k tokens      |   GREEN   | GREEN |   GREEN   | GREEN |    GREEN
-# 64k tokens      |   GREEN   | YELLOW|    RED    | YELLOW|    GREEN
-# 128k tokens     |   GREEN   |  RED  |  DARK RED |  RED  |    GREEN
-# Notice the U-shaped degradation in the middle at long lengths!</code></pre><p>While frontier models (GPT-4o, Claude 3.5) achieve near-100% green on simple NIAH tests, when the task requires <strong>Multi-Hop Reasoning</strong> (connecting three different needles placed across the document), accuracy drops dramatically past 32k tokens.</p><div class="callout"><p><strong>The Real-World Rule:</strong> Simple fact retrieval works well in long context; complex multi-step reasoning across thousands of lines requires RAG or structured prompting.</p></div>
-
+for depth in (0.0, 0.5, 1.0):
+    lines = make_haystack(depth)
+    print(f"depth {depth}: needle is line {lines.index(NEEDLE) + 1} of {len(lines)}")</code></pre>
+  <pre><code data-lang="text">depth 0.0: needle is line 1 of 11
+depth 0.5: needle is line 6 of 11
+depth 1.0: needle is line 11 of 11</code></pre>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the needle test sentence</p>
+  <h2><span class="n">3</span>Ask the model and score it</h2>
+<p>Scoring should be automatic. Ask a question whose answer is one distinctive phrase, then check for that phrase in the reply. Run each combination of length and depth several times, because a single reply can be lucky.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
 
-  <div id="fill1"></div>
+client = anthropic.Anthropic()
+
+def found(depth, total, trials=5):
+    text = "\n".join(make_haystack(depth, total))
+    hits = 0
+    for _ in range(trials):
+        reply = client.messages.create(
+            model="claude-sonnet-5-6",
+            max_tokens=1000,
+            messages=[{"role": "user", "content": text + "\n\nWhere is the spare key?"}],
+        )
+        hits += any("blue atlas" in b.text for b in reply.content if b.type == "text")
+    return hits / trials</code></pre>
+<p>This costs money, and the cost grows with length, trials and depths. Three lengths, five depths and five trials is already 75 requests. Start small and work up.</p>
+
+  <h2><span class="n">4</span>Read the results fairly</h2>
+<p>Put the hit rates in a table with depth across and length down. A row of equal values means position made no difference in your test. A dip in the middle tells you to move important material, or to send less of it.</p>
+<p>An easy needle can also flatter a model. A sentence about a spare key stands out among sentences about shelves. Make the filler resemble the needle, for example many keys in many places with only one spare, and use documents like your own. Then the test is closer to the work you care about.</p>
+<p>Two design habits follow from this. Put the most important instructions and facts where your own test shows they are found. And prefer a shorter, relevant input to a long one that merely contains the answer somewhere.</p>
+<p>Rerun the test when something changes: a new model, a different prompt layout or much longer documents. A result is a measurement of one setup on one day, not a permanent property. Keep the script and the table together, so that next time the comparison takes minutes. If two settings differ by a single hit out of five, treat that as noise and run more trials before changing your design.</p>
+<p>Also read a few failed replies yourself. A reply that says the key is "under an atlas that is blue" is correct but fails an exact phrase check, and you would want to fix the scorer, not the prompt.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate and interpret Needle-in-a-Haystack long-context retrieval benchmarks.</p>
+    <p>You can plant a fact at different depths and compare the hit rates</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where needle-in-a-haystack: retrieval degradation in long contexts applies.</li>
-    <li>Author a unit test or verification script exercising needle-in-a-haystack: retrieval degradation in long contexts.</li>
-    <li>Document team architectural conventions regarding needle-in-a-haystack: retrieval degradation in long contexts.</li>
+    <li>Add ten lines about other keys and check by eye whether your question is still unambiguous.</li>
+    <li>Go on to <a href="0006-context-eviction-rolling-windows.html">Lesson 06</a> to decide what leaves the window.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Needle-in-a-Haystack: Retrieval Degradation in Long Contexts.
+    <a href="https://arxiv.org/abs/2307.03172">Lost in the Middle: How Language Models Use Long Contexts</a> (Liu and others, 2023).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the question go before or after the documents?", "how many trials are enough?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +123,87 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Needle-in-a-Haystack' (NIAH) benchmark in LLM evaluation?",
-    a: ["Placing a single specific fact (the needle) at various depths inside a massive text document (the haystack) and testing if the model can retrieve it","Finding a metal needle on a farm","Testing hard drive magnetic sectors","A benchmark for sewing robots"],
-    c: 0,
-    why: "NIAH tests whether a model can retrieve a targeted fact across varying context lengths and placement depths."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Top Depth (0-15%)",
-            "lines": [
-                  "Near 100% retrieval accuracy",
-                  "System instructions & early context"
-            ]
-      },
-      {
-            "title": "The Middle (40-60%)",
-            "lines": [
-                  "Attention drops on complex tasks",
-                  "Red zone where facts can be lost"
-            ]
-      },
-      {
-            "title": "Bottom Depth (85-100%)",
-            "lines": [
-                  "Near 100% retrieval accuracy",
-                  "Recent turns & immediate queries"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Needle-in-a-Haystack: Retrieval Degradation in Long Contexts",
-      "def execute_flow():",
-      "    # Auditing long-context recall: the Needle-in-a-Hays...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Needle-in-a-Haystack: Retrieval Degradation in Long Contexts"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Single Needle (Easy)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Multi-Hop Reasoning (Hard)"
-            }
+  "label": "Where does depth 0.7 land?",
+  "code": [
+    "total = 10",
+    "depth = 0.7",
+    "index = round(depth * total)",
+    "line_number = index + 1"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "index": "7"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "line_number": "8"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Needle-in-a-Haystack test evaluates whether models can retrieve isolated facts placed at varying {1} percentages across long {2} lengths."
-],
-    blanks: [
-      {
-            "a": [
-                  "depth"
-            ],
-            "why": "Position inside the document (0% to 100%)"
-      },
-      {
-            "a": [
-                  "context"
-            ],
-            "why": "Total token sequence volume"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You test only depth 0.0 and the model finds the needle every time. What have you learned?",
+  "a": [
+    "It finds facts anywhere",
+    "It works at the start, at this length",
+    "The window is large enough for all inputs"
+  ],
+  "c": 1,
+  "why": "One depth and one length say nothing about the others."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a red cell in a Needle-in-a-Haystack evaluation heatmap represent?",
-      a: ["A failure where the model could not retrieve or recall the target needle placed at that specific length and depth","The GPU overheated","The text contained a typo","The prompt was deleted"],
-      c: 0,
-      why: "Red indicates a failed retrieval where the model overlooked the inserted needle."
-    },
-    {
-      q: "Why does a model score 100% on single-needle retrieval but fail on complex code refactoring in long context?",
-      a: ["Refactoring requires multi-hop reasoning, tracking dependencies, and synthesizing multiple facts rather than finding one isolated string","Refactoring uses C++","The model hates code","Code files are too long"],
-      c: 0,
-      why: "Synthesizing cross-file logic across depth is vastly harder than spotting a single isolated sentence."
-    },
-    {
-      q: "At what placement depth in a 100k-token prompt is an unanchored fact most likely to be overlooked?",
-      a: ["Around the 40% to 60% middle depth (the Lost in the Middle zone)","At 0% (the first line)","At 100% (the last line)","Models never overlook facts"],
-      c: 0,
-      why: "Attention distributions naturally thin in the middle of long sequences."
-    },
-    {
-      q: "How can an engineer ensure a critical constraint is not missed in a 50k-token prompt?",
-      a: ["Place the constraint in the system prompt at the top AND restate it as a final reminder at the bottom","Write the constraint in Pig Latin","Put 10 exclamation marks on it","Delete the other 49k tokens"],
-      c: 0,
-      why: "The Sandwich Pattern places critical constraints at both high-recall boundaries."
-    }
-  ]);
+  {
+    "q": "Why invent the needle?",
+    "a": [
+      "So it cannot come from training",
+      "So the answer costs fewer tokens",
+      "Invented facts are easier to tokenize",
+      "To make the filler shorter"
+    ],
+    "c": 0,
+    "why": "A real fact might be answered from memory without reading the input."
+  },
+  {
+    "q": "What did Lost in the Middle often observe?",
+    "a": [
+      "Recall was best in the middle",
+      "Position had no effect at all on any model",
+      "Recall was weaker in the middle",
+      "Only the last line was ever read"
+    ],
+    "c": 2,
+    "why": "Performance was often highest at the start or end. It was a tendency, not a law."
+  },
+  {
+    "q": "Why run several trials per setting?",
+    "a": [
+      "To lower the price of each request",
+      "One reply can be lucky",
+      "To enlarge the context window",
+      "The API requires five attempts"
+    ],
+    "c": 1,
+    "why": "Replies vary, so a rate is more informative than a single result."
+  },
+  {
+    "q": "All your needles stand out sharply from the filler. What is the worry?",
+    "a": [
+      "The test is too expensive",
+      "The test is too easy",
+      "The filler is billed twice",
+      "The depth cannot be set"
+    ],
+    "c": 1,
+    "why": "Real documents contain lookalikes. An obvious needle hides failures."
+  }
+]);
 </script>
 </body>
 </html>

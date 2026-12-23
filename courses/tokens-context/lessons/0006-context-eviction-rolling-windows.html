@@ -26,68 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Eviction Strategies</span>
 
   <h1 class="lesson-title">Context Eviction and Rolling Windows in Chat Apps</h1>
-  <p class="lesson-lede">
-    Managing conversation memory in production: sliding rolling windows, FIFO eviction, and summarization buffers.
-  </p>
+  <p class="lesson-lede">Sam reserved a book at the start of a long chat. Forty messages later the bot asks "which book?". Something had to leave the window. Who chose what?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to manage rolling windows and summarization buffers for production chat applications.</span>
-    <span><b>Mission link</b> Mastering context eviction and rolling windows in chat apps across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Write a function that keeps the newest turns within a budget</span>
+    <span><b>Mission link</b> Long chats only work if something decides what to drop</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Context Eviction and Rolling Windows in Chat Apps</h2>
-  <p>In production chat applications, users can talk for days, generating hundreds of messages. Because LLM APIs are stateless, your backend must send the conversation history on every turn. If you append messages indefinitely, your app will inevitably crash with an HTTP 400 <code>context_length_exceeded</code> error.</p>
+  <h2><span class="n">1</span>Something has to go</h2>
+<p>Each request carries the history again, so a chat that never ends will outgrow any window. <b>Eviction</b> means leaving older material out of the next request. The messages can stay in your database and on the user's screen. They are simply not sent to the model.</p>
+<p>The simplest policy is a <b>rolling window</b>: keep the newest turns that fit a budget and drop the rest. Anthropic notes that chat interfaces can manage context on a first in, first out basis like this. It is cheap, predictable and easy to test. Its weakness is that age is a poor measure of importance.</p>
+<p>Two details matter. Always keep the system instructions, which are not part of the history. And drop a question together with its answer, so the model never sees an answer to nothing.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing conversation memory in production: sliding rolling windows, FIFO eviction, and summarization buffers.
-  </div>
+  <h2><span class="n">2</span>Trim from the newest end</h2>
+<p>Walk backwards through the turns, adding each one while it fits. Word counts stand in for tokens here to keep the numbers small. Use real token counts in your program.</p>
+  <pre><code data-lang="python">def size(message):
+    return len(message.split())   # word count, standing in for tokens
 
-  <div id="predict1"></div>
+SYSTEM = "You are the library help bot."
+TURNS = [
+    ("Do you have Dune?", "Yes, two copies."),
+    ("Reserve one for Sam.", "Done, reserved for Sam."),
+    ("What are your hours?", "Open 9 to 5."),
+]
 
-  <h2><span class="n">2</span>Eviction Strategies Compared</h2>
-  <p>To manage multi-turn history within a fixed budget, architectures use <strong>Context Eviction Strategies</strong>:</p>
+def build(turns, budget):
+    kept, used = [], size(SYSTEM)
+    for question, answer in reversed(turns):
+        cost = size(question) + size(answer)
+        if used + cost &gt; budget:
+            break
+        kept.insert(0, (question, answer))
+        used += cost
+    return kept, used
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Summarization Buffer Flow</h2>
-  <ul><li><strong>1. FIFO Sliding Window (Message Truncation):</strong> Keep only the most recent $K$ messages (e.g. last 10 turns). Simple and fast, but loses all early context and decisions made at the start of the chat.</li><li><strong>2. Token-Bounded Sliding Window:</strong> Keep as many recent messages as fit within a strict token budget (e.g. 8,000 tokens), dropping the oldest user/assistant pairs when budget is exceeded.</li><li><strong>3. Summarization Buffer (Summary + Recent):</strong> When older messages are evicted, an asynchronous background task summarizes them into a concise 3-line memory block that stays pinned to the top of the prompt!</li></ul><pre><code># The Summarization Buffer Architecture in Python:
-[SYSTEM PROMPT]        -> Fixed system rules
-[PINNED SUMMARY]       -> "User is building an e-commerce app with FastAPI.
-                          Decided on PostgreSQL with Pydantic v2 schemas."
-[ROLLING WINDOW]       -> Last 6 recent turns (Full detailed messages)
-# Older turns 1-20 were evicted and condensed into the PINNED SUMMARY!</code></pre><div class="callout"><p><strong>Production Best Practice:</strong> Never drop the System Prompt! Evict only intermediate dialog turns, preserving the core system identity and active summary.</p></div>
-
+for budget in (100, 25, 18):
+    kept, used = build(TURNS, budget)
+    print(budget, used, [q for q, _ in kept])</code></pre>
+  <pre><code data-lang="text">100 29 ['Do you have Dune?', 'Reserve one for Sam.', 'What are your hours?']
+25 22 ['Reserve one for Sam.', 'What are your hours?']
+18 14 ['What are your hours?']</code></pre>
+<p>At a budget of 25 the reservation is still there but the first question about Dune is gone. At 18 the reservation is gone too, and the bot no longer knows Sam asked for anything.</p>
   <div id="trace1"></div>
+<p>The trace lists turn costs from newest to oldest. The loop stops at the first turn that does not fit. It does not skip it and take an even older one, which would leave a hole in the middle of the conversation.</p>
+
+  <h2><span class="n">3</span>Keep what must not be lost</h2>
+<p>A <b>summary buffer</b> adds a second part: a short running summary of what was evicted, placed before the recent turns. A <b>pinned facts</b> list is stricter still. Your code stores "Sam has reserved Dune" as data and puts it into every request, whatever the history does. Use pinned facts for things that must be right, and summaries for the general thread.</p>
+<p>A summary is written by a model, so it can leave out or distort details. Anthropic's engineering team warns that compacting too aggressively can lose subtle context whose importance only shows up later.</p>
+<p>Some providers do this for you. Claude offers server-side <b>compaction</b>, in beta, which replaces older turns with a summary that Claude writes. It also offers context editing, which can clear old tool results by rule.</p>
+  <div id="predict2"></div>
+<p>Pick the budget from the window, not by feel. Start with the window, take away the system instructions, the pinned facts and the room for the reply, and what remains is the history budget. When pinned facts grow, the history budget shrinks, so give the pinned list a limit of its own and remove entries that are finished, such as a reservation that has been collected.</p>
+<p>Test eviction with a scripted conversation: state a fact early, pad the chat until that turn drops out, then ask about the fact. If the answer must be right, this test should still pass. Run it again whenever you change the budget.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the eviction strategy sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to manage rolling windows and summarization buffers for production chat applications.</p>
+    <p>You can trim history newest-first and pin the facts that must survive</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where context eviction and rolling windows in chat apps applies.</li>
-    <li>Author a unit test or verification script exercising context eviction and rolling windows in chat apps.</li>
-    <li>Document team architectural conventions regarding context eviction and rolling windows in chat apps.</li>
+    <li>Add a fourth turn and predict which one is dropped at 25 before running.</li>
+    <li>Go on to <a href="0007-handling-prompt-truncation-gracefully.html">Lesson 07</a> to handle the cases that still overflow.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Context Eviction and Rolling Windows in Chat Apps.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/compaction">Claude docs: Compaction overview</a>, and <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when should the summary be rewritten?", "how do tool results fit into eviction?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,136 +121,138 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens if a chat application continuously appends messages without implementing an eviction or truncation strategy?",
-    a: ["The conversation will eventually crash with a 'context length exceeded' API error when token count exceeds the model limit","The chat window turns green","The user's account is charged double","The messages are automatically translated"],
-    c: 0,
-    why: "Unbounded chat history accumulation leads to hard context length crashes."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "FIFO Message Drop",
-            "lines": [
-                  "Keep last 10 messages",
-                  "Drops turn 1 completely (Amnesia)"
-            ]
-      },
-      {
-            "title": "Token-Bounded Buffer",
-            "lines": [
-                  "Keep up to 8k tokens of recent turns",
-                  "Predictable cost, but loses history"
-            ]
-      },
-      {
-            "title": "Summary + Rolling Window",
-            "lines": [
-                  "Old turns condensed to 3-line summary",
-                  "Preserves decisions + recent context"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Context Eviction and Rolling Windows in Chat Apps",
-      "def execute_flow():",
-      "    # Managing conversation memory in production: slidin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Context Eviction and Rolling Windows in Chat Apps"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Active Turns (1-30)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Distilled Checkpoint"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Updated Prompt"
-            }
+  "label": "Follow a budget of 18",
+  "code": [
+    "used = 6",
+    "kept = []",
+    "for cost in [7, 8, 8]:",
+    "    if used + cost > 18:",
+    "        break",
+    "    kept.append(cost)",
+    "    used += cost"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "used": "6"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "kept": "[]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cost": "7"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "[7]"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "used": "13"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cost": "8"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A summarization buffer preserves conversation continuity by condensing older evicted turns into a {1} summary pinned below the {2} prompt."
-],
-    blanks: [
-      {
-            "a": [
-                  "distilled"
-            ],
-            "why": "Condensed high-signal overview"
-      },
-      {
-            "a": [
-                  "system"
-            ],
-            "why": "Foundational instruction tier"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A 'last 10 turns' rule runs in a chat where the user gave their card number of membership in turn 1. What happens at turn 12?",
+  "a": [
+    "The number is kept as it is important",
+    "The number is no longer sent",
+    "The model remembers it from earlier calls"
+  ],
+  "c": 1,
+  "why": "The rule looks only at age, and the API has no memory of earlier calls."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "build should always send the pinned facts and count them against the budget. Make used start from the system prompt and every pinned fact.",
+  "starter": "def size(message):\n    return len(message.split())   # word count, standing in for tokens\n\nSYSTEM = \"You are the library help bot.\"\nTURNS = [\n    (\"Do you have Dune?\", \"Yes, two copies.\"),\n    (\"Reserve one for Sam.\", \"Done, reserved for Sam.\"),\n    (\"What are your hours?\", \"Open 9 to 5.\"),\n]\n\ndef build(turns, budget, pinned):\n    kept, used = [], size(SYSTEM)\n    for question, answer in reversed(turns):\n        cost = size(question) + size(answer)\n        if used + cost > budget:\n            break\n        kept.insert(0, (question, answer))\n        used += cost\n    return kept, used\n",
+  "solution": "def size(message):\n    return len(message.split())   # word count, standing in for tokens\n\nSYSTEM = \"You are the library help bot.\"\nTURNS = [\n    (\"Do you have Dune?\", \"Yes, two copies.\"),\n    (\"Reserve one for Sam.\", \"Done, reserved for Sam.\"),\n    (\"What are your hours?\", \"Open 9 to 5.\"),\n]\n\ndef build(turns, budget, pinned):\n    kept, used = [], size(SYSTEM) + sum(size(f) for f in pinned)\n    for question, answer in reversed(turns):\n        cost = size(question) + size(answer)\n        if used + cost > budget:\n            break\n        kept.insert(0, (question, answer))\n        used += cost\n    return kept, used\n",
+  "tests": [
+    {
+      "code": "assert build([], 50, [\"Sam reserved Dune.\"])[1] == 9",
+      "message": "Pinned facts are counted"
+    },
+    {
+      "code": "assert len(build(TURNS, 25, [\"Sam reserved Dune.\"])[0]) == 2",
+      "message": "Two turns fit at 25"
+    },
+    {
+      "code": "assert build(TURNS, 18, [\"Sam reserved Dune.\"])[1] <= 18",
+      "message": "The total stays within budget"
+    }
+  ],
+  "hints": [
+    "sum(size(f) for f in pinned) gives the pinned cost."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is simple FIFO (First-In, First-Out) message eviction problematic in complex chat workflows?",
-      a: ["It discards early messages where the user originally defined the primary goal, constraints, and project rules","FIFO takes too much memory","FIFO causes syntax errors in JSON","FIFO is forbidden in Python"],
-      c: 0,
-      why: "Dropping early turns erases the foundational project setup and initial constraints."
-    },
-    {
-      q: "What component of the prompt should NEVER be evicted during context window management?",
-      a: ["The system prompt (instructions and behavioral constraints)","The third user message","The latest assistant response","The tool output"],
-      c: 0,
-      why: "The system prompt defines model behavior and must remain permanently pinned."
-    },
-    {
-      q: "How does an asynchronous summarizer background task avoid slowing down chat responses?",
-      a: ["It summarizes older history in a background worker while the main server continues serving immediate turns without delay","It runs on the user's phone","It deletes old messages without reading them","It turns off logging"],
-      c: 0,
-      why: "Background workers update the rolling summary asynchronously without blocking user response latency."
-    },
-    {
-      q: "What happens if a sliding window evicts half of a tool-calling exchange (keeping the result but dropping the call)?",
-      a: ["Many model APIs (like Anthropic/OpenAI) will throw an error because tool calls and tool results must remain paired in history","The model fixes the pair automatically","The computer restarts","The API bill is waived"],
-      c: 0,
-      why: "Tool-use schemas require atomic call-and-response pairing in conversation history."
-    }
-  ]);
+  {
+    "q": "What does evicting a turn mean?",
+    "a": [
+      "Deleting it from your database",
+      "Not sending it to the model",
+      "Removing it from the user's screen for good",
+      "Retraining the model without it"
+    ],
+    "c": 1,
+    "why": "It only changes what goes into the next request."
+  },
+  {
+    "q": "Which fact belongs in a pinned list?",
+    "a": [
+      "Sam's reservation",
+      "A friendly greeting",
+      "The bot's earlier small talk",
+      "A repeated thank you"
+    ],
+    "c": 0,
+    "why": "It must be right later. The others can be dropped safely."
+  },
+  {
+    "q": "What is the main risk of a summary buffer?",
+    "a": [
+      "It always costs more than full history",
+      "It only works for one turn",
+      "A detail can be lost or distorted",
+      "It replaces the system rules"
+    ],
+    "c": 2,
+    "why": "A summary is a rewrite, so details can go missing."
+  },
+  {
+    "q": "Why stop at the first turn that does not fit?",
+    "a": [
+      "Skipping would leave a gap in the chat",
+      "Older turns are always larger",
+      "The API forbids short histories",
+      "It makes the model reply faster"
+    ],
+    "c": 0,
+    "why": "A history with holes can read as a different conversation."
+  }
+]);
 </script>
 </body>
 </html>

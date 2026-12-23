@@ -26,81 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Truncation Hygiene</span>
 
   <h1 class="lesson-title">Handling Prompt Truncation Gracefully</h1>
-  <p class="lesson-lede">
-    Defensive token management: counting tokens before sending, safe truncation heuristics, and avoiding mid-token cutoffs.
-  </p>
+  <p class="lesson-lede">The bot tells a reader: "You can renew your book unless" and stops. It looks like an answer. Unless what? A cut-off reply is worse than an error when nobody notices it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement defensive client-side token counting and graceful truncation.</span>
-    <span><b>Mission link</b> Mastering handling prompt truncation gracefully across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Check a request before sending and check the stop reason after</span>
+    <span><b>Mission link</b> Limits will be hit, so the program must notice and react</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Handling Prompt Truncation Gracefully</h2>
-  <p>A mature application never sends a request to an LLM API and 'hopes' it fits within the context window. If the user attaches an unexpected 5MB log file, a naive API call will fail with a hard 400 error, breaking the user experience.</p>
+  <h2><span class="n">1</span>Three different failures</h2>
+<p>"Too long" can mean several things, and each needs its own handling. First, the input alone is bigger than the window. Claude's API then returns a 400 <code>invalid_request_error</code> saying the prompt is too long, and no reply is produced.</p>
+<p>Second, the reply reaches your own <code>max_tokens</code> setting. The request succeeds, the text just stops, and <code>stop_reason</code> is <code>max_tokens</code>. Third, on Claude 4.5 and newer models, input plus <code>max_tokens</code> may exceed the window and the request is still accepted. If writing then reaches the window's limit, it stops with <code>model_context_window_exceeded</code>. Earlier models return a validation error instead.</p>
+<p>The last two arrive as successful responses. A program that only looks for errors will show half a sentence to the user.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Defensive token management: counting tokens before sending, safe truncation heuristics, and avoiding mid-token cutoffs.
-  </div>
+  <h2><span class="n">2</span>Check before sending</h2>
+<p>An <b>output reserve</b> is room you deliberately leave for the reply. Choose it from how long good answers really are, then treat window minus reserve as your input budget. The toy window below has 1,000 tokens and a reserve of 300.</p>
+  <pre><code data-lang="python">WINDOW, RESERVE = 1_000, 300
 
+def plan(input_tokens):
+    room = WINDOW - input_tokens
+    if room &lt; 0:
+        return "reject: prompt is too long"
+    if room &lt; RESERVE:
+        return f"trim: only {room} left for the reply"
+    return "send"
+
+for n in (600, 800, 1_100):
+    print(n, plan(n))</code></pre>
+  <pre><code data-lang="text">600 send
+800 trim: only 200 left for the reply
+1100 reject: prompt is too long</code></pre>
+<p>For the real input size, use the token counting endpoint from Lesson 01. It returns an estimate, so leave a small margin rather than filling the budget to the last token.</p>
+<p>When the input is over budget, decide what to cut on purpose: old turns first, then the least relevant documents. Never slice the text at a character position, which can remove the question itself or half of a rule such as "do not renew reserved books".</p>
   <div id="predict1"></div>
+  <div id="trace2"></div>
+<p>Here 200 tokens are fixed instructions, so history may use 500. The oldest turn is dropped until the rest fits.</p>
 
-  <h2><span class="n">2</span>The Context Budget Allocation</h2>
-  <p><strong>Graceful Prompt Truncation</strong> requires defensive client-side engineering:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Mid-Token Truncation Danger</h2>
-  <ul><li><strong>1. Count Tokens Before Sending:</strong> Use local tokenizer libraries (e.g. `tiktoken` in Python, `@dqbd/tiktoken` in JS) to calculate exact token counts locally.</li><li><strong>2. Safe Truncation Order:</strong> If total tokens exceed your safety limit (e.g. 90% of model window), truncate in a predictable order: <em>never truncate system prompts; truncate intermediate history or retrieved document chunks first.</em></li><li><strong>3. Truncate at Line or Sentence Boundaries:</strong> Never chop text at an arbitrary character or token index, which can create malformed Unicode or cut code in the middle of a variable name.</li></ul><pre><code># Defensive Token Truncation in Python:
-import tiktoken
-
-def fit_context_budget(system_prompt, user_query, retrieved_chunks, max_tokens=8000):
-    enc = tiktoken.get_encoding("cl100k_base")
-    # Always allocate budget for system and query first!
-    base_tokens = len(enc.encode(system_prompt)) + len(enc.encode(user_query))
-    available_for_chunks = max_tokens - base_tokens - 1000 # 1000 token output reserve!
-
-    selected_chunks = []
-    current_tokens = 0
-    for chunk in retrieved_chunks:
-        chunk_tokens = len(enc.encode(chunk))
-        if current_tokens + chunk_tokens <= available_for_chunks:
-            selected_chunks.append(chunk)
-            current_tokens += chunk_tokens
-        else:
-            break # Gracefully stop adding chunks before exceeding budget!
-    return selected_chunks</code></pre><div class="callout"><p><strong>The Output Reserve:</strong> Always reserve token capacity for the model's response! If a context window is 128k and your prompt is 127,900 tokens, the model can only generate 100 tokens before crashing.</p></div>
-
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Check after receiving</h2>
+<p>Every successful response carries a <code>stop_reason</code>. <code>end_turn</code> means the model finished on its own. For <code>max_tokens</code>, the docs suggest raising the limit or continuing the response. For <code>model_context_window_exceeded</code>, treat the response as truncated, and shorten the input before trying again. Raising <code>max_tokens</code> will not create more window.</p>
+<p>There are other stop reasons, for tool use and refusals for example. Handle the ones you expect and log the rest.</p>
+<p>Be careful with structured output. Half a JSON object will not parse, and half a list may parse while missing items. Check the stop reason before you parse.</p>
+<p>Decide what the reader sees when a check fails. A retry should happen once or twice, not forever, and each retry is billed. If it still fails, say so plainly: "I could not finish that answer, please ask about one book at a time" is far better than a sentence that stops halfway. Log the stop reason with the token counts, so you can tell whether the reserve is too small or the history too long.</p>
+<p>Also test these paths on purpose. Set <code>max_tokens</code> to a tiny value in a test environment and confirm that your program notices the cut reply. A branch that has never run is a guess, so run each one before real readers do.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the truncation hygiene sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement defensive client-side token counting and graceful truncation.</p>
+    <p>You can reserve room for the reply and refuse to show a truncated one as complete</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where handling prompt truncation gracefully applies.</li>
-    <li>Author a unit test or verification script exercising handling prompt truncation gracefully.</li>
-    <li>Document team architectural conventions regarding handling prompt truncation gracefully.</li>
+    <li>Add a branch for <code>tool_use</code> and write a test for it.</li>
+    <li>Go on to <a href="0008-designing-around-context-limits.html">Lesson 08</a> to design for inputs that never fit.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Handling Prompt Truncation Gracefully.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">Claude docs: Stop reasons</a> and <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Context windows</a>, for the 400 error.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how large should the output reserve be?", "how do I continue a cut-off reply?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -118,136 +112,120 @@ def fit_context_budget(system_prompt, user_query, retrieved_chunks, max_tokens=8
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why must token counting and truncation be performed client-side before calling an LLM API?",
-    a: ["To prevent unexpected HTTP 400 context limit crashes, budget overruns, and corrupted mid-sentence prompts","Because APIs cannot count tokens","To make Python compile faster","Because client-side tokens are free"],
-    c: 0,
-    why: "Client-side token counting guarantees that prompts fit within limits before incurring network round-trips."
-  });
+  "q": "With window 1,000 and reserve 300, what does plan(700) return?",
+  "a": [
+    "trim",
+    "send",
+    "reject"
+  ],
+  "c": 1,
+  "why": "Room is 300, which is not less than the reserve."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "System Prompt (Pinned)",
-            "lines": [
-                  "Core identity & constraints",
-                  "Guaranteed 100% budget"
-            ]
-      },
-      {
-            "title": "User Query (Pinned)",
-            "lines": [
-                  "Immediate active instruction",
-                  "Guaranteed 100% budget"
-            ]
-      },
-      {
-            "title": "Retrieved Chunks (Flexible)",
-            "lines": [
-                  "Filled up to budget ceiling",
-                  "Gracefully truncated if too large"
-            ]
-      },
-      {
-            "title": "Output Reserve (Protected)",
-            "lines": [
-                  "Reserved for model answer",
-                  "Prevents mid-sentence cutoff"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Fit the budget by dropping old turns",
+  "code": [
+    "turns = [250, 200, 150, 120]",
+    "budget = 700 - 200",
+    "while sum(turns) > budget:",
+    "    turns.pop(0)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "turns": "[250, 200, 150, 120]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "budget": "500"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turns": "[200, 150, 120]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Handling Prompt Truncation Gracefully",
-      "def execute_flow():",
-      "    # Defensive token management: counting tokens before...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Handling Prompt Truncation Gracefully"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Arbitrary Token Cut"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Clean Boundary Cut"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Defensive prompt management counts tokens client-side, truncates flexible retrieved chunks first, and reserves capacity for the model's {1} {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "output"
-            ],
-            "why": "Generated answer tokens"
-      },
-      {
-            "a": [
-                  "response"
-            ],
-            "why": "Assistant completion tokens"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "handle should return the text only when the stop reason is end_turn. For max_tokens return \"retry: raise max_tokens\", for model_context_window_exceeded return \"retry: shorten input\", and otherwise \"unexpected\".",
+  "starter": "def handle(stop_reason, text):\n    return text\n",
+  "solution": "def handle(stop_reason, text):\n    if stop_reason == \"end_turn\":\n        return text\n    if stop_reason == \"max_tokens\":\n        return \"retry: raise max_tokens\"\n    if stop_reason == \"model_context_window_exceeded\":\n        return \"retry: shorten input\"\n    return \"unexpected\"\n",
+  "tests": [
+    {
+      "code": "assert handle(\"end_turn\", \"Yes.\") == \"Yes.\"",
+      "message": "A finished reply passes through"
+    },
+    {
+      "code": "assert handle(\"max_tokens\", \"Yes, unless\") == \"retry: raise max_tokens\"",
+      "message": "A cut reply is not shown"
+    },
+    {
+      "code": "assert handle(\"model_context_window_exceeded\", \"Yes\") == \"retry: shorten input\"",
+      "message": "A full window needs less input"
+    },
+    {
+      "code": "assert handle(\"other\", \"x\") == \"unexpected\"",
+      "message": "Unknown reasons are flagged"
+    }
+  ],
+  "hints": [
+    "Use one if per stop reason, then a final return."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a prompt fills 100% of the model's maximum context window leaving zero tokens for the output reserve?",
-      a: ["The model terminates immediately with a 'length' finish reason after emitting zero or one truncated token","The model compresses its output","The model runs in reverse","The computer restarts"],
-      c: 0,
-      why: "Output generation shares the total context window; with zero reserve, the model cannot generate."
-    },
-    {
-      q: "Why should text truncation be performed at line or paragraph boundaries rather than arbitrary token counts?",
-      a: ["Truncating mid-line can slice variable names, JSON tags, or code statements in half, confusing the model with broken syntax","It speeds up Python","It reduces electric bills","It is required by git"],
-      c: 0,
-      why: "Clean boundary cuts preserve the syntactic validity of the remaining context."
-    },
-    {
-      q: "What library allows instant client-side token counting for OpenAI models without network calls?",
-      a: ["tiktoken","requests","django","pytest"],
-      c: 0,
-      why: "tiktoken runs locally in Python or Rust, calculating exact token counts in microseconds."
-    },
-    {
-      q: "When truncating context to fit a budget, which content should be sacrificed first?",
-      a: ["Older retrieved document chunks or distant middle conversation turns, preserving system instructions and the current query","The system prompt","The current user query","All error handling code"],
-      c: 0,
-      why: "Preserving core instructions and the immediate task while trimming auxiliary context maintains task alignment."
-    }
-  ]);
+  {
+    "q": "The input alone exceeds the window. What does Claude's API do?",
+    "a": [
+      "Cuts the oldest text for you",
+      "Returns a 400 error",
+      "Answers from the first half",
+      "Replies with max_tokens"
+    ],
+    "c": 1,
+    "why": "It rejects the request. Nothing is trimmed for you."
+  },
+  {
+    "q": "stop_reason is max_tokens. What does that mean?",
+    "a": [
+      "The reply hit your output limit",
+      "The model finished its answer",
+      "The input was rejected as too big",
+      "The account ran out of credit"
+    ],
+    "c": 0,
+    "why": "The text stops because of the cap you set, so it may be incomplete."
+  },
+  {
+    "q": "The window filled during writing. Which fix helps?",
+    "a": [
+      "Set a much higher max_tokens",
+      "Parse the partial reply anyway",
+      "Send less input",
+      "Turn on streaming"
+    ],
+    "c": 2,
+    "why": "The window is the limit, so a higher cap cannot help."
+  },
+  {
+    "q": "Why not cut the prompt at a character count?",
+    "a": [
+      "Characters cost more than tokens",
+      "It can remove something essential",
+      "The API counts only whole files",
+      "It makes the reply much slower"
+    ],
+    "c": 1,
+    "why": "A blind cut can drop the question or half a rule."
+  }
+]);
 </script>
 </body>
 </html>

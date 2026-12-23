@@ -1146,7 +1146,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "How text becomes tokens, what fits in a context window, and what happens when it does not.",
     chips: ["Tokens", "Windows", "Limits"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "bars-nodes",
-    status: "live", draft: true, href: "courses/tokens-context/course.html",
+    status: "live", href: "courses/tokens-context/course.html",
     lessons: { href: "courses/tokens-context/course.html", label: "Guided lessons" },
     glossary: "courses/tokens-context/reference/tokens-context-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
