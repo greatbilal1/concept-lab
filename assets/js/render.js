@@ -105,11 +105,16 @@
 
   /* ---------- hub: course cards ---------- */
 
-  /* Status indicator: live / in-progress / planned. */
+  /* A draft is live (it opens and works) but its content still needs a rewrite. */
+  function shownStatus(c) {
+    return c.status === "live" && c.draft ? "draft" : (c.status || "planned");
+  }
+
+  /* Status indicator: live / draft / in-progress / planned. */
   function statusBadge(c) {
-    var s = c.status || "planned";
-    var label = s === "live" ? "Ready" : (s === "in-progress" ? "In progress" : "Planned");
-    var icon = s === "live" ? "play" : (s === "in-progress" ? "clock" : "lock");
+    var s = shownStatus(c);
+    var label = { live: "Ready", draft: "Draft", "in-progress": "In progress" }[s] || "Planned";
+    var icon = { live: "play", draft: "clock", "in-progress": "clock" }[s] || "lock";
     return '<span class="status status-' + esc(s) + '">' +
       Icons.svg(icon, "ic") + esc(label) + "</span>";
   }
@@ -119,7 +124,7 @@
     var attrs = 'class="course reveal' + (live ? "" : " soon") + '"' +
       ' data-level="' + esc(c.level || "") + '"' +
       ' data-tier="' + esc(c.tier || "") + '"' +
-      ' data-status="' + esc(c.status || "") + '"' +
+      ' data-status="' + esc(shownStatus(c)) + '"' +
       ' style="--c1:' + esc(c.colors.c1) + ';--c2:' + esc(c.colors.c2) + '"' +
       (live ? "" : ' aria-disabled="true"');
 
@@ -209,7 +214,8 @@
     list.forEach(function (c) {
       if (c.level) levelCounts[c.level] = (levelCounts[c.level] || 0) + 1;
       if (c.tier) tierCounts[c.tier] = (tierCounts[c.tier] || 0) + 1;
-      if (c.status) statusCounts[c.status] = (statusCounts[c.status] || 0) + 1;
+      var s = shownStatus(c);
+      statusCounts[s] = (statusCounts[s] || 0) + 1;
     });
     var levels = levelOrder.filter(function (l) { return levelCounts[l]; });
     var tiers = Object.keys(tierCounts).map(Number).sort(function (a, b) { return a - b; });
@@ -223,7 +229,7 @@
     /* The status group is only useful when more than one status is on
        the page — on the live-only home grid it would be a single chip. */
     var statusGroup = Object.keys(statusCounts).length > 1
-      ? group("Status", "status", ["live", "in-progress", "planned"].filter(function (s) {
+      ? group("Status", "status", ["live", "draft", "in-progress", "planned"].filter(function (s) {
           return statusCounts[s];
         }).map(function (s) {
           return '<button class="chip" data-status="' + esc(s) + '">' + esc(s) +
@@ -299,7 +305,8 @@
         var live = c && c.status === "live";
         var inner = '<span class="n">' + (i + 1) + "</span>" +
           (c ? '<span class="em">' + esc(c.emoji) + "</span>" : "") +
-          "<span>" + esc(label) + "</span>";
+          "<span>" + esc(label) + "</span>" +
+          (live && c.draft ? '<span class="draft-tag">Draft</span>' : "");
         return live
           ? '<li><a href="' + esc(hrefOf(c)) + '">' + inner + "</a></li>"
           : '<li class="soon">' + inner + "</li>";
@@ -310,12 +317,18 @@
         return c && c.status === "live";
       }).length;
 
+      var draftCount = p.steps.filter(function (id) {
+        var c = byId(id);
+        return c && c.draft;
+      }).length;
+
       return '<div class="path reveal">' +
         '<div class="path-head"><span class="em">' + esc(p.emoji) + "</span>" +
         "<h3>" + esc(p.title) + "</h3></div>" +
         "<p>" + esc(p.desc) + "</p>" +
         "<ol>" + steps + "</ol>" +
-        '<div class="path-foot">' + liveCount + " of " + p.steps.length + " available</div>" +
+        '<div class="path-foot">' + liveCount + " of " + p.steps.length + " available" +
+          (draftCount ? " · " + draftCount + (draftCount === 1 ? " draft" : " drafts") : "") + "</div>" +
       "</div>";
     }).join("");
   }

@@ -13,6 +13,7 @@
      - course ids are unique
      - course `num` values are unique and contiguous from 1
      - status is one of live | in-progress | planned (or legacy soon)
+     - the `draft` flag matches the Draft notice on the course page
      - stageArt / stage names are known variants
      - prereq / related / paths references resolve
      - path steps resolve to real course ids
@@ -91,6 +92,14 @@ COURSES.forEach((c, i) => {
   }
 
   /* live courses must point at files that exist */
+  /* the catalogue flag and the notice on the course page must agree */
+  const hubPath = path.join(ROOT, "courses", c.id, "course.html");
+  if (fs.existsSync(hubPath)) {
+    const hasNotice = fs.readFileSync(hubPath, "utf8").includes('<span class="note-label">Draft</span>');
+    if (hasNotice !== Boolean(c.draft)) {
+      fail(where + ": `draft` flag and the Draft notice on course.html do not match");
+    }
+  }
   if (c.status === "live") {
     if (c.href && !fs.existsSync(path.join(ROOT, c.href))) {
       fail(where + ": href -> missing file `" + c.href + "`");
