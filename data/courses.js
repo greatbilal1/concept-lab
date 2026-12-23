@@ -1521,7 +1521,7 @@ window.COURSES = [
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Key management, rotation, least privilege and identity between services — keeping secrets out of code.",
     chips: ["Keys", "Rotation", "Least privilege"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/secrets-identity/course.html",
+    status: "live", href: "courses/secrets-identity/course.html",
     lessons: { href: "courses/secrets-identity/course.html", label: "Guided lessons" },
     glossary: "courses/secrets-identity/reference/secrets-identity-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
