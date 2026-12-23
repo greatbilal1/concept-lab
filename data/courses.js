@@ -1160,7 +1160,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "How a model picks the next token, and how temperature, top-p and seeds change the output.",
     chips: ["Temperature", "top-p", "Seeds"], colors: { c1: "#f59e0b", c2: "#8b5cf6" }, stageArt: "pulse-nodes",
-    status: "live", draft: true, href: "courses/inference-sampling/course.html",
+    status: "live", href: "courses/inference-sampling/course.html",
     lessons: { href: "courses/inference-sampling/course.html", label: "Guided lessons" },
     glossary: "courses/inference-sampling/reference/inference-sampling-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

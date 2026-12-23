@@ -23,75 +23,103 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 07</span> · Seeds & Testing</span>
+  <span class="lesson-kicker"><span class="n">Lesson 07</span> · Seeds &amp; Testing</span>
 
   <h1 class="lesson-title">Random Seeds and Reproducibility in LLM Inference</h1>
-  <p class="lesson-lede">
-    Controlling randomness: setting seed parameters, system fingerprints, and achieving reproducible inference for testing.
-  </p>
+  <p class="lesson-lede">Your test passed yesterday and fails today. Same prompt, temperature 0. The code did not change. What did?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use random seeds and temperature zero for reproducible evaluations.</span>
-    <span><b>Mission link</b> Mastering random seeds and reproducibility in llm inference across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Seed a sampler, and write a test that survives different wording</span>
+    <span><b>Mission link</b> Test programs whose output can vary</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Random Seeds and Reproducibility in LLM Inference</h2>
-  <p>In scientific computing and automated unit testing, <strong>reproducibility</strong> is paramount. If a test fails in CI, you need to be able to reproduce the exact failure locally on the same inputs. But in generative AI, random sampling produces different responses every time.</p>
+  <h2><span class="n">1</span>A seed fixes the dice</h2>
+<p>A computer's random draws usually come from a <b>pseudo-random number generator</b>. It computes a long sequence from a starting number called the <b>seed</b>. Start from the same seed and you get the same sequence, so a sampler makes the same choices.</p>
+  <pre><code data-lang="python">import random
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Controlling randomness: setting seed parameters, system fingerprints, and achieving reproducible inference for testing.
-  </div>
+words = ["mat", "sofa", "floor", "roof"]
+probs = [0.589, 0.217, 0.131, 0.063]
 
-  <div id="predict1"></div>
+def write(seed):
+    rng = random.Random(seed)
+    return rng.choices(words, probs, k=6)
 
-  <h2><span class="n">2</span>Deterministic Seeding Architecture</h2>
-  <p>To achieve reproducible inference, model providers introduced the <strong>Seed parameter</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The System Fingerprint Indicator</h2>
-  <ul><li><strong>The Seed Parameter:</strong> Passing an integer (e.g. `seed=42`) initializes the model's pseudo-random number generator to a fixed state.</li><li><strong>Temperature Zero:</strong> For absolute maximum determinism, pair `seed=42` with `temperature=0.0`.</li><li><strong>System Fingerprint:</strong> Providers return a `system_fingerprint` string in the response. If the provider updates their backend GPU hardware or model weights, the fingerprint changes, alerting you that the deterministic baseline shifted.</li></ul><pre><code># Reproducible API Request in Python:
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Sort these numbers: 8, 2, 9, 1"}],
-    temperature=0.0,
-    seed=12345
-)
-# Inspect fingerprint to verify hardware consistency:
-print(response.system_fingerprint)  # e.g. "fp_44709d6fcb"
-print(response.choices[0].message.content) # Deterministic result!</code></pre><div class="callout"><p><strong>The Testing Standard:</strong> In automated CI regression suites, always specify `temperature=0.0` and a fixed `seed`. This eliminates test flakiness caused by stochastic sampling variation.</p></div>
-
+print(write(42))
+print(write(42))
+print(write(7))</code></pre>
+  <pre><code data-lang="text">['sofa', 'mat', 'mat', 'mat', 'sofa', 'sofa']
+['sofa', 'mat', 'mat', 'mat', 'sofa', 'sofa']
+['mat', 'mat', 'sofa', 'mat', 'mat', 'mat']</code></pre>
+<p>The first two lines match exactly. The third uses another seed and is a different run of the same probabilities. A seed does not make the output better or more likely. It only makes a draw repeatable.</p>
+<p>Python's documentation adds two conditions worth knowing: sequences are reproducible as long as multiple threads are not sharing the generator, and most of the module's algorithms may change between Python versions. Repeatable means repeatable in the same setup.</p>
   <div id="trace1"></div>
+<p>Seeds are most useful in your own code and tests. If a sampler behaves strangely, run it again with the same seed and you can watch the same choices happen while you add print statements. Without a seed, the odd case may not come back for hundreds of runs. Record the seed next to the result, so that someone else can repeat it.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the seed reproducibility sentence</p>
+  <h2><span class="n">2</span>Why hosted models still vary</h2>
+<p>Some APIs accept a seed. OpenAI's guide for Chat Completions says to keep the seed and every other parameter identical, and that outputs will then be <i>mostly</i> deterministic. It also returns a <code>system_fingerprint</code>: if that value changes, something on the server changed and your output may too. Other APIs have no seed at all.</p>
+  <pre><code data-lang="python"># Needs: pip install openai, an API key in OPENAI_API_KEY, and a model that accepts these settings
+import os
+from openai import OpenAI
 
-  <div id="fill1"></div>
+client = OpenAI()
+response = client.chat.completions.create(
+    model=os.environ["OPENAI_MODEL"],
+    messages=[{"role": "user", "content": "Finish: The cat sat on the"}],
+    seed=42,
+    temperature=0,
+)
+print(response.choices[0].message.content)
+print(response.system_fingerprint)</code></pre>
+<p>Temperature 0 removes the dice, yet answers can still differ. In 2025, Horace He and colleagues at Thinking Machines sent the same prompt 1000 times at temperature 0 to one open model and got 80 different completions. They agreed for the first 102 tokens, then split.</p>
+<p>Their explanation: on the server your request is processed in a batch with other people's, and the batch size changes with load. The arithmetic, done in floating point where the order of additions affects the last digits, then comes out slightly differently. When two tokens are nearly tied, that is enough to flip the winner, and everything after follows the new path.</p>
+  <pre><code data-lang="python">a = (0.1 + 0.2) + 0.3
+b = 0.1 + (0.2 + 0.3)
+print(a)
+print(b)
+print(a == b)</code></pre>
+  <pre><code data-lang="text">0.6000000000000001
+0.6
+False</code></pre>
+  <div id="predict2"></div>
+<p>A practical rule follows from all this. Treat a seed on a hosted service as a way to reduce variation, not as a contract. Save the model name, the settings and any fingerprint with each important output, so that when an answer changes you have something to compare against.</p>
+
+  <h2><span class="n">3</span>Test what must be true</h2>
+<p>So do not test a model's answer by comparing whole strings. Test the things your program depends on: that the reply parses, that a required field has the right value, that the number is in range. For the logic around the model, replace the model with a fixed fake reply.</p>
+  <pre><code data-lang="python">replies = ['{"place": "mat"}', '{ "place":"mat" }']
+
+import json
+for reply in replies:
+    print(reply == replies[0], json.loads(reply)["place"] == "mat")</code></pre>
+  <pre><code data-lang="text">True True
+False True</code></pre>
+<p>The second reply differs as text and is still correct. An exact comparison would have failed a good answer.</p>
+  <div id="fill3"></div>
+<p>Keep a few calls to the real model as a separate check that you run by hand or on a schedule. They are slower, cost money and can vary, so they suit measuring quality more than guarding every change to your code.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use random seeds and temperature zero for reproducible evaluations.</p>
+    <p>You can use a seed locally and explain its limits on a hosted model.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where random seeds and reproducibility in llm inference applies.</li>
-    <li>Author a unit test or verification script exercising random seeds and reproducibility in llm inference.</li>
-    <li>Document team architectural conventions regarding random seeds and reproducibility in llm inference.</li>
+    <li>Change one probability in the script and see whether seed 42 still draws the same words.</li>
+    <li>Go on to <a href="0008-choosing-sampling-parameters-tasks.html">Lesson 08</a>, to pick settings for a task.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Random Seeds and Reproducibility in LLM Inference.
+    <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Defeating Nondeterminism in LLM Inference</a> (Horace He and others, Thinking Machines, September 2025).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I test a chatbot?", "can a self-hosted model be fully deterministic?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,125 +136,117 @@ print(response.choices[0].message.content) # Deterministic result!</code></pre><
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is reproducibility challenging in commercial cloud LLM APIs even when fixing the random seed?",
-    a: ["Hardware concurrency, mixture-of-experts routing, and non-deterministic GPU floating-point operations can cause subtle variations","APIs intentionally randomize results to charge more","Seeds are deleted every hour","Python random module is broken"],
-    c: 0,
-    why: "GPU parallel race conditions and sparse MoE routing introduce minor non-determinism even with fixed seeds."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unseeded Request (Random)",
-            "lines": [
-                  "temperature = 0.7, no seed",
-                  "Different phrasing on every run",
-                  "Flaky in automated test suites"
-            ]
-      },
-      {
-            "title": "Seeded Request (Deterministic)",
-            "lines": [
-                  "temperature = 0.0, seed = 42",
-                  "Identical token selection every time",
-                  "Reliable automated CI testing"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Random Seeds and Reproducibility in LLM Inference",
-      "def execute_flow():",
-      "    # Controlling randomness: setting seed parameters, s...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Random Seeds and Reproducibility in LLM Inference"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Consistent Fingerprint (fp_4470)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Shifted Fingerprint (fp_9182)"
-            }
+  "label": "Same seed, same draws",
+  "code": [
+    "import random",
+    "a = random.Random(5)",
+    "b = random.Random(5)",
+    "x = a.randint(1, 100)",
+    "y = b.randint(1, 100)",
+    "same = x == y"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "x": "80"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "y": "80"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "same": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Setting a fixed random {1} and temperature zero locks down pseudo-random sampling for reproducible automated {2} suites."
-],
-    blanks: [
-      {
-            "a": [
-                  "seed"
-            ],
-            "why": "PRNG initialization integer"
-      },
-      {
-            "a": [
-                  "test"
-            ],
-            "why": "Automated regression verification"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You set a seed and temperature 0 on a hosted model. Is identical output guaranteed?",
+  "a": [
+    "Yes, both remove all chance",
+    "No, the server side can still differ",
+    "Only for short prompts"
+  ],
+  "c": 1,
+  "why": "A seed controls the draw, not the arithmetic or the model configuration behind the service."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "A repeatable local sampler",
+  "lines": [
+    "rng = random.<0>(42)",
+    "word = rng.<1>(words, probs)[0]"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "Random"
+      ],
+      "why": "Your own generator, so other code cannot disturb its sequence."
+    },
+    {
+      "a": [
+        "choices"
+      ],
+      "why": "It draws with weights."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a change in the 'system_fingerprint' field of an LLM response indicate?",
-      a: ["The provider updated backend hardware configurations, quantization kernels, or model serving weights","The user changed their password","The computer was infected by a virus","The API token expired"],
-      c: 0,
-      why: "System fingerprints identify the specific backend serving configuration that generated the response."
-    },
-    {
-      q: "Why is fixing the seed parameter essential when running automated regression evaluations?",
-      a: ["It ensures that metric changes reflect code or prompt modifications rather than random sampling fluctuations","It makes the model run for free","It turns off billing","It translates text to HTML"],
-      c: 0,
-      why: "Controlled seeds eliminate stochastic noise from benchmark comparisons."
-    },
-    {
-      q: "Can two different model versions (e.g. gpt-4o vs gpt-4o-mini) produce identical outputs from the same seed?",
-      a: ["No; different models have different parameter weights, layer depths, and logits, resulting in completely different outputs","Yes; seeds guarantee identical text across all AI","Only if written in Python","Only on Sundays"],
-      c: 0,
-      why: "Seeds only control the random generator; different weights generate different logit distributions."
-    },
-    {
-      q: "Why do floating-point race conditions on parallel GPUs occasionally introduce subtle non-determinism?",
-      a: ["Floating-point addition is non-associative: (A + B) + C can differ from A + (B + C) in the last bit depending on thread arrival order","GPUs have broken math units","Computers forget numbers","Threads run backwards"],
-      c: 0,
-      why: "Non-associative floating-point summation across parallel CUDA threads can cause subtle round-off deviations."
-    }
-  ]);
+  {
+    "q": "What does a seed control?",
+    "a": [
+      "The sequence of random draws",
+      "How accurate the answer is",
+      "The number of output tokens",
+      "Which model weights are loaded"
+    ],
+    "c": 0,
+    "why": "It sets the generator's starting point. It says nothing about quality or length."
+  },
+  {
+    "q": "What did the Thinking Machines experiment at temperature 0 show?",
+    "a": [
+      "All 1000 completions were identical",
+      "Completions could still differ",
+      "Seeds fix every difference on any server",
+      "The model refused to repeat"
+    ],
+    "c": 1,
+    "why": "They saw 80 distinct completions, linked to batch size and floating point arithmetic."
+  },
+  {
+    "q": "Why use your own random.Random instead of the shared functions?",
+    "a": [
+      "It is more random",
+      "It works without a seed on every Python version",
+      "Other code cannot disturb its sequence",
+      "It is required by softmax"
+    ],
+    "c": 2,
+    "why": "A shared generator advances whenever any code draws from it."
+  },
+  {
+    "q": "Which check is best for a model reply in a test?",
+    "a": [
+      "The whole string equals a saved one",
+      "The reply has the same length",
+      "The reply was quick",
+      "The field your code reads is correct"
+    ],
+    "c": 3,
+    "why": "Wording and spacing can vary while the answer stays right."
+  }
+]);
 </script>
 </body>
 </html>

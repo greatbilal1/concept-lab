@@ -26,69 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Top-P Nucleus</span>
 
   <h1 class="lesson-title">Top-P (Nucleus) Sampling: Dynamic Cumulative Probability</h1>
-  <p class="lesson-lede">
-    Dynamic sampling: Top-P (Nucleus) sampling, cumulative probability mass thresholds, and adaptive candidate pools.
-  </p>
+  <p class="lesson-lede">One step has a single obvious next word. The next step has fifty good ones. A fixed k cannot suit both. What if you kept a fixed amount of probability instead?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the dynamic probability mechanics of Top-P Nucleus sampling.</span>
-    <span><b>Mission link</b> Mastering top-p (nucleus) sampling: dynamic cumulative probability across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Implement top-p and predict how many tokens survive</span>
+    <span><b>Mission link</b> A filter that adapts to each step</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Top-P (Nucleus) Sampling: Dynamic Cumulative Probability</h2>
-  <p>In 2019, Ari Holtzman and researchers at the University of Washington published <strong>'The Curious Case of Neural Text Degeneration'</strong>, introducing <strong>Top-P (Nucleus) Sampling</strong>. It quickly became the universal standard for sampling from language models.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Dynamic sampling: Top-P (Nucleus) sampling, cumulative probability mass thresholds, and adaptive candidate pools.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Dynamic Nucleus Pool</h2>
-  <p>Instead of keeping a fixed <em>number</em> of tokens (Top-K), Nucleus sampling keeps a dynamic pool based on <strong>Cumulative Probability Mass ($P$)</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Top-K vs Top-P Philosophy</h2>
-  <ul><li><strong>1. Sort Vocabulary:</strong> Rank tokens from highest to lowest probability.</li><li><strong>2. Accumulate Mass:</strong> Sum probabilities from the top until the cumulative total reaches threshold $P$ (typically $P = 0.90$ or $0.95$).</li><li><strong>3. Dynamic Truncation:</strong> Keep only this 'nucleus' of tokens! Discard the rest, re-normalize, and sample.</li></ul><pre><code># The Beauty of Top-P Dynamic Sizing (P = 0.90):
-# Case 1: High Confidence ("The capital of France is...")
-# - "Paris": 92.4% -> Cumulative = 92.4% >= 90% -> Pool size: EXACTLY 1 TOKEN!
-#
-# Case 2: Ambiguous Context ("She looked into the room and saw a...")
-# - "person": 15%, "desk": 12%, "cat": 10%, "chair": 8% ...
-# -> Pool dynamically expands to 45 tokens to cover 90% mass!</code></pre><p>Top-P automatically adapts to the model's confidence: when certain, it acts like greedy decoding; when open-ended, it provides creative variety without ever dipping into the bizarre tail!</p><div class="callout"><p><strong>The Universal Setting:</strong> Most frontier APIs (OpenAI, Anthropic) configure `temperature=0.7` and `top_p=0.9` as their standard default pairing for balanced natural text.</p></div>
-
+  <h2><span class="n">1</span>Fill up to p</h2>
+<p><b>Top-p sampling</b>, also called <b>nucleus sampling</b>, sorts the tokens from most to least likely and adds up their probabilities until the total reaches p. Those tokens form the <b>nucleus</b>. Everything after them is removed, the survivors are rescaled, and one is drawn.</p>
+<p>With p=0.9 and our six words, <i>mat</i> gives 0.589, which is not enough. Adding <i>sofa</i> gives 0.806. Adding <i>floor</i> gives 0.937, which passes 0.9, so we stop with three words. Notice that the token which crosses the line is kept.</p>
   <div id="trace1"></div>
+<p>Now watch the set change size. We reuse the temperature from Lesson 03 to make the same six scores sharper or flatter, and apply p=0.9 to each.</p>
+  <pre><code data-lang="python">import math
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the Top-P sentence</p>
+logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5, "moon": 0.0, "banana": -1.0}
 
-  <div id="fill1"></div>
+def nucleus(logits, t, p):
+    powers = {w: math.exp(x / t) for w, x in logits.items()}
+    total = sum(powers.values())
+    kept, mass = [], 0.0
+    for word in sorted(powers, key=powers.get, reverse=True):
+        kept.append(word)
+        mass += powers[word] / total
+        if mass &gt;= p:
+            break
+    return kept
+
+for t in (0.5, 1.0, 2.0):
+    print(t, nucleus(logits, t, 0.9))</code></pre>
+  <pre><code data-lang="text">0.5 ['mat', 'sofa']
+1.0 ['mat', 'sofa', 'floor']
+2.0 ['mat', 'sofa', 'floor', 'roof']</code></pre>
+<p>A peaked step keeps two words, a flatter one keeps four. No one changed p. This is what a fixed k cannot do.</p>
+<p>The word nucleus is just a name for that kept group. It is rebuilt from nothing at every step, so a token removed now can be inside it a moment later. The rescaling is the same as in top-k: each survivor is divided by the kept total, 0.937 in our case, which lifts <i>mat</i> from 0.589 to about 0.63. That matches what k=3 gave in Lesson 04, because here both rules happen to keep the same three words.</p>
+<p>They stop agreeing as soon as the shape changes. At a temperature of 0.5 the nucleus has two words while k=3 still keeps three, and at 2 it has four while k=3 still keeps three. The difference is what each rule holds fixed: a count of tokens, or a share of probability.</p>
+
+  <h2><span class="n">2</span>Why the paper wanted this</h2>
+<p>Holtzman and others looked at two failures. Methods that chase the most probable text produced bland, repetitive output. Sampling from the whole distribution produced text that drifted into nonsense. They blamed the second on an <b>unreliable tail</b>: a huge number of low probability tokens that are over-represented when added together.</p>
+<p>Nucleus sampling trims that tail while still leaving room for variety. In their comparison, with models of that time, it gave their best results for open-ended text. That is a finding about their setup, not a promise about yours.</p>
+<p>Two cautions. First, p is a share of probability, not of tokens: p=0.9 does not mean nine tenths of the vocabulary. Second, if the top token alone is at least p, the nucleus has one token and the step is greedy.</p>
+<p>Temperature and top-p both change how much variety you get. OpenAI's API reference recommends altering one of them and not both, which also makes it far easier to see what a change did.</p>
+  <div id="predict2"></div>
+<p>When you choose p, think about what you are willing to lose. A value of 1 keeps everything, so the filter does nothing. Lower values cut more of the tail and also cut more of the reasonable but less common words. There is no value that is right for every task, so compare outputs from your own prompts.</p>
+
+  <h2><span class="n">3</span>Practice: the nucleus</h2>
+<p>Write the filter. The usual mistake is to stop one token too early.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the dynamic probability mechanics of Top-P Nucleus sampling.</p>
+    <p>You can keep the smallest top set whose probability reaches p.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where top-p (nucleus) sampling: dynamic cumulative probability applies.</li>
-    <li>Author a unit test or verification script exercising top-p (nucleus) sampling: dynamic cumulative probability.</li>
-    <li>Document team architectural conventions regarding top-p (nucleus) sampling: dynamic cumulative probability.</li>
+    <li>Try p=0.5 and p=0.99 in the script and predict the sizes first.</li>
+    <li>Go on to <a href="0006-frequency-and-presence-penalties.html">Lesson 06</a>, which deals with repetition.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Top-P (Nucleus) Sampling: Dynamic Cumulative Probability.
+    <a href="https://arxiv.org/abs/1904.09751">The Curious Case of Neural Text Degeneration</a> (Holtzman et al., 2019), which introduces nucleus sampling.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does top-p still matter at temperature 0?", "can I use top-k and top-p together?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,125 +114,170 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does Top-P (Nucleus) sampling solve the rigid fixed-count flaw of Top-K sampling?",
-    a: ["It dynamically expands or shrinks the candidate pool based on cumulative probability mass (e.g. top 90%), adapting to model confidence","It uses the letter P instead of K","It runs on the nuclear power grid","It limits output to P paragraphs"],
-    c: 0,
-    why: "Top-P adapts dynamically: when confident, the pool shrinks to 1-2 tokens; when uncertain, it expands to 100."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "High Confidence Context",
-            "lines": [
-                  "Top token has 94% probability",
-                  "Threshold P=0.90 reached in 1 token",
-                  "Pool size = 1 (Deterministic precision)"
-            ]
-      },
-      {
-            "title": "Open-Ended Context",
-            "lines": [
-                  "Probabilities spread broadly (15%, 12%, 10%...)",
-                  "Threshold P=0.90 requires 45 tokens",
-                  "Pool size = 45 (Rich creative variety)"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Top-P (Nucleus) Sampling: Dynamic Cumulative Probability",
-      "def execute_flow():",
-      "    # Dynamic sampling: Top-P (Nucleus) sampling, cumula...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Top-P (Nucleus) Sampling: Dynamic Cumulative Probability"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Top-K (Fixed Count)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Top-P (Dynamic Mass)"
-            }
+  "label": "Add until the total reaches p",
+  "code": [
+    "probs = {\"mat\": 0.589, \"sofa\": 0.217, \"floor\": 0.131, \"roof\": 0.048}",
+    "kept = []",
+    "total = 0.0",
+    "for word, p in probs.items():",
+    "    kept.append(word)",
+    "    total = round(total + p, 3)",
+    "    if total >= 0.9:",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "kept": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "total": "0.0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'mat'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "kept": "['mat']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "0.589"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'sofa'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "kept": "['mat', 'sofa']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "0.806"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'floor'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "kept": "['mat', 'sofa', 'floor']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "0.937"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Top-P sampling dynamically adjusts candidate pool size by accumulating probability mass until reaching threshold {1}, isolating the {2} of plausible tokens."
-],
-    blanks: [
-      {
-            "a": [
-                  "P"
-            ],
-            "why": "Cumulative probability cutoff (e.g. 0.90)"
-      },
-      {
-            "a": [
-                  "nucleus"
-            ],
-            "why": "Core group of plausible candidates"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The top token has probability 0.95 and p is 0.9. How many tokens are kept?",
+  "a": [
+    "None, it is over the limit",
+    "One",
+    "Enough to make 1.0"
+  ],
+  "c": 1,
+  "why": "The first token already reaches p, and the token that reaches p is kept. There is never an empty nucleus."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "top_p drops the token that crosses the line, and can return nothing. Keep tokens until the running total reaches p, including that last one, then rescale so the kept values add to 1. The input is sorted from high to low.",
+  "starter": "def top_p(probs, p):\n    kept, total = [], 0.0\n    for x in probs:\n        total += x\n        if total >= p:\n            break\n        kept.append(x)\n    return kept\n\nprint(top_p([0.5, 0.3, 0.15, 0.05], 0.9))\n",
+  "solution": "def top_p(probs, p):\n    kept, total = [], 0.0\n    for x in probs:\n        kept.append(x)\n        total += x\n        if total >= p:\n            break\n    return [x / total for x in kept]\n\nprint(top_p([0.5, 0.3, 0.15, 0.05], 0.9))\n",
+  "tests": [
+    {
+      "code": "assert len(top_p([0.5, 0.3, 0.15, 0.05], 0.9)) == 3",
+      "message": "Three tokens are needed to reach 0.9"
+    },
+    {
+      "code": "assert len(top_p([0.95, 0.05], 0.9)) == 1",
+      "message": "One big token is enough"
+    },
+    {
+      "code": "assert abs(sum(top_p([0.5, 0.3, 0.15, 0.05], 0.7)) - 1) < 1e-9",
+      "message": "Kept values add up to 1"
+    }
+  ],
+  "hints": [
+    "Append before you test the total.",
+    "Divide each kept value by the total at the end."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens in Top-P sampling (P = 0.90) when the top-ranked token has a 95% probability?",
-      a: ["The candidate pool consists of only that single top token, because 95% already exceeds the 90% threshold","The model crashes","The pool expands to 50 tokens","The token is deleted"],
-      c: 0,
-      why: "When a single token exceeds P, the nucleus pool collapses to size 1, acting deterministically."
-    },
-    {
-      q: "What is the typical recommended value for Top-P in natural text generation?",
-      a: ["0.90 to 0.95","0.01","100.0","Exactly zero"],
-      c: 0,
-      why: "0.90-0.95 retains 90-95% of plausible mass while lopping off the unpredictable 5-10% tail."
-    },
-    {
-      q: "Can you use Temperature and Top-P together in the same API call?",
-      a: ["Yes; Temperature scales the sharpness of logits first, and Top-P truncates the resulting cumulative probability distribution","No; using both causes an API error","Only in Python 2","Only on local models"],
-      c: 0,
-      why: "Temperature reshapes the distribution; Top-P truncates the tail of that reshaped distribution."
-    },
-    {
-      q: "If you want to maximize creativity while strictly preventing bizarre nonsense words, how should you configure parameters?",
-      a: ["Set a higher temperature (e.g. 0.9 - 1.0) paired with a tight Top-P (e.g. 0.85 - 0.90)","Set temperature to 5.0 and Top-P to 1.0","Set temperature to 0.0","Set Top-P to 0.0"],
-      c: 0,
-      why: "Higher temperature encourages diversity, while tight Top-P guarantees bad tail tokens are eliminated."
-    }
-  ]);
+  {
+    "q": "What does top_p=0.9 keep?",
+    "a": [
+      "90% of the vocabulary",
+      "Tokens with probability above 0.9",
+      "The smallest top set reaching 0.9",
+      "Nine tokens"
+    ],
+    "c": 2,
+    "why": "It is cumulative probability, counted from the top. A single token rarely exceeds 0.9."
+  },
+  {
+    "q": "Why can the nucleus size differ between steps?",
+    "a": [
+      "p is redrawn at random for every new token",
+      "The sorting order is reversed on some steps",
+      "The vocabulary shrinks as text grows longer",
+      "It depends on how peaked the probabilities are"
+    ],
+    "c": 3,
+    "why": "p stays fixed. A sharp step reaches it with few tokens, a flat one needs more."
+  },
+  {
+    "q": "The first token already has 0.97 and p is 0.9. The step is",
+    "a": [
+      "effectively greedy",
+      "skipped",
+      "drawn from all tokens equally",
+      "an error"
+    ],
+    "c": 0,
+    "why": "Only that token is in the nucleus, so it must be chosen."
+  },
+  {
+    "q": "What did the paper call the source of incoherent samples?",
+    "a": [
+      "The random seed",
+      "The unreliable tail",
+      "Too small a k",
+      "The softmax function itself"
+    ],
+    "c": 1,
+    "why": "Many unlikely tokens together carry enough weight to be picked. Top-p removes them."
+  }
+]);
 </script>
 </body>
 </html>
