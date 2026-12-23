@@ -26,68 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Sequential Limits</span>
 
   <h1 class="lesson-title">The Sequential Bottleneck of RNNs and LSTMs</h1>
-  <p class="lesson-lede">
-    Why Recurrent Neural Networks (RNNs) failed to scale: sequential unrolling, memory bottlenecks, and training latency.
-  </p>
+  <p class="lesson-lede">To read the last word of <code>dog bites man</code>, a recurrent network must first read the other two. It cannot skip ahead, and by the end the first word is a faint trace.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand why sequential recurrent networks stalled and necessitated the attention revolution.</span>
-    <span><b>Mission link</b> Mastering the sequential bottleneck of rnns and lstms across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Run a tiny recurrent network by hand and measure how much of the first word survives</span>
+    <span><b>Mission link</b> The problem that attention was built to solve</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Sequential Bottleneck of RNNs and LSTMs</h2>
-  <p>Before 2017, natural language processing was dominated by <strong>Recurrent Neural Networks (RNNs)</strong> and <strong>LSTMs (Long Short-Term Memory)</strong>. An RNN processed text word-by-word, like a human reading a ticker tape: word 1 updates hidden state $h_1$; word 2 updates state $h_2$; word 3 updates state $h_3$.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why Recurrent Neural Networks (RNNs) failed to scale: sequential unrolling, memory bottlenecks, and training latency.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Sequential Processing Bottleneck</h2>
-  <p>While biologically intuitive, RNNs suffered from two catastrophic bottlenecks that stalled AI progress:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Parallel GPU Starvation</h2>
-  <ul><li><strong>1. The Sequential Computation Bottleneck:</strong> Because $h_t = f(h_{t-1}, x_t)$, you <em>cannot compute step 500 until step 499 has finished!</em> GPUs have thousands of cores that want to compute everything in parallel; RNNs forced GPUs to sit idle waiting for sequential steps!</li><li><strong>2. The Fixed-Vector Information Bottleneck:</strong> The entire meaning of a 500-word paragraph had to be squashed into a single fixed-size hidden vector ($h_t$). By word 100, the network forgot words from the beginning (catastrophic forgetting).</li></ul><pre><code># The Sequential RNN Bottleneck (Cannot Parallelize!):
-# Time 1: Process "The"       -> h1
-# Time 2: Process "cat"       -> h2 (must wait for h1!)
-# Time 3: Process "sat"       -> h3 (must wait for h2!)
-# ...
-# Time 500: Process "mat"     -> h500 (GPU cores sit idle for 500 sequential ticks!)</code></pre><p>To scale models to billions of parameters across thousands of GPUs, computer science needed an architecture that could process <strong>all tokens in a sequence simultaneously in parallel</strong>.</p><div class="callout"><p><strong>The Breaking Point:</strong> LSTMs were a heroic patch on recurrent networks, but they could not overcome the fundamental physics of sequential computation on parallel hardware.</p></div>
-
+  <h2><span class="n">1</span>One memory, one word at a time</h2>
+<p>This course follows one three-word sentence, <code>dog bites man</code>. Swap the first and last words and you get a very different news story, so a model that reads it has to care about order and about who did what to whom.</p>
+<p>A <b>recurrent neural network</b> (RNN) reads the sentence from left to right. It keeps a small list of numbers called the <b>hidden state</b>. For each token it mixes the old hidden state with the new input and produces a new hidden state. The same weights are reused at every step, which is why one network can read a sentence of any length.</p>
+<p>Written as a formula, the step is <code>h = f(w * h + x)</code>, where <code>x</code> is the current word, <code>h</code> is the memory, <code>w</code> is a learned weight and <code>f</code> is a squashing function such as tanh. To keep the arithmetic visible, we drop the squashing function, use a single number for the memory, and set the weight to 0.5. We give the three words the made-up values 8, 2 and 4.</p>
   <div id="trace1"></div>
+<p>The final state is 7. Everything the network knows about the sentence has to fit inside that one value. A real hidden state holds hundreds or thousands of numbers rather than one, but its size is still fixed before the first word arrives, however long the text turns out to be.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the sequential bottleneck sentence</p>
+  <h2><span class="n">2</span>Where did the dog go?</h2>
+<p>Unroll the loop and you can see what each word contributes to the final state. <code>man</code> arrives last and counts in full. <code>bites</code> has been multiplied by 0.5 once. <code>dog</code> has been multiplied by 0.5 twice. Every extra word after it halves it again.</p>
+  <pre><code data-lang="python">def read(values, w=0.5):
+    h = 0
+    for x in values:
+        h = w * h + x
+    return h
 
-  <div id="fill1"></div>
+for padding in [0, 5, 20]:
+    with_dog = read([8] + [2] * padding + [4])
+    without_dog = read([0] + [2] * padding + [4])
+    print(padding, "words in between, dog is worth", with_dog - without_dog)</code></pre>
+  <pre><code data-lang="text">0 words in between, dog is worth 4.0
+5 words in between, dog is worth 0.125
+20 words in between, dog is worth 3.814697265625e-06</code></pre>
+<p>After twenty filler words, the first word changes the result by a few millionths. The same shrinking happens during training, where the error signal travels backwards through the same repeated multiplication. This is the <b>vanishing gradient</b> problem. If the repeated factor is larger than 1, the opposite can happen and the signal blows up, which is called the <b>exploding gradient</b> problem. Pascanu and colleagues analyse both, and propose clipping the size of the gradient to control the second.</p>
+  <div id="predict2"></div>
+<p><b>LSTM</b> networks were designed to help with the vanishing side. They add a special memory unit that connects to itself with a fixed weight of 1, plus gates that control what flows in and out. Information can then survive many more steps. An LSTM still reads in order, though, one token after another.</p>
+
+  <h2><span class="n">3</span>The queue that cannot be skipped</h2>
+<p>Look at the loop again. Step three needs the <code>h</code> produced by step two, which needs the <code>h</code> from step one. A graphics card can do thousands of multiplications at once, but it cannot start a step whose input does not exist yet. The work within one sentence has to wait in line, and a sentence of 1,000 tokens means a chain of 1,000 dependent steps.</p>
+<p>The authors of the Transformer paper name exactly this: recurrence is sequential by nature, which prevents parallelising across the positions of one sequence. That matters most for long sequences. Attention, the subject of the rest of this course, removes the chain by letting each word look at the other words directly.</p>
+<p>There is a second cost, visible in the same loop. Every fact about an early word must pass through every later update to reach the end. A direct link between two distant words would not have to survive that journey. So the two problems, forgetting and waiting, come from one design choice: a single memory passed along a line.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand why sequential recurrent networks stalled and necessitated the attention revolution.</p>
+    <p>An RNN reads one token at a time through one fixed-size memory</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the sequential bottleneck of rnns and lstms applies.</li>
-    <li>Author a unit test or verification script exercising the sequential bottleneck of rnns and lstms.</li>
-    <li>Document team architectural conventions regarding the sequential bottleneck of rnns and lstms.</li>
+    <li>Change the weight in the Python example to 0.9 and see how much longer <code>dog</code> survives.</li>
+    <li>Go on to <a href="0002-attention-revolution-paper.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Sequential Bottleneck of RNNs and LSTMs.
+    <a href="https://arxiv.org/abs/1211.5063">On the difficulty of training Recurrent Neural Networks</a> (Pascanu, Mikolov, Bengio, 2012), on vanishing and exploding gradients, clipping and LSTM units.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why can't we just make the hidden state bigger?", "what exactly is a gradient?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,123 +105,142 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What was the fundamental architectural bottleneck that prevented RNNs and LSTMs from scaling to modern LLM sizes?",
-    a: ["Sequential processing: step T cannot be computed until step T-1 finishes, preventing parallel training across GPUs","RNNs could not process English words","LSTMs were prohibited by mathematical patents","Recurrent networks require analog computers"],
-    c: 0,
-    why: "Sequential token dependency prevents parallel GPU processing, causing massive training bottlenecks."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "RNN Sequential Pass (Slow)",
-            "lines": [
-                  "Token 1 -> Token 2 -> Token 3 -> Token 4",
-                  "Strict serial chain, GPU cores starved"
-            ]
-      },
-      {
-            "title": "Information Bottleneck",
-            "lines": [
-                  "Entire paragraph squashed into h_T vector",
-                  "Early context is lost and forgotten"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Sequential Bottleneck of RNNs and LSTMs",
-      "def execute_flow():",
-      "    # Why Recurrent Neural Networks (RNNs) failed to sca...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Sequential Bottleneck of RNNs and LSTMs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "GPU Capability"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "RNN Constraint"
-            }
+  "label": "Read the sentence",
+  "code": [
+    "words = [(\"dog\", 8), (\"bites\", 2), (\"man\", 4)]",
+    "h = 0",
+    "for word, x in words:",
+    "    h = 0.5 * h + x"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "h": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'dog'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "h": "8.0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'bites'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "h": "6.0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'man'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "h": "7.0"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "RNNs could not scale because their sequential token dependency prevented {1} training on modern {2} hardware."
-],
-    blanks: [
-      {
-            "a": [
-                  "parallel"
-            ],
-            "why": "Simultaneous concurrent execution"
-      },
-      {
-            "a": [
-                  "GPU"
-            ],
-            "why": "Graphics Processing Unit tensor cores"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With w = 0.5, how much does a word contribute if three more words come after it?",
+  "a": [
+    "One eighth of its value",
+    "One third of its value",
+    "One sixth of its value"
+  ],
+  "c": 0,
+  "why": "It is halved once per later word: 0.5 x 0.5 x 0.5 = 0.125. The halvings multiply; they do not add up."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Write influence(steps_after, w): the share of a word that is left after steps_after more words have been read.",
+  "starter": "def influence(steps_after, w=0.5):\n    return w\n\nprint(influence(2))\n",
+  "solution": "def influence(steps_after, w=0.5):\n    return w ** steps_after\n\nprint(influence(2))\n",
+  "tests": [
+    {
+      "code": "assert influence(0) == 1",
+      "message": "The last word counts in full"
+    },
+    {
+      "code": "assert influence(2) == 0.25",
+      "message": "Two later words leave a quarter"
+    },
+    {
+      "code": "assert influence(3, 2) == 8",
+      "message": "A weight above 1 makes the share grow"
+    }
+  ],
+  "hints": [
+    "Each later word multiplies the share by w once.",
+    "Python writes powers as w ** n."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why was the sequential time-step dependency of RNNs problematic for GPU training?",
-      a: ["GPUs thrive on massive parallel matrix multiplications; sequential time dependencies force GPU cores to wait serially step-by-step","GPUs cannot run while loops","GPUs only process pixels, not text","Sequential dependencies cause memory corruption"],
-      c: 0,
-      why: "Serial time steps prevent parallel utilization of thousands of GPU processing cores."
-    },
-    {
-      q: "What is the 'information bottleneck' in standard sequence-to-sequence LSTMs?",
-      a: ["Compressing an entire long input text sequence into a single fixed-size hidden vector at the final time step","A slow internet cable between servers","A bottleneck in the power supply","A limit on dictionary size"],
-      c: 0,
-      why: "Forcing all information through a single vector causes severe context degradation on long texts."
-    },
-    {
-      q: "How did LSTMs attempt to combat vanishing gradients compared to vanilla RNNs?",
-      a: ["By introducing an internal cell state with additive forget, input, and output gates","By removing all activation functions","By training on only three words at a time","By using quantum computing"],
-      c: 0,
-      why: "The internal cell state provided an additive linear path for gradients across time steps."
-    },
-    {
-      q: "What revolutionary idea replaced sequential recurrent loops in 2017?",
-      a: ["Self-Attention: allowing every token to look at every other token directly in parallel","Using faster CPU clock speeds","Hand-coding grammatical syntax trees","Writing software in C"],
-      c: 0,
-      why: "Self-attention eliminated recurrence entirely, enabling full sequence parallelization."
-    }
-  ]);
+  {
+    "q": "Why can't an RNN process all words of one sentence at once?",
+    "a": [
+      "Words have different lengths",
+      "Each step needs the previous state",
+      "Graphics cards cannot multiply small numbers",
+      "The weights change for every word"
+    ],
+    "c": 1,
+    "why": "The state from step two is an input to step three. The weights are in fact the same at every step."
+  },
+  {
+    "q": "In our toy with w = 0.5, which word counts most in the final state by the size of its multiplier?",
+    "a": [
+      "The first word read",
+      "The word in the exact middle of the sentence",
+      "The last word read",
+      "All words count equally"
+    ],
+    "c": 2,
+    "why": "The last word is not multiplied by w at all, while earlier words are shrunk once for every word after them."
+  },
+  {
+    "q": "What do LSTM gates mainly help with?",
+    "a": [
+      "Reading all words in parallel",
+      "Keeping information over more steps",
+      "Removing the hidden state",
+      "Making the vocabulary smaller"
+    ],
+    "c": 1,
+    "why": "They control what is written to and read from a memory unit. The reading is still one token at a time."
+  },
+  {
+    "q": "What happens to the gradient when the repeated factor is well above 1?",
+    "a": [
+      "It can explode",
+      "It vanishes",
+      "It stays exactly constant at every step",
+      "It is ignored"
+    ],
+    "c": 0,
+    "why": "Repeated multiplication by a large factor grows quickly. Vanishing is the opposite case, with small factors."
+  }
+]);
 </script>
 </body>
 </html>

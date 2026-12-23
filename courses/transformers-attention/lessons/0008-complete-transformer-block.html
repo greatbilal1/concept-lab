@@ -26,77 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Transformer Block</span>
 
   <h1 class="lesson-title">Residual Connections, LayerNorm, and Feed-Forward Networks</h1>
-  <p class="lesson-lede">
-    Assembling the complete Transformer block: Multi-Head Attention, Residual Shortcuts, LayerNorm, and MLP Feed-Forward layers.
-  </p>
+  <p class="lesson-lede">Stack attention layers one on another and the original word, along with any useful signal for training, can get washed out on the way through.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Transformers & Attention course.</span>
-    <span><b>Mission link</b> Mastering residual connections, layernorm, and feed-forward networks across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a Transformer block in order and say what each part is for</span>
+    <span><b>Mission link</b> The unit that is repeated to make a whole model</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Residual Connections, LayerNorm, and Feed-Forward Networks</h2>
-  <p>We have explored every individual component: QKV projections, scaled dot-product attention, multi-head splitting, and positional encodings. Now, we assemble the complete, unified <strong>Transformer Block</strong>.</p>
+  <h2><span class="n">1</span>Keep the original: residuals</h2>
+<p>Each attention layer replaces a word's vector with a blend of values. Do that many times and the blends get blended. Watch what happens to <code>dog</code> when each layer averages it evenly with <code>bites</code> and <code>man</code>, with and without adding the input back.</p>
+  <pre><code data-lang="python">def mix(vectors):
+    mean = [sum(col) / len(col) for col in zip(*vectors)]
+    return [mean for _ in vectors]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Assembling the complete Transformer block: Multi-Head Attention, Residual Shortcuts, LayerNorm, and MLP Feed-Forward layers.
-  </div>
+start = [[3.0, 0.0], [0.0, 3.0], [0.0, 0.0]]   # dog, bites, man
+plain, residual = start, start
+for layer in range(3):
+    plain = mix(plain)
+    residual = [[a + b for a, b in zip(x, m)] for x, m in zip(residual, mix(residual))]
 
+for name, p, r in zip(["dog", "bites", "man"], plain, residual):
+    print(f"{name:6} plain {p}  residual {r}")</code></pre>
+  <pre><code data-lang="text">dog    plain [1.0, 1.0]  residual [10.0, 7.0]
+bites  plain [1.0, 1.0]  residual [7.0, 10.0]
+man    plain [1.0, 1.0]  residual [7.0, 7.0]</code></pre>
+<p>Without the shortcut, all three words become the same vector after one layer and stay that way. With it, they are still different. This toy uses perfectly even weights, so it is an extreme case, but it shows the role of <code>x + layer(x)</code>: the layer only has to work out a change, and the input is carried forward untouched. These <b>residual connections</b> come from He and colleagues' work on very deep image networks, which showed that they make deep networks easier to optimise. The Transformer puts one around each sub-layer.</p>
+<p>Notice also that the numbers with residuals keep growing. Something has to keep them in range.</p>
+
+  <h2><span class="n">2</span>Keep the scale: normalization</h2>
+<p><b>Layer normalization</b> (Ba, Kiros and Hinton, 2016) rescales the numbers inside one word's vector: it subtracts their mean, divides by their spread, and then applies a learned gain and shift. It looks at one example at a time, so it does not depend on what else is in the batch.</p>
+<p><b>RMSNorm</b> (Zhang and Sennrich, 2019) is a slimmer version. It skips subtracting the mean and only divides by the root mean square.</p>
+  <pre><code data-lang="python">import math
+v = [3.0, 4.0]
+mean = sum(v) / len(v)
+std = math.sqrt(sum((x - mean) ** 2 for x in v) / len(v))
+rms = math.sqrt(sum(x * x for x in v) / len(v))
+print("layer norm:", [round((x - mean) / std, 3) for x in v])
+print("rms norm:  ", [round(x / rms, 3) for x in v])</code></pre>
+  <pre><code data-lang="text">layer norm: [-1.0, 1.0]
+rms norm:   [0.849, 1.131]</code></pre>
+<p>Where the norm goes matters too. The 2017 paper computes <code>norm(x + sublayer(x))</code>, called <b>post-LN</b>. A common alternative is <b>pre-LN</b>, <code>x + sublayer(norm(x))</code>, which leaves the shortcut path clear. Xiong and colleagues found that pre-LN has well-behaved gradients at the start of training and could drop the learning-rate warm-up that post-LN needs.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Complete Transformer Block</h2>
-  <p>A standard Transformer layer consists of two cooperating stages:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Pre-LN vs Post-LN Architecture</h2>
-  <ul><li><strong>Stage 1: Multi-Head Self-Attention (Communication):</strong> Tokens exchange information with each other across the sequence. Tokens ask: <em>'Who in this sentence relates to me?'</em> Wrapped in a <strong>Residual Shortcut</strong> and <strong>Layer Normalization</strong>: $x = \text{LayerNorm}(x + \text{Attention}(x))$.</li><li><strong>Stage 2: Feed-Forward Network / MLP (Computation & Memory):</strong> Each token processes its information individually in isolation through a 2-layer MLP (expanding dimension by $4\times$, applying non-linearity like SwiGLU, and projecting back). Research shows that <strong>factual knowledge is stored in these feed-forward weights!</strong> Wrapped in another residual connection: $x = \text{LayerNorm}(x + \text{FFN}(x))$.</li></ul><pre><code># The Anatomy of a Modern Transformer Block (PyTorch):
-class TransformerBlock(nn.Module):
-    def __init__(self, d_model, num_heads):
-        super().__init__()
-        self.attention = MultiHeadAttention(d_model, num_heads)
-        self.norm1 = RMSNorm(d_model)
-        self.feed_forward = FeedForward(d_model, hidden_dim=d_model * 4)
-        self.norm2 = RMSNorm(d_model)
-
-    def forward(self, x):
-        # 1. Communication Sub-Layer (with Pre-Norm Residual Shortcut)
-        x = x + self.attention(self.norm1(x))
-        # 2. Computation Sub-Layer (with Pre-Norm Residual Shortcut)
-        x = x + self.feed_forward(self.norm2(x))
-        return x</code></pre><div class="callout"><p><strong>The Complete Pipeline:</strong> A model like Llama 3 70B simply stacks 80 of these identical Transformer blocks sequentially. Communication $\rightarrow$ Computation $\rightarrow$ Communication $\rightarrow$ Computation!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the transformer block sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Think per word: the feed-forward network</h2>
+<p>Attention moves information <i>between</i> words. The second sub-layer, a <b>feed-forward network</b>, works on each word <i>separately</i>, with the same weights at every position: expand the vector, apply a nonlinearity, shrink it back. In the original model the vector goes from 512 numbers to 2048 and back.</p>
+<p>What is stored there? Geva and colleagues argue that these layers act as <b>key-value memories</b>: each key responds to patterns in the text, and each value pushes the prediction towards certain words. That is a finding from studying particular models and a useful picture, not the whole story of where a model keeps knowledge.</p>
+  <div id="trace2"></div>
+<p>The stand-ins are single numbers, but the two lines at the end are the real order of a pre-LN block. A model is this block repeated: the original used 6 in the encoder and 6 in the decoder. Before the first block come word embeddings plus positions, and after the last comes a layer that turns each vector into scores over the vocabulary.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Transformers & Attention course.</p>
+    <p>Attention mixes between words, the feed-forward network works on each word, and residuals and norms keep it trainable</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where residual connections, layernorm, and feed-forward networks applies.</li>
-    <li>Author a unit test or verification script exercising residual connections, layernorm, and feed-forward networks.</li>
-    <li>Document team architectural conventions regarding residual connections, layernorm, and feed-forward networks.</li>
+    <li>In the residual example, try 20 layers and watch the values grow. Then normalize after each layer.</li>
+    <li>Return to the <a href="../course.html">course map</a> and take the cheat sheet with you.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Residual Connections, LayerNorm, and Feed-Forward Networks.
+    <a href="https://arxiv.org/abs/2002.04745">On Layer Normalization in the Transformer Architecture</a> (Xiong et al., 2020). Also <a href="https://arxiv.org/abs/1512.03385">residual learning</a>, <a href="https://arxiv.org/abs/1607.06450">layer normalization</a>, <a href="https://arxiv.org/abs/1910.07467">RMSNorm</a> and <a href="https://arxiv.org/abs/2012.14913">feed-forward layers as key-value memories</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why does the feed-forward layer expand and then shrink?", "is one block enough to do anything?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,129 +116,113 @@ class TransformerBlock(nn.Module):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What two primary sub-layers make up a standard Transformer Decoder block?",
-    a: ["A Multi-Head Self-Attention sub-layer and a point-wise Feed-Forward (MLP) sub-layer, both wrapped in residual connections and LayerNorm","A database connection and an HTTP server","A convolutional filter and a pooling layer","A while loop and an if statement"],
-    c: 0,
-    why: "Every transformer block pairs self-attention (token communication) with a feed-forward MLP (memory & facts)."
-  });
+  "q": "In a pre-LN block, what is added to the output of the sub-layer?",
+  "a": [
+    "The normalized input",
+    "The untouched input x",
+    "Nothing"
+  ],
+  "c": 1,
+  "why": "Pre-LN is x + sublayer(norm(x)). Only the copy going into the sub-layer is normalized."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Sub-Layer 1: Self-Attention",
-            "lines": [
-                  "Tokens communicate across sequence",
-                  "Wrapped in residual: x = x + Attn(Norm(x))"
-            ]
-      },
-      {
-            "title": "Sub-Layer 2: Feed-Forward MLP",
-            "lines": [
-                  "Tokens process facts individually",
-                  "Wrapped in residual: x = x + FFN(Norm(x))"
-            ]
-      },
-      {
-            "title": "Stacked Depth (80 layers)",
-            "lines": [
-                  "Repeated across network depth",
-                  "Builds deep hierarchical understanding"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "One pre-LN block",
+  "code": [
+    "x = 10",
+    "norm = lambda v: v / 10",
+    "attention = lambda v: v * 2",
+    "feed_forward = lambda v: v * 3",
+    "x = x + attention(norm(x))",
+    "x = x + feed_forward(norm(x))"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "x": "10"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "x": "12.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "x": "15.6"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Residual Connections, LayerNorm, and Feed-Forward Networks",
-      "def execute_flow():",
-      "    # Assembling the complete Transformer block: Multi-H...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Residual Connections, LayerNorm, and Feed-Forward Networks"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Post-LN (Original 2017)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pre-LN / RMSNorm (Modern)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A transformer block alternates between multi-head attention for token {1} and feed-forward MLP networks for factual {2}, wrapped in residual shortcuts."
-],
-    blanks: [
-      {
-            "a": [
-                  "communication"
-            ],
-            "why": "Tokens exchanging information"
-      },
-      {
-            "a": [
-                  "computation"
-            ],
-            "why": "Individual token processing & memory"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the block",
+  "lines": [
+    "x = x + attention(norm(x))",
+    "x = x + <0>(norm(x))"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "feed_forward",
+        "ffn",
+        "mlp",
+        "feedforward"
+      ],
+      "why": "The second sub-layer is the per-word feed-forward network, also called the MLP."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What role do the Feed-Forward Network (FFN) layers play in a transformer according to interpretability research (Geva et al., 2020)?",
-      a: ["They act as key-value associative memories that store factual knowledge and world information","They format the text into HTML","They calculate the user's internet bill","They connect the model to the physical keyboard"],
-      c: 0,
-      why: "Research demonstrates that factual associations are stored as key-value pairs in MLP weights."
-    },
-    {
-      q: "Why is Pre-Layer Normalization (Pre-LN or RMSNorm) preferred over the original Post-LN in modern LLMs?",
-      a: ["Pre-LN keeps the residual gradient highway completely unobstructed, allowing deep networks to train stably without warm-up failures","Pre-LN uses no memory","Post-LN is copyrighted","Pre-LN makes models run in browsers"],
-      c: 0,
-      why: "Normalizing inputs before the sub-layer preserves an unobstructed identity gradient highway."
-    },
-    {
-      q: "By what factor does the hidden dimension of the Feed-Forward sub-layer typically expand compared to d_model?",
-      a: ["Typically 4x (e.g. from 4,096 to 11,008 or 16,384 dimensions) before projecting back down","Exactly 1x","100x","It shrinks by half"],
-      c: 0,
-      why: "A 4x expansion in the MLP provides high-dimensional space for non-linear feature processing."
-    },
-    {
-      q: "How does stacking dozens of transformer blocks create fluent language generation?",
-      a: ["Each layer progressively refines token representations, moving from local syntax to semantic reasoning and final next-token logits","Layers vote on the answer using democracy","The last layer does all the work","Layers run on separate computers"],
-      c: 0,
-      why: "Layer depth constructs a deep computational ladder that transforms raw tokens into contextual predictions."
-    }
-  ]);
+  {
+    "q": "What does a residual connection add to a sub-layer's output?",
+    "a": [
+      "A random number",
+      "The sub-layer's input",
+      "The next word",
+      "The position of the last block"
+    ],
+    "c": 1,
+    "why": "x + sublayer(x) carries the input forward, so the layer only has to supply a change."
+  },
+  {
+    "q": "Which part mixes information between different words?",
+    "a": [
+      "The feed-forward network",
+      "Layer normalization",
+      "Attention",
+      "The residual"
+    ],
+    "c": 2,
+    "why": "The feed-forward network and the norm work on each word's vector by itself."
+  },
+  {
+    "q": "What does RMSNorm leave out compared with layer normalization?",
+    "a": [
+      "Subtracting the mean",
+      "Dividing by any measure of size",
+      "The learned weights of every attention head",
+      "The residual path"
+    ],
+    "c": 0,
+    "why": "It still divides by the root mean square; it just does not centre the numbers first."
+  },
+  {
+    "q": "What did Xiong and colleagues report about pre-LN?",
+    "a": [
+      "It removes the need for attention",
+      "It makes every model smaller",
+      "It works only for image data",
+      "It can train without warm-up"
+    ],
+    "c": 3,
+    "why": "Gradients are well behaved at the start, so the warm-up stage could be removed."
+  }
+]);
 </script>
 </body>
 </html>

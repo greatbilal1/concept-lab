@@ -1118,7 +1118,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Attention, queries, keys and values — the mechanism that lets a model weigh every token against every other.",
     chips: ["Attention", "QKV", "Sequence"], colors: { c1: "#8b5cf6", c2: "#06b6d4" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/transformers-attention/course.html",
+    status: "live", href: "courses/transformers-attention/course.html",
     lessons: { href: "courses/transformers-attention/course.html", label: "Guided lessons" },
     glossary: "courses/transformers-attention/reference/transformers-attention-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

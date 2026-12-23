@@ -26,76 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Attention Math</span>
 
   <h1 class="lesson-title">Scaled Dot-Product Attention: Math and Mechanics</h1>
-  <p class="lesson-lede">
-    The exact mathematical formula: Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V, and why the scale factor matters.
-  </p>
+  <p class="lesson-lede">Use longer vectors and attention can stop blending: one word takes nearly all the weight, and the rest are ignored before training has learned anything.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the exact mathematical mechanics and quadratic complexity of scaled dot-product attention.</span>
-    <span><b>Mission link</b> Mastering scaled dot-product attention: math and mechanics across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Implement scaled dot-product attention and say why the square root is there</span>
+    <span><b>Mission link</b> The one formula you will meet in every Transformer</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Scaled Dot-Product Attention: Math and Mechanics</h2>
-  <p>The foundational mathematical equation of modern artificial intelligence is the <strong>Scaled Dot-Product Attention</strong> formula:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The exact mathematical formula: Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V, and why the scale factor matters.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Step-by-Step Attention Computation</h2>
-  $$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{Q K^T}{\sqrt{d_k}}\right) V$$
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Quadratic Scaling Curve</h2>
-  <p>Let us dissect every component of this historic equation:</p><ul><li><strong>$Q K^T$ (Pairwise Dot Products):</strong> Multiplies Queries by transposed Keys, producing an $N \times N$ matrix of raw compatibility scores between every pair of tokens.</li><li><strong>$\frac{1}{\sqrt{d_k}}$ (Scaling Factor):</strong> When the dimension $d_k$ is large (e.g. 64 or 128), dot products can grow very large in magnitude. Large values push the Softmax function into saturated regions where gradients are near zero! Dividing by $\sqrt{d_k}$ keeps the variance equal to $1.0$, maintaining healthy gradients.</li><li><strong>$\text{softmax}(\dots)$ (Attention Weights):</strong> Normalizes each row into a valid probability distribution that sums to $1.0$. Row $i$ shows how much token $i$ attends to all other tokens.</li><li><strong>$\dots V$ (Weighted Value Sum):</strong> Multiplies the attention weights by the Values $V$, producing the updated, contextualized token representations!</li></ul><pre><code># Scaled Dot-Product Attention in 6 Lines of Python:
-import numpy as np
-
-def scaled_dot_product_attention(Q, K, V):
-    d_k = Q.shape[-1]
-    # 1. Compute raw scores: Q @ K.T
-    scores = np.matmul(Q, K.swapaxes(-2, -1))
-    # 2. Scale by sqrt(d_k)
-    scaled_scores = scores / np.sqrt(d_k)
-    # 3. Softmax across the last axis
-    weights = np.exp(scaled_scores) / np.sum(np.exp(scaled_scores), axis=-1, keepdims=True)
-    # 4. Multiply weights by V
-    output = np.matmul(weights, V)
-    return output, weights</code></pre><div class="callout"><p><strong>The Quadratic Complexity:</strong> Computing the $N \times N$ matrix requires $O(N^2)$ memory and compute. Doubling sequence length quadruples the attention memory! This is the fundamental constraint behind context window limits.</p></div>
-
+  <h2><span class="n">1</span>The whole formula</h2>
+<p>The Transformer paper writes its attention as <code>Attention(Q, K, V) = softmax(Q K<sup>T</sup> / sqrt(d_k)) V</code>. Read it from the inside out. <code>Q K<sup>T</sup></code> is a table with one row per query and one column per key, holding every dot product. <code>d_k</code> is the number of values in each query and key. Softmax runs along each row, so each word gets its own set of weights. Multiplying by <code>V</code> mixes the values with those weights.</p>
+<p>Here it is for one query from <code>bites</code> over our three words, with keys and values of size two.</p>
   <div id="trace1"></div>
+<p>The two nouns share most of the weight and <code>bites</code> keeps a little. Softmax never gives exactly zero for a finite score, so every word contributes something.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the attention math sentence</p>
+  <h2><span class="n">2</span>Why divide at all?</h2>
+<p>A dot product is a sum of <code>d_k</code> products. More terms mean the total tends to land further from zero. The paper points out that if the parts of a query and a key are independent with mean 0 and variance 1, their dot product has variance <code>d_k</code>, so its typical size is <code>sqrt(d_k)</code>. You can check this with random vectors.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="fill1"></div>
+def softmax(xs):
+    top = max(xs)
+    e = [math.exp(x - top) for x in xs]
+    return [v / sum(e) for v in e]
+import random
+random.seed(1)
+
+for d in [4, 64, 512]:
+    q = [random.gauss(0, 1) for _ in range(d)]
+    keys = [[random.gauss(0, 1) for _ in range(d)] for _ in range(3)]
+    scores = [sum(a * b for a, b in zip(q, k)) for k in keys]
+    raw = max(softmax(scores))
+    scaled = max(softmax([s / math.sqrt(d) for s in scores]))
+    print(f"d_k={d:3}  largest weight: raw {raw:.3f}, scaled {scaled:.3f}")</code></pre>
+  <pre><code data-lang="text">d_k=  4  largest weight: raw 0.721, scaled 0.532
+d_k= 64  largest weight: raw 1.000, scaled 0.695
+d_k=512  largest weight: raw 1.000, scaled 0.918</code></pre>
+<p>Without scaling, the largest of three weights climbs towards 1 as the vectors grow. Softmax is exponential, so a modest gap between two large scores becomes an enormous ratio between two weights. Dividing by <code>sqrt(d_k)</code> brings the scores back to a similar range whatever the vector size.</p>
+<p>This matters for training. When softmax is nearly all 0s and one 1, changing the scores slightly barely changes the output, so the gradient that should teach the query and key matrices is extremely small. The authors say they <i>suspect</i> this is why unscaled dot-product attention did worse for large <code>d_k</code>, and they scale to counteract it.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Cost, and writing it yourself</h2>
+<p>The score table has one cell per pair of words. Three words make 9 cells. Ten thousand tokens make 100 million. This quadratic growth is why long contexts are expensive. <b>FlashAttention</b> (Dao and colleagues, 2022) computes exactly the same result, not an approximation, by working on the table in tiles so that far less data moves between slow and fast GPU memory. It saves memory traffic; the number of pairs stays quadratic.</p>
+<p>In a model the loop over queries disappears into one matrix multiplication, so all rows run at once. Writing the loops once is still the best way to see what the matrix code does. Keep three things straight: the scale uses the size of the <i>key</i>, not the number of words; softmax is applied per query row; and the values, not the keys, are what gets mixed.</p>
+<p>A quick check for your own code: each row of weights should add up to 1, and the output for one query should have as many numbers as one value vector, however many words there are.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the exact mathematical mechanics and quadratic complexity of scaled dot-product attention.</p>
+    <p>Score, divide by the square root of the key size, softmax, mix the values</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where scaled dot-product attention: math and mechanics applies.</li>
-    <li>Author a unit test or verification script exercising scaled dot-product attention: math and mechanics.</li>
-    <li>Document team architectural conventions regarding scaled dot-product attention: math and mechanics.</li>
+    <li>In the random-vector example, try <code>d_k=2048</code>.</li>
+    <li>Go on to <a href="0005-multi-head-attention.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Scaled Dot-Product Attention: Math and Mechanics.
+    <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> (Vaswani et al., 2017), section 3.2.1 and its footnote on variance. Tiling is from <a href="https://arxiv.org/abs/2205.14135">FlashAttention</a> (Dao et al., 2022).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why the square root and not d_k itself?", "what is a saturated softmax?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,143 +110,117 @@ def scaled_dot_product_attention(Q, K, V):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is the dot product of Q and K divided by sqrt(d_k) in the scaled dot-product attention formula?",
-    a: ["To prevent the dot products from growing excessively large in high dimensions, which would push softmax into flat regions with vanishing gradients","To convert floating point numbers to integers","To make the matrix smaller on disk","To satisfy copyright regulations"],
-    c: 0,
-    why: "Scaling by sqrt(d_k) stabilizes the variance of the dot products, preventing softmax saturation and vanishing gradients."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Dot Product: Q @ K.T",
-            "lines": [
-                  "Pairwise compatibility",
-                  "Produces N x N score matrix"
-            ]
-      },
-      {
-            "title": "2. Scale: / sqrt(d_k)",
-            "lines": [
-                  "Divides by root dimension",
-                  "Stabilizes variance, prevents softmax saturation"
-            ]
-      },
-      {
-            "title": "3. Softmax Normalization",
-            "lines": [
-                  "Row sums equal 1.0",
-                  "Produces attention weight probabilities"
-            ]
-      },
-      {
-            "title": "4. Weight Values: W @ V",
-            "lines": [
-                  "Blends Value vectors",
-                  "Emits contextualized representations"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Scaled Dot-Product Attention: Math and Mechanics",
-      "def execute_flow():",
-      "    # The exact mathematical formula: Attention(Q, K, V)...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Scaled Dot-Product Attention: Math and Mechanics"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1,000 Tokens (1k)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "32,000 Tokens (32k)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "128,000 Tokens (128k)"
-            }
+  "label": "One query, step by step",
+  "code": [
+    "import math",
+    "q = [2, 0]",
+    "keys = [[1, 0], [0, 1], [1, 0]]   # dog, bites, man",
+    "scores = [q[0]*k[0] + q[1]*k[1] for k in keys]",
+    "scaled = [round(s / math.sqrt(len(q)), 2) for s in scores]",
+    "exps = [math.exp(s) for s in scaled]",
+    "weights = [round(e / sum(exps), 2) for e in exps]"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "scores": "[2, 0, 2]"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "scaled": "[1.41, 0.0, 1.41]"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "weights": "[0.45, 0.11, 0.45]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In scaled dot-product attention, raw Q K^T scores are divided by {1} before being normalized by {2} and multiplied by Values."
-],
-    blanks: [
-      {
-            "a": [
-                  "sqrt(d_k)"
-            ],
-            "why": "Square root of key dimension"
-      },
-      {
-            "a": [
-                  "softmax"
-            ],
-            "why": "Probability normalization function"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With d_k = 64, what are the scores divided by?",
+  "a": [
+    "8",
+    "64",
+    "32"
+  ],
+  "c": 0,
+  "why": "The divisor is the square root of d_k, and 8 x 8 = 64."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Finish attention(q, keys, values). The starter forgets to scale the scores and returns weights instead of the mixed value.",
+  "starter": "import math\n\ndef softmax(xs):\n    top = max(xs)\n    e = [math.exp(x - top) for x in xs]\n    return [v / sum(e) for v in e]\n\ndef attention(q, keys, values):\n    scores = [sum(a * b for a, b in zip(q, k)) for k in keys]\n    return softmax(scores)\n\nprint(attention([2, 0], [[1, 0], [0, 1]], [[10, 0], [0, 10]]))\n",
+  "solution": "import math\n\ndef softmax(xs):\n    top = max(xs)\n    e = [math.exp(x - top) for x in xs]\n    return [v / sum(e) for v in e]\n\ndef attention(q, keys, values):\n    scores = [sum(a * b for a, b in zip(q, k)) / math.sqrt(len(q)) for k in keys]\n    weights = softmax(scores)\n    return [sum(w * v[i] for w, v in zip(weights, values)) for i in range(len(values[0]))]\n\nprint(attention([2, 0], [[1, 0], [0, 1]], [[10, 0], [0, 10]]))\n",
+  "tests": [
+    {
+      "code": "out = attention([2, 0], [[1, 0], [0, 1]], [[10, 0, 5], [0, 10, 5]])\nassert len(out) == 3",
+      "message": "The result has the size of a value"
+    },
+    {
+      "code": "out = attention([2, 0], [[1, 0], [0, 1]], [[1], [0]])\nassert abs(out[0] - math.exp(2**0.5) / (math.exp(2**0.5) + 1)) < 1e-9",
+      "message": "Scores are divided by sqrt(d_k) before softmax"
+    }
+  ],
+  "hints": [
+    "Divide each dot product by math.sqrt(len(q)).",
+    "For each position i, add up weight times value[i]."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if you omit the sqrt(d_k) scaling factor in high-dimensional attention?",
-      a: ["Dot product magnitudes grow large, causing softmax to saturate into a one-hot distribution with vanishing gradients","The matrix multiplication fails","The code runs 10x faster","The attention matrix becomes all zeros"],
-      c: 0,
-      why: "Without scaling, large variance pushes softmax into flat regions where derivatives vanish."
-    },
-    {
-      q: "What is the computational complexity of standard self-attention with respect to sequence length N?",
-      a: ["O(N^2) quadratic complexity in both computation time and memory","O(N) linear complexity","O(log N) logarithmic complexity","O(1) constant complexity"],
-      c: 0,
-      why: "Computing pairwise comparisons between every token and every other token requires N^2 operations."
-    },
-    {
-      q: "What does row 3 of the N x N attention weight matrix represent?",
-      a: ["The probability distribution showing how much token 3 is attending to every token in the sequence","The third layer weights","The user's password","The learning rate for token 3"],
-      c: 0,
-      why: "Each row i represents the attention distribution of token i across all tokens j."
-    },
-    {
-      q: "What is FlashAttention (Dao et al., 2022)?",
-      a: ["An exact, GPU-SRAM-tiled implementation of self-attention that avoids materializing the massive N x N matrix in HBM memory","A tool for making browser flash games","A technique that reduces model accuracy by 50%","A hardware cable"],
-      c: 0,
-      why: "FlashAttention uses GPU SRAM tiling to compute exact attention without memory-bandwidth bottlenecks."
-    }
-  ]);
+  {
+    "q": "What is d_k?",
+    "a": [
+      "The number of words",
+      "The number of heads in the layer",
+      "The size of each query and key",
+      "The learning rate"
+    ],
+    "c": 2,
+    "why": "The dot product adds d_k terms, which is why its spread depends on it."
+  },
+  {
+    "q": "What goes wrong with very large unscaled scores?",
+    "a": [
+      "Softmax saturates and gradients shrink",
+      "The weights no longer sum to 1",
+      "The values are deleted",
+      "Attention turns into an RNN"
+    ],
+    "c": 0,
+    "why": "The weights still sum to 1; they just pile onto one word, where small score changes have almost no effect."
+  },
+  {
+    "q": "What does FlashAttention change?",
+    "a": [
+      "It drops most pairs",
+      "How memory is moved",
+      "The formula, by approximating softmax with a shortcut",
+      "The number of words"
+    ],
+    "c": 1,
+    "why": "It computes exact attention with tiling to cut memory reads and writes; the pair count is unchanged."
+  },
+  {
+    "q": "After softmax, what gets multiplied by the weights?",
+    "a": [
+      "The queries",
+      "The keys",
+      "The scores before scaling was applied",
+      "The values"
+    ],
+    "c": 3,
+    "why": "Keys are only used for matching. The output is a weighted sum of values."
+  }
+]);
 </script>
 </body>
 </html>

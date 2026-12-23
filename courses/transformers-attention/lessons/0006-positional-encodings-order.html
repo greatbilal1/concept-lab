@@ -26,67 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Positional Encoding</span>
 
   <h1 class="lesson-title">Positional Encodings: Giving Sequences a Sense of Order</h1>
-  <p class="lesson-lede">
-    Why transformers are permutation invariant without positional encodings, and how RoPE (Rotary Position Embeddings) works.
-  </p>
+  <p class="lesson-lede"><code>dog bites man</code> and <code>man bites dog</code> give attention exactly the same three vectors. To the model, the headline has not changed.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how positional encodings solve permutation invariance and how RoPE powers modern LLMs.</span>
-    <span><b>Mission link</b> Mastering positional encodings: giving sequences a sense of order across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Build sinusoidal positions and explain what rotary embeddings do differently</span>
+    <span><b>Mission link</b> Without this, a Transformer cannot tell who bit whom</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Positional Encodings: Giving Sequences a Sense of Order</h2>
-  <p>Consider these two sentences: <em>'The dog bit the man'</em> and <em>'The man bit the dog'</em>. They contain the exact same words. Yet to a human, their meanings are completely opposite!</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why transformers are permutation invariant without positional encodings, and how RoPE (Rotary Position Embeddings) works.
-  </div>
-
+  <h2><span class="n">1</span>Order is missing</h2>
+<p>Attention compares every query with every key and sums the values. Listing the words in another order only lists the same scores in another order. The sum for <code>bites</code> is identical. In precise terms, self-attention without positions is <b>permutation equivariant</b>: shuffle the input and the outputs are shuffled the same way, with no other change.</p>
+<p>An RNN never had this problem, because reading order was built into the loop. A Transformer gave up the loop, so it must write the order into the data. The original design adds a <b>positional encoding</b> to each word vector before the first layer: a second vector of the same size that depends only on the position.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Permutation Invariance vs Positional Awareness</h2>
-  <p>Because self-attention computes dot products across all pairs simultaneously, it is <strong>Permutation Invariant</strong>: if you shuffle the input tokens, the attention values shuffle identically. Without a mechanism to encode sequence order, a Transformer cannot tell who bit whom!</p>
+  <h2><span class="n">2</span>Waves of different speeds</h2>
+<p>The paper builds the position vector from sines and cosines. Each pair of numbers uses its own speed: the first pair changes quickly from one position to the next, and later pairs change more and more slowly. The formula is <code>sin(pos / 10000^(2i/d_model))</code> for even slots and the matching cosine for odd ones.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="diagram1"></div>
+def position(pos, size=4):
+    out = []
+    for i in range(0, size, 2):
+        angle = pos / 10000 ** (i / size)
+        out += [math.sin(angle), math.cos(angle)]
+    return [round(v, 2) for v in out]
 
-  <h2><span class="n">3</span>Evolution of Positional Encodings</h2>
-  <p>To give the model a sense of order, we inject <strong>Positional Information</strong>:</p><ul><li><strong>1. Sinusoidal Encodings (Original 2017 Transformer):</strong> Added fixed mathematical sine and cosine waves of varying frequencies directly to the input embeddings: $x_{pos} = x + PE_{pos}$.</li><li><strong>2. Learned Absolute Positional Embeddings (BERT / GPT-2):</strong> Trained a dedicated embedding lookup table for positions $0, 1, 2, \dots, 2047$. (Limited because the model could not generalize past 2,048 tokens!).</li><li><strong>3. RoPE (Rotary Position Embedding) (Llama 3, Mistral, Modern LLMs):</strong> Instead of adding vectors, RoPE <strong>rotates the Query and Key vectors in the complex plane</strong> by an angle proportional to their position index!</li></ul><pre><code># The RoPE (Rotary Position Embedding) Revolution:
-# Instead of: Q_pos = Q + pos_vector
-# RoPE rotates: Q_rotated = Q * exp(i * m * theta)
-# Key property: dot_product(Q_m, K_n) depends ONLY on relative distance (m - n)!
-# This enables models to generalize effortlessly to 128k+ long contexts!</code></pre><div class="callout"><p><strong>The RoPE Advantage:</strong> Rotary Position Embedding represents relative distance naturally through rotation angles, making modern context window scaling (YaRN, LongLoRA) possible.</p></div>
+for pos, word in enumerate("dog bites man".split()):
+    print(pos, f"{word:6}", position(pos))</code></pre>
+  <pre><code data-lang="text">0 dog    [0.0, 1.0, 0.0, 1.0]
+1 bites  [0.84, 0.54, 0.01, 1.0]
+2 man    [0.91, -0.42, 0.02, 1.0]</code></pre>
+<p>Think of the hands of a clock. The fast hand separates neighbouring positions, the slow hand separates far-apart ones, and together they give each position its own reading. The authors also tried positions that are simply learned, one vector per position, and got nearly identical results. They kept the sine version because it may let a model handle sequences longer than those seen in training. That is a hope stated in the paper, not a guarantee.</p>
+  <div id="trace2"></div>
+<p>The same word now enters the model as two different vectors. Queries and keys are made from these sums, so attention scores can depend on where a word sits.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Rotating instead of adding</h2>
+<p>Many language problems care more about <i>how far apart</i> two words are than about their absolute slot numbers. <b>Rotary position embedding</b> (RoPE), from Su and colleagues in 2021, does not add anything to the word vector. Inside attention, it rotates each pair of numbers in the query and the key by an angle proportional to the word's position.</p>
+<p>The dot product of two vectors depends on their lengths and the angle between them. Rotate both and the angle between them changes only by the difference of the two rotations. So the score depends on the offset between the words. Run it and see.</p>
+  <pre><code data-lang="python">import math
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the positional encoding sentence</p>
+def rotate(v, pos, step=0.5):
+    a = pos * step
+    return [v[0]*math.cos(a) - v[1]*math.sin(a), v[0]*math.sin(a) + v[1]*math.cos(a)]
 
-  <div id="fill1"></div>
+q, k = [1.0, 2.0], [3.0, 1.0]
+for m, n in [(2, 0), (12, 10), (2, 1)]:
+    a, b = rotate(q, m), rotate(k, n)
+    print(f"query at {m:2}, key at {n:2}: score {a[0]*b[0] + a[1]*b[1]:.3f}")</code></pre>
+  <pre><code data-lang="text">query at  2, key at  0: score -1.506
+query at 12, key at 10: score -1.506
+query at  2, key at  1: score 1.991</code></pre>
+<p>The first two lines match: both pairs are two positions apart, even though their absolute positions are far from each other. The third line, one apart, gives a different score. A real model applies this to many pairs of numbers, each with its own rotation speed, and the words' content still shapes the score through the unrotated vectors.</p>
+<p>Neither method is a sense of grammar. Position information only makes order visible. The model still has to learn from training data what a given order means, for instance that the word before a verb in English is often the one doing the action.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how positional encodings solve permutation invariance and how RoPE powers modern LLMs.</p>
+    <p>Position has to be put into the numbers, because attention ignores order</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where positional encodings: giving sequences a sense of order applies.</li>
-    <li>Author a unit test or verification script exercising positional encodings: giving sequences a sense of order.</li>
-    <li>Document team architectural conventions regarding positional encodings: giving sequences a sense of order.</li>
+    <li>In the rotation example, change <code>step</code> and check that equal offsets still give equal scores.</li>
+    <li>Go on to <a href="0007-encoder-vs-decoder-bert-gpt.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Positional Encodings: Giving Sequences a Sense of Order.
+    <a href="https://arxiv.org/abs/2104.09864">RoFormer: Enhanced Transformer with Rotary Position Embedding</a> (Su et al., 2021). Sinusoidal encodings are section 3.5 of <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why use both sine and cosine?", "does adding positions damage the word's meaning?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,128 +119,116 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is a self-attention layer without positional information completely blind to word order?",
-    a: ["Self-attention is a set operation (permutation invariant): it computes pairwise dot products regardless of where words sit in the sequence","Transformers can only read words backwards","Computers forget word order when sorting","Position is illegal in linear algebra"],
-    c: 0,
-    why: "Self-attention treats input tokens as an unordered set (bag of words) unless explicit position vectors are added."
-  });
+  "q": "Positions 0, 1, 2 get different vectors, added to the words. Is dog at position 0 still the same input as dog at position 2?",
+  "a": [
+    "Yes, the word is the same",
+    "No, the sums differ",
+    "Only in long sentences"
+  ],
+  "c": 1,
+  "why": "The input is word plus position. The word part matches, but the position part does not."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unaugmented Self-Attention",
-            "lines": [
-                  "'Dog bit man' == 'Man bit dog'",
-                  "Bag of words: zero order awareness"
-            ]
-      },
-      {
-            "title": "With Positional Injection",
-            "lines": [
-                  "Tokens tagged with position indices",
-                  "Model knows exactly who bit whom"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Position added to the word",
+  "code": [
+    "dog = [1.0, 0.0]",
+    "positions = [[0.0, 1.0], [0.84, 0.54], [0.91, -0.42]]",
+    "for pos in [0, 2]:",
+    "    inp = [dog[0] + positions[pos][0], dog[1] + positions[pos][1]]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "pos": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "inp": "[1.0, 1.0]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "pos": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "inp": "[1.9100000000000001, -0.42]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Positional Encodings: Giving Sequences a Sense of Order",
-      "def execute_flow():",
-      "    # Why transformers are permutation invariant without...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Positional Encodings: Giving Sequences a Sense of Order"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Sinusoidal (2017)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Learned Absolute (GPT-2)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "RoPE (Llama / Modern)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Because self-attention is permutation invariant, models use {1} to encode sequence order, with modern LLMs using {2} position embeddings."
-],
-    blanks: [
-      {
-            "a": [
-                  "positional encodings"
-            ],
-            "why": "Order injection mechanisms"
-      },
-      {
-            "a": [
-                  "rotary"
-            ],
-            "why": "RoPE rotation in complex plane"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Which quantity matters?",
+  "lines": [
+    "With RoPE, the position part of a score depends on the <0> between the two words."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "distance",
+        "offset",
+        "gap",
+        "difference"
+      ],
+      "why": "Both vectors are rotated, so only the difference of the angles is left."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Permutation Invariance' in self-attention?",
-      a: ["Shuffling the input sequence order produces the exact same shuffled output without any change in relationship calculations","A mathematical error in GPUs","Permutations cannot be calculated","A feature in sorting algorithms"],
-      c: 0,
-      why: "Self-attention computes set relationships; without position tags, order is irrelevant to the math."
-    },
-    {
-      q: "Why did modern LLMs (like Llama 3) replace learned absolute position embeddings with RoPE?",
-      a: ["RoPE naturally captures relative token distance through rotation and extrapolates to much longer context windows","RoPE uses no computer memory","Learned embeddings were banned by standards committees","RoPE compiles code faster"],
-      c: 0,
-      why: "RoPE models relative position differences (m - n), enabling dynamic context window extension."
-    },
-    {
-      q: "What happens if a model with learned absolute positional embeddings trained on 2,048 tokens receives a prompt of 4,000 tokens?",
-      a: ["It fails or crashes because position indices 2049 to 4000 have no learned embedding weights in the lookup table","It automatically summarizes the text","It doubles the prompt speed","It converts the text to Spanish"],
-      c: 0,
-      why: "Absolute tables cannot index positions beyond their fixed pre-allocated size."
-    },
-    {
-      q: "In RoPE, how does the dot product between a Query at position m and a Key at position n reflect distance?",
-      a: ["The rotation math causes their inner product to depend strictly on the relative distance (m - n) rather than absolute coordinates","It measures the physical length of the cable","It deletes words that are too far apart","It sets distant scores to zero"],
-      c: 0,
-      why: "Rotating by m*theta and n*theta makes the resulting dot product a function of the angle difference (m - n)*theta."
-    }
-  ]);
+  {
+    "q": "Why does plain self-attention lose word order?",
+    "a": [
+      "A sum gives the same result in any order",
+      "Softmax sorts the words alphabetically",
+      "Keys are deleted after scoring",
+      "Only the first word is scored"
+    ],
+    "c": 0,
+    "why": "Reordering the words reorders the same scores and values, and their weighted sum does not change."
+  },
+  {
+    "q": "Where does the original Transformer put position information?",
+    "a": [
+      "In the softmax temperature",
+      "In a separate network that runs after the last layer",
+      "Added to the input vectors",
+      "In the vocabulary"
+    ],
+    "c": 2,
+    "why": "A position vector of the same size is added to each word vector before the first layer."
+  },
+  {
+    "q": "What does RoPE rotate?",
+    "a": [
+      "The vocabulary",
+      "Queries and keys",
+      "Only the final output vector",
+      "The order of the words"
+    ],
+    "c": 1,
+    "why": "Rotating q and k makes their dot product depend on the offset between positions."
+  },
+  {
+    "q": "Two pairs of words are each 5 positions apart, with the same content. Under RoPE their scores are...",
+    "a": [
+      "Zero",
+      "Larger for the pair later in the text",
+      "Random",
+      "Equal"
+    ],
+    "c": 3,
+    "why": "Only the offset enters the position part, so absolute place in the text does not change the score."
+  }
+]);
 </script>
 </body>
 </html>

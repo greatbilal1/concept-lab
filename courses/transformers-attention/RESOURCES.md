@@ -1,5 +1,15 @@
 # Resources — Transformers & Attention
 
-- Ashish Vaswani et al., *Attention Is All You Need (Google Research)*
-- Jay Alammar, *The Illustrated Transformer*
-- Tri Dao et al., *FlashAttention: Fast and Memory-Efficient Exact Attention*
+- [Vaswani et al., Attention Is All You Need](https://arxiv.org/abs/1706.03762)
+- [Bahdanau et al., Neural Machine Translation by Jointly Learning to Align and Translate](https://arxiv.org/abs/1409.0473)
+- [Pascanu et al., On the difficulty of training Recurrent Neural Networks](https://arxiv.org/abs/1211.5063)
+- [Su et al., RoFormer](https://arxiv.org/abs/2104.09864)
+- [Devlin et al., BERT](https://arxiv.org/abs/1810.04805)
+- [Brown et al., Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)
+- [He et al., Deep Residual Learning](https://arxiv.org/abs/1512.03385)
+- [Ba et al., Layer Normalization](https://arxiv.org/abs/1607.06450)
+- [Zhang and Sennrich, RMSNorm](https://arxiv.org/abs/1910.07467)
+- [Xiong et al., On Layer Normalization in the Transformer Architecture](https://arxiv.org/abs/2002.04745)
+- [Geva et al., Feed-Forward Layers Are Key-Value Memories](https://arxiv.org/abs/2012.14913)
+- [Clark et al., What Does BERT Look At?](https://arxiv.org/abs/1906.04341)
+- [Dao et al., FlashAttention](https://arxiv.org/abs/2205.14135)

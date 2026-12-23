@@ -26,67 +26,97 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Architectures</span>
 
   <h1 class="lesson-title">Encoder vs Decoder Architectures (BERT vs GPT)</h1>
-  <p class="lesson-lede">
-    Comparing Transformer archetypes: Encoder-Only (BERT), Decoder-Only (GPT, Llama), and Encoder-Decoder (T5).
-  </p>
+  <p class="lesson-lede">Train a model to predict the next word while letting it look at the next word, and it learns to copy. When you then use it to write, there is nothing to copy from.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the differences between Encoder-Only, Decoder-Only, and Encoder-Decoder transformers.</span>
-    <span><b>Mission link</b> Mastering encoder vs decoder architectures (bert vs gpt) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Apply a causal mask and choose between encoder and decoder models for a task</span>
+    <span><b>Mission link</b> The difference between models that read and models that write</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Encoder vs Decoder Architectures (BERT vs GPT)</h2>
-  <p>The original 2017 Transformer was an <strong>Encoder-Decoder</strong> designed for machine translation (translating French to English). In the years that followed, the AI community split into two divergent architectural philosophies:</p>
+  <h2><span class="n">1</span>Peeking at the answer</h2>
+<p>A language model that writes text works <b>autoregressively</b>: it predicts one token, adds it to the text, and predicts the next. While writing <code>bites</code>, the word <code>man</code> does not exist yet. During training, though, the whole sentence is available, and plain attention would let every position read all of it.</p>
+  <pre><code data-lang="python">import math
+words = ["dog", "bites", "man"]
+vec = {"dog": [2, 0], "bites": [0, 2], "man": [1, 1], "bone": [0, 3]}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Comparing Transformer archetypes: Encoder-Only (BERT), Decoder-Only (GPT, Llama), and Encoder-Decoder (T5).
-  </div>
+def softmax(xs):
+    e = [math.exp(x) for x in xs]
+    return [v / sum(e) for v in e]
 
-  <div id="predict1"></div>
+def attend(seq):
+    out = []
+    for i, w in enumerate(seq):
+        seen = seq
+        weights = softmax([sum(a*b for a, b in zip(vec[w], vec[o])) for o in seen])
+        out.append([round(sum(p * vec[o][d] for p, o in zip(weights, seen)), 2) for d in range(2)])
+    return out
 
-  <h2><span class="n">2</span>Transformer Architectural Archetypes</h2>
-  <ul><li><strong>1. Encoder-Only (BERT, RoBERTa):</strong> <strong>Bidirectional Attention</strong>. Every token can attend to tokens to its left AND tokens to its right. Trained using Masked Language Modeling (filling in the blank: <em>'The [MASK] sat on the mat'</em>). Peerless for classification, search embeddings, and extraction, but <em>cannot generate text naturally</em>.</li><li><strong>2. Decoder-Only (GPT-4, Claude, Llama, Mistral):</strong> <strong>Causal (Autoregressive) Masking</strong>. Tokens can ONLY attend to previous tokens to their left! Future tokens are masked out with $-\infty$. Trained on next-token prediction. Universal text and code generation!</li><li><strong>3. Encoder-Decoder (T5, BART, Whisper):</strong> Retains both sides. The encoder processes bidirectional input; the decoder generates output autoregressively. Standard for speech-to-text (Whisper).</li></ul>
+print("dog, then man: ", attend(["dog", "bites", "man"])[0])
+print("dog, then bone:", attend(["dog", "bites", "bone"])[0])</code></pre>
+  <pre><code data-lang="text">dog, then man:  [1.85, 0.15]
+dog, then bone: [1.93, 0.09]</code></pre>
+<p>The output for the <i>first</i> word changed because the <i>third</i> word changed. That is information flowing backwards from the future. The fix is the <b>causal mask</b>: before softmax, set the score of every later position to minus infinity, which softmax turns into a weight of exactly zero. In code, leaving those words out of the list has the same effect.</p>
+  <pre><code data-lang="python">import math
+words = ["dog", "bites", "man"]
+vec = {"dog": [2, 0], "bites": [0, 2], "man": [1, 1], "bone": [0, 3]}
 
+def softmax(xs):
+    e = [math.exp(x) for x in xs]
+    return [v / sum(e) for v in e]
+
+def attend(seq):
+    out = []
+    for i, w in enumerate(seq):
+        seen = seq[:i + 1]
+        weights = softmax([sum(a*b for a, b in zip(vec[w], vec[o])) for o in seen])
+        out.append([round(sum(p * vec[o][d] for p, o in zip(weights, seen)), 2) for d in range(2)])
+    return out
+
+print("dog, then man: ", attend(["dog", "bites", "man"])[0])
+print("dog, then bone:", attend(["dog", "bites", "bone"])[0])</code></pre>
+  <pre><code data-lang="text">dog, then man:  [2.0, 0.0]
+dog, then bone: [2.0, 0.0]</code></pre>
+<p>Now the first position is unaffected by anything after it. All positions can still be computed in parallel during training, and each one behaves as it will later when the future really is unknown.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Causal Masking Matrix</h2>
-  <pre><code># The Causal Attention Mask (Decoder-Only):
-# Token 1 ("The")   can attend to: ["The"]
-# Token 2 ("cat")   can attend to: ["The", "cat"]
-# Token 3 ("sat")   can attend to: ["The", "cat", "sat"]
-# Future tokens are MASKED with -infinity so the model cannot cheat by looking ahead!</code></pre><p>The Decoder-Only architecture won the generative AI war because next-token prediction is a universal task: translation, coding, reasoning, and chat can all be framed as predicting the next token!</p><div class="callout"><p><strong>The Architectural Rule:</strong> Use Encoder-Only (BERT/BGE) for fast embedding search and classification. Use Decoder-Only (GPT/Llama) for generation and reasoning agents.</p></div>
+  <h2><span class="n">2</span>Three shapes of Transformer</h2>
+<p>The 2017 model was built for translation and had two halves. The <b>encoder</b> reads the source sentence with no mask, so every word sees every word. The <b>decoder</b> writes the translation with a causal mask, and also has a second attention layer, often called <b>cross-attention</b>, whose queries come from the decoder while keys and values come from the encoder's output.</p>
+<p>Later models often keep only one half.</p>
+  <div id="cards2"></div>
+<p><b>BERT</b> stands for Bidirectional Encoder Representations from Transformers. It cannot train by predicting the next word, since it sees that word. Instead it chooses 15% of tokens and tries to recover them: most are replaced by a <code>[MASK]</code> marker, some by a random token, and some are left as they are. This lets it use context from both sides.</p>
+<p><b>GPT-3</b> is described by its authors as an autoregressive language model, with 175 billion parameters. It learns to continue text, and many tasks can be phrased as continuing text, so you can ask it to translate or classify by writing the request as a prompt.</p>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the architecture comparison sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Choosing, and masking yourself</h2>
+<p>Choose by what comes out. If the answer is a label or a score about text you already have, an encoder can read all of it at once. If the answer is new text of open length, you need something that generates, which means a causal decoder. These are starting points; large decoder models are also used for classification through prompting.</p>
+<p>A word of care about the term <i>mask</i>. The causal mask hides positions from attention. BERT's <code>[MASK]</code> is a token placed in the input, which the model can see and attend to. They share a name and do different jobs.</p>
+<p>If you can only remember one test, ask whether the model is allowed to know what comes next. If it is, it can judge a whole text better. If it is not, it can be trained to produce that next part itself.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the differences between Encoder-Only, Decoder-Only, and Encoder-Decoder transformers.</p>
+    <p>Encoders see both sides; decoders see only the past</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where encoder vs decoder architectures (bert vs gpt) applies.</li>
-    <li>Author a unit test or verification script exercising encoder vs decoder architectures (bert vs gpt).</li>
-    <li>Document team architectural conventions regarding encoder vs decoder architectures (bert vs gpt).</li>
+    <li>In the first Python example, change the second word and check which outputs move, with and without the mask.</li>
+    <li>Go on to <a href="0008-complete-transformer-block.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Encoder vs Decoder Architectures (BERT vs GPT).
+    <a href="https://arxiv.org/abs/1810.04805">BERT: Pre-training of Deep Bidirectional Transformers</a> (Devlin et al., 2018). Also <a href="https://arxiv.org/abs/2005.14165">Language Models are Few-Shot Learners</a> (Brown et al., 2020) and section 3.2.3 of <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a decoder recompute earlier words for each new token?", "can BERT write text at all?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,138 +133,125 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why did the Decoder-Only architecture (GPT family) conquer generative AI over Encoder-Only models like BERT?",
-    a: ["Autoregressive decoders with causal masking scale effortlessly for next-token prediction and universal text generation","Decoders require no GPU hardware","BERT was deleted by Google","Encoders cannot process English text"],
-    c: 0,
-    why: "Decoder-only models with causal masking represent a unified, elegant objective: next-token generation."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Encoder-Only (BERT)",
-            "lines": [
-                  "Bidirectional attention (Left & Right)",
-                  "Masked token prediction",
-                  "Best for: Search embeddings & classifiers"
-            ]
-      },
-      {
-            "title": "Decoder-Only (GPT / Llama)",
-            "lines": [
-                  "Causal masking (Left only)",
-                  "Autoregressive next-token generation",
-                  "Best for: Generative LLMs & reasoning agents"
-            ]
-      },
-      {
-            "title": "Encoder-Decoder (Whisper / T5)",
-            "lines": [
-                  "Bidirectional input -> Autoregressive output",
-                  "Best for: Audio transcription & translation"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "dog",
+      "lines": [
+        "sees: dog"
+      ]
+    },
+    {
+      "title": "bites",
+      "lines": [
+        "sees: dog, bites"
+      ]
+    },
+    {
+      "title": "man",
+      "lines": [
+        "sees: dog, bites,",
+        "man"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Encoder vs Decoder Architectures (BERT vs GPT)",
-      "def execute_flow():",
-      "    # Comparing Transformer archetypes: Encoder-Only (BE...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Encoder vs Decoder Architectures (BERT vs GPT)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Token Position 1"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Token Position 2"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Token Position 3"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Encoder only: BERT",
+      "body": "Looks both ways. Good for understanding a given text: classify, tag, find an answer span."
+    },
+    {
+      "title": "Decoder only: GPT",
+      "body": "Looks back only. Predicts the next token, so it can write."
+    },
+    {
+      "title": "Encoder-decoder",
+      "body": "Reads one sequence, writes another, as in the original translator."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While BERT uses {1} attention for embeddings, GPT uses {2} attention masking to generate text autoregressively."
-],
-    blanks: [
-      {
-            "a": [
-                  "bidirectional"
-            ],
-            "why": "Looking both forward and backward"
-      },
-      {
-            "a": [
-                  "causal"
-            ],
-            "why": "Looking only at preceding past tokens"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "In \"the ___ barked\", which model can use the word barked to fill the blank in one pass?",
+  "a": [
+    "A left-to-right decoder",
+    "Neither of them",
+    "A bidirectional encoder"
+  ],
+  "c": 2,
+  "why": "The encoder looks in both directions. At the blank's position, a causal decoder has only seen the words before it."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "masked_scores receives a square table of scores. Set every score that looks at a later position to -math.inf. The starter hides the past instead.",
+  "starter": "import math\n\ndef masked_scores(scores):\n    return [[s if j >= i else -math.inf for j, s in enumerate(row)] for i, row in enumerate(scores)]\n\nprint(masked_scores([[1, 2], [3, 4]]))\n",
+  "solution": "import math\n\ndef masked_scores(scores):\n    return [[s if j <= i else -math.inf for j, s in enumerate(row)] for i, row in enumerate(scores)]\n\nprint(masked_scores([[1, 2], [3, 4]]))\n",
+  "tests": [
+    {
+      "code": "assert masked_scores([[1,2],[3,4]])[0][1] == -math.inf",
+      "message": "Position 0 cannot see position 1"
+    },
+    {
+      "code": "assert masked_scores([[1,2],[3,4]])[1] == [3, 4]",
+      "message": "Position 1 sees the past and itself"
+    }
+  ],
+  "hints": [
+    "i is the position that is looking, j the one being looked at.",
+    "Keep a score when j is not later than i."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Causal Masking' in a Decoder-Only transformer?",
-      a: ["Setting the attention scores of all future token positions to -infinity, ensuring predictions depend only on past tokens","Masking the identity of developers","A security mask against hackers","Deleting negative weights"],
-      c: 0,
-      why: "Causal masking prevents the model from peeking at future tokens during autoregressive training."
-    },
-    {
-      q: "Why can BERT not generate long coherent paragraphs of text like ChatGPT?",
-      a: ["BERT was trained on bidirectional masked token filling, not autoregressive sequential generation","BERT has no parameters","BERT is too small to store text","BERT only speaks German"],
-      c: 0,
-      why: "Bidirectional architectures lack causal generation loops and cannot generate sequential text smoothly."
-    },
-    {
-      q: "What universal objective allowed Decoder-Only models to dominate modern AI?",
-      a: ["Next-token prediction: any task (translation, coding, math, reasoning) can be expressed as generating subsequent text","Sorting numbers","Compressing images","Playing chess"],
-      c: 0,
-      why: "Framing all intelligence as next-token prediction allowed decoders to scale across all domains."
-    },
-    {
-      q: "Which model architecture does OpenAI Whisper use for speech-to-text?",
-      a: ["Encoder-Decoder architecture (audio encoder paired with an autoregressive text decoder)","Decoder-only","Linear regression","XGBoost"],
-      c: 0,
-      why: "Whisper processes acoustic spectrograms in an encoder and generates transcripts with a decoder."
-    }
-  ]);
+  {
+    "q": "What does the causal mask do before softmax?",
+    "a": [
+      "Sets future scores to minus infinity",
+      "Sets past scores to zero",
+      "Removes the values of common words",
+      "Shuffles the order of the words"
+    ],
+    "c": 0,
+    "why": "Minus infinity becomes weight zero. Setting a score to 0 would still give the word some weight."
+  },
+  {
+    "q": "In cross-attention, where do the keys and values come from?",
+    "a": [
+      "The decoder's own earlier words",
+      "The encoder output",
+      "The vocabulary list",
+      "A second tokenizer"
+    ],
+    "c": 1,
+    "why": "The decoder asks the questions; the encoded source sentence supplies what is looked up."
+  },
+  {
+    "q": "Which model is trained to recover hidden tokens using both sides?",
+    "a": [
+      "A GPT-style decoder that reads strictly left to right",
+      "An RNN",
+      "BERT",
+      "None"
+    ],
+    "c": 2,
+    "why": "BERT predicts chosen tokens with context before and after. GPT predicts the next token from the past."
+  },
+  {
+    "q": "You need to write a reply of unknown length. Which fits best?",
+    "a": [
+      "An encoder that outputs one label",
+      "A tokenizer on its own",
+      "An encoder with no output layer at all",
+      "A causal decoder"
+    ],
+    "c": 3,
+    "why": "Writing means producing tokens one after another, which is what a causal decoder is trained to do."
+  }
+]);
 </script>
 </body>
 </html>

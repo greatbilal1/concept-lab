@@ -26,68 +26,97 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Attention Paper</span>
 
   <h1 class="lesson-title">The Attention Revolution: Attention Is All You Need</h1>
-  <p class="lesson-lede">
-    The landmark 2017 Google paper: discarding recurrence entirely and enabling full sequence parallelization.
-  </p>
+  <p class="lesson-lede">What if <code>man</code> did not have to wait for <code>dog</code> to pass through a chain of memories, and could simply look straight at it?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the historical and technical significance of the 2017 Transformer revolution.</span>
-    <span><b>Mission link</b> Mastering the attention revolution: attention is all you need across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain what the Transformer changed and compute a first round of attention</span>
+    <span><b>Mission link</b> The idea every later lesson builds on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Attention Revolution: Attention Is All You Need</h2>
-  <p>In June 2017, a team of eight researchers at Google published a paper whose title sounded audacious: <strong>'Attention Is All You Need'</strong> (Vaswani et al.). They proposed discarding recurrent loops and convolutions entirely, replacing them with a brand-new architecture: <strong>The Transformer</strong>.</p>
+  <h2><span class="n">1</span>From a bottleneck to a paper</h2>
+<p>Early neural translation systems used one RNN to read a sentence and squeeze it into a fixed-length vector, and another to write the translation from that vector. In 2014, Bahdanau, Cho and Bengio let the writing network look back at the parts of the source sentence that mattered for the word it was producing. They called this <b>attention</b>. It relieved the reader from packing everything into one vector, but the recurrent networks were still there.</p>
+<p>In 2017, Vaswani and seven co-authors published <i>Attention Is All You Need</i>. Their <b>Transformer</b> dropped recurrence and convolution and kept attention, plus some simple per-word layers. On English to French translation it reached a BLEU score of 41.8, then a new best for a single model, after 3.5 days of training on eight GPUs.</p>
+  <div id="cards1"></div>
+<p>The paper's comparison table says the same in symbols: a self-attention layer needs a constant number of sequential steps and lets any two positions connect directly, but its cost grows with the square of the sequence length.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The landmark 2017 Google paper: discarding recurrence entirely and enabling full sequence parallelization.
-  </div>
+  <h2><span class="n">2</span>One round of looking around</h2>
+<p><b>Self-attention</b> means a sequence attends to itself. Each word is represented by a vector, a list of numbers. We give <code>dog</code>, <code>bites</code> and <code>man</code> tiny two-number vectors. To build a new vector for one word, we do three things. First, score every word against it with a <b>dot product</b>: multiply matching numbers and add them up. Second, turn the scores into positive weights that sum to 1, using a function called <b>softmax</b>. Third, add up all the word vectors, each multiplied by its weight.</p>
+<p>This simplified version has nothing to learn yet. Lesson 03 adds the learned parts. It already shows the shape of the idea.</p>
+  <pre><code data-lang="python">import math
+vectors = {"dog": [2.0, 0.0], "bites": [0.0, 2.0], "man": [1.0, 1.0]}
 
-  <div id="predict1"></div>
+def softmax(xs):
+    top = max(xs)
+    e = [math.exp(x - top) for x in xs]
+    return [v / sum(e) for v in e]
 
-  <h2><span class="n">2</span>Path Length Comparison</h2>
-  <p>The core breakthrough of the Transformer was two-fold:</p>
+def attend(words):
+    out = {}
+    for w in words:
+        scores = [sum(a * b for a, b in zip(vectors[w], vectors[o])) for o in words]
+        weights = softmax(scores)
+        out[w] = [round(sum(p * vectors[o][i] for p, o in zip(weights, words)), 2) for i in range(2)]
+    return out
 
-  <div id="diagram1"></div>
+for word, vector in attend(["dog", "bites", "man"]).items():
+    print(word, vector)</code></pre>
+  <pre><code data-lang="text">dog [1.85, 0.15]
+bites [0.15, 1.85]
+man [1.0, 1.0]</code></pre>
+<p>Each new vector is a blend. <code>dog</code> stays mostly dog, because its largest score is with itself, but it has taken on some of the other two. Note that the three rows of the loop do not depend on each other. You could compute <code>man</code> first, or all three at the same moment on three processors. That is the parallelism an RNN could not offer.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Parallel Matrix Computation</h2>
-  <ul><li><strong>1. Direct $O(1)$ Path Length:</strong> In an RNN, information from word 1 had to travel through 99 intermediate steps to reach word 100. In a Transformer, <strong>every token connects directly to every other token in a single operation!</strong></li><li><strong>2. 100% Parallel Training:</strong> An entire sequence of 2,048 tokens is processed in a single forward pass across GPU tensor cores! Training speeds jumped by orders of magnitude.</li></ul><pre><code># The Revolutionary Shift:
-# RNN (Serial):        Word 1 -> Word 2 -> Word 3 ... (Slow serial pass)
-# Transformer (Parallel):
-# Input: ["The", "cat", "sat", "on", "the", "mat"]
-# -> ALL 6 TOKENS PROCESSED SIMULTANEOUSLY IN PARALLEL!
-# -> Self-attention computes a 6x6 matrix of pairwise relationships in ONE tick!</code></pre><p>This architectural breakthrough unlocked <strong>Scaling Laws</strong>. Because models could now saturate massive GPU clusters efficiently, AI models could scale from 100 million parameters to 1 trillion parameters.</p><div class="callout"><p><strong>The Transformer Era:</strong> ChatGPT, Claude, Gemini, Llama, Midjourney, AlphaFold, and Whisper—every frontier AI system today is built on the Transformer architecture.</p></div>
+  <h2><span class="n">3</span>The failure you can see</h2>
+<p>That answer is a problem. Run both sentences and compare them.</p>
+  <pre><code data-lang="python">import math
+vectors = {"dog": [2.0, 0.0], "bites": [0.0, 2.0], "man": [1.0, 1.0]}
 
-  <div id="trace1"></div>
+def softmax(xs):
+    top = max(xs)
+    e = [math.exp(x - top) for x in xs]
+    return [v / sum(e) for v in e]
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the attention revolution sentence</p>
+def attend(words):
+    out = {}
+    for w in words:
+        scores = [sum(a * b for a, b in zip(vectors[w], vectors[o])) for o in words]
+        weights = softmax(scores)
+        out[w] = [round(sum(p * vectors[o][i] for p, o in zip(weights, words)), 2) for i in range(2)]
+    return out
 
-  <div id="fill1"></div>
+print(attend(["dog", "bites", "man"])["dog"])
+print(attend(["man", "bites", "dog"])["dog"])</code></pre>
+  <pre><code data-lang="text">[1.85, 0.15]
+[1.85, 0.15]</code></pre>
+<p>Attention by itself treats the sentence as a bag of words. Who bit whom has been lost. The Transformer paper fixes this by adding position information to the word vectors before attention sees them, which is Lesson 06. It also shapes the rest of this course: queries, keys and values (03), the scaling factor (04), several heads (05), the causal mask (07) and the layers around attention (08).</p>
+<p>Keep the trade in mind as you go. The RNN kept order for free but forced a queue. Attention removes the queue and gives every pair of words a direct link, then has to put order back on purpose and pay for all those pairs.</p>
+  <div id="diagram3"></div>
+<p>Those three steps are the core of the whole architecture. Everything added later either changes what goes into the score, or what happens to the mix afterwards.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the historical and technical significance of the 2017 Transformer revolution.</p>
+    <p>Each word builds its new vector as a weighted mix of all the words</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the attention revolution: attention is all you need applies.</li>
-    <li>Author a unit test or verification script exercising the attention revolution: attention is all you need.</li>
-    <li>Document team architectural conventions regarding the attention revolution: attention is all you need.</li>
+    <li>Add a fourth word with its own vector and see how the weights of <code>dog</code> shift.</li>
+    <li>Go on to <a href="0003-queries-keys-values-qkv.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Attention Revolution: Attention Is All You Need.
+    <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> (Vaswani et al., 2017), for the architecture, the results and the cost table. The earlier idea is in <a href="https://arxiv.org/abs/1409.0473">Bahdanau, Cho and Bengio (2014)</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is it called attention?", "what is a BLEU score?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +133,106 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What was the radical claim made by Vaswani et al. in their 2017 paper 'Attention Is All You Need'?",
-    a: ["High-performing sequence transduction models can be built entirely using attention mechanisms without any recurrent or convolutional layers","Computers no longer need human programmers","Neural networks do not require training data","Attention requires analog processors"],
-    c: 0,
-    why: "The paper proved that discarding recurrence and relying solely on self-attention unlocks massive parallel scale."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "RNN",
+      "body": "Word 3 waits for word 2. Sequential steps grow with sentence length."
+    },
+    {
+      "title": "Self-attention",
+      "body": "Every word looks at every word in one step. No waiting between positions."
+    },
+    {
+      "title": "The price",
+      "body": "n words make n x n pairs of scores, so long texts get expensive."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Recurrent Network (RNN)",
-            "lines": [
-                  "Word 1 -> 2 -> ... -> 100",
-                  "Path length: O(N) sequential hops",
-                  "Information degrades across time"
-            ]
-      },
-      {
-            "title": "Self-Attention (Transformer)",
-            "lines": [
-                  "Word 1 <---------> Word 100",
-                  "Path length: O(1) direct connection",
-                  "Zero signal degradation"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In this toy, what happens to the new vector for dog if the sentence becomes man bites dog?",
+  "a": [
+    "It stays the same",
+    "It becomes the old vector for man",
+    "It drops to zero"
+  ],
+  "c": 0,
+  "why": "The mix uses the same three vectors with the same scores, only listed in a different order, and a sum does not care about order."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Attention Revolution: Attention Is All You Need",
-      "def execute_flow():",
-      "    # The landmark 2017 Google paper: discarding recurre...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Attention Revolution: Attention Is All You Need"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Input Matrix (N tokens)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Result: Scaling Laws"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Transformer replaced sequential recurrence with {1}, allowing every token to connect directly to every other token in {2} time."
-],
-    blanks: [
-      {
-            "a": [
-                  "self-attention"
-            ],
-            "why": "Pairwise token weighting mechanism"
-      },
-      {
-            "a": [
-                  "constant"
-            ],
-            "why": "O(1) direct single-step connection"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Score",
+      "lines": [
+        "dot product with",
+        "every word"
+      ]
+    },
+    {
+      "title": "2. Softmax",
+      "lines": [
+        "weights that",
+        "sum to 1"
+      ]
+    },
+    {
+      "title": "3. Mix",
+      "lines": [
+        "weighted sum",
+        "of vectors"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary computational advantage of the Transformer over recurrent architectures?",
-      a: ["Entire sequences are processed simultaneously in parallel, fully saturating modern GPU tensor cores during training","Transformers use no electricity","Transformers do not need GPUs","Transformers run only on CPUs"],
-      c: 0,
-      why: "Full sequence parallelization unlocked high-throughput training on massive GPU clusters."
-    },
-    {
-      q: "What is the path length between any two tokens in a self-attention layer?",
-      a: ["O(1) direct connection, regardless of how far apart the words appear in the sequence","O(N) sequential steps","O(N^2) loops","Infinite distance"],
-      c: 0,
-      why: "Self-attention computes direct pairwise connections between all tokens in a single matrix operation."
-    },
-    {
-      q: "Who authored the 2017 paper 'Attention Is All You Need'?",
-      a: ["Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan Gomez, Łukasz Kaiser, and Illia Polosukhin (Google Brain & Research)","Alan Turing","Steve Jobs","Linus Torvalds"],
-      c: 0,
-      why: "The landmark paper was written by the Google research team in 2017."
-    },
-    {
-      q: "What phenomenon allowed transformers to continuously improve as compute and data increased?",
-      a: ["Empirical Scaling Laws (Kaplan et al., Chinchilla): performance scales predictably with parameters, dataset size, and compute","Moores Law for hard drives","The law of diminishing returns","Newtonian mechanics"],
-      c: 0,
-      why: "Predictable scaling laws demonstrated that transformers steadily improve with scale."
-    }
-  ]);
+  {
+    "q": "What did the Transformer remove compared with earlier translation models?",
+    "a": [
+      "Attention",
+      "Word vectors",
+      "Recurrent and convolutional layers",
+      "Training data"
+    ],
+    "c": 2,
+    "why": "Attention was already in use; the change was to rely on it and drop recurrence and convolution."
+  },
+  {
+    "q": "What do the softmax weights for one word add up to?",
+    "a": [
+      "1",
+      "The number of words in the sentence",
+      "0",
+      "The largest score"
+    ],
+    "c": 0,
+    "why": "Softmax turns any scores into positive shares of a whole, so the mix is a weighted average."
+  },
+  {
+    "q": "Why can attention rows be computed in parallel?",
+    "a": [
+      "The sentence is always short",
+      "Each row needs only the input vectors",
+      "Only one word is ever scored",
+      "The GPU remembers the last sentence"
+    ],
+    "c": 1,
+    "why": "No row waits for another row's result, unlike the hidden state of an RNN."
+  },
+  {
+    "q": "When a sentence doubles in length, about how many times as many pair scores are needed?",
+    "a": [
+      "The same number",
+      "Twice as many",
+      "Eight times as many, one per head",
+      "Four times as many"
+    ],
+    "c": 3,
+    "why": "There is one score per pair, and n x n grows by a factor of four when n doubles."
+  }
+]);
 </script>
 </body>
 </html>
