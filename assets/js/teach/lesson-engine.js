@@ -5,7 +5,7 @@
    same behaviour the course pages have, plus the gating that
    turns a pile of pages into a course:
 
-     - Python syntax highlighting on <pre><code> blocks
+     - syntax highlighting on <pre><code> blocks (assets/js/highlight.js)
      - copy buttons on every code block
      - reading-progress bar + "back to course" pill
      - lesson completion tracking (localStorage)
@@ -107,111 +107,8 @@
     writeProgress([]);
   }
 
-  /* ---------- syntax highlighting (same tokens as course.css) ---------- */
-
-  var PY_KEYWORDS = ("False None True and as assert async await break class continue def del elif else except " +
-    "finally for from global if import in is lambda nonlocal not or pass raise return try while with yield " +
-    "match case").split(" ");
-
-  var PY_BUILTINS = ("print len range str int float bool list dict set tuple type isinstance issubclass " +
-    "super self cls object enumerate zip map filter sum min max abs sorted reversed open input " +
-    "ValueError TypeError Exception AttributeError KeyError IndexError").split(" ");
-
   function escapeHtml(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function highlightPython(src) {
-    var out = "";
-    var i = 0;
-    var n = src.length;
-
-    function isWordChar(c) { return /[A-Za-z0-9_]/.test(c); }
-
-    while (i < n) {
-      var c = src[i];
-
-      if (c === "#") {
-        var j = src.indexOf("\n", i);
-        if (j === -1) j = n;
-        out += '<span class="tok-com">' + escapeHtml(src.slice(i, j)) + "</span>";
-        i = j;
-        continue;
-      }
-
-      if (c === '"' || c === "'") {
-        var quote = c;
-        var triple = src.slice(i, i + 3) === quote + quote + quote;
-        var k = i + (triple ? 3 : 1);
-        while (k < n) {
-          if (src[k] === "\\") { k += 2; continue; }
-          if (triple) {
-            if (src.slice(k, k + 3) === quote + quote + quote) { k += 3; break; }
-          } else if (src[k] === quote || src[k] === "\n") {
-            k += 1;
-            break;
-          }
-          k += 1;
-        }
-        out += '<span class="tok-str">' + escapeHtml(src.slice(i, k)) + "</span>";
-        i = k;
-        continue;
-      }
-
-      if (c === "@" && isWordChar(src[i + 1] || "")) {
-        var d = i + 1;
-        while (d < n && (isWordChar(src[d]) || src[d] === ".")) d++;
-        out += '<span class="tok-dec">' + escapeHtml(src.slice(i, d)) + "</span>";
-        i = d;
-        continue;
-      }
-
-      if (/[0-9]/.test(c)) {
-        var m = i;
-        while (m < n && /[0-9._]/.test(src[m])) m++;
-        out += '<span class="tok-num">' + escapeHtml(src.slice(i, m)) + "</span>";
-        i = m;
-        continue;
-      }
-
-      if (/[A-Za-z_]/.test(c)) {
-        var w = i;
-        while (w < n && isWordChar(src[w])) w++;
-        var word = src.slice(i, w);
-        var cls = null;
-        if (PY_KEYWORDS.indexOf(word) !== -1) cls = "tok-kw";
-        else if (word === "self" || word === "cls") cls = "tok-self";
-        else if (PY_BUILTINS.indexOf(word) !== -1) cls = "tok-bi";
-        else if (src[w] === "(") cls = "tok-fn";
-        else if (/^[A-Z]/.test(word)) cls = "tok-cls";
-        out += cls ? '<span class="' + cls + '">' + escapeHtml(word) + "</span>" : escapeHtml(word);
-        i = w;
-        continue;
-      }
-
-      if (/[+\-*/%=<>!&|^~]/.test(c)) {
-        out += '<span class="tok-op">' + escapeHtml(c) + "</span>";
-        i += 1;
-        continue;
-      }
-      if (/[(){}\[\],:.;]/.test(c)) {
-        out += '<span class="tok-punc">' + escapeHtml(c) + "</span>";
-        i += 1;
-        continue;
-      }
-
-      out += escapeHtml(c);
-      i += 1;
-    }
-    return out;
-  }
-
-  function highlightAll(root) {
-    (root || document).querySelectorAll("pre code").forEach(function (code) {
-      if (code.dataset.hl) return;
-      code.dataset.hl = "1";
-      code.innerHTML = highlightPython(code.textContent);
-    });
   }
 
   /* ---------- copy buttons ---------- */
@@ -455,7 +352,6 @@
       } catch (e) { /* private mode */ }
     }
 
-    highlightAll();
     addCopyButtons();
     initProgress();
     renderFooterNav();
@@ -479,7 +375,6 @@
       if (opts.course) STORE_KEY = "teachlab:" + opts.course + ":progress";
       return global.TeachLesson;
     },
-    highlightAll: highlightAll,
     addCopyButtons: addCopyButtons,
     glossary: glossary,
     renderCourseGlossary: renderCourseGlossary
@@ -497,7 +392,9 @@
   if (engineScript) {
     rootPath = engineScript.src.split('assets/js/teach/lesson-engine.js')[0];
   }
-  var s = document.createElement("script");
-  s.src = rootPath + "assets/js/chat-buddy.js";
-  document.head.appendChild(s);
+  ["highlight.js", "chat-buddy.js"].forEach(function (file) {
+    var s = document.createElement("script");
+    s.src = rootPath + "assets/js/" + file;
+    document.head.appendChild(s);
+  });
 })();
