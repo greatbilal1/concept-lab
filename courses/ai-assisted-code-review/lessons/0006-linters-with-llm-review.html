@@ -26,70 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Integrated Pipeline</span>
 
   <h1 class="lesson-title">Combining Static Analysis Linters with LLM Review</h1>
-  <p class="lesson-lede">
-    Building a multi-layered review pipeline: deterministic linters for syntax/types, LLMs for reasoning and architecture.
-  </p>
+  <p class="lesson-lede">Your AI reviewer left a long, thoughtful comment about an unused import. It missed the double refund. Why spend a model, and your patience, on what a small program can find the same way every time?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build a layered review pipeline pairing linters with LLMs.</span>
-    <span><b>Mission link</b> Mastering combining static analysis linters with llm review across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a tiny lint rule and decide which layer each finding belongs to</span>
+    <span><b>Mission link</b> Spend model and human attention only where rules cannot reach</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Combining Static Analysis Linters with LLM Review</h2>
-  <p>A common mistake in AI engineering is asking a language model to do things that deterministic tools already do perfectly for free. Asking an LLM: <em>'Are there any unused imports or formatting errors?'</em> wastes money and invites hallucinations.</p>
+  <h2><span class="n">1</span>Rules first</h2>
+<p>A <b>linter</b> reads source code without running it and reports patterns it has rules for. That is <b>static analysis</b>. The same code and configuration give the same findings each time, each with a rule code you can look up, and it costs little to run on every commit.</p>
+<p>Remember the shared default from Lesson 01? It is a known rule. Ruff calls it <code>B006</code>, taken from flake8-bugbear. Ruff's standard settings do not turn that group on, so you select it:</p>
+  <pre><code data-lang="bash"># Needs: pip install ruff
+ruff check --extend-select B .</code></pre>
+<p>To see that there is no magic in such a rule, here is a small one written with Python's <code>ast</code> module, which turns source into a tree you can walk. It looks for a function whose default is a list, dictionary or set written directly in the signature.</p>
+  <pre><code data-lang="python">import ast
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Building a multi-layered review pipeline: deterministic linters for syntax/types, LLMs for reasoning and architecture.
-  </div>
+source = '''
+def add_note(text, notes=[]):
+    return notes
 
+def refund(order, amount):
+    return amount
+'''
+
+for node in ast.walk(ast.parse(source)):
+    if isinstance(node, ast.FunctionDef):
+        for default in node.args.defaults:
+            if isinstance(default, (ast.List, ast.Dict, ast.Set)):
+                print(f"line {node.lineno}: {node.name} has a mutable default")</code></pre>
+  <pre><code data-lang="text">line 2: add_note has a mutable default</code></pre>
+<p>Notice what it did not say anything about: <code>refund</code>. The rule has no idea what a refund is. It matches a shape in the code, and that is both its strength and its limit. It also misses <code>notes=list()</code>, which is a call, not a list written out. A real tool covers more cases, but every rule still only finds what it describes.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Two-Tier Review Pipeline</h2>
-  <p>The gold standard for code quality is a <strong>Two-Layer Review Pipeline</strong>:</p>
+  <h2><span class="n">2</span>Then the model</h2>
+<p>Run the layers in order of certainty. Formatter, linter, type checker and tests come first, and a failure stops there. Only then ask a model, telling it what has already been checked, so it spends its answer on meaning: does this do what the description says, what happens on a retry, which case is untested?</p>
+  <div id="diagram2"></div>
+<p>The model's layer advises because its comments can be wrong in both directions, as GitHub says of its own tool. A check that sometimes invents a problem makes a poor blocker. A person reads the comments, confirms what matters and decides.</p>
+  <pre><code data-lang="text">The linter, type checker and tests already pass.
+Do not comment on style or unused names.
+Look only for: behaviour that differs from the description,
+unsafe retries or concurrent calls, and missing tests.
+For each finding, give an input that shows it.</code></pre>
+<p>When the model keeps reporting the same mechanical thing, turn it into a rule. The finding then stops depending on anyone's luck or attention.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Cost and Efficiency Optimization</h2>
-  <ul><li><strong>Layer 1: Deterministic Static Analysis (Fast & Free):</strong> Linters (Ruff, ESLint), Type Checkers (Mypy, TypeScript), and Security Scanners (Bandit, Semgrep). These tools execute in 200ms, have 0% hallucination rate, and enforce syntax, types, and formatting with mathematical certainty.</li><li><strong>Layer 2: LLM Reasoning Review (Deep & Semantic):</strong> Evaluates business logic, architectural compliance, edge cases, naming clarity, and security threat models.</li></ul><pre><code># The Two-Layer CI Review Pipeline:
-# Step 1: Run deterministic gates (Must pass 100% before LLM is called)
-$ ruff check src/
-$ mypy src/
-$ semgrep --config=p/owasp-top-ten src/
-
-# Step 2: Feed clean, passing diff to LLM for semantic review
-$ ai-review --diff=HEAD~1 --context=copilot-instructions.md</code></pre><p>By ensuring all code entering the LLM review is already syntactically pristine and type-safe, the LLM can dedicate 100% of its attention to semantic architecture and logic.</p><div class="callout"><p><strong>Pipeline Rule:</strong> Never trigger an expensive LLM review call if static linters or type checkers are failing. Fix mechanical errors first!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the integrated review pipeline sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Build a rule of your own</h2>
+<p>The shop has a house rule: never call <code>print</code> in server code, because it can leak customer data into logs nobody looks after. That is a team decision, and once made it is easy to enforce mechanically.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build a layered review pipeline pairing linters with LLMs.</p>
+    <p>You can run deterministic checks first and keep the model for questions about meaning.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where combining static analysis linters with llm review applies.</li>
-    <li>Author a unit test or verification script exercising combining static analysis linters with llm review.</li>
-    <li>Document team architectural conventions regarding combining static analysis linters with llm review.</li>
+    <li>Run a linter with one extra rule group on a project of yours and read one rule's documentation.</li>
+    <li>Go on to <a href="0007-preventing-review-fatigue.html">Lesson 07</a>, on the reviewer's limited attention.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Combining Static Analysis Linters with LLM Review.
+    <a href="https://docs.astral.sh/ruff/linter/">Ruff: the linter</a>, on rule selection, and <a href="https://docs.astral.sh/ruff/rules/mutable-parameter-default/">rule B006</a>, on the shared default.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what can a type checker catch that a linter cannot?", "should the model see the linter's output?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,124 +114,123 @@ $ ai-review --diff=HEAD~1 --context=copilot-instructions.md</code></pre><p>By en
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is combining deterministic linters (Ruff, ESLint, Mypy) with LLMs superior to using an LLM alone?",
-    a: ["Linters provide 100% deterministic, zero-hallucination checks for syntax and types, letting LLMs focus on complex reasoning","Linters are written in English","LLMs refuse to review code without linters","Linters make the GPU run cooler"],
-    c: 0,
-    why: "Deterministic static analysis tools never hallucinate, providing a solid foundation for LLM reasoning."
-  });
+  "q": "Would this rule report def f(a, seen=set()): ?",
+  "a": [
+    "No, set() is a function call in the tree",
+    "Yes, it is a set",
+    "Yes, any default is reported"
+  ],
+  "c": 0,
+  "why": "ast.Set matches the written form {1, 2}. set() parses as a call, so this rule passes over it."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Tier 1: Static Analysis (0 Tokens)",
-            "lines": [
-                  "Ruff, Mypy, Semgrep, ESLint",
-                  "100% deterministic, 0% hallucinations",
-                  "Checks syntax, types, formatting"
-            ]
-      },
-      {
-            "title": "Tier 2: LLM Semantic Review",
-            "lines": [
-                  "Reasons over business logic & intent",
-                  "Evaluates architecture & edge cases",
-                  "Audits threat models & naming"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Linter, types",
+      "lines": [
+        "same every run",
+        "blocks on fail"
+      ]
+    },
+    {
+      "title": "2. Tests",
+      "lines": [
+        "run the code",
+        "blocks on fail"
+      ]
+    },
+    {
+      "title": "3. Model",
+      "lines": [
+        "meaning",
+        "advises"
+      ]
+    },
+    {
+      "title": "4. Person",
+      "lines": [
+        "decides"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Combining Static Analysis Linters with LLM Review",
-      "def execute_flow():",
-      "    # Building a multi-layered review pipeline: determin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Combining Static Analysis Linters with LLM Review"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Broken Types or Syntax"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pristine Code"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An integrated review pipeline uses deterministic {1} for syntax and types, reserving LLM calls for semantic {2} and architecture."
-],
-    blanks: [
-      {
-            "a": [
-                  "linters"
-            ],
-            "why": "Static analysis tools like Ruff or ESLint"
-      },
-      {
-            "a": [
-                  "reasoning"
-            ],
-            "why": "Evaluating logic, intent, and design"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Make find_prints return the line numbers of every call to print. Searching the text also catches comments and strings, so walk the syntax tree instead.",
+  "starter": "import ast\n\ndef find_prints(source):\n    return [n for n, line in enumerate(source.splitlines(), 1) if \"print\" in line]\n",
+  "solution": "import ast\n\ndef find_prints(source):\n    lines = []\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == \"print\":\n            lines.append(node.lineno)\n    return sorted(lines)\n",
+  "tests": [
+    {
+      "code": "assert find_prints(\"x = 1\\nprint(x)\") == [2]",
+      "message": "A real print call is found"
+    },
+    {
+      "code": "assert find_prints(\"# print(x)\\ny = 'print'\") == []",
+      "message": "Comments and strings are ignored"
+    },
+    {
+      "code": "assert find_prints(\"if True:\\n    print(1)\\nprint(2)\") == [2, 3]",
+      "message": "Nested calls are found, in order"
+    },
+    {
+      "code": "assert find_prints(\"blueprint(1)\") == []",
+      "message": "A different function name is not matched"
+    }
+  ],
+  "hints": [
+    "A call is an ast.Call node whose func is an ast.Name.",
+    "Check node.func.id == \"print\" and collect node.lineno."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of static type checkers (like Mypy or TypeScript) over LLM review?",
-      a: ["They mathematically prove type safety across the entire codebase without any possibility of hallucination","They are trained on billions of parameters","They write unit tests automatically","They cost $20 per run"],
-      c: 0,
-      why: "Type checkers use formal type systems to guarantee type consistency deterministically."
-    },
-    {
-      q: "Why should CI pipelines run linters and tests before triggering an AI review agent?",
-      a: ["To avoid wasting token costs and review cycles on broken code that fails basic syntax or compilation checks","Because GitHub blocks AI tools from running first","To give the AI model time to sleep","Because linters require internet access"],
-      c: 0,
-      why: "Failing mechanical checks should be resolved before spending compute on semantic review."
-    },
-    {
-      q: "What unique capability does an LLM reviewer provide that static linters cannot?",
-      a: ["Evaluating whether code satisfies high-level business requirements and conforms to architectural intent","Checking indentation spaces","Sorting import statements","Finding missing semicolons"],
-      c: 0,
-      why: "Linters check syntax and AST rules; LLMs reason about semantics, design, and business intent."
-    },
-    {
-      q: "How does pre-filtering with linters improve the quality of LLM review comments?",
-      a: ["The model is not distracted by trivial formatting errors and focuses entirely on substantive logic and architecture","It increases model temperature","It reduces GPU clock speed","It turns off the terminal"],
-      c: 0,
-      why: "Removing formatting noise allows the model to concentrate attention on high-level concerns."
-    }
-  ]);
+  {
+    "q": "Why run the linter before the model?",
+    "a": [
+      "It settles known patterns the same way every time",
+      "The model cannot read unlinted code",
+      "It finds business-rule errors",
+      "It is the only one that can block"
+    ],
+    "c": 0,
+    "why": "Deterministic findings are cheap and repeatable. Tests can block too, and no linter knows your business rules."
+  },
+  {
+    "q": "Your Ruff run reports nothing about a shared default. What is a likely reason?",
+    "a": [
+      "Ruff only reads tests",
+      "The default is harmless",
+      "The B rules were not selected",
+      "Ruff needs a model to find it"
+    ],
+    "c": 2,
+    "why": "B006 belongs to the flake8-bugbear group, which you have to turn on in the standard settings."
+  },
+  {
+    "q": "Why should model comments usually advise rather than block?",
+    "a": [
+      "They are always written too politely to be enforced by a machine",
+      "They can be wrong or invented",
+      "They arrive only after merging",
+      "They repeat the linter"
+    ],
+    "c": 1,
+    "why": "Blocking on an unreliable signal teaches people to override it. A person confirms first."
+  },
+  {
+    "q": "The model flags the same forbidden call on many changes. Best move?",
+    "a": [
+      "Keep relying on it",
+      "Ask reviewers to memorise it",
+      "Lengthen the prompt each time",
+      "Write a lint rule for it"
+    ],
+    "c": 3,
+    "why": "A rule catches every written instance it describes, without depending on a model or a tired reader."
+  }
+]);
 </script>
 </body>
 </html>

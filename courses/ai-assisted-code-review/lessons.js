@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "strengths", title: "Strengths & Metrics",
     terms: [
-      { term: "Mechanical Review", def: "Automated code review evaluating syntax, type consistency, docstrings, and unhandled null values.", lesson: 1, tags: ["review","automation"] },
-      { term: "PR Summary", def: "An AI-generated breakdown of pull request intent, architectural impact, risk assessment, and review order.", lesson: 5, tags: ["review","pr"] },
-      { term: "Reviewer Ergonomics", def: "Structuring PRs and documentation to minimize cognitive fatigue and maximize reviewer efficiency.", lesson: 5, tags: ["workflow","ergonomics"] }
+      { term: "Mechanical Review", def: "Checking for defects visible from the code alone, such as an unhandled None or a shared default, without knowing the business rules.", lesson: 1, tags: ["review","automation"] },
+      { term: "PR Summary", def: "A short generated or written account of what a pull request changes. It can be wrong or incomplete, so it starts a review and does not replace it.", lesson: 5, tags: ["review","pr"] },
+      { term: "Reviewer Ergonomics", def: "Shaping a change so it can be read well: one purpose, a manageable size, and a description that says why and where to look first.", lesson: 5, tags: ["workflow","ergonomics"] }
     ]
   },
   {
     id: "blind-spots", title: "Blind Spots & Vulnerabilities",
     terms: [
-      { term: "AI Blind Spot", def: "A class of defect (concurrency, race conditions, business domain rules) that AI reviewers reliably overlook.", lesson: 2, tags: ["ai","safety"] },
-      { term: "Package Hallucination", def: "A vulnerability where an AI imports a plausible-sounding package name that does not exist in public registries.", lesson: 3, tags: ["security","ai"] },
-      { term: "IDOR", def: "Insecure Direct Object Reference — exposing a database record by ID without verifying caller ownership or permission.", lesson: 4, tags: ["security","owasp"] }
+      { term: "AI Blind Spot", def: "A defect an AI reviewer can easily miss because the answer is not in what it was shown, such as a race, a business rule or how services fit together.", lesson: 2, tags: ["ai","safety"] },
+      { term: "Package Hallucination", def: "A model naming a package that does not exist. Someone could publish malicious code under that name.", lesson: 3, tags: ["security","ai"] },
+      { term: "IDOR", def: "Insecure Direct Object Reference: the application exposes an object's identifier and does not check that the requester may access that object.", lesson: 4, tags: ["security","owasp"] }
     ]
   },
   {
     id: "pipeline", title: "Pipeline Integration",
     terms: [
-      { term: "Two-Layer Review Pipeline", def: "A workflow combining deterministic static analysis (linters, type checkers) with LLM semantic review.", lesson: 6, tags: ["ci","tooling"] },
-      { term: "Static Analysis", def: "Analyzing source code without executing it to guarantee syntax, typing, and security rule compliance.", lesson: 6, tags: ["testing","quality"] },
-      { term: "Blast Radius", def: "The maximum potential damage and operational fallout that a defect or failure can inflict on a system.", lesson: 8, tags: ["architecture","risk"] }
+      { term: "Two-Layer Review Pipeline", def: "Deterministic checks (linters, type checkers, tests) run first; a model then comments on meaning, and a person decides.", lesson: 6, tags: ["ci","tooling"] },
+      { term: "Static Analysis", def: "Examining source code without running it. It finds what its rules describe and proves nothing beyond them.", lesson: 6, tags: ["testing","quality"] },
+      { term: "Blast Radius", def: "How much harm a defect can do: what it affects, how widely, and whether it can be undone.", lesson: 8, tags: ["architecture","risk"] }
     ]
   },
   {
     id: "governance", title: "Governance & Quality",
     terms: [
-      { term: "Review Fatigue", def: "Cognitive exhaustion resulting from reviewing high volumes of code, leading to superficial approvals.", lesson: 7, tags: ["culture","management"] },
-      { term: "Rubber-Stamping", def: "The dangerous habit of approving pull requests without conducting rigorous line-by-line verification.", lesson: 7, tags: ["quality","risk"] },
-      { term: "Human Verification Gate", def: "A mandatory manual approval checkpoint required before executing high-consequence operations.", lesson: 8, tags: ["governance","security"] }
+      { term: "Review Fatigue", def: "The drop in review attention when there is more change to read than a person can read carefully.", lesson: 7, tags: ["culture","management"] },
+      { term: "Rubber-Stamping", def: "Approving a change without the reading that the approval implies.", lesson: 7, tags: ["quality","risk"] },
+      { term: "Human Verification Gate", def: "A point a change cannot pass until a named kind of person has approved it.", lesson: 8, tags: ["governance","security"] }
     ]
   }
 ];

@@ -26,70 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Blind Spots</span>
 
   <h1 class="lesson-title">AI Blind Spots: Business Logic, Race Conditions, Architecture</h1>
-  <p class="lesson-lede">
-    Understanding where AI review fails: subtle concurrency race conditions, business domain rules, and architectural erosion.
-  </p>
+  <p class="lesson-lede">The refund function checks the balance before paying. A reviewer, human or machine, reads it and sees the check. On a busy Saturday the shop pays the same 40 euros twice. Where was the bug?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know the critical blind spots of AI code review and how to defend against them.</span>
-    <span><b>Mission link</b> Mastering ai blind spots: business logic, race conditions, architecture across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Reproduce a race in a check-then-act function and close it with a lock</span>
+    <span><b>Mission link</b> Know which questions a diff cannot answer, so you ask them yourself</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of AI Blind Spots: Business Logic, Race Conditions, Architecture</h2>
-  <p>While AI models are brilliant at pattern-matching local syntax, they suffer from deep <strong>blind spots</strong> that human engineers must actively defend against.</p>
+  <h2><span class="n">1</span>Every line is right</h2>
+<p>Here is the shop's new refund function. It reads the amount still refundable, refuses if the request is too big, pays, and records the new balance. Read it line by line and you will likely approve it.</p>
+  <pre><code data-lang="python">def refund(order, amount):
+    left = order["left"]
+    if amount &gt; left:
+        return "refused"
+    pay(amount)
+    order["left"] = left - amount
+    return "paid"</code></pre>
+<p>The problem is not on any line. It is in the gap between the check and the update. If two requests for the same order arrive together, both can read <code>left = 40</code> before either writes it back. This is a <b>race condition</b>: the result depends on who happens to run first.</p>
+<p>Real threads interleave unpredictably, so the script below forces the bad order. Each <code>yield</code> marks a point where another request could cut in.</p>
+  <pre><code data-lang="python">def refund(order, amount, paid):
+    left = order["left"]
+    yield
+    if amount &gt; left:
+        return
+    paid.append(amount)
+    order["left"] = left - amount
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Understanding where AI review fails: subtle concurrency race conditions, business domain rules, and architectural erosion.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Major Blind Spots</h2>
-  <p>The three most dangerous AI review blind spots are:</p>
-
+order, paid = {"left": 40}, []
+a = refund(order, 40, paid)
+b = refund(order, 40, paid)
+next(a)
+next(b)
+next(a, None)
+next(b, None)
+print("paid out:", sum(paid))
+print("left:", order["left"])</code></pre>
+  <pre><code data-lang="text">paid out: 80
+left: 0</code></pre>
   <div id="diagram1"></div>
+<p>Note what the final balance says: zero, which looks perfectly healthy. The money is gone and the record shows nothing odd. A test that sends one refund at a time passes every time, so a green test run tells you nothing about this.</p>
 
-  <h2><span class="n">3</span>Race Condition Vulnerability</h2>
-  <ul><li><strong>1. Business Domain Correctness:</strong> An agent cannot know that your company's policy requires VAT to be calculated <em>before</em> loyalty points are applied, not after. If the math looks plausible, the AI will approve it.</li><li><strong>2. Concurrency & Race Conditions:</strong> Multi-threaded execution, distributed database isolation levels (`READ COMMITTED` vs `SERIALIZABLE`), and distributed cache invalidation cannot be simulated by reading a single file diff.</li><li><strong>3. Architectural Erosion:</strong> An agent will happily approve a diff that imports a database model directly into a frontend component, violating your clean architecture boundaries to save 5 lines of code.</li></ul><pre><code># THE CLASSIC AI BLIND SPOT (Race Condition):
-# AI Review verdict: "Looks clean and correct!"
-def withdraw(user_id, amount):
-    balance = db.get_balance(user_id) # Read
-    if balance >= amount:
-        # Vulnerable to TOCTOU (Time-of-Check to Time-of-Use) race condition!
-        # Two concurrent requests can withdraw simultaneously, creating negative balance!
-        db.set_balance(user_id, balance - amount)</code></pre><div class="callout"><p><strong>The Human Gate:</strong> Review PRs looking specifically for what the AI cannot see: race conditions, business rule mismatches, and architectural boundary violations.</p></div>
+  <h2><span class="n">2</span>Three things the diff does not show</h2>
+<p>Google's review guide says of concurrency problems that they are very hard to detect by just running the code, and asks the reviewer and developer to think them through together. An AI reviewer can raise the possibility, and it is worth asking it to. But you cannot rely on it: GitHub states that Copilot code review may not identify all problems, especially in large or complex changes. Three kinds of question deserve your own attention:</p>
+  <div id="cards2"></div>
+<p>These share a cause: the answer is somewhere the reviewer was not shown. You can help a model by pasting the rule or the calling code into the request. You cannot paste what you have not thought of, so write down the questions first and then go looking for answers. The same guide asks reviewers to consider design, how the change fits the rest of the system, and calls it the most important thing to cover.</p>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the review blind spots sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make the check and the update one step</h2>
+<p>A lock lets only one thread at a time run a block. In Python, <code>with lock:</code> acquires it on entry and releases it on exit, even if the block raises. The check, the payment and the update must all sit inside the same block. A lock around only the write would leave the gap open.</p>
+<p>A <code>threading.Lock</code> protects threads inside one process. A shop running on several servers needs the database to enforce the rule instead, for example with a transaction or a conditional update. Ask which case you are in before accepting a lock as the fix.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know the critical blind spots of AI code review and how to defend against them.</p>
+    <p>You can show two requests slipping past the same check, and you can name the rules and designs a diff does not show.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where ai blind spots: business logic, race conditions, architecture applies.</li>
-    <li>Author a unit test or verification script exercising ai blind spots: business logic, race conditions, architecture.</li>
-    <li>Document team architectural conventions regarding ai blind spots: business logic, race conditions, architecture.</li>
+    <li>Find one check followed by a write in your own code and ask what happens if it runs twice.</li>
+    <li>Go on to <a href="0003-reviewing-diffs-with-skepticism.html">Lesson 03</a>, on reading what a diff removes.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for AI Blind Spots: Business Logic, Race Conditions, Architecture.
+    <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices: What to look for in a code review</a>, on concurrency and design. The <code>with</code> form of a lock is in the <a href="https://docs.python.org/3/library/threading.html">Python threading docs</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how would a database stop the double refund?", "how do I describe a business rule to an AI reviewer?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,133 +117,134 @@ def withdraw(user_id, amount):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why do AI reviewers reliably miss concurrency race conditions and distributed timing bugs?",
-    a: ["Race conditions depend on asynchronous timing, thread scheduling, and database locks that cannot be seen in static text diffs alone","Language models do not know what threads are","Concurrency is prohibited in Python","Operating systems hide thread code"],
-    c: 0,
-    why: "Race conditions emerge from runtime interactions and scheduling across time, which static text analysis cannot simulate."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Business Logic",
-            "lines": [
-                  "Domain policy nuances",
-                  "Discount order of operations",
-                  "Legal & compliance rules"
-            ]
-      },
-      {
-            "title": "2. Concurrency & Locks",
-            "lines": [
-                  "TOCTOU race conditions",
-                  "Deadlocks & isolation levels",
-                  "Cache stampedes"
-            ]
-      },
-      {
-            "title": "3. Architecture Erosion",
-            "lines": [
-                  "Layer boundary leaks",
-                  "Circular module imports",
-                  "Bypassing domain models"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. A reads",
+      "lines": [
+        "left = 40"
+      ]
+    },
+    {
+      "title": "2. B reads",
+      "lines": [
+        "left = 40"
+      ]
+    },
+    {
+      "title": "3. A pays",
+      "lines": [
+        "writes left = 0"
+      ]
+    },
+    {
+      "title": "4. B pays",
+      "lines": [
+        "still sees 40"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing AI Blind Spots: Business Logic, Race Conditions, Architecture",
-      "def execute_flow():",
-      "    # Understanding where AI review fails: subtle concur...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "AI Blind Spots: Business Logic, Race Conditions, Architecture"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Single-Thread Mindset"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Runtime Reality"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Concurrency",
+      "body": "What if this runs twice at once, or is retried halfway?"
+    },
+    {
+      "title": "Business rules",
+      "body": "Are sale items refundable? The rule may live in a policy page, not in the code."
+    },
+    {
+      "title": "Architecture",
+      "body": "Does another service also issue refunds? The diff shows one file."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AI reviewers reliably miss subtle {1} race conditions and business {2} rules that require deep institutional knowledge."
-],
-    blanks: [
-      {
-            "a": [
-                  "concurrency"
-            ],
-            "why": "Multi-threaded or asynchronous execution"
-      },
-      {
-            "a": [
-                  "domain"
-            ],
-            "why": "Business policies and regulatory rules"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "In the forced run, what would paid out be if b only started after a had finished?",
+  "a": [
+    "40",
+    "80",
+    "0"
+  ],
+  "c": 0,
+  "why": "b would read left = 0 and refuse. The function is correct when calls take turns, which is all an ordinary test ever checks."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Two refunds of 40 run at the same time against a balance of 40. Make refund safe using the lock that is already defined.",
+  "starter": "import threading, time\n\nlock = threading.Lock()\n\ndef refund(order, amount, paid):\n    left = order[\"left\"]\n    time.sleep(0.05)  # a slow payment call\n    if amount > left:\n        return\n    paid.append(amount)\n    order[\"left\"] = left - amount\n",
+  "solution": "import threading, time\n\nlock = threading.Lock()\n\ndef refund(order, amount, paid):\n    with lock:\n        left = order[\"left\"]\n        time.sleep(0.05)  # a slow payment call\n        if amount > left:\n            return\n        paid.append(amount)\n        order[\"left\"] = left - amount\n",
+  "tests": [
+    {
+      "code": "order, paid = {\"left\": 40}, []\nts = [threading.Thread(target=refund, args=(order, 40, paid)) for _ in range(2)]\n[t.start() for t in ts]\n[t.join() for t in ts]\nassert sum(paid) == 40",
+      "message": "Two simultaneous refunds pay out 40 in total"
+    },
+    {
+      "code": "order, paid = {\"left\": 40}, []\nrefund(order, 10, paid)\nassert order[\"left\"] == 30 and paid == [10]",
+      "message": "A single partial refund still works"
+    },
+    {
+      "code": "order, paid = {\"left\": 5}, []\nrefund(order, 10, paid)\nassert paid == []",
+      "message": "Too large a refund is still refused"
+    }
+  ],
+  "hints": [
+    "The read of order[\"left\"] has to be inside the lock too.",
+    "Put with lock: as the first line of the function and indent everything under it."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a TOCTOU (Time-of-Check to Time-of-Use) race condition?",
-      a: ["A vulnerability where state changes between checking a condition and acting upon it due to concurrent execution","A typo in a database column name","A compiler warning in C++","An outdated git branch"],
-      c: 0,
-      why: "Concurrent requests can alter data between the check and the mutation, corrupting state."
-    },
-    {
-      q: "Why is an AI model unable to determine if a discount calculation complies with internal company policy?",
-      a: ["Company policies are proprietary domain rules that live in institutional knowledge rather than public training data","Language models cannot do math","Discounts are illegal in software","Policies can only be read by human eyes"],
-      c: 0,
-      why: "Internal business policies require domain context that external language models do not possess."
-    },
-    {
-      q: "What architectural smell should human reviewers watch for when reviewing AI-assisted PRs?",
-      a: ["Layer contamination: importing database models or infrastructure drivers directly into presentation or domain logic","Functions with descriptive docstrings","Type hints on all arguments","Files with fewer than 200 lines"],
-      c: 0,
-      why: "Agents often take shortcuts that breach architectural boundaries unless strictly checked."
-    },
-    {
-      q: "How can a team safeguard against concurrency bugs in AI-assisted code?",
-      a: ["Require explicit database transactions with atomic row locks (FOR UPDATE) or distributed locks, reviewed by senior engineers","Tell the AI to make the code fast","Turn off multi-threading completely","Only run code on single-core CPUs"],
-      c: 0,
-      why: "Enforcing atomic transactions and human concurrency audits protects against race conditions."
-    }
-  ]);
+  {
+    "q": "Why did the shop pay twice?",
+    "a": [
+      "The comparison used > instead of >=",
+      "pay was called twice by one request",
+      "Both requests read the balance before either wrote it",
+      "The balance was never written"
+    ],
+    "c": 2,
+    "why": "The check was correct for the value each request had, and that value was stale. The balance was written, twice, with the same number."
+  },
+  {
+    "q": "The unit tests for refund pass. What does that tell you about races?",
+    "a": [
+      "Very little, if they call it one at a time",
+      "That there are none, because every branch of the function was executed",
+      "Only that they are rare",
+      "The lock works"
+    ],
+    "c": 0,
+    "why": "Sequential calls never open the gap. A passing test only covers the orderings it actually ran."
+  },
+  {
+    "q": "Where should the lock go?",
+    "a": [
+      "Around the line that writes the balance",
+      "Around the check, the payment and the update together",
+      "Around the call to pay only",
+      "Around the return"
+    ],
+    "c": 1,
+    "why": "The decision and the write that depends on it must not be separated. Locking only the write protects the wrong thing."
+  },
+  {
+    "q": "Your shop runs on three servers. Is threading.Lock enough?",
+    "a": [
+      "Yes, Python shares it between servers",
+      "Yes, if every server imports the same module and runs the same version of the code",
+      "No, the retries must simply be disabled",
+      "No, each process has its own lock"
+    ],
+    "c": 3,
+    "why": "A thread lock lives in one process's memory. The shared data store has to enforce the rule."
+  }
+]);
 </script>
 </body>
 </html>

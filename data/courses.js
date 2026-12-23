@@ -987,7 +987,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "What a model is good at spotting, what it reliably misses, and how to review generated diffs.",
     chips: ["Diffs", "Review", "Blind spots"], stageArt: "code-pulse",
-    status: "live", draft: true, href: "courses/ai-assisted-code-review/course.html",
+    status: "live", href: "courses/ai-assisted-code-review/course.html",
     lessons: { href: "courses/ai-assisted-code-review/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-code-review/reference/ai-assisted-code-review-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

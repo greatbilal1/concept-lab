@@ -10827,7 +10827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mechanical Review",
-    "def": "Automated code review evaluating syntax, type consistency, docstrings, and unhandled null values.",
+    "def": "Checking for defects visible from the code alone, such as an unhandled None or a shared default, without knowing the business rules.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10837,7 +10837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PR Summary",
-    "def": "An AI-generated breakdown of pull request intent, architectural impact, risk assessment, and review order.",
+    "def": "A short generated or written account of what a pull request changes. It can be wrong or incomplete, so it starts a review and does not replace it.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10847,7 +10847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reviewer Ergonomics",
-    "def": "Structuring PRs and documentation to minimize cognitive fatigue and maximize reviewer efficiency.",
+    "def": "Shaping a change so it can be read well: one purpose, a manageable size, and a description that says why and where to look first.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10857,7 +10857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Blind Spot",
-    "def": "A class of defect (concurrency, race conditions, business domain rules) that AI reviewers reliably overlook.",
+    "def": "A defect an AI reviewer can easily miss because the answer is not in what it was shown, such as a race, a business rule or how services fit together.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10867,7 +10867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Package Hallucination",
-    "def": "A vulnerability where an AI imports a plausible-sounding package name that does not exist in public registries.",
+    "def": "A model naming a package that does not exist. Someone could publish malicious code under that name.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10877,7 +10877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "IDOR",
-    "def": "Insecure Direct Object Reference — exposing a database record by ID without verifying caller ownership or permission.",
+    "def": "Insecure Direct Object Reference: the application exposes an object's identifier and does not check that the requester may access that object.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10887,7 +10887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Two-Layer Review Pipeline",
-    "def": "A workflow combining deterministic static analysis (linters, type checkers) with LLM semantic review.",
+    "def": "Deterministic checks (linters, type checkers, tests) run first; a model then comments on meaning, and a person decides.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10897,7 +10897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Static Analysis",
-    "def": "Analyzing source code without executing it to guarantee syntax, typing, and security rule compliance.",
+    "def": "Examining source code without running it. It finds what its rules describe and proves nothing beyond them.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10907,7 +10907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blast Radius",
-    "def": "The maximum potential damage and operational fallout that a defect or failure can inflict on a system.",
+    "def": "How much harm a defect can do: what it affects, how widely, and whether it can be undone.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10917,7 +10917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Review Fatigue",
-    "def": "Cognitive exhaustion resulting from reviewing high volumes of code, leading to superficial approvals.",
+    "def": "The drop in review attention when there is more change to read than a person can read carefully.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
@@ -10927,7 +10927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rubber-Stamping",
-    "def": "The dangerous habit of approving pull requests without conducting rigorous line-by-line verification.",
+    "def": "Approving a change without the reading that the approval implies.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
@@ -10937,7 +10937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human Verification Gate",
-    "def": "A mandatory manual approval checkpoint required before executing high-consequence operations.",
+    "def": "A point a change cannot pass until a named kind of person has approved it.",
     "course": "ai-assisted-code-review",
     "section": "governance",
     "tags": [
