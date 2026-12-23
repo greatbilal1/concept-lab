@@ -26,66 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Strengths</span>
 
   <h1 class="lesson-title">What AI Code Review Is Good At</h1>
-  <p class="lesson-lede">
-    Understanding where AI review excels: spotting typos, missing docstrings, obvious null pointers, and type inconsistencies.
-  </p>
+  <p class="lesson-lede">An assistant wrote eight lines for your shop. They run, the demo works, and the second customer sees the first customer's note. Which mistakes can a machine reviewer catch for you, and how far can you trust it?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mechanical review strengths of AI models.</span>
-    <span><b>Mission link</b> Mastering what ai code review is good at across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Spot two mechanical defects in a diff, and say which part of the review a tool can take over</span>
+    <span><b>Mission link</b> Know what to hand to the machine so your attention goes elsewhere</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of What AI Code Review Is Good At</h2>
-  <p>Code review is a demanding intellectual task. Human reviewers often spend half their cognitive energy on mechanical nitpicks: formatting, typos, missing type hints, and unhandled null values. This leads to review fatigue, causing reviewers to miss deep architectural bugs.</p>
+  <h2><span class="n">1</span>Meet the shop</h2>
+<p>This course follows one small program: a shop that takes orders, gives refunds and lets customers read their orders. Every lesson looks at a change to it, the kind of change an AI assistant might hand you, and asks what a careful reviewer should notice.</p>
+<p>Here is the first one. The request was: <i>let staff attach notes to an order, and show the customer's city on the label</i>. The answer looks tidy. It has sensible names, it is short, and if you try it once it behaves. Run it twice and it does not.</p>
+  <pre><code data-lang="python">def add_note(text, notes=[]):
+    notes.append(text)
+    return notes
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Understanding where AI review excels: spotting typos, missing docstrings, obvious null pointers, and type inconsistencies.
-  </div>
+def label(customer):
+    return customer.get("city").upper()
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Review Hierarchy</h2>
-  <p><strong>AI-Assisted Code Review</strong> automates the mechanical tier of review. Models excel at:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Catching Unhandled None</h2>
-  <ul><li><strong>Type Consistency:</strong> Spotting functions that declare return type `str` but return `None` in an `else` branch.</li><li><strong>Unhandled Edge Cases:</strong> Pointing out missing `if items is None` or unclosed file descriptors.</li><li><strong>Naming & Idioms:</strong> Flagging variables that deviate from project conventions or standard library idioms.</li><li><strong>Boilerplate & Docs:</strong> Generating or verifying that docstrings accurately match function parameter signatures.</li></ul><pre><code># AI Reviewer Comment Example:
-# Line 42: def process_user(user: User | None):
-# AI Flag: "`user.is_active` is accessed on line 45 without verifying `if user is not None`.
-#          This will raise AttributeError if None is passed."</code></pre><p>Offloading mechanical hygiene to automated AI review frees human engineers to focus on what humans do best: architecture, security, and business intent.</p><div class="callout"><p><strong>The First Pass:</strong> Run automated AI review before a human teammate ever opens the pull request, eliminating 90% of routine review comments upfront.</p></div>
-
+print(add_note("leave at door"))
+print(add_note("fragile"))
+try:
+    print(label({"name": "Sam"}))
+except AttributeError as error:
+    print("AttributeError:", error)</code></pre>
+  <pre><code data-lang="text">['leave at door']
+['leave at door', 'fragile']
+AttributeError: 'NoneType' object has no attribute 'upper'</code></pre>
+<p>Two defects, and neither needs any knowledge of the shop. The default list <code>[]</code> is created once, when the function is defined, so every call that leaves <code>notes</code> out shares it. And <code>customer.get("city")</code> returns <code>None</code> when there is no city, and <code>None</code> has no <code>upper</code> method.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the AI review strengths sentence</p>
+  <h2><span class="n">2</span>What a machine reviewer is for</h2>
+<p>Call these <b>mechanical</b> defects: you can see them from the code alone, without knowing what the business wants. A missing check for <code>None</code>, a shared default, a variable that is never used, a docstring that no longer matches the function. They are tedious to hunt for and easy to miss at the end of a long day, which makes them good work to delegate. Some you can delegate to a plain linter (Lesson 06), and some to a model that reads the diff and comments in sentences.</p>
+<p>Products exist for the second kind. GitHub's Copilot code review, for example, reads a pull request's diff and metadata and returns comments and suggested changes. GitHub's own page about it is frank about what that does and does not give you:</p>
+  <div id="cards2"></div>
+<p>So treat each comment as a <b>claim to check</b>, not a verdict. A comment saying "this can raise on a missing city" takes seconds to confirm: pass a customer with no city and see. A comment saying "this function is thread-safe" is far harder to confirm, and agreeing with it costs you nothing until it is wrong. Cheap to verify and cheap to be wrong about: that is the work to hand over.</p>
+  <div id="predict3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Fix it, then check the fix</h2>
+<p>The usual repair for the default is to use <code>None</code> and build the list inside the function. For the city, decide what the label should say when there is none. That second decision is not mechanical: a tool can tell you the crash exists, but only someone who knows the shop can say whether to print a blank line, refuse the order or ask the customer.</p>
+  <pre><code data-lang="python">def add_note(text, notes=None):
+    if notes is None:
+        notes = []
+    notes.append(text)
+    return notes
+
+def label(customer):
+    city = customer.get("city")
+    return city.upper() if city else "CITY MISSING"
+
+print(add_note("leave at door"))
+print(add_note("fragile"))
+print(label({"name": "Sam"}))</code></pre>
+  <pre><code data-lang="text">['leave at door']
+['fragile']
+CITY MISSING</code></pre>
+  <div id="fill4"></div>
+<p>Keep the split in mind for the rest of the course. The machine takes the first pass over things visible in the code. You keep the questions whose answers live outside it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mechanical review strengths of AI models.</p>
+    <p>You can find a shared default and an unhandled None, and you know an AI reviewer supplements you rather than replaces you.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where what ai code review is good at applies.</li>
-    <li>Author a unit test or verification script exercising what ai code review is good at.</li>
-    <li>Document team architectural conventions regarding what ai code review is good at.</li>
+    <li>Search your own code for <code>=[]</code> and <code>={}</code> inside function definitions.</li>
+    <li>Go on to <a href="0002-ai-review-blind-spots.html">Lesson 02</a>, where the bug cannot be seen in any single line.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for What AI Code Review Is Good At.
+    <a href="https://docs.github.com/en/copilot/responsible-use/code-review">GitHub: Responsible use of Copilot code review</a>, on what it reads, what it can miss or invent, and the advice to supplement human review. The shared default is explained on <a href="https://docs.astral.sh/ruff/rules/mutable-parameter-default/">Ruff's page for rule B006</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why does Python evaluate defaults only once?", "which comments from a reviewer bot are safe to accept?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,123 +123,142 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What type of review feedback is an AI model most effective at providing?",
-    a: ["Flagging missing null checks, type signature mismatches, and obvious styling or convention violations","Validating complex legal licensing contracts","Auditing employee salary data","Negotiating feature deadlines with clients"],
-    c: 0,
-    why: "AI models excel at syntax, type consistency, docstrings, and spotting unhandled null or boundary cases."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "AI First Pass (Mechanical)",
-            "lines": [
-                  "Null checks, types, typos",
-                  "Docstring match, convention audit"
-            ]
-      },
-      {
-            "title": "Human Final Pass (Architectural)",
-            "lines": [
-                  "Business requirements & UX",
-                  "Security boundaries, system design"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing What AI Code Review Is Good At",
-      "def execute_flow():",
-      "    # Understanding where AI review excels: spotting typ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "What AI Code Review Is Good At"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "PR Diff"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "AI Review Comment"
-            }
+  "label": "Watch the list survive between calls",
+  "code": [
+    "def add_note(text, notes=[]):",
+    "    notes.append(text)",
+    "    return notes",
+    "",
+    "first = add_note(\"leave at door\")",
+    "second = add_note(\"fragile\")",
+    "same = first is second"
+  ],
+  "steps": [
+    {
+      "line": 4,
+      "vars": {
+        "first": "['leave at door']"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "first": "['leave at door', 'fragile']",
+        "second": "['leave at door', 'fragile']"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "same": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AI code review excels at mechanical hygiene like type consistency, missing {1} checks, and {2} alignment."
-],
-    blanks: [
-      {
-            "a": [
-                  "null"
-            ],
-            "why": "None or undefined value checks"
-      },
-      {
-            "a": [
-                  "convention"
-            ],
-            "why": "Adherence to style and naming standards"
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "It can miss problems",
+      "body": "Especially when a change is large or complex."
+    },
+    {
+      "title": "It can invent problems",
+      "body": "A comment may describe a defect that is not there."
+    },
+    {
+      "title": "Its fixes can be wrong",
+      "body": "Suggested code may not be correct, or may be insecure."
+    },
+    {
+      "title": "GitHub's advice",
+      "body": "Use it to supplement human review, not to replace it."
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "After the two calls above, you call add_note(\"gift\") a third time, still without a list. What comes back?",
+  "a": [
+    "['gift']",
+    "['fragile', 'gift']",
+    "['leave at door', 'fragile', 'gift']"
+  ],
+  "c": 2,
+  "why": "The one default list has been growing since the first call. ['gift'] is what most people expect, which is why the bug survives review."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the safe default",
+  "lines": [
+    "def add_tag(tag, tags=<0>):",
+    "    if tags is None:",
+    "        tags = <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "None"
+      ],
+      "why": "None is one unchanging value, so nothing can pile up in it."
+    },
+    {
+      "a": [
+        "[]",
+        "list()"
+      ],
+      "why": "Created inside the body, so each call gets its own list."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of running automated AI code reviews on PRs?",
-      a: ["It catches mechanical defects and style issues early, freeing human reviewers to focus on architecture and business logic","It eliminates the need for human software engineers","It guarantees 100% bug-free software","It compiles code into assembly"],
-      c: 0,
-      why: "Automating mechanical review allows human reviewers to focus on deep design, security, and business intent."
-    },
-    {
-      q: "Which bug is an AI reviewer most likely to catch reliably?",
-      a: ["An unhandled None pointer exception on an optional parameter branch","A conflict between two department heads","A flaw in the company's 5-year business plan","A bug in the physical network router"],
-      c: 0,
-      why: "Null/None dereferences on optional parameters are classic syntactic and type patterns models spot with ease."
-    },
-    {
-      q: "Why should AI review comments be treated as suggestions rather than absolute commands?",
-      a: ["Models can hallucinate false positives or misunderstand intentional domain nuances","AI models are legally not allowed to approve code","Python requires human approval","Linters reject AI text"],
-      c: 0,
-      why: "Reviewers must use judgment because models occasionally flag intentional patterns as errors."
-    },
-    {
-      q: "What happens if a team relies solely on AI review without human oversight?",
-      a: ["Subtle business logic flaws, race conditions, and architectural drift slip through into production","The code runs 10x faster","Git repositories are automatically deleted","API bills drop to zero"],
-      c: 0,
-      why: "AI models lack contextual understanding of company business models and distributed race conditions."
-    }
-  ]);
+  {
+    "q": "Why does the second call to add_note return two notes?",
+    "a": [
+      "Python caches the result of functions",
+      "The default list is created once and reused",
+      "append copies the previous list",
+      "The variable first is global"
+    ],
+    "c": 1,
+    "why": "Defaults are evaluated when the function is defined. Nothing is cached: the body runs again each time, on the same list."
+  },
+  {
+    "q": "An AI reviewer flags a possible crash. What should you do first?",
+    "a": [
+      "Apply its suggested change",
+      "Dismiss it, since models invent problems",
+      "Ask it whether it is sure",
+      "Reproduce it with a small input"
+    ],
+    "c": 3,
+    "why": "Running the case settles it. Asking the model again only produces another claim, and applying or dismissing blind skips the check."
+  },
+  {
+    "q": "Which of these is mechanical?",
+    "a": [
+      "A value that may be None is used unchecked",
+      "Refunds should be refused after 30 days",
+      "Members get free shipping",
+      "Gift cards must never be refunded to cash, even by staff"
+    ],
+    "c": 0,
+    "why": "You can see it from the code alone. The other three are rules of the business that the code may not mention at all."
+  },
+  {
+    "q": "What does GitHub say about Copilot code review?",
+    "a": [
+      "It replaces one of the two required reviewers",
+      "It finds all defects in small changes",
+      "It supplements human review",
+      "Its suggestions are tested before you see them"
+    ],
+    "c": 2,
+    "why": "Its page says to supplement, not replace, and to test suggested code yourself."
+  }
+]);
 </script>
 </body>
 </html>
