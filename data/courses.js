@@ -959,7 +959,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Conventions files, architecture notes and examples that make an agent produce code that fits your repo.",
     chips: ["Conventions", "Examples", "Repo map"], stageArt: "layers-orbit",
-    status: "live", draft: true, href: "courses/ai-project-context/course.html",
+    status: "live", href: "courses/ai-project-context/course.html",
     lessons: { href: "courses/ai-project-context/course.html", label: "Guided lessons" },
     glossary: "courses/ai-project-context/reference/ai-project-context-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

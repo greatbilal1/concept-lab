@@ -10587,7 +10587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Convention Guessing",
-    "def": "The tendency of models to fall back on generic training averages when project context is missing.",
+    "def": "Filling a gap in context with a common pattern instead of the project's own choice.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10597,7 +10597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instruction File",
-    "def": "A repository configuration file (.cursorrules, copilot-instructions.md) providing system directives to AI agents.",
+    "def": "A file in the repository, such as AGENTS.md or CLAUDE.md, that a coding tool adds to context automatically. It guides but does not enforce.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10607,7 +10607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The slow degradation of project standards caused by introducing alien, inconsistent code patterns.",
+    "def": "The gradual loss of a consistent style as odd patterns get added and then copied.",
     "course": "ai-project-context",
     "section": "conventions",
     "tags": [
@@ -10617,7 +10617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architecture Decision Record",
-    "def": "A document capturing an architectural decision, its context, consequences, and evaluated alternatives.",
+    "def": "A short file recording one significant decision: title, context, decision, status and consequences.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10627,7 +10627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden File",
-    "def": "An exemplary production file in the repository cited as the authoritative template for code style and patterns.",
+    "def": "A current, tested file in the repository that you name as the pattern to copy.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10637,7 +10637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Pair",
-    "def": "A matched pair of exemplary files: one clean implementation and its corresponding high-quality test file.",
+    "def": "A golden file together with its test file.",
     "course": "ai-project-context",
     "section": "records",
     "tags": [
@@ -10647,7 +10647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Repository Map",
-    "def": "A high-level structural overview documenting directory responsibilities and dependency direction invariants.",
+    "def": "A few lines saying what each folder is for and which may import which.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10657,7 +10657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dependency Direction Invariant",
-    "def": "An architectural rule governing which layers are allowed to import from which (e.g. domain never imports storage).",
+    "def": "A rule about which part of the code may import which, for example domain/ never imports storage/.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10667,7 +10667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Workflow Script",
-    "def": "A standardized runner command (make test, npm run lint) encapsulating complex flags and environment variables.",
+    "def": "A single named command that wraps the flags and steps of a routine task.",
     "course": "ai-project-context",
     "section": "mapping",
     "tags": [
@@ -10677,7 +10677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instruction Pruning",
-    "def": "Removing formatting trivia and obsolete rules from instruction files to maximize attention density.",
+    "def": "Removing lines the agent could work out itself, or whose removal would change nothing.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [
@@ -10687,7 +10687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Alignment Audit",
-    "def": "Empirically evaluating agent-generated code against project conventions using benchmark prompts.",
+    "def": "Running fixed tasks and checking the agent's output against project rules, with and without a change.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [
@@ -10697,7 +10697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "One-Command Verification",
-    "def": "A single script (make check) that runs linters, type checks, and tests together for agent validation.",
+    "def": "One command that runs all checks and reports pass or fail.",
     "course": "ai-project-context",
     "section": "maintenance",
     "tags": [

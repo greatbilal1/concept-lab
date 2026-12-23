@@ -26,72 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Instructions Files</span>
 
   <h1 class="lesson-title">Agent Instructions Files (.cursorrules, copilot-instructions.md)</h1>
-  <p class="lesson-lede">
-    Configuring agent instruction files: syntax, scope, location, and writing effective system rules.
-  </p>
+  <p class="lesson-lede">You typed "use cents, not floats" on Monday. On Tuesday, in a new session, you typed it again. An instructions file is where you say it once.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to configure and structure standard agent instruction files.</span>
-    <span><b>Mission link</b> Mastering agent instructions files (.cursorrules, copilot-instructions.md) across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a short instructions file and reject vague lines in it</span>
+    <span><b>Mission link</b> The first place an agent looks for your rules</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Agent Instructions Files (.cursorrules, copilot-instructions.md)</h2>
-  <p>Modern development environments provide standardized contribution points for AI instructions. Whether you use GitHub Copilot, Cursor, Windsurf, or Claude Code, placing an instructions file in your repository automatically primes the agent's system prompt.</p>
+  <h2><span class="n">1</span>A file the tool reads for you</h2>
+<p>An <b>instruction file</b> is a plain text file in your repository that a coding tool adds to the model's context without being asked. You commit it, so your whole team and every new session get the same rules. The names differ by tool, so check which one yours reads:</p>
+  <div id="cards1"></div>
+<p>Older projects may hold a single <code>.cursorrules</code> file. Cursor's current documentation describes the rules folder, so use that for new work. The AGENTS.md site says there are no required fields: it is ordinary Markdown with any headings you like.</p>
+<p>Where the file sits matters as much as what it says. A file at the root of the repository is for rules that apply everywhere. A file deeper in the tree is for one area, and keeps that area's detail out of unrelated work. Personal preferences, such as how you like answers phrased, do not belong in the team's committed file at all. Most tools offer a personal or user-level place for them, so that your habits do not become everyone's rules.</p>
+<p>A good way to start is not to write everything at once. Begin with the command that runs your checks and two or three rules that have already caused trouble. Use the file for a week. Each time you correct the agent, ask whether the correction belongs there. Each time a line seems to make no difference, try removing it. A file grown from real mistakes is shorter and more useful than one written in an afternoon from imagination.</p>
+<p>Treat the file as part of the code base. Review changes to it, because one wrong sentence affects every later session for every person on the team. If a tool offers to generate the file for you, read the result line by line and cut anything it could have learned simply by opening the folders.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Configuring agent instruction files: syntax, scope, location, and writing effective system rules.
-  </div>
+  <h2><span class="n">2</span>What the library file says</h2>
+<p>Here is the whole file for the loan app. It fits on one screen, and every line would change what an agent writes.</p>
+  <pre><code data-lang="text"># AGENTS.md
+## Commands
+- Run all checks: `python check.py`
+## Rules
+- Money is an int of cents. Never use float for money.
+- A failed operation raises LoanError. Never return None for failure.
+- Code in domain/ never imports from storage/.</code></pre>
+<p>Notice what is missing. There is no history of the project, no description of what a library is, and no "write clean code". The agent already knows what clean code looks like in general; it does not know your commands or your choices. Claude Code's documentation suggests keeping such a file under 200 lines, since longer files use more context and are followed less reliably. GitHub's sample prompt for generating a Copilot file asks for no more than two pages.</p>
+<p>Some rules matter in one folder only. Copilot's path files carry an <code>applyTo</code> pattern, and Cursor rules can attach to matching files, so a database rule need not sit in the context of a documentation edit. With AGENTS.md you can place a second file inside the folder it concerns.</p>
+  <div id="predict2"></div>
 
-  <div id="predict1"></div>
+  <h2><span class="n">3</span>Make each line checkable</h2>
+<p>A vague line costs space and changes nothing. Before committing a rule, ask: could a reviewer say clearly whether a change obeys it? "Handle errors properly" fails that test. "Raise LoanError when a loan does not exist" passes. The small script below flags some common vague words. It is a toy, but it makes the habit concrete, and you can run it on your own file.</p>
+  <pre><code data-lang="python">rules = ["Write clean code", "Money is an int of cents", "Handle errors properly"]
+VAGUE = ["clean", "properly", "good", "best practice"]
 
-  <h2><span class="n">2</span>Agent Instruction Files</h2>
-  <p>Standard locations include:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Writing High-Impact Rules</h2>
-  <ul><li><strong>`.github/copilot-instructions.md`:</strong> Read automatically by GitHub Copilot Chat and Agent mode.</li><li><strong>`.cursorrules` or `.cursor/rules/`:</strong> Read automatically by Cursor IDE.</li><li><strong>`CLAUDE.md`:</strong> Read automatically by Claude Code CLI.</li></ul><pre><code># .github/copilot-instructions.md Example
-## Architecture & Frameworks
-- Backend: FastAPI 0.110+ with Python 3.12 syntax (use type | None, not Optional[type]).
-- Database: PostgreSQL with SQLAlchemy 2.0 (use AsyncSession and select()).
-- Validation: Pydantic v2 (use @field_validator, never @validator).
-
-## Testing Rules
-- Always run tests with: `pytest tests/`.
-- Every new endpoint must have a corresponding test in tests/api/.
-- Never mock database queries in integration tests; use ephemeral containers.</code></pre><p>Keep these files actionable and bulleted. Avoid narrative essays; agents respond best to crisp, declarative rules.</p><div class="callout"><p><strong>Format Tip:</strong> Use imperative mood ('Use X', 'Never do Y') and categorize rules by topic (Architecture, Testing, Git, Security).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the instructions file sentence</p>
-
-  <div id="fill1"></div>
+for rule in rules:
+    hits = [w for w in VAGUE if w in rule.lower()]
+    print("VAGUE" if hits else "ok   ", rule)</code></pre>
+  <pre><code data-lang="text">VAGUE Write clean code
+ok    Money is an int of cents
+VAGUE Handle errors properly</code></pre>
+<p>Also look for lines that contradict each other. If the root file says to use cents and an old subfolder file still says euros, the agent has to choose, and you cannot predict which way it goes. Delete the loser rather than adding a third line that tries to referee.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to configure and structure standard agent instruction files.</p>
+    <p>Put short, concrete, project-wide rules in the file your tool loads automatically.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where agent instructions files (.cursorrules, copilot-instructions.md) applies.</li>
-    <li>Author a unit test or verification script exercising agent instructions files (.cursorrules, copilot-instructions.md).</li>
-    <li>Document team architectural conventions regarding agent instructions files (.cursorrules, copilot-instructions.md).</li>
+    <li>Write an AGENTS.md of at most ten lines for a project of yours, then run the checker on it.</li>
+    <li>Go on to <a href="0003-adrs-as-agent-context.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Agent Instructions Files (.cursorrules, copilot-instructions.md).
+    <a href="https://code.claude.com/docs/en/memory">How Claude remembers your project</a> (Anthropic docs), on size, specificity and conflicts. See also <a href="https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions">GitHub's custom instructions guide</a>, <a href="https://cursor.com/docs/context/rules">Cursor rules</a> and <a href="https://agents.md">AGENTS.md</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I generate the file automatically?", "can two tools share one file?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,133 +108,105 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Where in a repository should general AI agent instructions be placed?",
-    a: ["In the repository root (e.g. .github/copilot-instructions.md or .cursorrules)","In the operating system root folder /etc","In the user's Downloads folder","Inside a temporary zip file"],
-    c: 0,
-    why: "Standard agent instructions live in the repository root or .github directory so all tools pick them up automatically."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "AGENTS.md",
+      "body": "Plain Markdown used by several tools. The nearest file in the folder tree wins."
+    },
+    {
+      "title": "CLAUDE.md",
+      "body": "Claude Code's project instructions. It can also read AGENTS.md."
+    },
+    {
+      "title": "Copilot",
+      "body": ".github/copilot-instructions.md, plus path files in .github/instructions/."
+    },
+    {
+      "title": "Cursor",
+      "body": ".cursor/rules/*.mdc files, or AGENTS.md as a simple alternative."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "copilot-instructions.md",
-            "lines": [
-                  "Located in .github/",
-                  "Universal Copilot standard",
-                  "Auto-injected into system prompt"
-            ]
-      },
-      {
-            "title": ".cursorrules",
-            "lines": [
-                  "Located in repo root",
-                  "Custom rules for Cursor",
-                  "Can be scoped to file globs"
-            ]
-      },
-      {
-            "title": "CLAUDE.md",
-            "lines": [
-                  "Located in repo root",
-                  "Directs Claude Code CLI",
-                  "Captures build & test workflows"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A rule in the file says \"never return None for failure\". Can the agent still return None?",
+  "a": [
+    "No, the file blocks it",
+    "Yes, the file is guidance the model weighs",
+    "Only if the file is over 200 lines"
+  ],
+  "c": 1,
+  "why": "These files are context, not enforcement. If a rule must hold, add a test or a check that fails."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Agent Instructions Files (.cursorrules, copilot-instructions.md)",
-      "def execute_flow():",
-      "    # Configuring agent instruction files: syntax, scope...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Agent Instructions Files (.cursorrules, copilot-instructions.md)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Fluffy & Vague"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Imperative & Crisp"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Placing an instructions file like {1} in the repository root injects project standards directly into the agent's {2} prompt."
-],
-    blanks: [
-      {
-            "a": [
-                  "copilot-instructions.md"
-            ],
-            "why": "Standard instructions file path"
-      },
-      {
-            "a": [
-                  "system"
-            ],
-            "why": "The foundational instruction tier"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Change vague(rules) so it returns only the rules containing a vague word, ignoring capital letters.",
+  "starter": "VAGUE = [\"clean\", \"properly\", \"good\"]\n\ndef vague(rules):\n    return [r for r in rules if r in VAGUE]\n\nprint(vague([\"Write Clean code\", \"Money is an int of cents\"]))\n",
+  "solution": "VAGUE = [\"clean\", \"properly\", \"good\"]\n\ndef vague(rules):\n    return [r for r in rules if any(w in r.lower() for w in VAGUE)]\n\nprint(vague([\"Write Clean code\", \"Money is an int of cents\"]))\n",
+  "tests": [
+    {
+      "code": "assert vague([\"Write Clean code\"]) == [\"Write Clean code\"]",
+      "message": "A rule with a vague word is returned, whatever its capitals"
+    },
+    {
+      "code": "assert vague([\"Money is an int of cents\"]) == []",
+      "message": "A concrete rule is not flagged"
+    }
+  ],
+  "hints": [
+    "The starter asks whether the whole rule is in the list.",
+    "Check each word against r.lower() with any()."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What tone and grammatical structure works best in agent instruction files?",
-      a: ["Concise, imperative bullet points stating exact do's and don'ts clearly","Lengthy philosophical essays","Poetic rhyming stanzas","Passive voice paragraphs"],
-      c: 0,
-      why: "Imperative bullet points provide clear, low-ambiguity directives for language models."
-    },
-    {
-      q: "What happens if an instruction file contains outdated rules that contradict the actual codebase?",
-      a: ["The agent becomes conflicted and may generate broken code; instructions must be kept strictly synchronized with code reality","The IDE automatically updates the instruction file","The git repository is locked","The compiler fixes the contradiction"],
-      c: 0,
-      why: "Stale instructions produce conflicting signals that degrade agent accuracy."
-    },
-    {
-      q: "Can instruction files be scoped to specific subdirectories or file types?",
-      a: ["Yes, modern tools like Cursor rules allow scoping instructions to specific file glob patterns like src/frontend/**","No, instructions must apply to the entire internet","Only on Windows operating systems","Only in Java projects"],
-      c: 0,
-      why: "Directory-scoped rules allow frontend and backend code to have dedicated, tailored conventions."
-    },
-    {
-      q: "Why is declaring the exact test execution command in the instructions file valuable?",
-      a: ["It allows the agent to run the correct test command with appropriate flags without guessing","It compiles Python code into C","It bypasses all test failures","It reduces electricity costs"],
-      c: 0,
-      why: "Stating `pytest -m unit` eliminates trial-and-error command exploration."
-    }
-  ]);
+  {
+    "q": "What makes an instruction file different from a chat message?",
+    "a": [
+      "The tool loads it for new sessions without you retyping it",
+      "It cannot be ignored",
+      "It trains the model",
+      "It runs as code"
+    ],
+    "c": 0,
+    "why": "It is added to context automatically. It is still only context, and it does not change the model's weights."
+  },
+  {
+    "q": "Which line belongs in the file?",
+    "a": [
+      "Libraries lend books to their members for a period of time",
+      "Write good code",
+      "Run checks with: python check.py",
+      "Python is a language"
+    ],
+    "c": 2,
+    "why": "A command is something the agent cannot reliably guess. The others are general knowledge or too vague to act on."
+  },
+  {
+    "q": "A rule only matters for database code. What helps most?",
+    "a": [
+      "Repeat it three times",
+      "A path-specific or folder-level file",
+      "Write it in capitals at the very top of the root file",
+      "Delete it"
+    ],
+    "c": 1,
+    "why": "Scoping keeps it out of unrelated tasks. Shouting it in the root file still spends context on every task."
+  },
+  {
+    "q": "Two files disagree about money. What should you do?",
+    "a": [
+      "Add a third",
+      "Trust the longer one",
+      "Nothing, models resolve it correctly",
+      "Remove the outdated line so only one rule remains"
+    ],
+    "c": 3,
+    "why": "A contradiction leaves the result to chance. A third rule makes more to reconcile."
+  }
+]);
 </script>
 </body>
 </html>
