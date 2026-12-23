@@ -13,6 +13,7 @@
      - course ids are unique
      - course `num` values are unique and contiguous from 1
      - status is one of live | in-progress | planned (or legacy soon)
+     - the lesson count in `meta` matches the lesson files
      - the `draft` flag matches the Draft notice on the course page
      - stageArt / stage names are known variants
      - prereq / related / paths references resolve
@@ -92,6 +93,14 @@ COURSES.forEach((c, i) => {
   }
 
   /* live courses must point at files that exist */
+  /* the site adds these counts up, so they must be real */
+  const lessonsDir = path.join(ROOT, "courses", c.id, "lessons");
+  if (c.status === "live" && fs.existsSync(lessonsDir)) {
+    const real = fs.readdirSync(lessonsDir).filter((f) => f.endsWith(".html")).length;
+    const stated = Number((String(c.meta).match(/(\d+)\s+lessons/) || [])[1]);
+    if (stated !== real) fail(where + ": meta says " + stated + " lessons, found " + real);
+  }
+
   /* the catalogue flag and the notice on the course page must agree */
   const hubPath = path.join(ROOT, "courses", c.id, "course.html");
   if (fs.existsSync(hubPath)) {
