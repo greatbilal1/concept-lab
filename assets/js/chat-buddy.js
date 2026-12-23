@@ -9,24 +9,86 @@
     rootPath = myScript.src.split('assets/js/chat-buddy.js')[0];
   }
 
-  // Load courses if needed
-  if (!global.COURSES) {
-    var s = document.createElement("script");
-    s.src = rootPath + "data/courses.js";
-    document.head.appendChild(s);
+  function loadScript(file) {
+    return new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = rootPath + file;
+      s.onload = s.onerror = resolve;
+      document.head.appendChild(s);
+    });
   }
 
-  var jokes = [
-    "Why do programmers prefer dark mode? Because light attracts bugs!",
-    "How many programmers does it take to change a light bulb? None, that's a hardware problem.",
-    "A SQL query goes into a bar, walks up to two tables and asks... 'Can I join you?'",
-    "Why do Java developers wear glasses? Because they don't C#.",
-    "There are 10 types of people in the world: those who understand binary, and those who don't."
-  ];
+  // Load courses if needed
+  if (!global.COURSES) loadScript("data/courses.js");
 
   function getCourseId() {
     var b = document.body;
     return (b && b.dataset && b.dataset.course) || "";
+  }
+
+  function courseTitle(id) {
+    var c = (global.COURSES || []).filter(function (x) { return x.id === id; })[0];
+    return c ? c.title : "";
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /** The paragraph of the open lesson that shares most words with the question. */
+  function fromThisLesson(words) {
+    if (!document.body.dataset.lesson || !words.length) return "";
+    var best = "";
+    var bestScore = 0;
+    document.querySelectorAll("p, li").forEach(function (n) {
+      if (n.closest("#chat-buddy-container, .tq, .predict, .trace, .lab, .fill")) return;
+      var text = n.textContent.replace(/\s+/g, " ").trim();
+      if (text.length < 40) return;
+      var low = text.toLowerCase();
+      var score = words.filter(function (w) { return low.indexOf(w.replace(/s$/, "")) !== -1; }).length;
+      if (score > bestScore) { bestScore = score; best = text; }
+    });
+    if (bestScore < Math.ceil(words.length / 2)) return "";
+    return best.length > 320 ? best.slice(0, 317).replace(/\s\S*$/, "") + "…" : best;
+  }
+
+  /** Answer from the site's own glossary and lessons. No network service, no key. */
+  function answerFromSite(question) {
+    return (global.Search ? Promise.resolve() : loadScript("assets/js/search.js")).then(function () {
+      return global.Search.load();
+    }).then(function () {
+      var hits = global.Search.ask(question);
+      var term = hits.filter(function (h) { return h.kind === "Glossary"; })[0];
+      var pages = hits.filter(function (h) { return h.kind !== "Glossary"; }).slice(0, 3);
+      var here = fromThisLesson(global.Search.keywords(question));
+      var link = function (h) {
+        return '<a class="course-link" href="' + esc(rootPath + h.href) + '">' + esc(h.title) + "</a>";
+      };
+      var html = "";
+      if (term) html += "<strong>" + esc(term.title) + ":</strong> " + esc(term.sub) + "<br>" +
+        '<a class="course-link" href="' + esc(rootPath + term.href) + '">Where this is taught</a><br>';
+      if (here) html += "<strong>From this lesson:</strong> " + esc(here) + "<br>";
+      if (pages.length) html += "<strong>Read more:</strong><br>" + pages.map(function (h) {
+        return link(h) + " <small>" + esc(h.sub) + "</small>";
+      }).join("<br>");
+      return html || "I couldn't find that on this site. Try one or two key words, such as <strong>recursion</strong> or <strong>SQL joins</strong>.";
+    });
+  }
+
+  // The key is kept for this tab only, unless the learner asks to remember it.
+  function getKey() {
+    return sessionStorage.getItem("labby_api_key") || localStorage.getItem("labby_api_key") || "";
+  }
+
+  /** An API address must be https, or http on this computer. */
+  function isSafeUrl(value) {
+    try {
+      var u = new URL(value);
+      return u.protocol === "https:" ||
+        (u.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname));
+    } catch (e) {
+      return false;
+    }
   }
 
   function renderUI() {
@@ -119,7 +181,7 @@
       }
       .settings-group { margin-bottom: 12px; }
       .settings-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--text-muted, #6b7280); }
-      .settings-group input { width: 100%; padding: 8px; font-size: 13px; border: 1px solid var(--border, #d1d5db); border-radius: 6px; background: var(--bg, #fff); color: inherit; box-sizing: border-box; }
+      .settings-group input:not([type=checkbox]) { width: 100%; padding: 8px; font-size: 13px; border: 1px solid var(--border, #d1d5db); border-radius: 6px; background: var(--bg, #fff); color: inherit; box-sizing: border-box; }
       @media (prefers-color-scheme: dark) {
         .settings-group input { border-color: #4b5563; background: #1f2937; }
         .settings-group label { color: #9ca3af; }
@@ -236,40 +298,44 @@
     var container = document.createElement("div");
     container.id = "chat-buddy-container";
     container.innerHTML = `
-      <div id="chat-buddy-window">
+      <div id="chat-buddy-window" role="dialog" aria-label="Labby, the learning assistant">
         <div id="chat-buddy-header">
           <span>🤖 Labby</span>
           <div id="chat-buddy-controls">
-            <button id="chat-buddy-settings-btn" class="chat-btn" title="Settings">⚙️</button>
-            <button id="chat-buddy-close" class="chat-btn" title="Close">✖</button>
+            <button id="chat-buddy-settings-btn" class="chat-btn" title="Settings" aria-label="Labby settings" aria-expanded="false">⚙️</button>
+            <button id="chat-buddy-close" class="chat-btn" title="Close" aria-label="Close Labby">✖</button>
           </div>
         </div>
-        <div id="chat-buddy-messages"></div>
+        <div id="chat-buddy-messages" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
         <div id="chat-buddy-settings">
-          <h3 style="margin-top:0;font-size:15px;margin-bottom:12px;">API Settings</h3>
+          <h3 style="margin-top:0;font-size:15px;margin-bottom:12px;">Optional: connect an AI model</h3>
           <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
-            Configure your AI provider. Your key stays in this browser's local storage and is sent directly to the provider you choose. Do not enter a key on a shared device.
+            Labby already answers from this site for free. Connect a model for open-ended chat. Your key and messages go straight to the provider you choose.
           </p>
           <div class="settings-group">
-            <label>Provider URL</label>
+            <label for="cb-api-url">Provider URL</label>
             <input type="text" id="cb-api-url" placeholder="https://api.openai.com/v1/chat/completions">
           </div>
           <div class="settings-group">
-            <label>Model</label>
+            <label for="cb-api-model">Model</label>
             <input type="text" id="cb-api-model" placeholder="gpt-4o-mini">
           </div>
           <div class="settings-group">
-            <label>API Key (Optional for Local Models)</label>
+            <label for="cb-api-key">API key (not needed for local models)</label>
             <input type="password" id="cb-api-key" placeholder="sk-...">
           </div>
-          <button id="chat-buddy-save-settings">Save & Close</button>
+          <div class="settings-group">
+            <label><input type="checkbox" id="cb-remember"> Remember the key on this device (don't use on a shared one)</label>
+          </div>
+          <p id="cb-settings-error" role="alert" style="font-size:12px;color:var(--bad, #dc2626);margin:0 0 8px;"></p>
+          <button type="button" id="chat-buddy-save-settings">Save &amp; close</button>
         </div>
         <form id="chat-buddy-input-area">
-          <input type="text" id="chat-buddy-input" placeholder="Ask Labby..." autocomplete="off">
-          <button type="submit" id="chat-buddy-send">➤</button>
+          <input type="text" id="chat-buddy-input" placeholder="Ask about a topic…" aria-label="Ask Labby a question" autocomplete="off">
+          <button type="submit" id="chat-buddy-send" aria-label="Send">➤</button>
         </form>
       </div>
-      <button id="chat-buddy-toggle">🤖</button>
+      <button id="chat-buddy-toggle" aria-label="Ask Labby, the learning assistant" aria-expanded="false" aria-controls="chat-buddy-window">🤖</button>
     `;
     document.body.appendChild(container);
 
@@ -293,16 +359,14 @@
     // Load saved settings
     cbApiUrl.value = localStorage.getItem("labby_api_url") || "https://api.openai.com/v1/chat/completions";
     cbApiModel.value = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
-    cbApiKey.value = localStorage.getItem("labby_api_key") || "";
+    cbApiKey.value = getKey();
+    var cbRemember = document.getElementById("cb-remember");
+    var cbError = document.getElementById("cb-settings-error");
+    cbRemember.checked = Boolean(localStorage.getItem("labby_api_key"));
 
     // Model output is untrusted: escape first, then apply the small markdown subset.
     function formatReply(raw) {
-      var escaped = String(raw)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-      return escaped
+      return esc(raw)
         .replace(/\n/g, "<br>")
         .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
         .replace(/`(.*?)`/g, "<code>$1</code>")
@@ -329,30 +393,36 @@
     toggleEl.addEventListener("click", function() {
       isOpen = !isOpen;
       windowEl.style.display = isOpen ? "flex" : "none";
+      toggleEl.setAttribute("aria-expanded", String(isOpen));
       if (isOpen) {
         if (!showingSettings) inputEl.focus();
         if (messagesEl.children.length === 0) {
-          var cid = getCourseId();
-          var welcome = "Hi! I'm Labby! 🐾 How can I help you learn today?";
-          if (cid) {
-            welcome = "Hi! I'm Labby! 🐾 I see you're checking out our **" + cid + "** course! Having fun?";
-          }
-          addMessage(welcome, "bot");
+          var title = courseTitle(getCourseId());
+          addMessage(null, "bot", "Hi! I'm Labby. " + (title ? "You're in <strong>" + esc(title) + "</strong>. " : "") +
+            "Ask me what a term means or where a topic is taught.");
         }
       }
     });
 
-    closeEl.addEventListener("click", function() {
+    function close() {
       isOpen = false;
       windowEl.style.display = "none";
+      toggleEl.setAttribute("aria-expanded", "false");
+      toggleEl.focus();
+    }
+    closeEl.addEventListener("click", close);
+    container.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && isOpen) close();
     });
 
     settingsBtn.addEventListener("click", function() {
       showingSettings = !showingSettings;
+      settingsBtn.setAttribute("aria-expanded", String(showingSettings));
       if (showingSettings) {
         messagesEl.style.display = "none";
         formEl.style.display = "none";
         settingsEl.style.display = "block";
+        cbApiUrl.focus();
       } else {
         settingsEl.style.display = "none";
         messagesEl.style.display = "flex";
@@ -361,31 +431,42 @@
     });
 
     saveSettingsBtn.addEventListener("click", function() {
+      if (!isSafeUrl(cbApiUrl.value.trim())) {
+        cbError.textContent = "Use an address that starts with https://, or http://localhost for a model on this computer.";
+        cbApiUrl.focus();
+        return;
+      }
+      cbError.textContent = "";
       localStorage.setItem("labby_api_url", cbApiUrl.value.trim());
       localStorage.setItem("labby_api_model", cbApiModel.value.trim());
-      localStorage.setItem("labby_api_key", cbApiKey.value.trim());
+      localStorage.removeItem("labby_api_key");
+      sessionStorage.removeItem("labby_api_key");
+      if (cbApiKey.value.trim()) {
+        (cbRemember.checked ? localStorage : sessionStorage).setItem("labby_api_key", cbApiKey.value.trim());
+      }
       
       settingsEl.style.display = "none";
       messagesEl.style.display = "flex";
       formEl.style.display = "flex";
       showingSettings = false;
-      
-      addMessage(null, "bot", "Settings saved successfully! 🚀");
+      settingsBtn.setAttribute("aria-expanded", "false");
+      inputEl.focus();
+      addMessage("Settings saved.", "bot");
     });
 
     var chatHistory = [];
 
     function getSystemPrompt() {
       var courseList = global.COURSES ? global.COURSES.map(function(c) {
-        return "- " + c.id + ": " + c.title;
-      }).join("\\n") : "";
+        return "- " + c.id + ": " + c.title + (c.draft ? " (draft)" : "");
+      }).join("\n") : "";
       return "You are Labby 🐾, a fun, highly engaging, and smart learning assistant for Concept Lab. " +
         "You love programming puns, using emojis, and keeping learners motivated. " +
         "Keep your answers VERY short (1-2 sentences) unless the user asks for more detail. " +
         "Ask questions to get to know the user's background and goals to recommend the best course if the conversation goes that way. " +
         "ONLY provide course links if they directly answer the user's question or are highly relevant. " +
-        "You have memory of this conversation. Here are the available courses:\\n" +
-        courseList + "\\n\\n" +
+        "You have memory of this conversation. Courses marked (draft) are unfinished: prefer finished ones, and say so when you mention a draft. Here are the available courses:\n" +
+        courseList + "\n\n" +
         (getCourseId() ? "The user is currently viewing the course ID: '" + getCourseId() + "'. " : "The user is currently on the main hub page, not a specific course. ") +
         "Format responses using Markdown (e.g. **bold**, `code`, and [Course Title](" + rootPath + "courses/ID/course.html)).";
     }
@@ -400,10 +481,11 @@
 
       var apiUrl = localStorage.getItem("labby_api_url") || "https://api.openai.com/v1/chat/completions";
       var apiModel = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
-      var apiKey = localStorage.getItem("labby_api_key") || "";
+      var apiKey = getKey();
 
-      if (!apiKey && apiUrl.includes("openai.com")) {
-        addMessage(null, "bot", "To make me smart, please click the ⚙️ Settings icon above and enter your OpenAI API key, or configure a local LLM URL.");
+      // Without a key or a model on this computer, answer from the site itself.
+      if (!isSafeUrl(apiUrl) || (!apiKey && apiUrl.indexOf("https:") === 0)) {
+        addMessage(null, "bot", await answerFromSite(text));
         return;
       }
 
