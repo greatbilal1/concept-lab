@@ -33,56 +33,94 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">OpenAI Free Moderation Check</a>
-    <a href="#sec-2">Secret Token Leak Regex Scanner</a>
-    <a href="#sec-3">Guardrails AI Policy Composition</a>
-    <a href="#sec-4">Strict Domain Egress Allow-List</a>
+    <a href="#sec-1">Wrap the model call</a>
+    <a href="#sec-2">Mask before logging</a>
+    <a href="#sec-3">Validate a reply</a>
+    <a href="#sec-4">Read a library rail</a>
+    <a href="#sec-5">Scores to decisions</a>
+    <a href="#sec-6">Gate a tool call</a>
+    <a href="#sec-7">Pause for a person</a>
+    <a href="#sec-8">Fail closed</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>OpenAI Free Moderation Check</h2>
+  <h2 id="sec-1"><span class="n">1</span>Wrap the model call</h2>
   <div class="snippet">
-    <div class="lbl">Sub-100ms zero-cost safety screening</div>
-    <pre><code>response = await client.moderations.create(input=user_query)
-if response.results[0].flagged:
-    raise GuardrailViolation('Content flagged by moderation policy!')</code></pre>
+    <div class="lbl">A check on each side</div>
+    <pre><code>if len(message) &gt; 500:
+    return FALLBACK
+draft = model(message)
+if not verified(draft):
+    return FALLBACK</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-content-moderation-multimodal-screening.html">Lesson 05 — Content Moderation APIs and Multi-Modal Screening</a>.</p>
+  <p class="see">See <a href="../lessons/0001-the-bounded-system-why-guardrails.html">Lesson 01 — The Bounded System: Why Models Need Guardrails</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Secret Token Leak Regex Scanner</h2>
+  <h2 id="sec-2"><span class="n">2</span>Mask before logging</h2>
   <div class="snippet">
-    <div class="lbl">Egress credential scanner</div>
-    <pre><code>import re
-SECRET_PATTERN = r'(sk-[a-zA-Z0-9]{32,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{36})'
-def scan_secrets(output_text):
-    if re.search(SECRET_PATTERN, output_text):
-        raise SecurityException('Credential leak detected in output!')</code></pre>
+    <div class="lbl">Keep private data out of logs</div>
+    <pre><code>safe = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+\w", "[EMAIL]", message)
+log(safe)   # never log the raw message</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-input-filtering-topicality-jailbreaks.html">Lesson 02 — Input Filtering: Topicality, Jailbreaks, and PII Scrubbing</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Validate a reply</h2>
+  <div class="snippet">
+    <div class="lbl">Parse, shape, facts</div>
+    <pre><code>data = json.loads(reply)      # catch JSONDecodeError
+if set(data) != {"order", "status"}:
+    return FALLBACK
+if ORDERS.get(data["order"]) != data["status"]:
+    return FALLBACK</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-output-validation-schemas-hallucination.html">Lesson 03 — Output Validation: JSON Schemas, Hallucination Checks, and Toxic Language</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Guardrails AI Policy Composition</h2>
+  <h2 id="sec-4"><span class="n">4</span>Read a library rail</h2>
   <div class="snippet">
-    <div class="lbl">Modular Python validation</div>
-    <pre><code>from guardrails import Guard
-from guardrails.hub import ProfanityFree, ToxicLanguage
-guard = Guard().use_many(
-    ProfanityFree(on_fail='filter'),
-    ToxicLanguage(threshold=0.8, on_fail='fix')
-)
-res = guard(llm_call, prompt=user_prompt)</code></pre>
+    <div class="lbl">Your code enforces the result</div>
+    <pre><code>result = await rails.check_async(...)
+if result.status == RailStatus.PASSED:
+    run_tool()</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-open-source-guardrails-frameworks.html">Lesson 04 — Open-Source Guardrails Frameworks: NeMo Guardrails, Guardrails AI</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Strict Domain Egress Allow-List</h2>
+  <h2 id="sec-5"><span class="n">5</span>Scores to decisions</h2>
   <div class="snippet">
-    <div class="lbl">Preventing SSRF attacks in agent scraping</div>
-    <pre><code>ALLOWED_HOSTS = {'docs.stripe.com', 'api.github.com'}
-def safe_fetch(target_url):
-    domain = urllib.parse.urlparse(target_url).netloc
-    if domain not in ALLOWED_HOSTS:
-        raise SecurityException(f'Access to {domain} forbidden!')
-    return requests.get(target_url)</code></pre>
+    <div class="lbl">Thresholds are your policy</div>
+    <pre><code>if score &gt;= block_at:
+    action = "block"
+elif score &gt;= review_at:
+    action = "review"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-content-moderation-multimodal-screening.html">Lesson 05 — Content Moderation APIs and Multi-Modal Screening</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Gate a tool call</h2>
+  <div class="snippet">
+    <div class="lbl">Name, arguments, owner</div>
+    <pre><code>ok = (name == "lookup_order"
+      and set(args) == {"order"}
+      and OWNER.get(args["order"]) == session_user)</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-allow-lists-deny-lists-action-spaces.html">Lesson 06 — Allow-Lists, Deny-Lists, and Constrained Action Spaces</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Pause for a person</h2>
+  <div class="snippet">
+    <div class="lbl">Approve the stored action, once</div>
+    <pre><code>action = PENDING.pop(case_id, None)
+if action is None:
+    return "nothing to approve"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-human-escalation-policy-enforcement.html">Lesson 07 — Human Escalation and Policy Enforcement Loops</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Fail closed</h2>
+  <div class="snippet">
+    <div class="lbl">No verdict means no pass</div>
+    <pre><code>try:
+    draft = model(safe)
+    if not check(draft):
+        return FALLBACK
+except Exception:
+    return FALLBACK</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-building-production-guardrail-gateway.html">Lesson 08 — Building a Production AI Guardrail Gateway</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

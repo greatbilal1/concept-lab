@@ -1,3 +1,4 @@
 # Notes — AI Guardrails & Validation
 
-Never let untrusted user input directly touch an unconstrained model. Deny-lists fail; use strict allow-lists, input perimeter screening, and output schema validation.
+One example throughout: Pedal, a support assistant for a small bike shop. Defensive only: how to check
+inputs, outputs and actions. Labs in lessons 2, 3, 6 and 8. Framework and moderation code is shown, not run.

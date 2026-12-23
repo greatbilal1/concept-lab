@@ -1419,7 +1419,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Input filters, output validation, allow-lists and human review — bounding what a system may do.",
     chips: ["Filters", "Validation", "Review"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/ai-guardrails/course.html",
+    status: "live", href: "courses/ai-guardrails/course.html",
     lessons: { href: "courses/ai-guardrails/course.html", label: "Guided lessons" },
     glossary: "courses/ai-guardrails/reference/ai-guardrails-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

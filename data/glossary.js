@@ -14427,7 +14427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Guardrail",
-    "def": "A programmable safety boundary intercepting, inspecting, and modifying inputs and outputs before reaching models or users.",
+    "def": "A check in your own code, outside the model, on what goes in, what comes out or what gets run.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14437,7 +14437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Topicality Filtering",
-    "def": "Enforcing semantic boundaries to ensure queries remain within an application's defined business domain.",
+    "def": "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14447,7 +14447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Llama Guard",
-    "def": "An open-weights safety classifier fine-tuned by Meta to detect safety risks and jailbreaks in prompts.",
+    "def": "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.",
     "course": "ai-guardrails",
     "section": "guardrail-core",
     "tags": [
@@ -14457,7 +14457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Output Validation",
-    "def": "Egress inspection verifying schema compliance, factual grounding, and secret redaction before delivery.",
+    "def": "Checking a reply's format, values and facts before your program uses or shows it.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14467,7 +14467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Credential Leak Scanning",
-    "def": "Regex and entropy analysis detecting internal API keys or passwords in generated responses.",
+    "def": "Searching a reply for known secret patterns or values. It finds only what it was told about.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14477,7 +14477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Self-Healing Schema Loop",
-    "def": "Passing broken JSON and parser error messages to a fast model to repair syntax automatically.",
+    "def": "Asking the model to repair an invalid reply, with a retry limit and the full checks run again.",
     "course": "ai-guardrails",
     "section": "validation-output",
     "tags": [
@@ -14487,7 +14487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "NeMo Guardrails",
-    "def": "NVIDIA's open-source dialog modeling framework using Colang to program conversational rails.",
+    "def": "NVIDIA's open-source library with input, retrieval, dialog, execution and output rails.",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14497,7 +14497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Guardrails AI",
-    "def": "A Python framework providing a Hub of composable validators and automated corrective re-asking.",
+    "def": "A Python library that runs validators on a Guard, each with a chosen action on failure.",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14507,7 +14507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OpenAI Moderation API",
-    "def": "A free, sub-100ms endpoint classifying text across 11 categories of severe harm.",
+    "def": "An endpoint returning flags and 0 to 1 scores per harm category. Free according to OpenAI's guide (December 2026).",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14517,7 +14517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Action Allow-List",
-    "def": "A security model permitting only explicitly approved tool calls and parameters, blocking all else by default.",
+    "def": "A list of the only tools and arguments that may run. Everything else is refused.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14527,7 +14527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human Escalation Protocol",
-    "def": "The procedure of gracefully refusing unsafe requests, logging audit trails, and routing to human specialists.",
+    "def": "Pausing a risky action until an authorised person approves it, and recording the decision.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14537,7 +14537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Guardrail Gateway",
-    "def": "A centralized reverse proxy enforcing uniform safety, compliance, and schema validation across all company AI services.",
+    "def": "One shared function or service that applies input and output checks for several assistants.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [

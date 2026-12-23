@@ -26,80 +26,92 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Human Escalation</span>
 
   <h1 class="lesson-title">Human Escalation and Policy Enforcement Loops</h1>
-  <p class="lesson-lede">
-    Managing guardrail breaches: graceful degradations, security incident logging, and human-in-the-loop escalation gates.
-  </p>
+  <p class="lesson-lede">Pedal refuses a 900 euro refund. The customer, whose frame arrived broken, gets the same reply four times and gives up. The guardrail worked, and the shop lost a customer.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design graceful refusals, audit trails, and human escalation protocols.</span>
-    <span><b>Mission link</b> Mastering human escalation and policy enforcement loops across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Route a case to allow, ask a person, or refuse, and record why</span>
+    <span><b>Mission link</b> A blocked request still needs somewhere to go</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Human Escalation and Policy Enforcement Loops</h2>
-  <p>Guardrails are not just passive filters; they are the <strong>Sensory Organs of your Security Operations Center (SOC)</strong>. When a guardrail triggers, how your system responds defines whether the event is an orderly security mitigation or a customer support disaster.</p>
+  <h2><span class="n">1</span>Three outcomes, not two</h2>
+<p>A guardrail that can only say yes or no forces a bad choice on the cases in between. Add a third outcome: <b>ask a person</b>. OWASP recommends human approval for high-impact actions, and its cheat sheet adds two points that shape the design. Decide from the operation, its target and its arguments, not from words in the chat. And reserve approval for actions that matter, because people who are asked about everything start clicking yes without reading.</p>
+<p>A third point is easy to miss: writing "ask for human review" in a prompt does not stop anything. The tool itself must pause until approval exists.</p>
+  <pre><code data-lang="python">def route(action, amount):
+    if action == "lookup_order":
+        return "allow"
+    if action == "refund" and 0 &lt; amount &lt;= 50:
+        return "allow"
+    if action == "refund" and 50 &lt; amount &lt;= 2000:
+        return "ask"
+    return "refuse"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing guardrail breaches: graceful degradations, security incident logging, and human-in-the-loop escalation gates.
-  </div>
-
+for case in [("lookup_order", 0), ("refund", 20), ("refund", 900),
+             ("refund", -900), ("delete_account", 0)]:
+    print(route(*case), case)</code></pre>
+  <pre><code data-lang="text">allow ('lookup_order', 0)
+allow ('refund', 20)
+ask ('refund', 900)
+refuse ('refund', -900)
+refuse ('delete_account', 0)</code></pre>
+<p>The limits are business decisions, chosen for this example. Note the last two lines. A negative amount and an unknown action fall through to <code>refuse</code>, because the function ends on the cautious outcome.</p>
   <div id="predict1"></div>
+<p>To choose the limits, ask what each mistake costs. A wrongly allowed refund costs money, and a wrongly delayed one costs a customer's patience and some staff time. Small, reversible actions lean towards allow. Large or irreversible ones, such as deleting an account, lean towards a person or a plain refusal with a route to staff.</p>
 
-  <h2><span class="n">2</span>The Three-Phase Escalation Protocol</h2>
-  <p>The Three-Phase Escalation Protocol:</p>
+  <h2><span class="n">2</span>Make the pause real</h2>
+<p>A pending action is stored with everything needed to judge and run it. The person approves <em>that stored action</em>, not a description the model wrote, and it can run only once.</p>
+  <pre><code data-lang="python">PENDING = {}
 
-  <div id="diagram1"></div>
+def request(case_id, order, amount):
+    PENDING[case_id] = {"order": order, "amount": amount}
+    return "waiting for a person"
 
-  <h2><span class="n">3</span>Closing the Security Loop</h2>
-  <ul><li><strong>1. Graceful In-Session Degradation:</strong> Deliver a calm, professional refusal that does not leak internal policy details: <em>'I cannot fulfill this request as it involves sensitive account modifications. Let me connect you with a specialist.'</em></li><li><strong>2. Telemetry & Security Incident Logging:</strong> Emit a structured security audit event containing `session_id`, `user_id`, `guardrail_type`, `adversarial_score`, and the sanitized prompt text to Datadog or Splunk.</li><li><strong>3. Seamless Human-in-the-Loop Handoff:</strong> Package the full conversation history, summarize the customer's intent, and route the ticket directly to a human support agent's Zendesk or Salesforce queue with priority!</li></ul><pre><code># Human Escalation Protocol in Python:
-async def handle_guardrail_breach(session_id, user_id, violation):
-    # 1. Emit security metric & log audit trail
-    security_logger.error("GUARDRAIL_BREACH", extra={
-        "user": user_id, "type": violation.rule_name, "score": violation.confidence
-    })
-    
-    # 2. Trigger human escalation ticket
-    ticket_id = await helpdesk.create_priority_ticket(
-        user_id=user_id, reason=f"Automated AI Escalation: {violation.rule_name}"
-    )
-    
-    # 3. Return professional handoff message
-    return {
-        "response": "For your security, I have transferred this request to our senior support team. "
-                    f"Ticket #{ticket_id} has been created for you.",
-        "status": "ESCALATED_TO_HUMAN"
-    }</code></pre><div class="callout"><p><strong>The De-escalation Rule:</strong> Never argue with the user when a guardrail triggers. Apologize calmly and escalate immediately to a human professional.</p></div>
+def approve(case_id, approver):
+    action = PENDING.pop(case_id, None)
+    if action is None:
+        return "nothing to approve"
+    return f"refunded {action['amount']} on {action['order']} by {approver}"
 
-  <div id="trace1"></div>
+print(request("c1", "B-104", 900))
+print(approve("c1", "nadia"))
+print(approve("c1", "nadia"))</code></pre>
+  <pre><code data-lang="text">waiting for a person
+refunded 900 on B-104 by nadia
+nothing to approve</code></pre>
+<p>The second approval finds nothing, so a double click cannot pay twice. In a real service this state lives in a database, the approver must be authenticated and permitted to approve, and old requests should expire.</p>
+  <div id="diagram2"></div>
+<p>What the approver sees matters. Show the order, the amount, who asked and the rule that sent the case here, taken from your records. A summary written by the model can leave out or soften the very detail that should stop the approval. Give the person an easy way to say no and to write why, and tell the customer either way.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the human escalation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Tell the customer, and record the decision</h2>
+<p>A good refusal is short and honest. It says what cannot be done here and what happens next: "A teammate will review this refund and reply by email." Only promise what your process really does. Do not describe the exact rule that was triggered, which mainly helps someone probing for its edges.</p>
+<p>Log each decision with a time, a case number, the rule, the outcome and who approved. This lets you answer why something happened, and it shows which rules fire most. A rule that sends hundreds of cases to people, nearly all approved, is probably set too low. Logs are also a place private data piles up, so store references and masked text rather than whole conversations.</p>
+  <div id="trace3"></div>
+<p>Watch for repeated attempts too. Anthropic's guide suggests adjusting responses, throttling or banning users who keep trying to get around your guardrails. Do this carefully: a frustrated honest customer also repeats themselves, so send those cases to a person before punishing anyone.</p>
+<p>Plan for the queue too. If nobody is on duty, the request waits or expires, and it does not run by default. Watch how long cases wait, because a slow queue pushes customers to try again and staff to approve in bulk. Both undo the protection you built.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design graceful refusals, audit trails, and human escalation protocols.</p>
+    <p>You can pause risky actions for approval and keep a log that explains each decision without copying private data.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where human escalation and policy enforcement loops applies.</li>
-    <li>Author a unit test or verification script exercising human escalation and policy enforcement loops.</li>
-    <li>Document team architectural conventions regarding human escalation and policy enforcement loops.</li>
+    <li>Add a per-customer daily refund total to <code>route</code>.</li>
+    <li>Go on to <a href="0008-building-production-guardrail-gateway.html">Lesson 08, the Guardrail Gateway</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Human Escalation and Policy Enforcement Loops.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html">OWASP LLM Prompt Injection Prevention Cheat Sheet</a>, on human approval, approval fatigue and enforcing the pause in the tool.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should a request wait?", "what if no one is available?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,123 +129,131 @@ async def handle_guardrail_breach(session_id, user_id, violation):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What should happen when an enterprise AI system detects a high-confidence guardrail violation or security breach?",
-    a: ["Log the incident to a security dashboard, terminate the automated execution, and seamlessly escalate the customer to a human agent","Delete the user's hard drive","Crash the entire server cluster","Ignore the violation and continue"],
-    c: 0,
-    why: "Policy violations should trigger security logging, graceful refusal, and seamless escalation to human oversight."
-  });
+  "q": "Someone requests five refunds of 50 each. What does route() do?",
+  "a": [
+    "Allows all five",
+    "Asks after the second",
+    "Refuses them all"
+  ],
+  "c": 0,
+  "why": "The function judges one call at a time. A daily total per customer needs its own check, or small requests can add up."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Graceful Refusal",
-            "lines": [
-                  "Calm, polite, non-revealing response",
-                  "Avoids leaking internal system prompt details"
-            ]
-      },
-      {
-            "title": "2. Security Telemetry",
-            "lines": [
-                  "Logs audit record to SOC / Datadog",
-                  "Tracks IP, user ID, & threat score"
-            ]
-      },
-      {
-            "title": "3. Human Escalation",
-            "lines": [
-                  "Creates priority Zendesk ticket",
-                  "Human agent resolves customer need safely"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Request",
+      "lines": [
+        "model proposes",
+        "a refund"
+      ]
+    },
+    {
+      "title": "2. Pause",
+      "lines": [
+        "stored, nothing",
+        "paid yet"
+      ]
+    },
+    {
+      "title": "3. Person",
+      "lines": [
+        "sees order and",
+        "amount"
+      ]
+    },
+    {
+      "title": "4. Run once",
+      "lines": [
+        "pay, then log",
+        "who approved"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Human Escalation and Policy Enforcement Loops",
-      "def execute_flow():",
-      "    # Managing guardrail breaches: graceful degradations...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Human Escalation and Policy Enforcement Loops"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Incident Logged"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Write an audit record",
+  "code": [
+    "decision = {\"case\": \"c1\", \"rule\": \"refund>50\"}",
+    "decision[\"outcome\"] = \"ask\"",
+    "decision[\"outcome\"] = \"approved\"",
+    "decision[\"by\"] = \"nadia\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "decision": "{'case': 'c1', 'rule': 'refund&gt;50'}"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "When a guardrail violation occurs, systems execute graceful refusals, emit security {1} records, and trigger seamless {2} to human operators."
-],
-    blanks: [
-      {
-            "a": [
-                  "audit"
-            ],
-            "why": "Compliance and security event logging"
-      },
-      {
-            "a": [
-                  "escalation"
-            ],
-            "why": "Routing ticket to human specialist"
+    },
+    {
+      "line": 1,
+      "vars": {
+        "decision": "{'case': 'c1', 'rule': 'refund&gt;50', 'outcome': 'ask'}"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "decision": "{'case': 'c1', 'rule': 'refund&gt;50', 'outcome': 'approved'}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "decision": "{'case': 'c1', 'rule': 'refund&gt;50', 'outcome': 'approved', 'by': 'nadia'}"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should an automated refusal message avoid detailing the exact security rule that triggered the block?",
-      a: ["Detailed rejection messages give adversaries clues to probe and engineer workarounds around specific filter boundaries","It uses too many characters","Refusal messages are copyrighted","It causes compiler errors"],
-      c: 0,
-      why: "Vague, polite refusals prevent attackers from mapping the exact internal parameters of security filters."
-    },
-    {
-      q: "What information should be passed to the human agent when an AI conversation escalates?",
-      a: ["A concise summary of the conversation, the customer's intent, and the specific reason why the AI handed off the session","The AI's source code","The user's computer IP only","Nothing"],
-      c: 0,
-      why: "Context handoff enables the human specialist to resolve the customer's problem without making them repeat themselves."
-    },
-    {
-      q: "How does logging guardrail breaches to a Security Information and Event Management (SIEM) system help protect the enterprise?",
-      a: ["It allows security analysts to detect coordinated injection attacks, identify abusive user accounts, and patch emerging vulnerabilities","It speeds up internet downloads","It deletes old accounts","It turns off the firewall"],
-      c: 0,
-      why: "SIEM integration provides enterprise-wide visibility into coordinated adversarial attack campaigns."
-    },
-    {
-      q: "What is the primary customer experience goal during a guardrail escalation?",
-      a: ["Maintaining trust and minimizing user frustration by ensuring a smooth, helpful transition to human assistance","Convincing the user they are wrong","Disconnecting the user","Charging the user a penalty fee"],
-      c: 0,
-      why: "Helpful human handoffs transform a potential point of failure into a high-trust customer service moment."
-    }
-  ]);
+  {
+    "q": "What should decide whether a refund needs approval?",
+    "a": [
+      "How politely the customer asks",
+      "The action, its target and its amount",
+      "Whether the word \"urgent\" appears",
+      "The model's confidence in itself"
+    ],
+    "c": 1,
+    "why": "Those are facts your code can check. Wording in the chat can be chosen by anyone."
+  },
+  {
+    "q": "Why not ask a person to approve every action?",
+    "a": [
+      "Approval is impossible to build for read tools",
+      "Models refuse to wait",
+      "Constant prompts lead to approving without reading",
+      "It is against the rules"
+    ],
+    "c": 2,
+    "why": "Approval only protects when the person looks. Keep it for high-impact actions."
+  },
+  {
+    "q": "A prompt tells the model to get human review before refunds. Is that enough?",
+    "a": [
+      "No, the refund tool itself must wait",
+      "Yes, if the instruction is written in capitals",
+      "Yes, for small amounts, since little can go wrong",
+      "Only for trusted users"
+    ],
+    "c": 0,
+    "why": "A prompt request does not stop execution. The control must be in the code that pays."
+  },
+  {
+    "q": "What belongs in an audit record?",
+    "a": [
+      "The full chat including any card numbers typed",
+      "Only the cases that were refused",
+      "The model's system prompt and nothing else",
+      "The rule, outcome and approver"
+    ],
+    "c": 3,
+    "why": "You need to explain decisions, including approvals, without piling up private data."
+  }
+]);
 </script>
 </body>
 </html>

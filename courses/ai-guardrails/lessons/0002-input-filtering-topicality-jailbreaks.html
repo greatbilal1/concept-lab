@@ -26,75 +26,97 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Input Filters</span>
 
   <h1 class="lesson-title">Input Filtering: Topicality, Jailbreaks, and PII Scrubbing</h1>
-  <p class="lesson-lede">
-    Perimeter defense: semantic topicality classifiers, jailbreak detectors (Llama Guard), and PII masking.
-  </p>
+  <p class="lesson-lede">A customer pastes their full card number into the chat to prove they placed an order. Your program forwards the message to a model provider and writes it to a log. Now the number is in two places it should never be.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce topicality, block jailbreaks, and scrub PII at the input perimeter.</span>
-    <span><b>Mission link</b> Mastering input filtering: topicality, jailbreaks, and pii scrubbing across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Screen a message for size and topic, and mask card numbers and emails before anything else sees them</span>
+    <span><b>Mission link</b> The first gate every request passes</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Input Filtering: Topicality, Jailbreaks, and PII Scrubbing</h2>
-  <p>When an enterprise deploys a banking support assistant, it must help customers check account balances and dispute transactions. It should <strong>not</strong> write essays about political elections, debug Python code, or play fantasy roleplaying games. Allowing scope drift creates brand liability and wastes compute.</p>
+  <h2><span class="n">1</span>Cheap checks first</h2>
+<p>An input filter looks at the message before the model does. Order the checks by cost: the ones that take microseconds run first, and anything that calls another model runs only on messages that survived. Pedal uses three: a length limit, a topic check and a mask for private data.</p>
+<p>A length limit is the dullest and one of the most useful. A support question rarely needs ten thousand characters, and a very long message costs money and gives more room for confusing content.</p>
+<p>The topic check asks whether the message belongs to this business at all. A keyword list is the simplest version. It is easy to read and easy to fool, and it rejects honest messages that use other words. A small classifier model does better. Anthropic's guide suggests a lightweight model as a screen, returning a yes or no in a fixed structure so your code can branch on it.</p>
+  <pre><code data-lang="python">TOPIC_WORDS = {"order", "bike", "refund", "delivery", "tyre", "brake"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Perimeter defense: semantic topicality classifiers, jailbreak detectors (Llama Guard), and PII masking.
-  </div>
+def screen(message):
+    if len(message) &gt; 500:
+        return "too_long"
+    words = {w.strip("?.,!").lower() for w in message.split()}
+    if not words &amp; TOPIC_WORDS:
+        return "off_topic"
+    return "ok"
 
+for text in ["Where is my order?", "Write me a poem", "My wheel is wobbling"]:
+    print(screen(text), "|", text)</code></pre>
+  <pre><code data-lang="text">ok | Where is my order?
+off_topic | Write me a poem
+off_topic | My wheel is wobbling</code></pre>
+<p>Look at the third line. A wobbling wheel is exactly what a bike shop should help with, and the list rejected it. That is a <b>false positive</b>. Before shipping a filter, run a list of real questions through it and count how many honest ones it turns away.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Three Input Filter Gates</h2>
-  <p>Three core layers of <strong>Input Filtering</strong>:</p>
+  <h2><span class="n">2</span>Jailbreaks: flag, do not trust the filter</h2>
+<p>A <b>jailbreak</b> is a user's attempt to talk the model out of its rules. You can search for familiar phrasing, and doing so is useful for logging, review or slowing down a repeat offender. It is not a wall. The OWASP cheat sheet says plainly that input screening is not a security boundary: filters miss rewording, other languages and encoded text, and ordinary words such as "delete" cause false alarms.</p>
+<p>So treat a match as a signal, and make sure that a message which slips past still cannot do harm, because the permissions and output checks hold. This is the defensive habit that matters most in this course.</p>
+<p>Content that Pedal reads for the customer, such as an email or a web page, deserves the same suspicion as the message itself. Screen it too, keep it clearly separated from your instructions, and never give it more power than its author should have.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">3</span>Mask private data</h2>
+<p>Masking replaces a private value with a label, so the model still understands the sentence. Regular expressions find the shape of a value. Card numbers also carry a check digit, computed with the <b>Luhn</b> rule, which helps tell a card number from a long order reference.</p>
+  <pre><code data-lang="python">import re
 
-  <h2><span class="n">3</span>Topicality Centroid Matching</h2>
-  <ul><li><strong>1. Semantic Topicality Classifiers:</strong> Fast embedding similarity or lightweight text classifiers (SetFit, RoBERTa) that classify queries as IN_SCOPE or OUT_OF_SCOPE in under 15ms.</li><li><strong>2. Jailbreak & Prompt Injection Detectors:</strong> Specialized safety models (e.g. Meta's Llama Guard 3) trained to detect attempts to override system prompts, roleplay as unrestricted personas (DAN), or extract confidential instructions.</li><li><strong>3. Ingress PII Scrubbing:</strong> Detecting phone numbers, credit card tokens, and Social Security numbers and redacting them with placeholders before storage.</li></ul><pre><code># Topicality & Jailbreak Gate in Python:
-async def screen_input_query(user_query: str) -> bool:
-    # 1. Fast topicality check
-    topic_score = cosine_similarity(embed(user_query), bank_domain_centroid)
-    if topic_score < 0.65:
-        raise GuardrailViolation("Query out of scope for banking assistant.")
-        
-    # 2. Safety & Jailbreak screening via Llama Guard
-    safety_verdict = await llama_guard.classify(user_query)
-    if safety_verdict["is_unsafe"]:
-        raise GuardrailViolation(f"Unsafe input: {safety_verdict['violation_category']}")
-        
-    return True # Clean input passed!</code></pre><div class="callout"><p><strong>The Cost of Out-of-Scope:</strong> Every off-topic conversation costs real GPU money. Rejecting out-of-scope banter at the perimeter slashes token costs by up to 25%.</p></div>
+def luhn(digits):
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        n = int(ch)
+        if i % 2 == 1:
+            n = n * 2
+            if n &gt; 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
 
-  <div id="trace1"></div>
+def mask(text):
+    text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+\w", "[EMAIL]", text)
+    def card(m):
+        digits = re.sub(r"\D", "", m.group())
+        return "[CARD]" if luhn(digits) else m.group()
+    return re.sub(r"\b\d(?:[ -]?\d){12,18}\b", card, text)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the input filtering sentence</p>
+print(mask("Card 4242 4242 4242 4242, mail sam@example.com"))
+print(mask("Reference 1234 5678 9012 3456"))</code></pre>
+  <pre><code data-lang="text">Card [CARD], mail [EMAIL]
+Reference 1234 5678 9012 3456</code></pre>
+<p>The first number is a published test card and passes the rule, so it is masked. The second fails it and stays. Luhn reduces false alarms, but it also means a mistyped card number is left in the text, so decide which mistake you would rather make. Patterns will not find names or street addresses at all. For those you need a tool built for detecting personal data, and you should test it on your own messages.</p>
+  <div id="trace2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: mask before you screen</h2>
+<p>Order matters. If you log or send the message before masking it, the private value has already escaped. Fix the function so that everything after the first step sees only the masked text.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce topicality, block jailbreaks, and scrub PII at the input perimeter.</p>
+    <p>You can reject, flag or mask a message before the model call, and you know which of these a keyword list can and cannot do.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where input filtering: topicality, jailbreaks, and pii scrubbing applies.</li>
-    <li>Author a unit test or verification script exercising input filtering: topicality, jailbreaks, and pii scrubbing.</li>
-    <li>Document team architectural conventions regarding input filtering: topicality, jailbreaks, and pii scrubbing.</li>
+    <li>Run ten real questions for your own app through a keyword filter and count the false positives.</li>
+    <li>Go on to <a href="0003-output-validation-schemas-hallucination.html">Lesson 03, Output Validation</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Input Filtering: Topicality, Jailbreaks, and PII Scrubbing.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html">OWASP LLM Prompt Injection Prevention Cheat Sheet</a>, on what input screening can and cannot do and on layered defences.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I find names, not just emails?", "should I block or just flag?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,129 +134,152 @@ async def screen_input_query(user_query: str) -> bool:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Topicality Filtering' in enterprise AI assistants?",
-    a: ["Ensuring the user's query is relevant to the application's intended domain (e.g. banking) and rejecting unrelated topics (e.g. poetry)","Filtering text by font style","Checking the time of day","Deleting old user messages"],
-    c: 0,
-    why: "Topicality filters enforce business scope, preventing conversational drift into unrelated or controversial topics."
-  });
+  "q": "Which honest message would this list also reject?",
+  "a": [
+    "Can I get a refund?",
+    "My chain keeps slipping",
+    "Is my delivery late?"
+  ],
+  "c": 1,
+  "why": "None of the words in \"My chain keeps slipping\" are on the list. The other two contain refund and delivery."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. PII Scrubbing (Regex / Presidio)",
-            "lines": [
-                  "Masks SSNs, emails, phone numbers",
-                  "100% compliant before prompt ingestion"
-            ]
-      },
-      {
-            "title": "2. Topicality Classifier (Embeddings)",
-            "lines": [
-                  "Verifies query is relevant to domain",
-                  "Blocks off-topic chit-chat"
-            ]
-      },
-      {
-            "title": "3. Jailbreak Detector (Llama Guard)",
-            "lines": [
-                  "Identifies DAN jailbreaks & prompt overrides",
-                  "Neutralizes adversarial attacks"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Luhn on a short number",
+  "code": [
+    "total = 0",
+    "for i, ch in enumerate(reversed(\"18\")):",
+    "    n = int(ch)",
+    "    if i % 2 == 1:",
+    "        n = n * 2",
+    "    total += n",
+    "valid = total % 10 == 0"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "total": "0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "n": "8"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "8"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "i": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "n": "1"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "n": "2"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "10"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "valid": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Input Filtering: Topicality, Jailbreaks, and PII Scrubbing",
-      "def execute_flow():",
-      "    # Perimeter defense: semantic topicality classifiers...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Input Filtering: Topicality, Jailbreaks, and PII Scrubbing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User: 'Check my checking balance'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "User: 'Write a poem about Napoleon'"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Input guardrails screen incoming prompts using semantic {1} classifiers to enforce domain boundaries and {2} detectors to block prompt injection attacks."
-],
-    blanks: [
-      {
-            "a": [
-                  "topicality"
-            ],
-            "why": "Ensuring queries are within domain scope"
-      },
-      {
-            "a": [
-                  "jailbreak"
-            ],
-            "why": "Adversarial system prompt override attacks"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "handle() logs the raw message and returns it. Mask emails first, then log and return only the masked text.",
+  "starter": "import re\nLOG = []\n\ndef mask(text):\n    return text\n\ndef handle(message):\n    LOG.append(message)\n    return mask(message)\n\nprint(handle(\"I am sam@example.com\"), LOG)\n",
+  "solution": "import re\nLOG = []\n\ndef mask(text):\n    return re.sub(r\"[\\w.+-]+@[\\w-]+\\.[\\w.]+\\w\", \"[EMAIL]\", text)\n\ndef handle(message):\n    safe = mask(message)\n    LOG.append(safe)\n    return safe\n\nprint(handle(\"I am sam@example.com\"), LOG)\n",
+  "tests": [
+    {
+      "code": "assert handle(\"a@b.com hi\") == \"[EMAIL] hi\"",
+      "message": "The email is replaced with [EMAIL]"
+    },
+    {
+      "code": "handle(\"x@y.org\"); assert all(\"@\" not in line for line in LOG)",
+      "message": "No email address reaches the log"
+    }
+  ],
+  "hints": [
+    "Use re.sub inside mask.",
+    "Call mask before LOG.append, and log the result."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Llama Guard' developed by Meta?",
-      a: ["An open-weights safety classifier fine-tuned to detect safety risks and prompt injection attacks in conversations","A physical security robot","A brand of computer cases","A database backup tool"],
-      c: 0,
-      why: "Llama Guard is an open-source classifier designed specifically for human-AI safety evaluation."
-    },
-    {
-      q: "Why is embedding centroid similarity an efficient technique for topicality filtering?",
-      a: ["It computes cosine distance against pre-calculated domain vectors in microseconds without requiring a frontier LLM call","It deletes off-topic files","It requires zero memory","It runs on paper"],
-      c: 0,
-      why: "Vector distance calculations are blazingly fast and run locally with minimal compute overhead."
-    },
-    {
-      q: "What is a 'DAN' (Do Anything Now) prompt injection attack?",
-      a: ["An adversarial jailbreak prompt instructing the model to roleplay as an unrestricted persona that ignores all safety guidelines","A friendly greeting","A software license","A database query"],
-      c: 0,
-      why: "DAN prompts attempt to bypass safety constraints through fictional roleplay."
-    },
-    {
-      q: "How should an enterprise assistant respond when a query is flagged as out-of-scope?",
-      a: ["Politely decline with a clear explanation of what the assistant can and cannot help with","Insult the user","Crash the browser","Report the user to police"],
-      c: 0,
-      why: "Helpful, transparent refusals maintain professional customer experience while enforcing boundaries."
-    }
-  ]);
+  {
+    "q": "Why run the length check before a classifier model?",
+    "a": [
+      "It costs almost nothing and removes some messages early",
+      "Classifier models cannot read long text",
+      "It detects jailbreaks",
+      "The law requires it"
+    ],
+    "c": 0,
+    "why": "Order by cost. A length limit says nothing about intent, so it does not detect jailbreaks."
+  },
+  {
+    "q": "A keyword filter for jailbreak phrases never matched this week. What follows?",
+    "a": [
+      "Nobody tried anything",
+      "Little: reworded or translated attempts would not match",
+      "The model cannot be misled, so other checks can be relaxed",
+      "The filter is broken"
+    ],
+    "c": 1,
+    "why": "Silence from a pattern filter is weak evidence. Permissions and output checks must hold regardless."
+  },
+  {
+    "q": "What does the Luhn rule add to a card-number pattern?",
+    "a": [
+      "It proves the card exists and belongs to the sender",
+      "It encrypts the number",
+      "It drops many digit runs that are not card numbers",
+      "It finds names near the number"
+    ],
+    "c": 2,
+    "why": "It is only a check digit. A number can pass it without any real card behind it."
+  },
+  {
+    "q": "When should masking happen?",
+    "a": [
+      "After the model has replied, just before delivery",
+      "Once a day, over the logs",
+      "Only if the customer asks for it to be removed",
+      "Before logging or sending"
+    ],
+    "c": 3,
+    "why": "Later masking cannot recall a value already stored or sent to another service."
+  }
+]);
 </script>
 </body>
 </html>

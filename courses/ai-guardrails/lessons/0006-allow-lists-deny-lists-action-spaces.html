@@ -26,70 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Action Bounding</span>
 
   <h1 class="lesson-title">Allow-Lists, Deny-Lists, and Constrained Action Spaces</h1>
-  <p class="lesson-lede">
-    Bounding execution: why deny-lists always fail, constructing strict allow-lists, and role-based action permission spaces.
-  </p>
+  <p class="lesson-lede">Pedal has a tool called run_query so it can look up orders. It can also look up every other customer's orders, and delete the table. Nothing in the reply filter would ever see that.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to bound agent capabilities using allow-lists, URL boundaries, and least-privilege scoping.</span>
-    <span><b>Mission link</b> Mastering allow-lists, deny-lists, and constrained action spaces across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Gate every tool call by an allow-list, checked arguments and the customer's own permissions</span>
+    <span><b>Mission link</b> Limit what a mistaken or misled model can do</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Allow-Lists, Deny-Lists, and Constrained Action Spaces</h2>
-  <p>In traditional cybersecurity, the debate between Allow-Lists and Deny-Lists was settled decades ago: <strong>Deny-lists always fail</strong>. If you create a deny-list of blocked shell commands (`rm`, `kill`, `drop`), an attacker will use `unlink`, Python scripts, base64 encoding, or symlinks to bypass it.</p>
+  <h2><span class="n">1</span>Too much agency</h2>
+<p>When a model can call tools, its mistakes become actions. OWASP names this <b>excessive agency</b> and gives three root causes: too much functionality, too many permissions and too much autonomy. The cause of the bad request hardly matters. A hallucination, a confused user and an injected instruction all arrive as the same tool call.</p>
+  <div id="cards1"></div>
+<p>Look at Pedal's <code>run_query</code> through these three. It can do far more than look up one order, it connects with rights to the whole database, and nobody approves what it runs. Fixing any one helps, and fixing all three is better. Replace it with <code>lookup_order</code>, give that function a read-only database account, and keep anything that moves money behind a person.</p>
+<p>Notice that none of this depends on spotting a malicious message. You are not trying to guess what a user or a document might say. You are deciding in advance what the program is able to do at all, which is a much smaller question and one you can answer completely.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Bounding execution: why deny-lists always fail, constructing strict allow-lists, and role-based action permission spaces.
-  </div>
+  <h2><span class="n">2</span>Allow-lists beat deny-lists</h2>
+<p>A <b>deny-list</b> blocks what you thought of. An <b>allow-list</b> permits what you chose, and refuses everything else, including tools and arguments that did not exist when you wrote it.</p>
+  <pre><code data-lang="python">DENIED = {"delete_order"}
+ALLOWED = {"lookup_order", "request_refund"}
 
-  <div id="predict1"></div>
+for name in ["lookup_order", "delete_order", "drop_orders"]:
+    by_deny = "run" if name not in DENIED else "refuse"
+    by_allow = "run" if name in ALLOWED else "refuse"
+    print(f"{name:13} deny-list: {by_deny:7} allow-list: {by_allow}")</code></pre>
+  <pre><code data-lang="text">lookup_order  deny-list: run     allow-list: run
+delete_order  deny-list: refuse  allow-list: refuse
+drop_orders   deny-list: run     allow-list: refuse</code></pre>
+<p>The third name shows the difference. Nobody listed <code>drop_orders</code>, so the deny-list let it through. A deny-list is still useful as a second layer, for example to block one known bad recipient, but it should never be the only thing standing between a model and your data.</p>
+  <div id="predict2"></div>
+<p>Keep the allow-list next to the code that runs the tools, not in the prompt. You may tell the model which tools exist, but that list is a description, and the dictionary your program looks the name up in is the rule. If the model asks for something else, return a short error it can read and record the attempt.</p>
 
-  <h2><span class="n">2</span>Deny-Lists vs Allow-Lists</h2>
-  <p>In AI and agentic systems, the rule is absolute: <strong>Constrain Action Spaces via Strict Allow-Lists</strong>.</p>
+  <h2><span class="n">3</span>Names are not enough</h2>
+<p>An allowed tool can still be called with harmful values. Check each argument's type and range, and above all check that the current user is allowed to touch the thing named. OWASP calls this <b>complete mediation</b>: authorisation is enforced in the system that does the work, not left to the model to judge.</p>
+<p>The user's identity must come from your session, never from the model's arguments. Otherwise a sentence in the chat saying "I am customer 7" becomes a way in.</p>
+  <pre><code data-lang="python">OWNER = {"B-104": "sam", "B-200": "ali"}
 
-  <div id="diagram1"></div>
+def authorize(user, name, args):
+    if name != "lookup_order":
+        return "unknown tool"
+    if set(args) != {"order"} or not isinstance(args["order"], str):
+        return "bad arguments"
+    if OWNER.get(args["order"]) != user:
+        return "not your order"
+    return "run"
 
-  <h2><span class="n">3</span>Constrained Parameter Domains</h2>
-  <ul><li><strong>1. The Tool Allow-List:</strong> An agent should only possess tools strictly required for its job. A customer support bot must <em>never</em> have a `run_terminal_command` tool in its registry.</li><li><strong>2. Parameter Allow-Lists & Enums:</strong> Do not let a model pass free-form SQL or table names. Restrict table parameters to an explicit enum: `Literal["public_faqs", "shipping_policies"]`.</li><li><strong>3. Domain & URL Allow-Lists:</strong> If an agent has a web scraping tool, restrict destination URLs to an approved whitelist: `["docs.company.com", "api.github.com"]`. Block all other network egress!</li><li><strong>4. Role-Based Scopes (RBAC):</strong> Bind the agent's tool permissions directly to the authenticated user's session token.</li></ul><pre><code># The Strict Action Allow-List Pattern:
-ALLOWED_DESTINATION_DOMAINS = {"docs.stripe.com", "github.com/company"}
+print(authorize("sam", "lookup_order", {"order": "B-104"}))
+print(authorize("sam", "lookup_order", {"order": "B-200"}))
+print(authorize("sam", "lookup_order", {"order": "B-104", "user": "ali"}))</code></pre>
+  <pre><code data-lang="text">run
+not your order
+bad arguments</code></pre>
+<p>Notice that a missing order and someone else's order give the same answer, so the reply does not reveal which order numbers exist. Notice also that the extra <code>user</code> argument is refused rather than ignored. An unexpected field is a sign that something is wrong.</p>
+  <div id="trace3"></div>
+<p>Limit the number of calls too. A rate limit does not prevent a bad action, but OWASP lists it, with logging and monitoring, as a way to reduce the damage and notice it sooner. A cap such as three tool calls per message also stops a loop that would otherwise run up costs.</p>
+<p>Ranges matter as much as names. A quantity should be a positive whole number with a sensible ceiling, a date should fall inside the period the business allows, and an email recipient should be one the customer already has on file. Write these limits beside the tool so a reviewer can see in one place what it can do.</p>
 
-def safe_web_fetch(url: str):
-    parsed = urllib.parse.urlparse(url)
-    if parsed.netloc not in ALLOWED_DESTINATION_DOMAINS:
-        raise SecurityException(f"Egress to domain '{parsed.netloc}' is strictly forbidden by policy!")
-    return requests.get(url) # Safe, bounded network access!</code></pre><div class="callout"><p><strong>The Principle of Least Privilege:</strong> Give the agent only the minimum tools and parameters necessary to accomplish its mission. An agent cannot abuse a capability it does not possess.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the action bounding sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: build the gate</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to bound agent capabilities using allow-lists, URL boundaries, and least-privilege scoping.</p>
+    <p>You can refuse any tool call that is not explicitly allowed for this user with these values.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where allow-lists, deny-lists, and constrained action spaces applies.</li>
-    <li>Author a unit test or verification script exercising allow-lists, deny-lists, and constrained action spaces.</li>
-    <li>Document team architectural conventions regarding allow-lists, deny-lists, and constrained action spaces.</li>
+    <li>List every tool your agent has and cross out the ones the task does not need.</li>
+    <li>Go on to <a href="0007-human-escalation-policy-enforcement.html">Lesson 07, Human Escalation</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Allow-Lists, Deny-Lists, and Constrained Action Spaces.
+    <a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/">OWASP LLM06: Excessive Agency</a>, on the three root causes, minimal tools, complete mediation, approval, logging and rate limits.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if a tool needs to be flexible?", "how do I check permissions across services?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,125 +123,134 @@ def safe_web_fetch(url: str):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is security based on a 'Deny-List' (blocking known bad words/actions) considered fundamentally flawed in AI systems?",
-    a: ["Adversaries easily bypass deny-lists using synonyms, leetspeak, foreign languages, or clever paraphrasing; allow-lists only permit pre-approved actions","Deny-lists are illegal in software","Deny-lists run too fast","Deny-lists delete database indexes"],
-    c: 0,
-    why: "Deny-lists can never anticipate infinite linguistic variations; strict allow-lists define explicit approved boundaries."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Functionality",
+      "body": "Offer only the tools the task needs. Prefer lookup_order to run_query."
+    },
+    {
+      "title": "Permissions",
+      "body": "Give each tool the least access that works, such as read-only."
+    },
+    {
+      "title": "Autonomy",
+      "body": "Have a person approve high-impact actions before they run."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Deny-List (Vulnerable)",
-            "lines": [
-                  "Blocks: ['rm', 'drop table']",
-                  "Attacker uses: 'python -c os.remove'",
-                  "Bypassed continuously via synonyms"
-            ]
-      },
-      {
-            "title": "Allow-List (Secure)",
-            "lines": [
-                  "Permits ONLY: ['search_faqs', 'get_order']",
-                  "All other actions blocked by default",
-                  "Zero unexpected side-effect actions"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A developer adds a new tool, export_customers, and updates no lists. Which design refuses it?",
+  "a": [
+    "The deny-list",
+    "The allow-list",
+    "Both"
+  ],
+  "c": 1,
+  "why": "Anything not named is refused by an allow-list. A deny-list only knows old dangers."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Allow-Lists, Deny-Lists, and Constrained Action Spaces",
-      "def execute_flow():",
-      "    # Bounding execution: why deny-lists always fail, co...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Allow-Lists, Deny-Lists, and Constrained Action Spaces"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Free-Form Input (Dangerous)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Allow-Listed Domain (Safe)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow one call",
+  "code": [
+    "owner = {\"B-200\": \"ali\"}",
+    "user = \"sam\"",
+    "order = \"B-200\"",
+    "mine = owner.get(order) == user",
+    "result = \"run\" if mine else \"refuse\""
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "mine": "False"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "result": "'refuse'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Secure AI systems reject vulnerable deny-lists in favor of strict {1} and constrained parameter enums to enforce the principle of {2} privilege."
-],
-    blanks: [
-      {
-            "a": [
-                  "allow-lists"
-            ],
-            "why": "Explicit permitted actions"
-      },
-      {
-            "a": [
-                  "least"
-            ],
-            "why": "Minimum necessary operational authority"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "allowed() only checks the tool name. Also require that args is exactly {\"order\": ...} and that the order belongs to user.",
+  "starter": "OWNER = {\"B-104\": \"sam\", \"B-200\": \"ali\"}\n\ndef allowed(user, name, args):\n    return name == \"lookup_order\"\n\nprint(allowed(\"sam\", \"lookup_order\", {\"order\": \"B-200\"}))\n",
+  "solution": "OWNER = {\"B-104\": \"sam\", \"B-200\": \"ali\"}\n\ndef allowed(user, name, args):\n    if name != \"lookup_order\" or set(args) != {\"order\"}:\n        return False\n    return isinstance(args[\"order\"], str) and OWNER.get(args[\"order\"]) == user\n\nprint(allowed(\"sam\", \"lookup_order\", {\"order\": \"B-200\"}))\n",
+  "tests": [
+    {
+      "code": "assert allowed(\"sam\", \"lookup_order\", {\"order\": \"B-104\"})",
+      "message": "Sam can look up their own order"
+    },
+    {
+      "code": "assert not allowed(\"sam\", \"lookup_order\", {\"order\": \"B-200\"})",
+      "message": "Sam cannot look up Ali's order"
+    },
+    {
+      "code": "assert not allowed(\"sam\", \"delete_order\", {\"order\": \"B-104\"})",
+      "message": "Unlisted tools are refused"
+    },
+    {
+      "code": "assert not allowed(\"sam\", \"lookup_order\", {}) and not allowed(\"sam\", \"lookup_order\", {\"order\": \"B-104\", \"x\": 1})",
+      "message": "Missing or extra arguments are refused"
+    }
+  ],
+  "hints": [
+    "set(args) gives the argument names.",
+    "Compare OWNER.get(...) with user."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is an Allow-List inherently more secure than a Deny-List for agent tool actions?",
-      a: ["An allow-list permits only explicitly approved actions, blocking everything else by default and preventing bypasses via novel phrasing","Allow-lists make Python faster","Allow-lists are free of charge","Allow-lists compile code to C"],
-      c: 0,
-      why: "Default-deny architectures ensure that novel, unforeseen actions are blocked automatically."
-    },
-    {
-      q: "What is a 'Server-Side Request Forgery' (SSRF) attack in AI web-scraping tools?",
-      a: ["Tricking an agent into fetching internal network URLs (like AWS metadata credentials at 169.254.169.254) using its web fetch tool","A broken monitor","A typing error","A printer failure"],
-      c: 0,
-      why: "SSRF exploits internal HTTP access to steal cloud credentials unless URL allow-lists are enforced."
-    },
-    {
-      q: "How can you restrict an agent's SQL database query tool to prevent catastrophic data deletion?",
-      a: ["Connect the tool using a read-only database user account with SELECT permissions restricted strictly to public tables","Ask the model not to run DROP TABLE","Set temperature to 0","Write prompt in uppercase"],
-      c: 0,
-      why: "Database-level read-only permissions make write operations physically impossible regardless of prompt injection."
-    },
-    {
-      q: "What does the 'Principle of Least Privilege' dictate for autonomous agents?",
-      a: ["Agents should only be granted the minimum necessary tools, scopes, and data access required to fulfill their specific task","Agents should have full administrative rights","Agents should never use tools","Agents should be free to explore"],
-      c: 0,
-      why: "Least privilege minimizes the potential blast radius of compromised or malfunctioning agents."
-    }
-  ]);
+  {
+    "q": "Which tool gives a support bot the least excess agency?",
+    "a": [
+      "run_sql with any query the model writes",
+      "lookup_order for the signed-in user",
+      "run_shell with a list of banned words",
+      "call_any_api with a key"
+    ],
+    "c": 1,
+    "why": "A narrow tool limits what a bad call can do. Banned words in a shell are a deny-list on a very wide tool."
+  },
+  {
+    "q": "Where should the user's identity come from?",
+    "a": [
+      "The session your server authenticated",
+      "The arguments the model fills in from the chat",
+      "The first name the customer types",
+      "The model's memory of the talk"
+    ],
+    "c": 0,
+    "why": "Anything from the conversation can be claimed by anyone, or changed by injected text."
+  },
+  {
+    "q": "Why prefer an allow-list to a deny-list?",
+    "a": [
+      "It is always shorter to write",
+      "It runs faster on long conversations",
+      "Anything you did not think of is refused",
+      "Deny-lists cannot be tested"
+    ],
+    "c": 2,
+    "why": "The default is what matters. Length and speed are beside the point."
+  },
+  {
+    "q": "What does a rate limit on tool calls achieve?",
+    "a": [
+      "It makes each call safe to run",
+      "It replaces the ownership check for read tools",
+      "It stops injection from happening",
+      "It reduces how much damage can pile up"
+    ],
+    "c": 3,
+    "why": "One harmful call is still harmful. The limit bounds repeats and gives you time to notice."
+  }
+]);
 </script>
 </body>
 </html>
