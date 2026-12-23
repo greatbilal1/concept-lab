@@ -15,6 +15,11 @@ function generateCourse(courseData) {
   const refDir = path.join(courseDir, "reference");
   const recordsDir = path.join(courseDir, "learning-records");
 
+  /* Published courses are edited by hand; regenerating would wipe that work. */
+  if (fs.existsSync(courseDir)) {
+    throw new Error(`courses/${id} already exists; refusing to overwrite it`);
+  }
+
   fs.mkdirSync(lessonsDir, { recursive: true });
   fs.mkdirSync(refDir, { recursive: true });
   fs.mkdirSync(recordsDir, { recursive: true });
