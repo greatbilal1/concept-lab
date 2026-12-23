@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "spec", title: "Specifications & Contracts",
     terms: [
-      { term: "Software Specification", def: "A precise document defining functional requirements, technical constraints, invariants, and acceptance criteria.", lesson: 1, tags: ["specs","engineering"] },
-      { term: "Living Contract", def: "A specification maintained in version control alongside code and validated by automated tests.", lesson: 8, tags: ["specs","quality"] },
-      { term: "System Invariant", def: "A universal business rule or structural truth that must remain valid across all state transitions.", lesson: 5, tags: ["architecture","invariants"] }
+      { term: "Software Specification", def: "A prompt, or a file it points to, that states the behaviour you will accept in a way that can be checked.", lesson: 1, tags: ["specs","engineering"] },
+      { term: "Living Contract", def: "This course's name for a spec stored with the code, changed in the same commit and checked by something that can fail.", lesson: 8, tags: ["specs","quality"] },
+      { term: "System Invariant", def: "Something that stays true for every valid input, such as the shares adding up to the bill.", lesson: 5, tags: ["architecture","invariants"] }
     ]
   },
   {
     id: "boundaries", title: "Requirements & Boundaries",
     terms: [
-      { term: "Functional Requirement", def: "A specification of what a system must do from the perspective of user capabilities and business outcomes.", lesson: 3, tags: ["specs","requirements"] },
-      { term: "Implementation Constraint", def: "A technical boundary or limitation governing how a requirement must be built (libraries, patterns, performance).", lesson: 3, tags: ["specs","constraints"] },
-      { term: "Non-Goal", def: "An explicit statement of what is deliberately excluded from scope to prevent agent over-engineering.", lesson: 2, tags: ["specs","scope"] }
+      { term: "Functional Requirement", def: "What the system does, as seen by whoever uses it; checkable without reading the source.", lesson: 3, tags: ["specs","requirements"] },
+      { term: "Implementation Constraint", def: "A limit on how the code may be built, such as standard library only.", lesson: 3, tags: ["specs","constraints"] },
+      { term: "Non-Goal", def: "Something that could reasonably be a goal but is explicitly chosen not to be.", lesson: 2, tags: ["specs","scope"] }
     ]
   },
   {
     id: "verification", title: "Verification & Grounding",
     terms: [
-      { term: "Machine-Verifiable Criterion", def: "An acceptance criterion that can be objectively proven true or false via an automated command or test.", lesson: 4, tags: ["testing","verification"] },
-      { term: "Example-Driven Specification", def: "Using concrete input-output payloads (JSON, code) to eliminate semantic ambiguity in requirements.", lesson: 6, tags: ["specs","examples"] },
-      { term: "Golden Reference", def: "An existing production file in the repository cited in a spec as an exemplary pattern to replicate.", lesson: 6, tags: ["architecture","patterns"] }
+      { term: "Machine-Verifiable Criterion", def: "An acceptance condition that a command can answer pass or fail with no opinion involved.", lesson: 4, tags: ["testing","verification"] },
+      { term: "Example-Driven Specification", def: "A spec that fixes the meaning of its rules with concrete inputs and expected results.", lesson: 6, tags: ["specs","examples"] },
+      { term: "Golden Reference", def: "An existing file in the project that a spec names as the pattern to copy.", lesson: 6, tags: ["architecture","patterns"] }
     ]
   },
   {
     id: "iteration", title: "Discovery & Refinement",
     terms: [
-      { term: "Iterative Spec Refinement", def: "The practice of using agent repository probes to surface hidden friction and sharpen specifications.", lesson: 7, tags: ["workflow","iteration"] },
-      { term: "Architectural Drift", def: "The gradual divergence of a codebase from its intended design principles due to uncoordinated changes.", lesson: 8, tags: ["architecture","quality"] },
-      { term: "Circuit Breaker", def: "An explicit limit halting automated agent loops when verification criteria fail repeatedly.", lesson: 4, tags: ["ai","safety"] }
+      { term: "Iterative Spec Refinement", def: "Improving a spec by asking what is unclear, building, and writing each answer back into the file.", lesson: 7, tags: ["workflow","iteration"] },
+      { term: "Architectural Drift", def: "A codebase slowly moving away from its intended design.", lesson: 8, tags: ["architecture","quality"] },
+      { term: "Circuit Breaker", def: "A stated limit that halts an agent after repeated failed attempts and has it report.", lesson: 4, tags: ["ai","safety"] }
     ]
   }
 ];

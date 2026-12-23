@@ -26,74 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Requirements</span>
 
   <h1 class="lesson-title">Functional Requirements vs Implementation Constraints</h1>
-  <p class="lesson-lede">
-    Distinguishing what the system must achieve (functional requirements) from how it must achieve it (constraints).
-  </p>
+  <p class="lesson-lede">Your spec says: "Use a for loop to hand out the extra cents." The assistant writes the loop, and the shares are still wrong. You told it how to move and never said where to arrive.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to decouple functional requirements from technical constraints.</span>
-    <span><b>Mission link</b> Mastering functional requirements vs implementation constraints across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Tell a requirement from a constraint, and drop the ones that are neither</span>
+    <span><b>Mission link</b> Fix the outcome, leave room for the method</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Functional Requirements vs Implementation Constraints</h2>
-  <p>When authoring specifications, junior engineers often conflate <strong>functional requirements</strong> (what the software does for the user) with <strong>implementation constraints</strong> (the technical and architectural rules governing how it is built).</p>
+  <h2><span class="n">1</span>Two different kinds of rule</h2>
+<p>A <b>functional requirement</b> says what the system does, as seen by whoever uses it. "The shares add up to the total" is one. You could check it without looking at the source code.</p>
+<p>An <b>implementation constraint</b> limits how it may be built. "Standard library only" is one. A diner would never notice it, but whoever maintains the project will, so you check it by reading the code or its dependencies.</p>
+<p>A simple question separates them: <i>if the program did exactly the right thing from outside, could it still break this rule?</i> If yes, it is a constraint. If no, it is a requirement.</p>
+<p>There is a third group: instructions that protect neither behaviour nor a real limit. "Use a for loop" usually belongs here. It is a habit written down as a rule.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Distinguishing what the system must achieve (functional requirements) from how it must achieve it (constraints).
-  </div>
+  <h2><span class="n">2</span>See why the method is not enough</h2>
+<p>Both functions below obey "use a for loop to give out the extra cents". Only one meets the requirement. The test is the behaviour, run here on the same bill:</p>
+  <pre><code data-lang="python">def loop_a(total, people):
+    shares = [total // people] * people
+    for i in range(total % people):
+        shares[i] += 1
+    return shares
 
-  <div id="predict1"></div>
+def loop_b(total, people):
+    shares = []
+    for i in range(people):
+        shares.append(total // people)
+    return shares
 
-  <h2><span class="n">2</span>Requirements vs Constraints</h2>
-  <p>Separating these two dimensions gives the agent appropriate freedom to implement while keeping it strictly bounded by your architecture:</p>
-
+for f in (loop_a, loop_b):
+    result = f(1000, 3)
+    print(f.__name__, result, "adds up:", sum(result) == 1000)</code></pre>
+  <pre><code data-lang="text">loop_a [334, 333, 333] adds up: True
+loop_b [333, 333, 333] adds up: False</code></pre>
+<p>The reverse also holds. A version with <code>divmod</code> and no loop at all would satisfy every diner, yet the instruction would reject it. A rule about method can let wrong programs through and keep right ones out.</p>
   <div id="diagram1"></div>
+<p>The standard that defines the words MUST and SHOULD for internet specifications, RFC 2119, makes a related point about its own strongest words. They should be used sparingly, and not to impose a particular method where the method is not needed for systems to work together. It was written for network protocols, but the habit carries over well: save MUST for what would really do harm if ignored.</p>
 
-  <h2><span class="n">3</span>Freedom Within Guardrails</h2>
-  <ul><li><strong>Functional Requirement:</strong> <em>'When an invoice is paid, generate a PDF receipt and email it to the customer.'</em></li><li><strong>Implementation Constraint:</strong> <em>'Use ReportLab for PDF generation. Send emails asynchronously via Celery worker task. Do not block the HTTP request thread.'</em></li></ul><pre><code># Mixing Requirements and Constraints (Bad):
-"Make PDF receipts fast using celery and send them with sendgrid without blocking."
-
-# Clean Separation (Good):
-### Functional Requirements
-- Generate invoice PDF with line items, tax, and company header.
-- Dispatch receipt email to user's registered email address.
-
-### Implementation Constraints
-- Asynchronous execution: PDF generation must run in a Celery background task.
-- Library constraint: Use 'weasyprint' (already installed in pyproject.toml).
-- Storage: Store generated PDFs in /var/data/receipts/ using uuid4 filenames.</code></pre><div class="callout"><p><strong>Rule of Thumb:</strong> Let functional requirements express business outcomes; use implementation constraints to preserve architectural consistency.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the requirements distinction sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>When a method does belong</h2>
+<p>Constraints are not bad. They carry knowledge that the builder cannot work out from the task. "Keep money as integers in cents" is a constraint worth writing, because floating point cannot store many decimal fractions exactly:</p>
+  <pre><code data-lang="python">print(0.1 + 0.2)
+print(10 + 20)</code></pre>
+  <pre><code data-lang="text">0.30000000000000004
+30</code></pre>
+<p>"Follow the pattern in our existing payment module" is another: it names a preference that the model cannot read from the request. Claude Code's guide advises saying up front which of two reasonable approaches you want, if you care. So the rule is not "never say how". It is "say how only when you have a reason, and write the reason down". A reason lets the builder apply the rule sensibly in cases you did not list.</p>
+  <div id="predict2"></div>
+<p>Try the question on your own lines before you send them. For each, ask what goes wrong if the builder ignores it. If a diner is harmed, keep it under requirements. If a maintainer is harmed, keep it under constraints and add the reason. If you cannot name anyone, delete it and see whether you miss it. A shorter list also makes the remaining MUSTs easier to notice and harder to skim past.</p>
+<p>The same line can change group when the situation changes. If another program reads the shares and expects integers, whole cents are now part of what the splitter promises to its caller, not only a private choice. So label lines from the point of view of whoever uses the thing, and say who that is in the goal.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to decouple functional requirements from technical constraints.</p>
+    <p>You can label each line of a spec as behaviour, limit or unneeded instruction.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where functional requirements vs implementation constraints applies.</li>
-    <li>Author a unit test or verification script exercising functional requirements vs implementation constraints.</li>
-    <li>Document team architectural conventions regarding functional requirements vs implementation constraints.</li>
+    <li>Label each line of the spec from Lesson 02 as requirement or constraint.</li>
+    <li>Go on to <a href="0004-verifiable-acceptance-criteria.html">Lesson 04, Acceptance Criteria Agents Can Actually Verify</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Functional Requirements vs Implementation Constraints.
+    <a href="https://www.rfc-editor.org/rfc/rfc2119">RFC 2119: Key words for use in RFCs to Indicate Requirement Levels</a> (S. Bradner, 1997), section 6, on using imperatives sparingly and not to impose a method without need.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a speed limit a requirement or a constraint?", "when should I write SHOULD instead of MUST?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,131 +113,89 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Which of the following is an implementation constraint rather than a functional requirement?",
-    a: ["'Must use PostgreSQL 16 and avoid adding third-party ORM packages'","'Must allow users to reset their password via email'","'Must calculate sales tax based on zip code'","'Must export transaction history to CSV'"],
-    c: 0,
-    why: "Technology choices, performance limits, and library restrictions are constraints; business capabilities are requirements."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Functional Requirements (What)",
-            "lines": [
-                  "User can reset password",
-                  "Validate reset token within 15 min",
-                  "Emit audit event"
-            ]
-      },
-      {
-            "title": "Implementation Constraints (How)",
-            "lines": [
-                  "Use argon2id for token hashing",
-                  "Store tokens in Redis with TTL",
-                  "No new npm/pip packages"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Requirement",
+      "lines": [
+        "shares add up",
+        "seen by diners"
+      ]
+    },
+    {
+      "title": "Constraint",
+      "lines": [
+        "stdlib only",
+        "seen in the code"
+      ]
+    },
+    {
+      "title": "Habit",
+      "lines": [
+        "use a for loop",
+        "protects nothing"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Functional Requirements vs Implementation Constraints",
-      "def execute_flow():",
-      "    # Distinguishing what the system must achieve (funct...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Functional Requirements vs Implementation Constraints"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Too Rigid"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Too Vague"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Clean Spec"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Functional requirements specify the business {1} of the software, while constraints define the technical {2} within which it must be built."
-],
-    blanks: [
-      {
-            "a": [
-                  "capabilities"
-            ],
-            "why": "What the user or system can do"
-      },
-      {
-            "a": [
-                  "guardrails"
-            ],
-            "why": "Technical boundaries and limitations"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A spec line reads: \"Every share is a whole number of cents, so no diner ever owes a fraction.\" What is it?",
+  "a": [
+    "A constraint on the code",
+    "A requirement on the result",
+    "A habit to delete"
+  ],
+  "c": 1,
+  "why": "It describes what a diner receives, and you can check it from outside. How the program stores money internally would be the constraint."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is it important to explicitly state library constraints in an agent spec?",
-      a: ["To prevent the agent from installing redundant or unapproved third-party dependencies","Because Python can only import one library at a time","To make package installations faster","Because third-party packages are illegal in commercial software"],
-      c: 0,
-      why: "Without library constraints, agents will install whatever package they were pretrained on, bloating dependencies."
-    },
-    {
-      q: "Which of the following is a functional requirement?",
-      a: ["A user who enters an incorrect password three times must be temporarily locked out for 15 minutes","All code must be formatted with Black","Database queries must complete in under 5ms","Use Python 3.12 syntax"],
-      c: 0,
-      why: "Account lockout logic is a direct user-facing business behavior."
-    },
-    {
-      q: "What happens if you over-specify implementation down to every variable name?",
-      a: ["You waste engineering time doing the agent's job and make the specification brittle to minor structural variations","The agent generates faster code","The model context window shrinks","The code compiles to C"],
-      c: 0,
-      why: "Over-constraining low-level trivia wastes time; focus constraints on architecture, security, and contracts."
-    },
-    {
-      q: "How do performance constraints (e.g. latency budgets) guide agent choices?",
-      a: ["They force the agent to choose efficient data structures, indexing, and algorithms rather than naive nested loops","They make the CPU run at higher clock speeds","They reduce internet bills","They turn on compiler optimizations automatically"],
-      c: 0,
-      why: "Latency and resource constraints guide the agent away from naive O(N^2) implementations."
-    }
-  ]);
+  {
+    "q": "Which of these is a functional requirement?",
+    "a": [
+      "Use no third-party packages",
+      "A bill for zero people is rejected",
+      "Name the function in snake case",
+      "Put the code in one file"
+    ],
+    "c": 1,
+    "why": "A caller can observe the rejection from outside. The other three can only be checked by looking at the code."
+  },
+  {
+    "q": "What is the risk of specifying only the method?",
+    "a": [
+      "The code will run more slowly",
+      "The model will refuse to write it",
+      "A wrong result can still comply",
+      "The spec can no longer be versioned"
+    ],
+    "c": 2,
+    "why": "As loop_b showed, you can follow the method exactly and still lose money. Speed and refusal have nothing to do with it."
+  },
+  {
+    "q": "Why add a reason next to a constraint?",
+    "a": [
+      "The builder can apply it to unlisted cases",
+      "It turns the constraint into a requirement",
+      "RFC 2119 forbids constraints without one",
+      "It lets you skip testing it"
+    ],
+    "c": 0,
+    "why": "Knowing why money is kept in cents tells the builder to do the same in a new report. The RFC sets no such rule, and a reason tests nothing."
+  },
+  {
+    "q": "A line protects no user and no maintainer. What should you do?",
+    "a": [
+      "Write MUST in front of it",
+      "Move it to the non-goals",
+      "Keep it in case it helps",
+      "Delete it"
+    ],
+    "c": 3,
+    "why": "It can only block good solutions. Stronger wording makes that worse, and it is not a feature you are declining to build."
+  }
+]);
 </script>
 </body>
 </html>

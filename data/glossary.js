@@ -10347,7 +10347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Software Specification",
-    "def": "A precise document defining functional requirements, technical constraints, invariants, and acceptance criteria.",
+    "def": "A prompt, or a file it points to, that states the behaviour you will accept in a way that can be checked.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10357,7 +10357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Living Contract",
-    "def": "A specification maintained in version control alongside code and validated by automated tests.",
+    "def": "This course's name for a spec stored with the code, changed in the same commit and checked by something that can fail.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10367,7 +10367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Invariant",
-    "def": "A universal business rule or structural truth that must remain valid across all state transitions.",
+    "def": "Something that stays true for every valid input, such as the shares adding up to the bill.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10377,7 +10377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Functional Requirement",
-    "def": "A specification of what a system must do from the perspective of user capabilities and business outcomes.",
+    "def": "What the system does, as seen by whoever uses it; checkable without reading the source.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10387,7 +10387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Implementation Constraint",
-    "def": "A technical boundary or limitation governing how a requirement must be built (libraries, patterns, performance).",
+    "def": "A limit on how the code may be built, such as standard library only.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10397,7 +10397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Goal",
-    "def": "An explicit statement of what is deliberately excluded from scope to prevent agent over-engineering.",
+    "def": "Something that could reasonably be a goal but is explicitly chosen not to be.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10407,7 +10407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Machine-Verifiable Criterion",
-    "def": "An acceptance criterion that can be objectively proven true or false via an automated command or test.",
+    "def": "An acceptance condition that a command can answer pass or fail with no opinion involved.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10417,7 +10417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Example-Driven Specification",
-    "def": "Using concrete input-output payloads (JSON, code) to eliminate semantic ambiguity in requirements.",
+    "def": "A spec that fixes the meaning of its rules with concrete inputs and expected results.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10427,7 +10427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Reference",
-    "def": "An existing production file in the repository cited in a spec as an exemplary pattern to replicate.",
+    "def": "An existing file in the project that a spec names as the pattern to copy.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10437,7 +10437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Iterative Spec Refinement",
-    "def": "The practice of using agent repository probes to surface hidden friction and sharpen specifications.",
+    "def": "Improving a spec by asking what is unclear, building, and writing each answer back into the file.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -10447,7 +10447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The gradual divergence of a codebase from its intended design principles due to uncoordinated changes.",
+    "def": "A codebase slowly moving away from its intended design.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -10457,7 +10457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "An explicit limit halting automated agent loops when verification criteria fail repeatedly.",
+    "def": "A stated limit that halts an agent after repeated failed attempts and has it report.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [

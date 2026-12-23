@@ -26,71 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Edge Cases</span>
 
   <h1 class="lesson-title">Edge Cases, Invariants, and Non-Goals</h1>
-  <p class="lesson-lede">
-    Anticipating boundary conditions, preserving system invariants, and enforcing strict non-goals.
-  </p>
+  <p class="lesson-lede">Every example passes. Then someone opens the app before choosing who is at the table, and the splitter divides by zero.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define invariants, edge cases, and non-goals to safeguard system integrity.</span>
-    <span><b>Mission link</b> Mastering edge cases, invariants, and non-goals across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> State what always holds, what happens at the edges, and what you will not build</span>
+    <span><b>Mission link</b> Cover the inputs no example mentioned</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Edge Cases, Invariants, and Non-Goals</h2>
-  <p>When human developers write code, they rely on unspoken domain assumptions: <em>'Obviously we don't allow negative inventory'</em>, or <em>'Obviously passwords are hashed with salt'</em>. An AI agent, however, lacks your institutional context. Without explicit guidance, it will take the path of least resistance—often violating core system invariants.</p>
+  <h2><span class="n">1</span>Three kinds of boundary</h2>
+<p>An <b>invariant</b> is something that stays true for every valid input. For the splitter: the shares add up to the total, and no two differ by more than one cent.</p>
+<p>An <b>edge case</b> is an input at the limit of what is allowed, or just past it: one person, a total of zero, fewer cents than people, zero people.</p>
+<p>A <b>non-goal</b> is something reasonable that you have decided not to do, such as tips or splitting by what each person ate.</p>
+<p>An invariant describes all the good inputs at once. Edge cases say what to do where the general rule stops making sense. Non-goals stop the builder from walking past the edge of the job.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Anticipating boundary conditions, preserving system invariants, and enforcing strict non-goals.
-  </div>
+  <h2><span class="n">2</span>Ask what happens at the edges</h2>
+<p>Run the version that passed Lesson 04 on the edges and see what it does without being told:</p>
+  <pre><code data-lang="python">def split_bill(total, people):
+    base, extra = divmod(total, people)
+    return [base + 1] * extra + [base] * (people - extra)
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Invariants and Edge Boundaries</h2>
-  <p>A rock-solid specification explicitly details three critical boundaries:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Concurrency Invariant Protection</h2>
-  <ul><li><strong>1. System Invariants:</strong> Universal truths that must survive the change. <em>'Invariant: An Order can never transition to SHIPPED unless its Payment status is PAID.'</em></li><li><strong>2. Boundary Edge Cases:</strong> What happens at limits? (Empty collections, zero amounts, concurrent updates, Unicode emojis in names, null values).</li><li><strong>3. Explicit Non-Goals:</strong> What is deliberately left out. <em>'Non-Goal: Do not support cryptocurrency payments in this PR.'</em></li></ul><pre><code># Explicit Edge Cases & Invariants in Spec:
-### System Invariants
-- Total discount across all coupons can NEVER exceed 50% of subtotal.
-- User credits cannot become negative under any circumstance.
-
-### Edge Cases to Handle
-- Empty cart: return 400 Bad Request with code 'EMPTY_CART'.
-- Expired coupon code: return 422 with code 'COUPON_EXPIRED'.
-- Concurrency: Use database row locking (SELECT ... FOR UPDATE) to prevent double-spending.</code></pre><div class="callout"><p><strong>The Rule of Invariants:</strong> State your invariants upfront, and demand that the agent write a unit test for every single invariant before touching production code.</p></div>
-
+for total, people in [(1000, 1), (2, 3), (0, 2), (1000, -2), (1000, 0)]:
+    try:
+        print((total, people), "-&gt;", split_bill(total, people))
+    except Exception as error:
+        print((total, people), "-&gt;", type(error).__name__)</code></pre>
+  <pre><code data-lang="text">(1000, 1) -&gt; [1000]
+(2, 3) -&gt; [1, 1, 0]
+(0, 2) -&gt; [0, 0]
+(1000, -2) -&gt; []
+(1000, 0) -&gt; ZeroDivisionError</code></pre>
+<p>The first three are sensible: someone pays nothing when there are only two cents for three people. Minus two people returns an empty list and no error, so the money disappears silently. Zero people raises an error that no user would understand.</p>
+<p>The code cannot tell you what should happen instead. That is a decision, so write it: "If people is less than 1, or total is negative, raise ValueError." One sentence covers both bad rows.</p>
   <div id="trace1"></div>
+<p>Because an invariant holds everywhere, a loop can test it on thousands of inputs that you never chose by hand. That catches cases your examples missed, for the price of three lines.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the invariant sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Say what you will not do</h2>
+<p>Some assistants add more than was asked. Anthropic's prompting guide notes that certain Claude models tend to create extra files, abstractions or flexibility, and suggests specific instructions to keep solutions minimal. Non-goals do this for your task: "No tips. No currencies. Do not add options that are not listed here."</p>
+  <div id="diagram2"></div>
+  <div id="lab3"></div>
+<p>Edge cases are easier to find with a routine than with imagination. Take each input and try the smallest value, one below the smallest, and a value that is unusual next to the others. For the total that is zero, minus one, and fewer cents than people. For the number of people it is one, zero and a negative number.</p>
+<p>For every row, the spec needs one of three answers. The general rule already covers it, as with a total of zero. It is an error, as with zero people. Or you do not care, and you say so. What you should not leave is a row where the program happens to do something and nobody chose it. The empty list for minus two people was such a row: it came from how Python repeats lists, not from any decision about diners.</p>
+<p>Be careful that an invariant is really true. "Everyone pays something" sounds reasonable, yet two cents shared by three people breaks it. A false invariant sends the builder chasing a requirement that cannot be met, so test each one against your edge rows before you write it down. When an invariant and an edge case disagree, one of them is worded too broadly, and you decide which.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define invariants, edge cases, and non-goals to safeguard system integrity.</p>
+    <p>You can add invariants, edge cases and non-goals to a spec and test them over many inputs.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where edge cases, invariants, and non-goals applies.</li>
-    <li>Author a unit test or verification script exercising edge cases, invariants, and non-goals.</li>
-    <li>Document team architectural conventions regarding edge cases, invariants, and non-goals.</li>
+    <li>List the edge inputs for one function of your own and decide each.</li>
+    <li>Go on to <a href="0006-example-driven-specifications.html">Lesson 06, Example-Driven Specifications</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Edge Cases, Invariants, and Non-Goals.
+    <a href="https://www.industrialempathy.com/posts/design-docs-at-google/">Design Docs at Google</a> (Malte Ubl), "Goals and non-goals". The note on extra features is under "Overeagerness" in Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices">prompting guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should bad input raise or return nothing?", "how many non-goals are too many?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,138 +108,162 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'system invariant' in software architecture?",
-    a: ["A condition or truth that must remain valid across all state transitions and operations","A variable that cannot be renamed","A function that has no parameters","A database query that takes 0 seconds"],
-    c: 0,
-    why: "Invariants are universal rules (e.g. account balances cannot drop below zero) that must never be violated."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Core Invariants",
-            "lines": [
-                  "Balance >= 0 at all times",
-                  "Shipped requires Paid status",
-                  "Tenant isolation preserved"
-            ]
-      },
-      {
-            "title": "Boundary Edge Cases",
-            "lines": [
-                  "Zero amounts & empty lists",
-                  "Special characters & Unicode",
-                  "Timezone date roll-overs"
-            ]
-      },
-      {
-            "title": "Non-Goals",
-            "lines": [
-                  "Out-of-scope features",
-                  "Prohibited dependencies"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Edge Cases, Invariants, and Non-Goals",
-      "def execute_flow():",
-      "    # Anticipating boundary conditions, preserving syste...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Edge Cases, Invariants, and Non-Goals"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Naive Logic"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Specified Invariant"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Protected State"
-            }
+  "label": "Check the invariant over many inputs",
+  "code": [
+    "def split_bill(total, people):",
+    "    base, extra = divmod(total, people)",
+    "    return [base + 1] * extra + [base] * (people - extra)",
+    "",
+    "bad = 0",
+    "for total in range(3):",
+    "    shares = split_bill(total, 2)",
+    "    if sum(shares) != total:",
+    "        bad += 1"
+  ],
+  "steps": [
+    {
+      "line": 4,
+      "vars": {
+        "bad": "0"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "0"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "shares": "[0, 0]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "1"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "shares": "[1, 0]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "2"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "shares": "[1, 1]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A system invariant is a universal rule that must never be {1}, while edge cases define behavior at system {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "violated"
-            ],
-            "why": "Broken or corrupted"
-      },
-      {
-            "a": [
-                  "boundaries"
-            ],
-            "why": "Extreme limits like zero, empty, or max values"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Invariant",
+      "lines": [
+        "sum equals total",
+        "for every input"
+      ]
+    },
+    {
+      "title": "Edge case",
+      "lines": [
+        "people < 1",
+        "raise ValueError"
+      ]
+    },
+    {
+      "title": "Non-goal",
+      "lines": [
+        "no tips",
+        "no currencies"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Add the edge rule",
+  "task": "Make split_bill raise ValueError when people is less than 1 or total is negative. Keep the invariants.",
+  "starter": "def split_bill(total, people):\n    base, extra = divmod(total, people)\n    return [base + 1] * extra + [base] * (people - extra)\n\nprint(split_bill(1000, 3))\n",
+  "solution": "def split_bill(total, people):\n    if people < 1 or total < 0:\n        raise ValueError(\"need at least 1 person and a total of 0 or more\")\n    base, extra = divmod(total, people)\n    return [base + 1] * extra + [base] * (people - extra)\n\nprint(split_bill(1000, 3))\n",
+  "tests": [
+    {
+      "code": "for bad in [(100, 0), (100, -2), (-1, 3)]:\n    try:\n        split_bill(*bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(bad)",
+      "message": "Bad inputs raise ValueError"
+    },
+    {
+      "code": "for t in range(200):\n    for p in range(1, 8):\n        s = split_bill(t, p)\n        assert sum(s) == t and len(s) == p and max(s) - min(s) <= 1",
+      "message": "Invariants hold for 1,400 valid inputs"
+    },
+    {
+      "code": "assert split_bill(0, 2) == [0, 0]",
+      "message": "A bill of zero is still valid"
+    }
+  ],
+  "hints": [
+    "Check the inputs before calling divmod.",
+    "if people < 1 or total < 0: raise ValueError(...)"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why are AI agents prone to introducing subtle business invariant bugs?",
-      a: ["They optimize for satisfying the immediate prompt text and may overlook unspoken domain rules","They lack CPU processing power","They cannot read SQL queries","They always generate random numbers"],
-      c: 0,
-      why: "Agents satisfy the literal prompt; without stated invariants, business constraints are missed."
-    },
-    {
-      q: "What is an example of a financial system invariant?",
-      a: ["The sum of debits must equal the sum of credits across all double-entry ledger transactions","All accounts have passwords","Transactions take 2 seconds","Users have email addresses"],
-      c: 0,
-      why: "Double-entry equality is a mathematical invariant that must never be broken."
-    },
-    {
-      q: "How should an agent handle an unexpected edge case like an empty list?",
-      a: ["Return an explicit, documented error response or safe empty default as specified in the contract","Throw an unhandled IndexError and crash the server","Delete the database record","Hang the network connection"],
-      c: 0,
-      why: "Graceful handling of empty or edge states prevents unexpected server crashes."
-    },
-    {
-      q: "Why should you mandate that tests verify invariants directly?",
-      a: ["Tests lock in the invariants as automated regression gates that protect the system forever","It makes the test files larger","It compiles code into assembly","It satisfies cloud hosting requirements"],
-      c: 0,
-      why: "Automated invariant tests guarantee that future changes cannot break critical domain truths."
-    }
-  ]);
+  {
+    "q": "Which statement is an invariant?",
+    "a": [
+      "split_bill(10, 3) gives back exactly [4, 3, 3]",
+      "The shares always add up to the total",
+      "Tips are left out of version one",
+      "Zero people raises ValueError"
+    ],
+    "c": 1,
+    "why": "It holds for every valid input. The first is one example, the third a non-goal, the last an edge rule."
+  },
+  {
+    "q": "What did the unguarded function do with minus two people?",
+    "a": [
+      "Raised ZeroDivisionError",
+      "Returned two negative shares",
+      "Returned an empty list",
+      "Returned the whole total twice"
+    ],
+    "c": 2,
+    "why": "Both list repeats came out empty, so nothing failed loudly. That silence is why the rule has to be written."
+  },
+  {
+    "q": "Why test an invariant in a loop?",
+    "a": [
+      "It tries many inputs you did not pick",
+      "It proves the code correct for all integers",
+      "It replaces the edge case rules",
+      "It is the only way to run an assert"
+    ],
+    "c": 0,
+    "why": "A loop widens coverage cheaply. It still samples a range, so it is not a proof, and it does not decide what bad inputs should do."
+  },
+  {
+    "q": "Which belongs under non-goals?",
+    "a": [
+      "The program must never crash",
+      "Totals are integers in cents",
+      "One person pays the whole bill",
+      "Splitting by what each person ate"
+    ],
+    "c": 3,
+    "why": "It is a believable feature being declined. The others are a goal, a constraint and an edge case."
+  }
+]);
 </script>
 </body>
 </html>
