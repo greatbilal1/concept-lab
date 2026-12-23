@@ -1248,7 +1248,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Letting a model request actions: tool schemas, arguments, results and the loop that ties them together.",
     chips: ["Tools", "Schemas", "Loop"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "flow",
-    status: "live", draft: true, href: "courses/function-calling/course.html",
+    status: "live", href: "courses/function-calling/course.html",
     lessons: { href: "courses/function-calling/course.html", label: "Guided lessons" },
     glossary: "courses/function-calling/reference/function-calling-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
