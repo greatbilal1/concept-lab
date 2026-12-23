@@ -26,74 +26,66 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Observability Stacks</span>
 
   <h1 class="lesson-title">Open-Source Observability Stacks: Langfuse, Arize Phoenix</h1>
-  <p class="lesson-lede">
-    Deploying open-source observability: Langfuse (full-stack traces, evals), Arize Phoenix (local & production), and self-hosting with Docker.
-  </p>
+  <p class="lesson-lede">Printing span dictionaries works for one request. With ten thousand a day, you need something to store them, search them and draw the tree.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to deploy and operate self-hosted open-source AI observability platforms.</span>
-    <span><b>Mission link</b> Mastering open-source observability stacks: langfuse, arize phoenix across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Choose between Phoenix and Langfuse for a given project, with reasons</span>
+    <span><b>Mission link</b> Pick a tool you can run and leave</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Open-Source Observability Stacks: Langfuse, Arize Phoenix</h2>
-  <p>While commercial cloud dashboards (OpenAI Dashboard, Helicone Cloud) are easy to set up, enterprises handling confidential data cannot send full prompt logs to third-party monitoring SaaS. The open-source ecosystem provides two premier <strong>Self-Hosted AI Observability Platforms</strong>:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Deploying open-source observability: Langfuse (full-stack traces, evals), Arize Phoenix (local & production), and self-hosting with Docker.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Langfuse vs Arize Phoenix</h2>
-  <ul><li><strong>1. Langfuse:</strong> The leading open-source LLM engineering platform. Written in TypeScript and PostgreSQL. Features rich trace visualizers, prompt versioning, automated eval scoring, and per-user cost tracking. Can be deployed on-premise in 5 minutes via Docker Compose.</li><li><strong>2. Arize Phoenix:</strong> An open-source, AI-native observability platform built specifically for RAG evaluation, embedding drift analysis, and OpenInference tracing. Runs locally in Python notebooks or as a scalable Kubernetes microservice.</li></ul>
-
+  <h2><span class="n">1</span>What a tracing backend does</h2>
+<p>A <b>backend</b> receives spans, stores them and lets you look. For language model work, you usually also want to see the messages, total up tokens and cost, group the turns of a conversation and score answers. General tracing tools can show the tree. These two are built with model calls in mind.</p>
+<p>Both accept OpenTelemetry traces, over the <b>OTLP</b> protocol that OpenTelemetry exporters speak. That is the important point: your instrumentation from the earlier lessons is not wasted if you change your mind, though each tool has some extra features that use its own names.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Sovereign Private VPC Deployment</h2>
-  <pre><code># Self-Hosting Langfuse in 1 Minute (docker-compose.yml):
-version: '3.8'
-services:
-  langfuse-server:
-    image: ghcr.io/langfuse/langfuse:latest
-    ports:
-      - "3000:3000"
-    environment:
-      - DATABASE_URL=postgresql://postgres:secret@db:5432/langfuse
-      - NEXTAUTH_SECRET=supersecretkey
-      - SALT=somesaltvalue
-# Access full enterprise UI at http://localhost:3000 inside your private VPC!</code></pre><p>Once deployed inside your private VPC, your application points its OpenTelemetry exporter to your internal Langfuse server, achieving <strong>100% observability with zero data egress</strong>.</p><div class="callout"><p><strong>The Operational Standard:</strong> Pair open-source models (vLLM) with open-source observability (Langfuse) to build a completely private, sovereign AI stack.</p></div>
+  <h2><span class="n">2</span>Phoenix and Langfuse</h2>
+<p><b>Arize Phoenix</b> describes itself as an open-source platform to trace, evaluate and improve AI agents. It takes OpenTelemetry traces and ships OpenInference instrumentation for common libraries. It runs as a single container, storing data in SQLite, or PostgreSQL for production. That makes it easy to try on a laptop. Its repository is licensed under the Elastic License 2.0, which has conditions that licences such as MIT do not, so read it if you plan to offer Phoenix to others as a service.</p>
+<p><b>Langfuse</b> is an open-source platform built on OpenTelemetry. It calls each step an <b>observation</b> (a generation, span or event), groups them into traces, and can group traces into <b>sessions</b>. You can run it yourself or use its hosted cloud. Self-hosting has more parts: a web container and a worker, plus PostgreSQL, Redis or Valkey, ClickHouse and blob storage. Some features need a paid licence key. Its Docker Compose setup is meant for local use and small single-server installs, without high availability.</p>
+  <div id="cards2"></div>
+<p>Both change often. Treat this comparison as true on 23 December 2026 and check the two sites before deciding. The table of features is less important than the questions below.</p>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Point your traces at one</h2>
+<p>Phoenix listens on port 6006 by default. Its Python helper sets up OpenTelemetry for you. A local Phoenix needs no API key unless you turn authentication on. Start it by following the Phoenix guide linked below.</p>
+  <pre><code data-lang="python"># Needs: pip install arize-phoenix-otel, and a running Phoenix
+from phoenix.otel import register
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the observability stacks sentence</p>
-
-  <div id="fill1"></div>
+register(
+    project_name="help-bot",
+    endpoint="http://localhost:6006/v1/traces",
+    protocol="http/protobuf",
+)</code></pre>
+<p>Langfuse receives OTLP over HTTP (not gRPC at the time of writing) at <code>/api/public/otel</code>, for example <code>http://localhost:3000/api/public/otel</code> for a local install. It also needs authentication headers: copy them from its OpenTelemetry page. It reads both the <code>gen_ai.</code> names and OpenInference names.</p>
+<p>Before choosing, answer four questions. Who will run it and apply updates? May prompts leave your network, which decides between hosted and self-hosted? Do you need conversation grouping and user views? How will you get your data out if you leave?</p>
+  <div id="trace4"></div>
+<p>That small trace describes Langfuse against a team that needs a hosted service. Write your own requirements down before you install anything, so the first demo you like does not make the decision for you.</p>
+<div class="note warn"><span class="note-label">Watch out</span>Exporters send spans in the background. A short script can end before they are sent. Langfuse's documentation says to call <code>flush()</code> in short-lived programs, and the same care applies to other exporters.</div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to deploy and operate self-hosted open-source AI observability platforms.</p>
+    <p>You know what each tool stores, what it takes to run, and how OpenTelemetry keeps you free to switch.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where open-source observability stacks: langfuse, arize phoenix applies.</li>
-    <li>Author a unit test or verification script exercising open-source observability stacks: langfuse, arize phoenix.</li>
-    <li>Document team architectural conventions regarding open-source observability stacks: langfuse, arize phoenix.</li>
+    <li>Write your four answers for a project you know.</li>
+    <li>Read the licence or pricing page of the tool you prefer.</li>
+    <li>Go on to <a href="0008-instrumenting-production-ai-service.html">Lesson 08</a> to put the whole service together.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Open-Source Observability Stacks: Langfuse, Arize Phoenix.
+    <a href="https://langfuse.com/self-hosting">Langfuse: Self-hosting</a> and <a href="https://arize.com/docs/phoenix">Arize Phoenix documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Can I use a general tracing tool instead?", "Which is better for a student project?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,125 +102,126 @@ services:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the primary advantage of self-hosting an open-source observability platform like Langfuse or Arize Phoenix?",
-    a: ["Complete data privacy and ownership: all prompts, traces, and customer queries remain within your private VPC with zero third-party egress","It is written in HTML","It eliminates the need for computers","It makes models run without GPUs"],
-    c: 0,
-    why: "Self-hosted observability keeps confidential prompts and customer telemetry strictly inside private enterprise networks."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Langfuse",
-            "lines": [
-                  "Full-stack LLM engineering platform",
-                  "Prompt management, tracing, evals, cost tracking",
-                  "Postgres-backed, production-grade Docker deployment"
-            ]
-      },
-      {
-            "title": "Arize Phoenix",
-            "lines": [
-                  "RAG evaluation & embedding analysis",
-                  "Native OpenInference integration",
-                  "Python notebook friendly & scalable K8s deployment"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Help bot",
+      "lines": [
+        "creates spans"
+      ]
+    },
+    {
+      "title": "OTLP",
+      "lines": [
+        "a standard",
+        "protocol"
+      ]
+    },
+    {
+      "title": "Backend",
+      "lines": [
+        "Phoenix or",
+        "Langfuse"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Open-Source Observability Stacks: Langfuse, Arize Phoenix",
-      "def execute_flow():",
-      "    # Deploying open-source observability: Langfuse (ful...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Open-Source Observability Stacks: Langfuse, Arize Phoenix"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "AI Backend (Private VPC)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Self-Hosted Langfuse"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Phoenix",
+      "body": "One container. Quick to try. OpenInference instrumentors."
+    },
+    {
+      "title": "Langfuse",
+      "body": "Several services. Sessions, users, hosted option."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Self-hosting open-source platforms like {1} or Arize Phoenix inside a private VPC guarantees complete data {2} while providing full tracing."
-],
-    blanks: [
-      {
-            "a": [
-                  "Langfuse"
-            ],
-            "why": "Leading open-source LLM engineering platform"
-      },
-      {
-            "a": [
-                  "sovereignty"
-            ],
-            "why": "Total control over data and privacy"
+  TeachWidgets.predict("#predict3", {
+  "q": "You want to inspect traces on your laptop this afternoon, with as little to run as possible. Which fits better?",
+  "a": [
+    "Self-hosted Langfuse with all its services",
+    "Phoenix as a single container",
+    "Neither can run locally"
+  ],
+  "c": 1,
+  "why": "Phoenix needs one container. Langfuse can run locally too, but with more parts."
+});
+
+  TeachWidgets.trace("#trace4", {
+  "label": "Rule out tools that fail a requirement",
+  "code": [
+    "tools = {\"one container\": False, \"hosted option\": True}",
+    "need = [\"hosted option\"]",
+    "ok = True",
+    "for requirement in need:",
+    "    ok = ok and tools[requirement]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "ok": "True"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "requirement": "'hosted option'"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What database technology powers the backend of self-hosted Langfuse?",
-      a: ["PostgreSQL (with Prisma ORM)","SQLite in memory only","Microsoft Access","Flat text files"],
-      c: 0,
-      why: "Langfuse uses PostgreSQL for robust, scalable relational trace and metric storage."
-    },
-    {
-      q: "Can Langfuse manage and version prompt templates alongside tracing execution?",
-      a: ["Yes; Langfuse includes a centralized Prompt Management feature allowing teams to version and edit prompts dynamically without code redeployments","No; prompts are forbidden in Langfuse","Only in Python 2","Only on Saturdays"],
-      c: 0,
-      why: "Langfuse provides dynamic prompt management, versioning, and A/B rollout controls."
-    },
-    {
-      q: "How does Arize Phoenix assist in diagnosing broken RAG retrieval?",
-      a: ["It visualizes document embedding clusters in 3D, highlights retrieval outliers, and scores chunk relevance metrics","It deletes all documents","It turns off the database","It converts text to audio"],
-      c: 0,
-      why: "Phoenix specializes in embedding visualization, drift detection, and RAG retrieval diagnostics."
-    },
-    {
-      q: "What port does Langfuse typically expose its web UI on by default?",
-      a: ["Port 3000 (http://localhost:3000)","Port 80","Port 443","Port 22"],
-      c: 0,
-      why: "Langfuse is a Next.js application that standardly serves its web UI on port 3000."
-    }
-  ]);
+  {
+    "q": "What lets you move your traces from one backend to another with little change?",
+    "a": [
+      "Both tools share one database",
+      "Instrumenting with OpenTelemetry and sending OTLP",
+      "Writing all spans to text files and reading them back by hand",
+      "Using the same model"
+    ],
+    "c": 1,
+    "why": "A standard protocol separates your code from the tool. Tool-specific features do not move so easily."
+  },
+  {
+    "q": "What does self-hosted Langfuse require?",
+    "a": [
+      "One Python file",
+      "Only SQLite on disk",
+      "Several services, including PostgreSQL and ClickHouse",
+      "A graphics card"
+    ],
+    "c": 2,
+    "why": "Running it yourself means running its stores too. The single-container description fits Phoenix."
+  },
+  {
+    "q": "Where does Phoenix listen by default?",
+    "a": [
+      "Port 6006",
+      "Port 80",
+      "It does not use the network",
+      "Whatever port the model provider chooses"
+    ],
+    "c": 0,
+    "why": "Its local endpoint for HTTP traces is on port 6006."
+  },
+  {
+    "q": "A script finishes and no trace appears. A likely reason?",
+    "a": [
+      "Traces take a full day to show",
+      "Scripts cannot be traced",
+      "The model rejected the trace",
+      "The program exited before the spans were sent"
+    ],
+    "c": 3,
+    "why": "Spans are batched and sent in the background. Flush before exiting."
+  }
+]);
 </script>
 </body>
 </html>

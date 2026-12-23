@@ -1,3 +1,4 @@
-# Notes — LLM Observability & Tracing
+# Notes: LLM Observability & Tracing
 
-You cannot optimize what you do not measure. Track tokens, latency, and costs at the span level, and never export unscrubbed PII to telemetry dashboards.
+- One example throughout: the campus help bot (search a handbook, build a prompt, call a model).
+- Facts checked 23 December 2026. Prices, limits, product features and the GenAI conventions (status Development) change; recheck before editing.

@@ -1363,7 +1363,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Traces, spans, token accounting and prompt logs — seeing what your AI system actually did.",
     chips: ["Traces", "Spans", "Tokens"], stageArt: "bars",
-    status: "live", draft: true, href: "courses/llm-observability/course.html",
+    status: "live", href: "courses/llm-observability/course.html",
     lessons: { href: "courses/llm-observability/course.html", label: "Guided lessons" },
     glossary: "courses/llm-observability/reference/llm-observability-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
