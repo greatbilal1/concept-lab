@@ -26,68 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Discipline</span>
 
   <h1 class="lesson-title">The Refactoring Discipline: Preserving Observable Behavior</h1>
-  <p class="lesson-lede">
-    The strict rules of refactoring: preserving observable behavior, two-hat discipline, and baby steps.
-  </p>
+  <p class="lesson-lede">You tidy a pricing function, moving one check up three lines so it reads better. Everything runs. Some customers are now charged a different amount.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to refactor with strict discipline and behavior preservation.</span>
-    <span><b>Mission link</b> Mastering the refactoring discipline: preserving observable behavior across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Decide whether a code change is a refactoring by checking what callers can observe</span>
+    <span><b>Mission link</b> Change the shape of code without changing what it does</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Refactoring Discipline: Preserving Observable Behavior</h2>
-  <p>Refactoring has a precise, formal definition: <strong>a change made to the internal structure of software to make it easier to understand and cheaper to modify, without changing its observable behavior.</strong></p>
+  <h2><span class="n">1</span>What the word means</h2>
+<p>People often say "refactoring" for any large edit. Martin Fowler defines it more narrowly: a change made to the internal structure of software to make it easier to understand and cheaper to modify, <b>without changing its observable behaviour</b>. As a verb, it means restructuring by applying a series of such changes.</p>
+<p><b>Observable behaviour</b> is what someone outside the code can notice: return values, errors raised, data written, messages sent. Variable names, the number of helper functions and the order of independent lines are internal. In Lesson 01 the shop had two total functions. Merging them is a refactoring only if every caller gets the same number as before. Fixing the invoice's missing discount is a good idea, and it is <i>not</i> a refactoring, because the invoice now shows a different amount.</p>
+<p>The line matters because it decides how you check your work. After a refactoring, any difference in output is a mistake. After a feature or a fix, some difference is the point, and you have to judge which.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The strict rules of refactoring: preserving observable behavior, two-hat discipline, and baby steps.
-  </div>
+  <h2><span class="n">2</span>A tidy-up that is not one</h2>
+<p>Here is the pricing function, and a "cleaner" version that handles shipping first so the discount sits at the end. Run both on the same orders.</p>
+  <pre><code data-lang="python">def old(subtotal, vip):
+    total = subtotal
+    if vip:
+        total = total * 0.9
+    if total &lt; 50:
+        total += 5
+    return round(total, 2)
 
-  <div id="predict1"></div>
+def tidy(subtotal, vip):
+    shipping = 5 if subtotal &lt; 50 else 0
+    total = subtotal + shipping
+    if vip:
+        total = total * 0.9
+    return round(total, 2)
 
-  <h2><span class="n">2</span>The Two Hats Discipline</h2>
-  <p>Notice what refactoring is <em>not</em>: it is not fixing bugs, it is not adding features, and it is not upgrading dependencies. Those are functional changes. Refactoring is strictly structural.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Micro-Step Safety Loop</h2>
-  <p>Kent Beck describes this as the <strong>Two Hats</strong> discipline:</p><ul><li><strong>Hat 1: Adding Functionality.</strong> You wear this hat when adding new behavior or fixing a bug. You write tests, add code, and get them passing. You do not touch existing structure.</li><li><strong>Hat 2: Refactoring.</strong> You swap hats. You now improve structure, rename variables, extract methods, and remove duplication. You do <em>not</em> add a single feature or modify an existing test!</li></ul><pre><code># The Golden Refactoring Workflow:
-# 1. Ensure test suite is completely GREEN.
-# 2. Make one small, mechanical refactoring (e.g. Extract Function).
-# 3. Run tests (< 2 seconds). Still green!
-# 4. Commit (optional) or make the next micro-step.
-# 5. If tests break: REVERT immediately. Do not debug. Revert and take a smaller step!</code></pre><div class="callout"><p><strong>The Revert Rule:</strong> If tests fail during a refactoring step, do not spend 20 minutes trying to patch your mistake. Press `git checkout` or `Cmd+Z`, revert to green, and take a smaller, safer step.</p></div>
-
+for subtotal, vip in [(30, False), (80, True), (30, True), (52, True)]:
+    a, b = old(subtotal, vip), tidy(subtotal, vip)
+    print(subtotal, vip, a, b, "" if a == b else "&lt;- differs")</code></pre>
+  <pre><code data-lang="text">30 False 35 35 
+80 True 72.0 72.0 
+30 True 32.0 31.5 &lt;- differs
+52 True 51.8 46.8 &lt;- differs</code></pre>
+<p>The first two orders agree, so a quick manual check would pass. The other two do not. The old code tests the shipping limit <i>after</i> the discount and never discounts the shipping fee. The new code does the opposite on both. Neither line looks wrong on its own, and the order of the two <code>if</code> blocks turned out to be part of the behaviour.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the refactoring discipline sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Two hats, small steps</h2>
+<p>Fowler describes refactoring with a picture of <b>two hats</b>. With one hat on you add behaviour, and tests may fail for a while. With the other you restructure, in small behaviour-preserving steps, with the tests passing. You can swap often, even every few minutes, but you wear one at a time.</p>
+<p>Small here means small enough that you would not mind throwing it away. If a step goes wrong, returning to the last commit should cost you a few minutes of work at most.</p>
+  <div id="diagram3"></div>
+<p>Keeping the hats apart pays off when something breaks. If one commit renames ten things, splits a function and adds a coupon, and the total is wrong, any of those could be the cause. If each commit does one kind of work, you look at the last small one and undo it. It also helps a reviewer, who can read a restructuring commit asking only "is it the same?"</p>
+<p>A common order is to refactor first and add the feature second. Fowler calls this <b>preparatory refactoring</b>: when the code does not suit the change you are about to make, reshape it so it does, then make the change. For the shop, that means merging the two totals before adding coupons, so the coupon is written once.</p>
+<p>What if you spot a bug while restructuring, such as the invoice without a discount? Note it, finish the step, commit, then change hats and fix it in its own commit with its own test. The fix stays visible in the history, and whoever cares about invoices can find it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to refactor with strict discipline and behavior preservation.</p>
+    <p>You can test a cleanup against the old version and say whether it was a refactoring or a behaviour change.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the refactoring discipline: preserving observable behavior applies.</li>
-    <li>Author a unit test or verification script exercising the refactoring discipline: preserving observable behavior.</li>
-    <li>Document team architectural conventions regarding the refactoring discipline: preserving observable behavior.</li>
+    <li>Take your last large commit and mark each part as restructuring or behaviour change.</li>
+    <li>Go on to <a href="0003-characterization-tests.html">Lesson 03</a> to build the safety net this lesson assumed.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Refactoring Discipline: Preserving Observable Behavior.
+    <a href="https://martinfowler.com/bliki/DefinitionOfRefactoring.html">Martin Fowler: Definition of Refactoring</a>. The two hats and preparatory refactoring are in his talk <a href="https://martinfowler.com/articles/workflowsOfRefactoring/fallback.html">Workflows of Refactoring</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is improving speed a refactoring?", "how small should one step be?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,131 +114,128 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is changing behavior while refactoring an anti-pattern?",
-    a: ["If a bug appears, you cannot tell whether it was caused by your structural change or your functional change","It is forbidden by software licensing agreements","Refactoring tools will delete the repository","Compilers cannot run without tests"],
-    c: 0,
-    why: "Mixing structural changes with behavioral changes turns debugging into a confusing nightmare."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Adding Functionality Hat",
-            "lines": [
-                  "Goal: Change behavior",
-                  "Add tests & new code",
-                  "Never touch existing structure"
-            ]
-      },
-      {
-            "title": "Refactoring Hat",
-            "lines": [
-                  "Goal: Improve structure",
-                  "Extract, rename, simplify",
-                  "Never change observable behavior"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Refactoring Discipline: Preserving Observable Behavior",
-      "def execute_flow():",
-      "    # The strict rules of refactoring: preserving observ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Refactoring Discipline: Preserving Observable Behavior"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Micro-Edit"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Run Test Suite"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Decision Point"
-            }
+  "label": "Follow the VIP order of 52 through the old code",
+  "code": [
+    "subtotal, vip = 52, True",
+    "total = subtotal",
+    "if vip:",
+    "    total = round(total * 0.9, 2)",
+    "if total < 50:",
+    "    total += 5"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "total": "52"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "46.8"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "51.8"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Refactoring strictly preserves {1} behavior while improving {2} structure."
-],
-    blanks: [
-      {
-            "a": [
-                  "observable"
-            ],
-            "why": "External outputs and interface contracts"
-      },
-      {
-            "a": [
-                  "internal"
-            ],
-            "why": "Code readability, organization, and design"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You rename total to amount_due everywhere inside old(). Is that a refactoring?",
+  "a": [
+    "No, any edit can change behaviour",
+    "Yes, callers cannot see a local name",
+    "Only if the function is also shorter"
+  ],
+  "c": 1,
+  "why": "A local variable name is internal. The inputs and outputs stay identical."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Tests green",
+      "lines": [
+        "know what the",
+        "code does now"
+      ]
+    },
+    {
+      "title": "2. Restructure",
+      "lines": [
+        "one small step",
+        "no new behaviour"
+      ]
+    },
+    {
+      "title": "3. Run tests",
+      "lines": [
+        "same results?",
+        "commit"
+      ]
+    },
+    {
+      "title": "4. Swap hats",
+      "lines": [
+        "now add the",
+        "feature or fix"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What should you do if an automated test fails during a refactoring step?",
-      a: ["Revert the change immediately to return to a known green state, then try a smaller step","Change the test assertion so that it passes with your new code","Continue making more edits until things work","Delete the test file"],
-      c: 0,
-      why: "Reverting immediately restores stability and prevents compound debugging confusion."
-    },
-    {
-      q: "What is the primary prerequisite before embarking on any significant refactoring?",
-      a: ["A reliable, automated test suite that passes and covers the code you intend to modify","A complete rewrite of the database schema","Approval from the board of directors","An upgraded computer with 64GB of RAM"],
-      c: 0,
-      why: "Tests provide the safety net that detects accidental behavioral regressions instantly."
-    },
-    {
-      q: "Why is 'baby steps' an essential principle in refactoring?",
-      a: ["Small changes are easy to verify, easy to understand, and effortless to revert if something goes wrong","Baby steps make git commit messages longer","Compilers can only process 10 lines of diff at a time","It prevents IDEs from consuming battery power"],
-      c: 0,
-      why: "Micro-steps keep you in control and eliminate stressful debugging sessions."
-    },
-    {
-      q: "Can fixing a newly discovered bug be considered part of a refactoring task?",
-      a: ["No: fixing a bug changes observable behavior, so you must switch from the Refactoring hat to the Bug Fixing hat","Yes: all code improvements are refactoring","Only if the bug is small","Only in frontend JavaScript code"],
-      c: 0,
-      why: "Bug fixes alter behavior; separating bug fixes from refactoring prevents confusing regression cascades."
-    }
-  ]);
+  {
+    "q": "Which change is a refactoring?",
+    "a": [
+      "Adding a coupon code",
+      "Fixing the missing invoice discount",
+      "Splitting a long function while outputs stay the same",
+      "Making totals round up instead of to nearest"
+    ],
+    "c": 2,
+    "why": "Only the split leaves behaviour alone. A bug fix is worthwhile but changes what callers see."
+  },
+  {
+    "q": "Why did tidy() differ from old()?",
+    "a": [
+      "The order of the rules changed",
+      "Python rounds differently in each function",
+      "The variable names changed",
+      "It used a conditional expression"
+    ],
+    "c": 0,
+    "why": "Testing the shipping limit before the discount changes the result. Syntax and names do not."
+  },
+  {
+    "q": "You find a bug halfway through a refactoring step. What now?",
+    "a": [
+      "Fix it inside the same commit",
+      "Abandon the refactoring for good",
+      "Delete the failing tests",
+      "Finish and commit the step, then fix it separately"
+    ],
+    "c": 3,
+    "why": "Separate commits keep the question 'is it the same?' answerable for one and 'is it right?' for the other."
+  },
+  {
+    "q": "What does preparatory refactoring mean?",
+    "a": [
+      "Writing the documentation before any code is changed",
+      "Reshaping code so an upcoming change is easy to make",
+      "A scheduled month of cleanup",
+      "Refactoring only after the feature ships"
+    ],
+    "c": 1,
+    "why": "It happens just before the feature, aimed at exactly the code the feature needs."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,78 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Primitive Obsession</span>
 
   <h1 class="lesson-title">Replacing Primitives with Objects and Value Objects</h1>
-  <p class="lesson-lede">
-    Curing 'Primitive Obsession' by encapsulating raw strings, numbers, and tuples into immutable Value Objects.
-  </p>
+  <p class="lesson-lede">The order total is <code>4500</code> and shipping is <code>5</code>. The sum is 4505. One number was in cents, the other in euros, and Python added them without a word.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to cure Primitive Obsession using expressive, immutable Value Objects.</span>
-    <span><b>Mission link</b> Mastering replacing primitives with objects and value objects across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Replace a bare number with a small immutable type that rejects wrong use</span>
+    <span><b>Mission link</b> Make a whole class of mistakes impossible to write quietly</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Replacing Primitives with Objects and Value Objects</h2>
-  <p>In many codebases, you will find email addresses passed around as raw `str`, financial prices as raw `float`, and geographical coordinates as tuples `(float, float)`. This is the classic code smell known as <strong>Primitive Obsession</strong>.</p>
+  <h2><span class="n">1</span>A number that forgot what it is</h2>
+<p>The shop now stores amounts in cents, to avoid the rounding surprises of decimal fractions. The shipping constant was written earlier, in euros.</p>
+  <pre><code data-lang="python">subtotal = 4500   # cents
+shipping = 5      # euros
+print(subtotal + shipping)</code></pre>
+  <pre><code data-lang="text">4505</code></pre>
+<p>The correct total is 5000 cents. The comments were honest, but Python does not read comments. An <code>int</code> knows how to add itself to any other <code>int</code>, whatever either one means. Using raw strings and numbers for ideas that have their own rules is often called <b>primitive obsession</b>.</p>
+<p>Fowler's catalogue has a refactoring for it, <b>Replace Primitive with Object</b>, also known as Replace Data Value with Object. You create a small type for the idea and use it where the raw value was. His page on value objects lists the gains: the code is more explicit, validation has a natural home, and meaningless operations can be prevented, such as arithmetic on an ID number.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Curing 'Primitive Obsession' by encapsulating raw strings, numbers, and tuples into immutable Value Objects.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Primitive Obsession vs Value Objects</h2>
-  <p>Why is primitive obsession dangerous?</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Type Safety and Integrity</h2>
-  <ul><li><strong>Missing Validation:</strong> Every function that accepts an `email: str` must repeat the regex validation, or assume someone else already validated it.</li><li><strong>Accidental Misuse:</strong> You can pass a `user_id: int` into a function expecting an `account_id: int`, and Python won't complain until production data corrupts!</li><li><strong>Floating-Point Inaccuracy:</strong> Using `float` for money leads to notorious rounding bugs (e.g. `0.1 + 0.2 == 0.30000000000000004`).</li></ul><p>The solution is to introduce <strong>Value Objects</strong>: small, immutable objects whose equality is based on their value, not memory identity:</p><pre><code># REFACTOR: From primitive obsession to a clean Value Object
-from dataclasses import dataclass
-import re
+  <h2><span class="n">2</span>A value object</h2>
+<p>A <b>value object</b> is compared by its contents, not by which object it is. Two separate amounts of 5 euros are equal, as two separate integers are. A frozen dataclass gives you that equality and blocks assignment after creation.</p>
+  <pre><code data-lang="python">from dataclasses import dataclass
 
 @dataclass(frozen=True)
-class Email:
-    address: str
+class Money:
+    cents: int
+    currency: str
 
-    def __post_init__(self):
-        if not re.match(r"^[^@]+@[^@]+\.[^@]+$", self.address):
-            raise ValueError(f"Invalid email format: {self.address}")
+    def add(self, other):
+        if other.currency != self.currency:
+            raise ValueError("different currencies")
+        return Money(self.cents + other.cents, self.currency)
 
-# Now, if an Email instance exists, it is GUARANTEED to be valid!
-def send_newsletter(recipient: Email):
-    # Zero validation needed here! The type contract guarantees correctness.
-    mailer.send(recipient.address)</code></pre><div class="callout"><p><strong>Rule of Value Objects:</strong> Value Objects should be <strong>frozen (immutable)</strong>. If you want to change an email or add money, return a new Value Object instance rather than mutating the existing one.</p></div>
+goods = Money(4500, "EUR")
+shipping = Money(500, "EUR")
+print(goods.add(shipping))
+print(shipping == Money(500, "EUR"))
+for bad in [lambda: goods.add(5), lambda: goods.add(Money(500, "USD"))]:
+    try:
+        bad()
+    except (AttributeError, ValueError) as error:
+        print(type(error).__name__, "-", error)</code></pre>
+  <pre><code data-lang="text">Money(cents=5000, currency='EUR')
+True
+AttributeError - 'int' object has no attribute 'currency'
+ValueError - different currencies</code></pre>
+<p>The mistake from the first example now stops at the line that makes it, with a message, instead of reaching an invoice. Note that the type does not convert anything for you. You still have to say <code>Money(500, "EUR")</code>, and that moment of saying it is where the unit gets decided.</p>
+  <div id="predict1"></div>
+<p>Why immutable? Fowler describes the <b>aliasing</b> bug: two variables refer to one mutable object, a change through one shows up in the other. In his example, moving a party date also moves a retirement date. If amounts cannot change, sharing one is harmless. To get a different amount you create a new object, as <code>add</code> does.</p>
+  <div id="trace2"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the Value Object sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Introduce it in steps</h2>
+  <div id="diagram3"></div>
+<p>Do not change every amount in the program in one commit. Add the type, use it inside one function while that function still accepts and returns integers, run the tests, then move the boundary outward one caller at a time. At the edges of the system, such as a database column or a JSON field, the value is still a plain number. Convert there, and keep the stored format the same unless you mean to change it, because other readers depend on it.</p>
+<p>Not every number deserves a class. A loop counter is fine as an <code>int</code>. The signs that one is worth it are rules that travel with the value (a unit, a range, a format) and the same check written in several places.</p>
+<p>Watch the tests while you move the boundary. A test that compared a total with <code>5000</code> now receives a <code>Money</code>. Update it in the same step, and check that the number inside is still the one it expected. If the number changed, the step was not a refactoring, and the type has found a place where units were already mixed. Handle that as a bug fix in its own commit.</p>
+<p>Operations are worth adding only as callers need them. An amount needs adding. It may need multiplying by a quantity. It probably never needs multiplying by another amount, so leaving that method out is part of the protection.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to cure Primitive Obsession using expressive, immutable Value Objects.</p>
+    <p>You can build a value object that carries its unit, compares by value and refuses to mix currencies.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where replacing primitives with objects and value objects applies.</li>
-    <li>Author a unit test or verification script exercising replacing primitives with objects and value objects.</li>
-    <li>Document team architectural conventions regarding replacing primitives with objects and value objects.</li>
+    <li>Add a multiply method for quantities and decide what type the argument should be.</li>
+    <li>Go on to <a href="0006-the-strangler-fig-pattern.html">Lesson 06</a>, for replacing more than one function.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Replacing Primitives with Objects and Value Objects.
+    <a href="https://martinfowler.com/bliki/ValueObject.html">Martin Fowler: Value Object</a>, for equality, immutability and aliasing. The move itself is <a href="https://refactoring.com/catalog/replacePrimitiveWithObject.html">Replace Primitive with Object</a> in his catalogue.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I use Decimal instead of cents?", "what is the difference between a value object and an entity?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,131 +123,164 @@ def send_newsletter(recipient: Email):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the code smell known as 'Primitive Obsession'?",
-    a: ["Relying excessively on raw primitives (strings, ints, dicts) for domain concepts like Money, Email, or Coordinates","Using primitive types in assembly language","Obsessively writing unit tests for integers","Refusing to use third-party libraries"],
-    c: 0,
-    why: "Primitive obsession occurs when domain concepts with business rules are represented as raw unvalidated strings or numbers."
-  });
+  "q": "goods is a frozen Money. What does goods.cents = 0 do?",
+  "a": [
+    "Sets cents to 0",
+    "Raises an error",
+    "Silently does nothing"
+  ],
+  "c": 1,
+  "why": "frozen=True makes attribute assignment raise dataclasses.FrozenInstanceError."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Primitive Obsession",
-            "lines": [
-                  "price: float = 19.99",
-                  "currency: str = 'USD'",
-                  "Zero built-in rules or validation"
-            ]
-      },
-      {
-            "title": "Value Object",
-            "lines": [
-                  "money = Money(19.99, 'USD')",
-                  "Guarantees rounding & validation",
-                  "Immutable (frozen)"
-            ]
-      },
-      {
-            "title": "Benefit",
-            "lines": [
-                  "Impossible to create invalid money",
-                  "Expressive domain arithmetic"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "add returns a new object and leaves the old one",
+  "code": [
+    "from dataclasses import dataclass",
+    "",
+    "@dataclass(frozen=True)",
+    "class Money:",
+    "    cents: int",
+    "    currency: str",
+    "",
+    "    def add(self, other):",
+    "        if other.currency != self.currency:",
+    "            raise ValueError(\"different currencies\")",
+    "        return Money(self.cents + other.cents, self.currency)",
+    "",
+    "goods = Money(4500, \"EUR\")",
+    "total = goods.add(Money(500, \"EUR\"))",
+    "same = goods is total"
+  ],
+  "steps": [
+    {
+      "line": 12,
+      "vars": {
+        "goods": "Money(cents=4500, currency='EUR')"
       }
-]
-  });
+    },
+    {
+      "line": 13,
+      "vars": {
+        "total": "Money(cents=5000, currency='EUR')"
+      }
+    },
+    {
+      "line": 14,
+      "vars": {
+        "same": "False"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Replacing Primitives with Objects and Value Objects",
-      "def execute_flow():",
-      "    # Curing 'Primitive Obsession' by encapsulating raw ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Replacing Primitives with Objects and Value Objects"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Primitives (Dangerous)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Value Objects (Safe)"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Add the type",
+      "lines": [
+        "no callers yet"
+      ]
+    },
+    {
+      "title": "2. One function",
+      "lines": [
+        "use Money",
+        "inside it"
+      ]
+    },
+    {
+      "title": "3. Move outward",
+      "lines": [
+        "callers pass",
+        "Money in"
+      ]
+    },
+    {
+      "title": "4. Remove raw",
+      "lines": [
+        "delete the",
+        "int version"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Curing primitive obsession with immutable {1} guarantees domain validation at construction and prevents accidental parameter {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Value Objects"
-            ],
-            "why": "Domain objects defined by value rather than identity"
-      },
-      {
-            "a": [
-                  "swapping"
-            ],
-            "why": "Passing arguments in the wrong order"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Finish the value object",
+  "task": "Money should be immutable, compare by value, and refuse a negative amount or a mix of currencies. Fix it.",
+  "starter": "from dataclasses import dataclass\n\n@dataclass\nclass Money:\n    cents: int\n    currency: str\n\n    def add(self, other):\n        return Money(self.cents + other.cents, self.currency)\n\nprint(Money(4500, \"EUR\").add(Money(500, \"USD\")))\n",
+  "solution": "from dataclasses import dataclass\n\n@dataclass(frozen=True)\nclass Money:\n    cents: int\n    currency: str\n\n    def __post_init__(self):\n        if self.cents < 0:\n            raise ValueError(\"negative amount\")\n\n    def add(self, other):\n        if other.currency != self.currency:\n            raise ValueError(\"different currencies\")\n        return Money(self.cents + other.cents, self.currency)\n\ntry:\n    Money(4500, \"EUR\").add(Money(500, \"USD\"))\nexcept ValueError as error:\n    print(error)\n",
+  "tests": [
+    {
+      "code": "assert Money(1,\"EUR\").add(Money(2,\"EUR\"))==Money(3,\"EUR\")",
+      "message": "Adding the same currency works"
+    },
+    {
+      "code": "try:\n    Money(1,\"EUR\").add(Money(1,\"USD\"))\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError()",
+      "message": "Mixing currencies raises ValueError"
+    },
+    {
+      "code": "try:\n    Money(-1,\"EUR\")\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError()",
+      "message": "A negative amount raises ValueError"
+    },
+    {
+      "code": "m=Money(1,\"EUR\")\ntry:\n    m.cents=9\nexcept AttributeError:\n    pass\nelse:\n    raise AssertionError()",
+      "message": "The amount cannot be reassigned"
+    }
+  ],
+  "hints": [
+    "The dataclass decorator takes frozen=True.",
+    "__post_init__ runs after the fields are set. Check cents there."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What defines the equality of a Value Object?",
-      a: ["Its structural data and properties, rather than its memory address or identity","Its database primary key integer","Its creation timestamp","The memory pointer address in RAM"],
-      c: 0,
-      why: "Two Money(10, 'USD') objects are equal because their values match, regardless of memory identity."
-    },
-    {
-      q: "Why should Value Objects almost always be immutable (e.g. frozen=True)?",
-      a: ["Immutability prevents unexpected side effects when instances are shared across functions and threads","Python only allows immutable classes to be compiled","Immutable objects bypass garbage collection","To prevent users from reading object attributes"],
-      c: 0,
-      why: "Immutable value objects can be passed freely without fear of hidden external mutation."
-    },
-    {
-      q: "Why is representing financial currency as float an anti-pattern?",
-      a: ["Binary floating-point representation cannot represent decimal fractions like 0.1 exactly, causing rounding errors","Python floats cannot store numbers larger than 100","Floats run 100x slower than strings","Databases refuse to store floats"],
-      c: 0,
-      why: "Binary floating-point arithmetic introduces rounding inaccuracies that corrupt financial balances."
-    },
-    {
-      q: "What happens when an invalid string is passed to a well-designed Email Value Object constructor?",
-      a: ["It raises a validation ValueError immediately, ensuring invalid instances can never exist in the system","It quietly converts the string to None","It crashes the operating system","It prompts the user to retype the email"],
-      c: 0,
-      why: "Validating at construction ensures that if a Value Object exists, it is guaranteed to be valid."
-    }
-  ]);
+  {
+    "q": "When are two value objects equal?",
+    "a": [
+      "When their contents match",
+      "When they are the same object in memory",
+      "When they were created together",
+      "Never, each one is unique"
+    ],
+    "c": 0,
+    "why": "Value objects are compared by their properties. Identity is what entities care about."
+  },
+  {
+    "q": "Why make a value object immutable?",
+    "a": [
+      "Immutable objects always run much faster",
+      "It stops a change through one reference surprising another",
+      "Python cannot compare two objects for equality unless they are frozen",
+      "So it can be saved to a database"
+    ],
+    "c": 1,
+    "why": "This is the aliasing bug. Speed and storage are not the reason."
+  },
+  {
+    "q": "Which value is the best candidate for its own type?",
+    "a": [
+      "A loop counter",
+      "A temporary running sum that never leaves the function computing it",
+      "An amount with a currency used across the program",
+      "A boolean flag used once"
+    ],
+    "c": 2,
+    "why": "It carries a rule, the unit, and travels widely. The others have no rules to protect."
+  },
+  {
+    "q": "How should Money be introduced into a large codebase?",
+    "a": [
+      "Replace every number in one commit",
+      "Change the stored database format first and then fix whatever stops working",
+      "Wait until the next full rewrite",
+      "Start in one function and move outward with tests"
+    ],
+    "c": 3,
+    "why": "Small steps keep each change checkable and leave external formats alone."
+  }
+]);
 </script>
 </body>
 </html>

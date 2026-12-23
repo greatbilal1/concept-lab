@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "concepts", title: "Debt Concepts & Models",
     terms: [
-      { term: "Technical Debt", def: "A metaphor coined by Ward Cunningham reflecting the implied cost of future rework caused by taking expedients shortcuts now.", lesson: 1, tags: ["craft","architecture"] },
-      { term: "Debt Quadrant", def: "Martin Fowler's framework categorizing technical debt along Deliberate/Inadvertent and Prudent/Reckless axes.", lesson: 1, tags: ["craft","management"] },
-      { term: "Cognitive Drag", def: "The mental overhead required to read, understand, and safely modify convoluted or poorly structured code.", lesson: 1, tags: ["craft","readability"] }
+      { term: "Technical Debt", def: "Ward Cunningham's comparison for deficiencies inside a system that make it harder to change. You pay interest in extra effort and principal to remove them.", lesson: 1, tags: ["craft","architecture"] },
+      { term: "Debt Quadrant", def: "Martin Fowler's sorting of technical debt into deliberate or inadvertent, and prudent or reckless.", lesson: 1, tags: ["craft","management"] },
+      { term: "Cognitive Drag", def: "The extra effort of reading and understanding unclear code before you can change it safely.", lesson: 1, tags: ["craft","readability"] }
     ]
   },
   {
     id: "discipline", title: "Refactoring Discipline",
     terms: [
-      { term: "Two Hats Discipline", def: "Kent Beck's rule of strictly separating adding new functionality from improving existing internal structure.", lesson: 2, tags: ["refactoring","discipline"] },
-      { term: "Extract Method", def: "The refactoring technique of turning a cohesive block of code into a standalone, named helper function.", lesson: 4, tags: ["refactoring","techniques"] },
-      { term: "Rename Symbol", def: "Updating an identifier across a codebase to reveal its true intention and domain meaning.", lesson: 4, tags: ["refactoring","naming"] }
+      { term: "Two Hats Discipline", def: "Keeping two kinds of work apart: adding behaviour, or restructuring in behaviour-preserving steps. You wear one hat at a time.", lesson: 2, tags: ["refactoring","discipline"] },
+      { term: "Extract Method", def: "Also called Extract Function: move a fragment into a new function named after its job, and call it.", lesson: 4, tags: ["refactoring","techniques"] },
+      { term: "Rename Symbol", def: "Change a name so it says what the thing is, updating every place that uses it.", lesson: 4, tags: ["refactoring","naming"] }
     ]
   },
   {
     id: "patterns", title: "Smells & Migration",
     terms: [
-      { term: "Primitive Obsession", def: "A code smell characterized by relying excessively on raw primitives rather than dedicated domain objects.", lesson: 5, tags: ["craft","smells"] },
-      { term: "Value Object", def: "A small, immutable object whose equality is determined by its property values rather than identity.", lesson: 5, tags: ["architecture","domain"] },
-      { term: "Strangler Fig Pattern", def: "An architectural pattern that incrementally replaces a legacy system by routing slices of traffic to new services.", lesson: 6, tags: ["architecture","migration"] }
+      { term: "Primitive Obsession", def: "Using raw numbers and strings for ideas that have their own rules, such as money with a currency.", lesson: 5, tags: ["craft","smells"] },
+      { term: "Value Object", def: "An object compared by its contents, not its identity, and best kept immutable.", lesson: 5, tags: ["architecture","domain"] },
+      { term: "Strangler Fig Pattern", def: "Replacing a system gradually: new code grows beside the old and takes over piece by piece.", lesson: 6, tags: ["architecture","migration"] }
     ]
   },
   {
     id: "practice", title: "Continuous Practice",
     terms: [
-      { term: "Characterization Test", def: "A test that documents and locks down the existing behavior of legacy software before refactoring.", lesson: 3, tags: ["testing","legacy"] },
-      { term: "Boy Scout Rule", def: "The continuous cleanup principle: always leave the code cleaner than you found it on every commit.", lesson: 7, tags: ["craft","culture"] },
-      { term: "Cycle Time", def: "The total elapsed time from the start of development on a task until it is running in production.", lesson: 8, tags: ["metrics","management"] }
+      { term: "Characterization Test", def: "A test that records what existing code actually does, so you notice when a change alters it.", lesson: 3, tags: ["testing","legacy"] },
+      { term: "Boy Scout Rule", def: "Also called the camp site rule: leave the code you work in a bit better than you found it.", lesson: 7, tags: ["craft","culture"] },
+      { term: "Cycle Time", def: "As used here, the time from starting a change to having it in front of users.", lesson: 8, tags: ["metrics","management"] }
     ]
   }
 ];

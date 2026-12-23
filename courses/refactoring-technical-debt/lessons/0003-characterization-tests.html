@@ -26,72 +26,98 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Legacy Code</span>
 
   <h1 class="lesson-title">Characterization Tests: Safety Nets for Legacy Code</h1>
-  <p class="lesson-lede">
-    Writing characterization tests (Golden Master tests) to create a safety net for legacy code with zero existing tests.
-  </p>
+  <p class="lesson-lede">You must change a function with no tests, no documentation and an author who has left. What should it return? Nobody can tell you. But the code can.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to establish safety nets around legacy code with characterization tests.</span>
-    <span><b>Mission link</b> Mastering characterization tests: safety nets for legacy code across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write tests that record what existing code does, before you touch it</span>
+    <span><b>Mission link</b> Get a safety net under code you do not yet understand</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Characterization Tests: Safety Nets for Legacy Code</h2>
-  <p>Michael Feathers, in his seminal book <em>Working Effectively with Legacy Code</em>, offers a brutal but accurate definition: <strong>Legacy code is simply code without tests.</strong></p>
+  <h2><span class="n">1</span>Ask the code, not the spec</h2>
+<p>Here is the shop's pricing function as someone might inherit it, with one-letter names and no explanation.</p>
+  <pre><code data-lang="python">def price(o):
+    t = 0
+    for i in o["items"]:
+        t += i[0] * i[1]
+    if o["vip"]:
+        t = t * 0.9
+    if t &lt; 50:
+        t += 5
+    return round(t, 2)</code></pre>
+<p>An ordinary test says what code <i>should</i> do. For legacy code you often do not know that. Michael Feathers, who wrote <i>Working Effectively with Legacy Code</i>, suggests a different test, a <b>characterization test</b>: one that records what the code <i>actually</i> does. He puts the aim as documenting actual behaviour, not the behaviour you wish the system had.</p>
+<p>The recipe is short. Call the code from a test. Assert something you know is wrong, such as 0. Run it and read the failure, which tells you the real result. Paste that result into the assertion, and rename the test to describe what you learned. Then try another input.</p>
+  <pre><code data-lang="python">def price(o):
+    t = 0
+    for i in o["items"]:
+        t += i[0] * i[1]
+    if o["vip"]:
+        t = t * 0.9
+    if t &lt; 50:
+        t += 5
+    return round(t, 2)
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Writing characterization tests (Golden Master tests) to create a safety net for legacy code with zero existing tests.
-  </div>
+order = {"items": [(20, 2)], "vip": False}
+try:
+    assert price(order) == 0, f"got {price(order)}"
+except AssertionError as error:
+    print("failure:", error)</code></pre>
+  <pre><code data-lang="text">failure: got 45</code></pre>
+<p>The failure says 45. That is now your expected value: forty of goods plus five of shipping. You did not need to read the code to learn it, and if your reading of the code disagreed, the run would win.</p>
 
+  <h2><span class="n">2</span>Probe the edges</h2>
+<p>One input proves little. Choose inputs that reach every branch and sit on both sides of every comparison: an empty order, a VIP, and totals just under, at and just over 50.</p>
+  <pre><code data-lang="python">def price(o):
+    t = 0
+    for i in o["items"]:
+        t += i[0] * i[1]
+    if o["vip"]:
+        t = t * 0.9
+    if t &lt; 50:
+        t += 5
+    return round(t, 2)
+
+for items, vip in [([], False), ([(49, 1)], False), ([(50, 1)], False),
+                   ([(52, 1)], True), ([(60, 1)], True)]:
+    print(items, vip, "-&gt;", price({"items": items, "vip": vip}))</code></pre>
+  <pre><code data-lang="text">[] False -&gt; 5
+[(49, 1)] False -&gt; 54
+[(50, 1)] False -&gt; 50
+[(52, 1)] True -&gt; 51.8
+[(60, 1)] True -&gt; 54.0</code></pre>
+<p>Look at the second and third lines. An order of 49 costs 54, while an order of 50 costs 50. Buying more is cheaper. An empty order costs 5. A VIP order of 52 drops below the shipping limit and pays 51.8. Are these bugs? Perhaps. Feathers points out that surprising behaviour is not automatically a bug, and that once a system is in production people may depend on it. Keep the test, because it documents what happens today, and ask someone who knows the business. If they want a change, make it later, with your other hat on, and update that one assertion on purpose.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Characterization Workflow</h2>
-  <p>When you inherit a 1,500-line legacy function with zero tests, you cannot refactor it safely. But how do you write tests when you don't even understand all the strange edge cases and historical quirks the code handles?</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Locking in Current Behavior</h2>
-  <p>The answer is <strong>Characterization Testing</strong> (also called <em>Snapshot Testing</em> or <em>Golden Master Testing</em>). You do not ask: <em>'What should this code do?'</em> Instead, you ask: <em>'What does this code actually do right now?'</em></p><pre><code># Writing a Characterization Test:
-def test_legacy_pricing_engine_characterization():
-    # 1. Arrange a representative real-world input payload
-    payload = {"user_type": "standard", "items": [{"id": 1, "qty": 2}]}
-
-    # 2. Call the legacy beast
-    result = legacy_calculate_bill(payload)
-
-    # 3. Assert on the ACTUAL current output (bugs included!)
-    assert result == {"total": 45.50, "tax": 3.50, "status": "PROCESSED"}</code></pre><p>Once you have 20 characterization tests covering various inputs, you have constructed a <strong>safety net</strong>. Now you can refactor, extract classes, and clean up the implementation. If your characterization tests stay green, you have preserved existing behavior 100%.</p><div class="callout"><p><strong>Warning:</strong> If you spot an obvious bug while writing characterization tests, resist fixing it immediately! Lock down the existing behavior first, complete your refactoring, and only then write a new test to fix the bug.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the characterization testing sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Use the net</h2>
+  <div id="diagram2"></div>
+<p>Now you can restructure. Run the tests after each small step. A pass does not prove the two versions agree on every input, only on the ones you chose, so the choice of inputs is the real work. If a part of the code talks to a database or the network, you first have to get it callable on its own, which Feathers names as usually the hardest step. In the lab, someone has already rewritten the function with readable names, and got two details wrong.</p>
+<p>Keep the tests you wrote this way apart from tests that state a rule you are sure of. A name such as <code>test_current_total_for_empty_order</code> tells the next reader that the value was observed, not specified. When someone later asks why an empty order costs 5, the honest answer is in the name: that is what the system did when the test was written.</p>
+<p>Also watch for results that change between runs, such as the current time, random numbers or generated IDs. You cannot record a moving value. Pass it in as a parameter, or replace it in the test, and do that with the smallest edit you can, because at this stage you are changing code that has no net yet.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to establish safety nets around legacy code with characterization tests.</p>
+    <p>You can pin down the current behaviour of unfamiliar code and notice when a rewrite changes it.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where characterization tests: safety nets for legacy code applies.</li>
-    <li>Author a unit test or verification script exercising characterization tests: safety nets for legacy code.</li>
-    <li>Document team architectural conventions regarding characterization tests: safety nets for legacy code.</li>
+    <li>Add an order with two items to the tests and predict the result before running it.</li>
+    <li>Go on to <a href="0004-extract-method-rename-variable.html">Lesson 04</a> to clean up this function with the net in place.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Characterization Tests: Safety Nets for Legacy Code.
+    <a href="https://michaelfeathers.silvrback.com/characterization-testing">Michael Feathers: Characterization Testing</a>, for the definition, the steps and how to treat surprising results.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many characterization tests are enough?", "what if the code calls a database?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,135 +135,118 @@ def test_legacy_pricing_engine_characterization():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'characterization test' (also known as a golden master test)?",
-    a: ["A test that records and asserts the current actual behavior of a legacy system, bugs and quirks included, as a baseline","A test that checks variable names for proper character encoding","A test that verifies actor dialogue in video games","A benchmark test measuring typing speed"],
-    c: 0,
-    why: "Characterization tests lock down existing behavior so you can refactor safely without accidental changes."
-  });
+  "q": "A characterization test you wrote says an empty order costs 5. You think it should cost 0. What do you do while refactoring?",
+  "a": [
+    "Change the code to return 0 now",
+    "Keep the assertion at 5 and raise the question",
+    "Delete the test until someone decides"
+  ],
+  "c": 1,
+  "why": "The test guards current behaviour. A fix is a separate, deliberate change."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Untested Legacy Beast",
-            "lines": [
-                  "2,000 lines of spaghetti",
-                  "Zero automated tests (Terrifying)"
-            ]
-      },
-      {
-            "title": "2. Write Characterization Tests",
-            "lines": [
-                  "Run real inputs through beast",
-                  "Capture and assert actual outputs"
-            ]
-      },
-      {
-            "title": "3. Refactor with Safety",
-            "lines": [
-                  "Extract classes & clean methods",
-                  "Tests guarantee zero regressions"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Guess wrong",
+      "lines": [
+        "assert == 0"
+      ]
+    },
+    {
+      "title": "2. Read failure",
+      "lines": [
+        "got 45"
+      ]
+    },
+    {
+      "title": "3. Record it",
+      "lines": [
+        "assert == 45",
+        "name the test"
+      ]
+    },
+    {
+      "title": "4. Probe more",
+      "lines": [
+        "edges and",
+        "branches"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Characterization Tests: Safety Nets for Legacy Code",
-      "def execute_flow():",
-      "    # Writing characterization tests (Golden Master test...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Characterization Tests: Safety Nets for Legacy Code"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Observe Actual Output"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Safe Refactor Sandbox"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Subsequent Bug Fix"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A characterization test locks down the {1} behavior of legacy code to provide a {2} net for future refactoring."
-],
-    blanks: [
-      {
-            "a": [
-                  "existing"
-            ],
-            "why": "Current actual output of the code today"
-      },
-      {
-            "a": [
-                  "safety"
-            ],
-            "why": "Protection against unintended regressions"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Make the rewrite match",
+  "task": "new_price is meant to replace price. Fix new_price so it behaves exactly like the old function. Do not edit price.",
+  "starter": "def price(o):\n    t = 0\n    for i in o[\"items\"]:\n        t += i[0] * i[1]\n    if o[\"vip\"]:\n        t = t * 0.9\n    if t < 50:\n        t += 5\n    return round(t, 2)\n\ndef new_price(order):\n    subtotal = sum(unit * qty for unit, qty in order[\"items\"])\n    shipping = 5 if subtotal <= 50 else 0\n    total = subtotal + shipping\n    if order[\"vip\"]:\n        total = total * 0.9\n    return round(total, 2)\n\nfor amount in [30, 50, 52]:\n    order = {\"items\": [(amount, 1)], \"vip\": True}\n    print(amount, price(order), new_price(order))\n",
+  "solution": "def price(o):\n    t = 0\n    for i in o[\"items\"]:\n        t += i[0] * i[1]\n    if o[\"vip\"]:\n        t = t * 0.9\n    if t < 50:\n        t += 5\n    return round(t, 2)\n\ndef new_price(order):\n    subtotal = sum(unit * qty for unit, qty in order[\"items\"])\n    if order[\"vip\"]:\n        subtotal = subtotal * 0.9\n    shipping = 5 if subtotal < 50 else 0\n    return round(subtotal + shipping, 2)\n\nfor amount in [30, 50, 52]:\n    order = {\"items\": [(amount, 1)], \"vip\": True}\n    print(amount, price(order), new_price(order))\n",
+  "tests": [
+    {
+      "code": "o={\"items\":[(50,1)],\"vip\":False}\nassert new_price(o)==50",
+      "message": "An order of exactly 50 ships free"
+    },
+    {
+      "code": "o={\"items\":[(52,1)],\"vip\":True}\nassert new_price(o)==51.8",
+      "message": "The limit is checked after the VIP discount"
+    },
+    {
+      "code": "for a in range(0,101):\n    for v in (True,False):\n        o={\"items\":[(a,1)],\"vip\":v}\n        assert new_price(o)==price(o)",
+      "message": "Same result for every amount from 0 to 100"
+    }
+  ],
+  "hints": [
+    "Which comes first in price, the discount or the shipping check?",
+    "price adds shipping when t < 50, not when t <= 50."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is Michael Feathers' definition of legacy code?",
-      a: ["Code without automated tests","Code written in COBOL or Fortran","Code older than 5 years","Code written by developers who left the company"],
-      c: 0,
-      why: "Without tests, modifying code is risky and fraught with regression danger."
-    },
-    {
-      q: "Why should you NOT fix bugs while writing characterization tests for legacy code?",
-      a: ["Fixing bugs changes behavior before you have a safety net, making it impossible to separate intended fixes from accidental breakage","Bugs in legacy code are protected by copyright","Legacy bugs do not affect users","Characterization tests cannot pass if bugs are fixed"],
-      c: 0,
-      why: "First lock down current behavior; then refactor safely; then fix bugs in dedicated commits."
-    },
-    {
-      q: "How do you know what inputs to feed into a characterization test?",
-      a: ["Use production logs, recorded database inputs, and boundary edge cases","Use only random characters","Call functions with empty arguments","Use inputs generated by a CSS compiler"],
-      c: 0,
-      why: "Representative production inputs provide the most realistic baseline coverage."
-    },
-    {
-      q: "What is another common name for characterization testing?",
-      a: ["Golden Master testing or Snapshot testing","Mutation fuzzing","Chaos engineering","Static analysis"],
-      c: 0,
-      why: "Golden Master testing compares current outputs against an established baseline golden snapshot."
-    }
-  ]);
+  {
+    "q": "What does a characterization test assert?",
+    "a": [
+      "What the specification says",
+      "What the code currently does",
+      "What the next version should do",
+      "That the code has no bugs"
+    ],
+    "c": 1,
+    "why": "It records today's behaviour, right or wrong, so you notice changes."
+  },
+  {
+    "q": "Why start with an assertion you expect to fail?",
+    "a": [
+      "The failure message reveals the real output",
+      "Tests must fail once or the runner ignores them",
+      "It proves the code is broken",
+      "It makes the test run faster"
+    ],
+    "c": 0,
+    "why": "You learn the value from the run and do not guess it from reading."
+  },
+  {
+    "q": "Which inputs are most useful for the shipping rule?",
+    "a": [
+      "Many random values far above 50",
+      "Only the most common order size",
+      "49, 50 and a VIP order near the limit",
+      "The same order repeated many times"
+    ],
+    "c": 2,
+    "why": "Comparisons go wrong at their edges, and the discount moves orders across the edge."
+  },
+  {
+    "q": "All your characterization tests pass after a rewrite. What do you know?",
+    "a": [
+      "The versions agree on every possible input",
+      "The code is now free of technical debt and bugs",
+      "The old behaviour was correct",
+      "The versions agree on the inputs you tested"
+    ],
+    "c": 3,
+    "why": "Tests sample behaviour. Untried inputs may still differ, and matching says nothing about correctness."
+  }
+]);
 </script>
 </body>
 </html>

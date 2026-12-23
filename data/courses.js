@@ -899,7 +899,7 @@ window.COURSES = [
     tag: "CRAFT", category: "craft", level: "intermediate", tier: 5,
     desc: "Improving structure without changing behaviour — and managing the debt you deliberately take on.",
     chips: ["Refactoring", "Debt", "Safety"], stageArt: "code-pulse",
-    status: "live", draft: true, href: "courses/refactoring-technical-debt/course.html",
+    status: "live", href: "courses/refactoring-technical-debt/course.html",
     lessons: { href: "courses/refactoring-technical-debt/course.html", label: "Guided lessons" },
     glossary: "courses/refactoring-technical-debt/reference/refactoring-technical-debt-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

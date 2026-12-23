@@ -10107,7 +10107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Technical Debt",
-    "def": "A metaphor coined by Ward Cunningham reflecting the implied cost of future rework caused by taking expedients shortcuts now.",
+    "def": "Ward Cunningham's comparison for deficiencies inside a system that make it harder to change. You pay interest in extra effort and principal to remove them.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10117,7 +10117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Debt Quadrant",
-    "def": "Martin Fowler's framework categorizing technical debt along Deliberate/Inadvertent and Prudent/Reckless axes.",
+    "def": "Martin Fowler's sorting of technical debt into deliberate or inadvertent, and prudent or reckless.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10127,7 +10127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cognitive Drag",
-    "def": "The mental overhead required to read, understand, and safely modify convoluted or poorly structured code.",
+    "def": "The extra effort of reading and understanding unclear code before you can change it safely.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10137,7 +10137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Two Hats Discipline",
-    "def": "Kent Beck's rule of strictly separating adding new functionality from improving existing internal structure.",
+    "def": "Keeping two kinds of work apart: adding behaviour, or restructuring in behaviour-preserving steps. You wear one hat at a time.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10147,7 +10147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Extract Method",
-    "def": "The refactoring technique of turning a cohesive block of code into a standalone, named helper function.",
+    "def": "Also called Extract Function: move a fragment into a new function named after its job, and call it.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10157,7 +10157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rename Symbol",
-    "def": "Updating an identifier across a codebase to reveal its true intention and domain meaning.",
+    "def": "Change a name so it says what the thing is, updating every place that uses it.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10167,7 +10167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Primitive Obsession",
-    "def": "A code smell characterized by relying excessively on raw primitives rather than dedicated domain objects.",
+    "def": "Using raw numbers and strings for ideas that have their own rules, such as money with a currency.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10177,7 +10177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Value Object",
-    "def": "A small, immutable object whose equality is determined by its property values rather than identity.",
+    "def": "An object compared by its contents, not its identity, and best kept immutable.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10187,7 +10187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Strangler Fig Pattern",
-    "def": "An architectural pattern that incrementally replaces a legacy system by routing slices of traffic to new services.",
+    "def": "Replacing a system gradually: new code grows beside the old and takes over piece by piece.",
     "course": "refactoring-technical-debt",
     "section": "patterns",
     "tags": [
@@ -10197,7 +10197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Characterization Test",
-    "def": "A test that documents and locks down the existing behavior of legacy software before refactoring.",
+    "def": "A test that records what existing code actually does, so you notice when a change alters it.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
@@ -10207,7 +10207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Boy Scout Rule",
-    "def": "The continuous cleanup principle: always leave the code cleaner than you found it on every commit.",
+    "def": "Also called the camp site rule: leave the code you work in a bit better than you found it.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
@@ -10217,7 +10217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cycle Time",
-    "def": "The total elapsed time from the start of development on a task until it is running in production.",
+    "def": "As used here, the time from starting a change to having it in front of users.",
     "course": "refactoring-technical-debt",
     "section": "practice",
     "tags": [
