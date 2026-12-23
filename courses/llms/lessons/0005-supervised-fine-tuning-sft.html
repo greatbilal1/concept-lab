@@ -26,69 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Instruction Tuning</span>
 
   <h1 class="lesson-title">Supervised Fine-Tuning (SFT): From Completion to Assistant</h1>
-  <p class="lesson-lede">
-    Transforming base models into conversational assistants: prompt-response dataset curation and instruction tuning.
-  </p>
+  <p class="lesson-lede">Ask a freshly pre-trained model <i>Where did the cat sit?</i> and it may reply with another question. It learned to continue documents, and a list of questions is a fine document. How do you teach it to answer?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how Supervised Fine-Tuning transforms base models into conversational assistants.</span>
-    <span><b>Mission link</b> Mastering supervised fine-tuning (sft): from completion to assistant across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Turn a prompt and an answer into a training example and mark which tokens are learned</span>
+    <span><b>Mission link</b> This step turns a text predictor into something that follows instructions</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Supervised Fine-Tuning (SFT): From Completion to Assistant</h2>
-  <p>When an LLM finishes pre-training on 15 trillion tokens, it is called a <strong>Base Model</strong>. It possesses immense knowledge of the world, but it is <em>not an assistant</em>. It is an unguided autocomplete engine. If you prompt it with: <em>'Write a poem about the sea'</em>, it might complete the text with: <em>'Write a poem about the mountains. Due Friday by 5pm.'</em> (treating your prompt as a homework assignment!).</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Transforming base models into conversational assistants: prompt-response dataset curation and instruction tuning.
-  </div>
-
+  <h2><span class="n">1</span>A base model continues, it does not obey</h2>
+<p>The result of pre-training is a <b>base model</b>. It predicts what text comes next on the web. That is not the same as doing what you asked. The InstructGPT authors put it plainly: making a model bigger does not by itself make it better at following a user's intent.</p>
   <div id="predict1"></div>
+<p><b>Supervised fine-tuning</b> (SFT) continues training on a much smaller set of examples that show the behaviour you want: a prompt and a good answer. The InstructGPT SFT set had about 13,000 training prompts, taken from API users and written by labelers, tiny next to the data used for pre-training.</p>
 
-  <h2><span class="n">2</span>Base Model vs Instruct Model</h2>
-  <p>To turn a wild base model into a helpful, obedient assistant, engineers perform <strong>Supervised Fine-Tuning (SFT)</strong> (also called <em>Instruction Tuning</em>):</p>
+  <h2><span class="n">2</span>One training example</h2>
+<p>The goal is still next-token prediction. Two things are added. First, <b>special tokens</b> mark who is speaking, so the model can tell the request from the reply. The exact markers differ between models; ours are made up. Second, the loss is usually counted only on the answer, because we want the model to learn how to reply, not how users ask.</p>
+  <pre><code data-lang="python">def format_example(prompt, answer):
+    tokens = ["&lt;user&gt;"] + prompt.split() + ["&lt;assistant&gt;"] + answer.split() + ["&lt;end&gt;"]
+    start = tokens.index("&lt;assistant&gt;") + 1
+    scored = [i &gt;= start for i in range(len(tokens))]
+    return tokens, scored
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Special Token Chat Delimiters</h2>
-  <ul><li><strong>Curated Instruction Datasets:</strong> Tens of thousands of high-quality (Prompt, Ideal Response) pairs written by human experts or teacher models.</li><li><strong>Chat Formats & Special Tokens:</strong> Structuring dialog with special delimiters (e.g. <code>&lt;|im_start|&gt;user ... &lt;|im_end|&gt;</code>).</li><li><strong>Continued Autoregressive Training:</strong> The model is trained on these pairs, but loss is computed <strong>only on the assistant's response tokens</strong>, teaching it to answer directly.</li></ul><pre><code># The SFT ChatML Format:
-<|im_start|>system
-You are a helpful, concise programming assistant.<|im_end|>
-<|im_start|>user
-How do I reverse a list in Python?<|im_end|>
-<|im_start|>assistant
-Use `my_list.reverse()` for in-place reversal, or `my_list[::-1]` for a new list.<|im_end|></code></pre><p>SFT acts as a <strong>thin behavioral mask</strong> over the vast reservoir of base model knowledge, aligning the model's outputs with human conversational expectations.</p><div class="callout"><p><strong>The Superficial Alignment Hypothesis:</strong> Pre-training teaches the model all its knowledge and reasoning; fine-tuning merely teaches it the format and style of how to interact with humans.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the SFT sentence</p>
-
-  <div id="fill1"></div>
+tokens, scored = format_example("where did the cat sit ?", "on the mat .")
+for token, use in zip(tokens, scored):
+    print(f"{token:12} {'scored' if use else '-'}")</code></pre>
+  <pre><code data-lang="text">&lt;user&gt;       -
+where        -
+did          -
+the          -
+cat          -
+sit          -
+?            -
+&lt;assistant&gt;  -
+on           scored
+the          scored
+mat          scored
+.            scored
+&lt;end&gt;        scored</code></pre>
+<p>Read the list from top to bottom. When the model sees <code>&lt;assistant&gt;</code>, it is scored on producing <code>on</code>. It is also scored on <code>&lt;end&gt;</code>, which is how it learns to stop.</p>
+  <div id="trace2"></div>
+  <div id="diagram3"></div>
+<p>SFT copies its examples, including their faults. If every answer is long and cheerful, the model will be long and cheerful. If the examples never say <i>I do not know</i>, the model gets no practice in saying it. It also only shows <b>one</b> good answer per prompt, never that another answer is worse. That gap is the subject of the next lesson.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how Supervised Fine-Tuning transforms base models into conversational assistants.</p>
+    <p>SFT keeps next-token prediction but trains on example answers, in a fixed chat layout, usually scoring only the answer.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where supervised fine-tuning (sft): from completion to assistant applies.</li>
-    <li>Author a unit test or verification script exercising supervised fine-tuning (sft): from completion to assistant.</li>
-    <li>Document team architectural conventions regarding supervised fine-tuning (sft): from completion to assistant.</li>
+    <li>Change <code>format_example</code> to hold two turns of conversation and score both answers.</li>
+    <li>Go on to <a href="0006-alignment-rlhf-and-dpo.html">Lesson 06</a>: learning from which answer people prefer.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Supervised Fine-Tuning (SFT): From Completion to Assistant.
+    <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., Training language models to follow instructions with human feedback</a> (2022), the SFT step and its dataset.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can SFT add new facts to a model?", "why not put instructions in pre-training?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,130 +109,173 @@ Use `my_list.reverse()` for in-place reversal, or `my_list[::-1]` for a new list
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is a raw pre-trained 'Base Model' difficult for ordinary humans to chat with?",
-    a: ["A base model is an unconstrained document completer: if you ask a question, it might generate more questions rather than answering","A base model cannot generate text","A base model only understands French","Base models require physical keys to unlock"],
-    c: 0,
-    why: "Base models complete text statistically; if you type 'What is Python?', it might generate 'What is Java?' as a test questionnaire."
-  });
+  "q": "A base model receives only <i>How do I boil an egg?<\/i> Which continuation is possible?",
+  "a": [
+    "Only a correct recipe",
+    "More questions, a forum reply or a recipe",
+    "Nothing until it is given instructions"
+  ],
+  "c": 1,
+  "why": "All of these follow that line somewhere on the web. A base model has no rule that a question must be answered."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Base Model (Unconstrained)",
-            "lines": [
-                  "Prompt: 'Explain quantum physics'",
-                  "Completion: 'Chapter 2: Thermodynamics'",
-                  "Treats prompt as document excerpt"
-            ]
-      },
-      {
-            "title": "Instruct Model (SFT Aligned)",
-            "lines": [
-                  "Prompt: 'Explain quantum physics'",
-                  "Response: 'Quantum physics is the study of...'",
-                  "Behaves as obedient assistant"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Which positions count",
+  "code": [
+    "tokens = [\"<user>\", \"hi\", \"<assistant>\", \"hello\", \"<end>\"]",
+    "start = tokens.index(\"<assistant>\") + 1",
+    "for i, token in enumerate(tokens):",
+    "    scored = i >= start"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "start": "3"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "token": "'&lt;user&gt;'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "scored": "False"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "token": "'hi'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "token": "'&lt;assistant&gt;'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "token": "'hello'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "scored": "True"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "token": "'&lt;end&gt;'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Supervised Fine-Tuning (SFT): From Completion to Assistant",
-      "def execute_flow():",
-      "    # Transforming base models into conversational assis...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Supervised Fine-Tuning (SFT): From Completion to Assistant"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "System Turn"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "User Turn"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Assistant Turn"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "Base model",
+      "lines": [
+        "continues any",
+        "document"
+      ]
+    },
+    {
+      "title": "Example pairs",
+      "lines": [
+        "prompt + a good",
+        "answer"
+      ]
+    },
+    {
+      "title": "SFT model",
+      "lines": [
+        "replies in the",
+        "assistant turn"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Supervised Fine-Tuning transforms unconstrained base models into helpful assistants by training on curated {1} and {2} pairs."
-],
-    blanks: [
-      {
-            "a": [
-                  "prompt"
-            ],
-            "why": "User instruction or query"
-      },
-      {
-            "a": [
-                  "response"
-            ],
-            "why": "Ideal assistant answer"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the idea",
+  "lines": [
+    "A pre-trained model before instruction training is a <0> model.",
+    "The <1> token teaches the model when to stop."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "base",
+        "foundation"
+      ],
+      "why": "Base model is the usual name for the pre-training result."
+    },
+    {
+      "a": [
+        "end",
+        "<end>",
+        "end of turn"
+      ],
+      "why": "It is part of the scored answer, so predicting it is learned like any other token."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the 'Superficial Alignment Hypothesis' (Zhou et al., LIMA paper)?",
-      a: ["A model learns almost all its knowledge and capabilities during pre-training; fine-tuning simply teaches it which sub-distribution of style to use","Alignment is superficial and useless","Models only learn on the surface of hard drives","Fine-tuning takes 10 years"],
-      c: 0,
-      why: "Research shows a small set of 1,000 curated examples can align a strong base model effectively."
-    },
-    {
-      q: "Why is training loss masked out on user prompt tokens during SFT training?",
-      a: ["We only want the model to learn how to generate the assistant's response, not learn to predict user prompts","User tokens are encrypted","To save hard drive space","User prompts have zero tokens"],
-      c: 0,
-      why: "Masking input tokens focuses gradient updates strictly on generating high-quality assistant answers."
-    },
-    {
-      q: "What are 'Special Tokens' (like <|im_start|> or [INST]) used for in chat models?",
-      a: ["They provide unambiguous boundary markers that tell the model who is speaking (system, user, or assistant)","They are secret cheat codes for developers","They turn on GPU fans","They encrypt chat history"],
-      c: 0,
-      why: "Special tokens prevent prompt confusion by cleanly separating conversational roles."
-    },
-    {
-      q: "What happens if you try to use a Base Model for zero-shot JSON tool calling?",
-      a: ["It frequently fails or produces rambling text continuations because it lacks instruction tuning on structured formats","It works perfectly","It runs 100x faster","It deletes the database"],
-      c: 0,
-      why: "Base models require fine-tuning to reliably adhere to rigid output formats like JSON schemas."
-    }
-  ]);
+  {
+    "q": "What does SFT train a model to do?",
+    "a": [
+      "Predict tokens of example answers",
+      "Memorise the whole web once more",
+      "Rank two answers against each other",
+      "Search a database before replying"
+    ],
+    "c": 0,
+    "why": "It is the same next-token objective on chosen examples. Ranking answers belongs to preference training, in the next lesson."
+  },
+  {
+    "q": "Why add role markers such as <code>&lt;assistant&gt;<\/code>?",
+    "a": [
+      "To make the vocabulary smaller",
+      "To show where the reply begins",
+      "To stop the model from learning",
+      "To check the answer for truth"
+    ],
+    "c": 1,
+    "why": "The model needs a visible signal that it is now its turn. Markers carry no fact checking."
+  },
+  {
+    "q": "Why is the loss often skipped on the prompt tokens?",
+    "a": [
+      "Prompts have no tokens in them",
+      "Prompts were learned by heart already",
+      "We want it to learn to answer, not to ask",
+      "Scoring them would delete the answer"
+    ],
+    "c": 2,
+    "why": "Those tokens are still read as context; they are just not graded."
+  },
+  {
+    "q": "Every SFT answer in a dataset is very long. What is likely?",
+    "a": [
+      "The model picks length at random",
+      "The model refuses long questions",
+      "The model answers in one word",
+      "The model also writes long answers"
+    ],
+    "c": 3,
+    "why": "It imitates the style of its examples, including habits nobody intended."
+  }
+]);
 </script>
 </body>
 </html>

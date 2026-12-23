@@ -26,76 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Error Feedback</span>
 
   <h1 class="lesson-title">Tool Error Handling: Passing Errors Back to the Model</h1>
-  <p class="lesson-lede">
-    Turning tool failures into learning loops: capturing exceptions, formatting error payloads, and model self-correction.
-  </p>
+  <p class="lesson-lede">A customer types order "17" instead of "A17". Your function raises <code>KeyError</code>, the program crashes, and the customer sees nothing. The model could have fixed it, if it had been told.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design self-correcting tool error feedback loops.</span>
-    <span><b>Mission link</b> Mastering tool error handling: passing errors back to the model across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Catch tool failures and send back an error the model can act on</span>
+    <span><b>Mission link</b> Failures are normal; a useful loop survives them</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tool Error Handling: Passing Errors Back to the Model</h2>
-  <p>In traditional programming, an unhandled exception crashes the process. But in an AI agent loop, <strong>a tool failure is an observation</strong>. If an agent calls <code>get_weather(city="Phily")</code>, and your weather API returns a 404 error, you don't crash the server.</p>
+  <h2><span class="n">1</span>A crash helps nobody</h2>
+<p>Ask the naive version for order 17. Uncaught, this error ends the program; here it is caught only so you can see it.</p>
+  <pre><code data-lang="python">ORDERS = {"A17": "shipped", "B02": "packing"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Turning tool failures into learning loops: capturing exceptions, formatting error payloads, and model self-correction.
-  </div>
+def get_order(order_id):
+    return ORDERS[order_id]
 
-  <div id="predict1"></div>
+try:
+    get_order("17")
+except KeyError as error:
+    print("KeyError:", error)</code></pre>
+  <pre><code data-lang="text">KeyError: '17'</code></pre>
+<p>Instead, catch the error and answer the call anyway. In Claude's API a <code>tool_result</code> takes <code>is_error: true</code> for a failed or invalid call. The model reads the text and may try again with a new call.</p>
+  <pre><code data-lang="python">ORDERS = {"A17": "shipped", "B02": "packing"}
 
-  <h2><span class="n">2</span>The Self-Correction Error Loop</h2>
-  <p>You return the error as a <strong>first-class tool result</strong>:</p>
+def run(call):
+    result = {"type": "tool_result", "tool_use_id": call["id"]}
+    order_id = call["input"].get("order_id")
+    if order_id not in ORDERS:
+        result["is_error"] = True
+        result["content"] = (f"No order {order_id!r}. An order id is a letter "
+                             "and two digits, like A17. Ask the customer.")
+    else:
+        result["content"] = ORDERS[order_id]
+    return result
 
+print(run({"id": "t1", "input": {"order_id": "17"}}))
+print(run({"id": "t2", "input": {"order_id": "A17"}}))</code></pre>
+  <pre><code data-lang="text">{'type': 'tool_result', 'tool_use_id': 't1', 'is_error': True, 'content': "No order '17'. An order id is a letter and two digits, like A17. Ask the customer."}
+{'type': 'tool_result', 'tool_use_id': 't2', 'content': 'shipped'}</code></pre>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Uninformative vs Actionable Errors</h2>
-  <pre><code># Feeding Tool Errors Back to the Model:
-# Tool execution caught an error:
-tool_result = {
-    "status": "error",
-    "error_code": "CITY_NOT_FOUND",
-    "message": "City 'Phily' was not found. Did you mean 'Philadelphia'?"
-}
+  <h2><span class="n">2</span>Write errors for a reader</h2>
+<p>"failed" tells the model nothing. Say what went wrong and what to do next, such as "Rate limit exceeded. Retry after 60 seconds." Do not paste a full stack trace: it can expose file paths or secrets, and it buries the useful line.</p>
+<p>Recovery is not certain. The model may repeat the same bad call, so keep the turn limit from Lesson 05. And it cannot know the right order number; if your message invites guessing, it may cancel the wrong one. Ask for confirmation from the customer instead.</p>
+  <div id="predict2"></div>
 
-# Return this error payload as the tool message content!
-messages.append({
-    "role": "tool",
-    "tool_call_id": tool_call.id,
-    "content": json.dumps(tool_result)
-})</code></pre><p>What does the model do when it reads this error? It exhibits <strong>Autonomous Self-Correction</strong>: it says: <em>'Oh, let me try searching for Philadelphia instead!'</em> and issues a corrected tool call in the next turn!</p><div class="callout"><p><strong>The Helpful Error Rule:</strong> Write your tool error messages for the model to read! Include actionable guidance: <em>'Invalid date format. Expected YYYY-MM-DD, received MM/DD/YYYY.'</em></p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool error handling sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: wrap any tool</h2>
+  <div id="lab3"></div>
+<p>In real code, only pass on messages you wrote yourself; replace unexpected ones with something safe and log the detail on your side.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design self-correcting tool error feedback loops.</p>
+    <p>Catch the error, mark it is_error, and say what to try next.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tool error handling: passing errors back to the model applies.</li>
-    <li>Author a unit test or verification script exercising tool error handling: passing errors back to the model.</li>
-    <li>Document team architectural conventions regarding tool error handling: passing errors back to the model.</li>
+    <li>Add an error for a missing <code>order_id</code> with its own message.</li>
+    <li>Go on to <a href="0008-security-guardrails-confirmations-boundaries.html">Lesson 08</a>: what the model must not be able to do.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tool Error Handling: Passing Errors Back to the Model.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Anthropic: Handle tool calls</a>, under "Handling errors with is_error".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should my code retry instead of the model?", "what should I log?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,130 +114,113 @@ messages.append({
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What should a backend do when a tool fails with an error (e.g. 'City not found' or 'Database connection timeout')?",
-    a: ["Return an informative JSON error message in the tool result content so the model can understand the failure and self-correct","Crash the entire backend application","Hide the error and return an empty string","Delete the user account"],
-    c: 0,
-    why: "Passing structured error details back in the tool result allows the model to adjust parameters or explain the issue."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Flawed Tool Call",
-            "lines": [
-                  "get_weather(city='Phily')",
-                  "Typo in city name parameter"
-            ]
-      },
-      {
-            "title": "2. Informative Error Result",
-            "lines": [
-                  "'CITY_NOT_FOUND. Did you mean Philadelphia?'",
-                  "Returned in role: 'tool' content"
-            ]
-      },
-      {
-            "title": "3. Autonomous Recovery",
-            "lines": [
-                  "Model issues corrected tool call",
-                  "get_weather(city='Philadelphia') -> SUCCESS!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Bad call",
+      "lines": [
+        "order_id: 17"
+      ]
+    },
+    {
+      "title": "2. Error result",
+      "lines": [
+        "is_error, what",
+        "format to use"
+      ]
+    },
+    {
+      "title": "3. Model adapts",
+      "lines": [
+        "asks or",
+        "calls again"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tool Error Handling: Passing Errors Back to the Model",
-      "def execute_flow():",
-      "    # Turning tool failures into learning loops: capturi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tool Error Handling: Passing Errors Back to the Model"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Uninformative: 'Error 500'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Actionable: 'SKU must start with PROD-'"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which message gives the model the best chance to recover?",
+  "a": [
+    "Error 1",
+    "No order '17'. Ids look like A17.",
+    "Traceback (most recent call last): ..."
+  ],
+  "c": 1,
+  "why": "It names the bad value and shows the expected shape. A code or a traceback leaves the model guessing."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Capturing tool exceptions and returning informative {1} payloads enables the model to perform autonomous {2} in subsequent turns."
-],
-    blanks: [
-      {
-            "a": [
-                  "error"
-            ],
-            "why": "Actionable diagnostic feedback"
-      },
-      {
-            "a": [
-                  "self-correction"
-            ],
-            "why": "Fixing its own parameters"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "safe_run lets exceptions escape. Return a tool_result dictionary for both success and failure. On failure set is_error to True and put the exception's message in content.",
+  "starter": "def safe_run(call_id, function, args):\n    return {\"type\": \"tool_result\", \"tool_use_id\": call_id, \"content\": function(**args)}\n\ndef half(n):\n    if n % 2:\n        raise ValueError(\"n must be even\")\n    return str(n // 2)\n\nprint(safe_run(\"t1\", half, {\"n\": 4}))\n",
+  "solution": "def safe_run(call_id, function, args):\n    result = {\"type\": \"tool_result\", \"tool_use_id\": call_id}\n    try:\n        result[\"content\"] = function(**args)\n    except Exception as error:\n        result[\"is_error\"] = True\n        result[\"content\"] = str(error)\n    return result\n\ndef half(n):\n    if n % 2:\n        raise ValueError(\"n must be even\")\n    return str(n // 2)\n\nprint(safe_run(\"t1\", half, {\"n\": 4}))\n",
+  "tests": [
+    {
+      "code": "assert safe_run(\"t1\", half, {\"n\": 4})[\"content\"] == \"2\"",
+      "message": "Success returns the value"
+    },
+    {
+      "code": "assert not safe_run(\"t1\", half, {\"n\": 4}).get(\"is_error\")",
+      "message": "Success is not marked as an error"
+    },
+    {
+      "code": "r = safe_run(\"t2\", half, {\"n\": 3})\nassert r[\"is_error\"] is True and \"even\" in r[\"content\"] and r[\"tool_use_id\"] == \"t2\"",
+      "message": "A failure is marked, explained and keeps its id"
+    }
+  ],
+  "hints": [
+    "Use try and except around the function call.",
+    "str(error) gives the message you raised."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is returning 'Invalid date format. Expected YYYY-MM-DD' better than raising an unhandled exception?",
-      a: ["It allows the model to read the expected format, correct its arguments, and retry successfully without crashing the app","It saves hard drive space","It makes Python run faster","Exceptions are illegal in web APIs"],
-      c: 0,
-      why: "Explicit format feedback gives the model the exact information needed to formulate a valid retry."
-    },
-    {
-      q: "What should the agent do if a tool repeatedly returns a permanent permission error (e.g. '403 Forbidden')?",
-      a: ["Stop calling the tool and explain to the user in natural language that access to that resource is denied","Retry 1,000 times","Delete the user's files","Invent a fake answer"],
-      c: 0,
-      why: "Permanent permission failures should be communicated clearly to the user rather than retried."
-    },
-    {
-      q: "How does formatting tool errors as structured JSON objects benefit the model?",
-      a: ["It provides clean key-value separation between error codes, messages, and suggestions that models parse reliably","It turns off the terminal","It encrypts the error","It reduces GPU voltage"],
-      c: 0,
-      why: "Structured error dictionaries provide unambiguous diagnostic signals."
-    },
-    {
-      q: "What circuit breaker should wrap tool execution error loops?",
-      a: ["A retry count limit (e.g. max 3 retries per tool) to prevent the agent from thrashing indefinitely on unfixable errors","A physical fuse","A battery backup","A software license"],
-      c: 0,
-      why: "Capping retries prevents infinite loops when an underlying dependency is broken."
-    }
-  ]);
+  {
+    "q": "A tool raises an exception. What should the loop do?",
+    "a": [
+      "Exit the program",
+      "Return an error tool_result",
+      "Drop the call silently",
+      "Invent a plausible value"
+    ],
+    "c": 1,
+    "why": "The call still needs an answer. An invented value is the worst option, because nobody can tell it is false."
+  },
+  {
+    "q": "Which field marks a failed call?",
+    "a": [
+      "is_error",
+      "stop_reason",
+      "required",
+      "max_turns"
+    ],
+    "c": 0,
+    "why": "It sits on the tool_result. stop_reason belongs to the model's response."
+  },
+  {
+    "q": "What makes an error message useful?",
+    "a": [
+      "A numeric code only",
+      "The complete Python stack trace",
+      "What failed and what to try",
+      "An apology"
+    ],
+    "c": 2,
+    "why": "The model can act on an explanation. Long traces leak details and hide the point."
+  },
+  {
+    "q": "Why keep a turn limit even with good errors?",
+    "a": [
+      "Errors are free",
+      "is_error ends the loop",
+      "Every call id must stay unique across turns",
+      "The model may repeat the mistake"
+    ],
+    "c": 3,
+    "why": "Feedback makes recovery more likely, not guaranteed."
+  }
+]);
 </script>
 </body>
 </html>

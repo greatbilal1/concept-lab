@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "geometry", title: "Geometry & Representation",
     terms: [
-      { term: "Embedding Vector", def: "A high-dimensional list of floating-point numbers mapping a concept to coordinates in semantic space.", lesson: 1, tags: ["embeddings","math"] },
-      { term: "Dense Representation", def: "A compact coordinate representation where every dimension carries continuous values, unlike sparse one-hot vectors.", lesson: 2, tags: ["embeddings","types"] },
-      { term: "Semantic Vector Space", def: "A continuous geometric space where distance and angle correspond to conceptual similarity.", lesson: 1, tags: ["math","nlp"] }
+      { term: "Embedding Vector", def: "A list of numbers standing for one item, placed so that alike items are close together.", lesson: 1, tags: ["embeddings","math"] },
+      { term: "Dense Representation", def: "A short vector with a value in most positions, learned from data, unlike a long mostly-zero one-hot vector.", lesson: 2, tags: ["embeddings","types"] },
+      { term: "Semantic Vector Space", def: "The space embeddings live in, where closeness stands for similarity as the model learned it.", lesson: 1, tags: ["math","nlp"] }
     ]
   },
   {
     id: "similarity", title: "Similarity & Math",
     terms: [
-      { term: "Cosine Similarity", def: "A metric measuring the cosine of the angle between two vectors, bounded between -1.0 and +1.0.", lesson: 3, tags: ["math","similarity"] },
-      { term: "Dot Product", def: "The sum of the products of corresponding elements in two vectors, reflecting orientation and magnitude.", lesson: 3, tags: ["math","linear-algebra"] },
-      { term: "Vector Analogy", def: "Linear semantic relationships in vector space (e.g. King - Man + Woman = Queen).", lesson: 4, tags: ["nlp","word2vec"] }
+      { term: "Cosine Similarity", def: "The dot product divided by both lengths, so only direction counts. Ranges from -1 to 1.", lesson: 3, tags: ["math","similarity"] },
+      { term: "Dot Product", def: "Multiply two vectors position by position and add. Affected by direction and length.", lesson: 3, tags: ["math","linear-algebra"] },
+      { term: "Vector Analogy", def: "Solving a is to b as c is to ? with b - a + c; implementations usually exclude the three input words.", lesson: 4, tags: ["nlp","word2vec"] }
     ]
   },
   {
     id: "modalities", title: "Sentences & Modalities",
     terms: [
-      { term: "Sentence-BERT", def: "A bi-encoder transformer architecture that embeds full sentences and paragraphs into semantic vectors.", lesson: 5, tags: ["transformers","models"] },
-      { term: "CLIP", def: "Contrastive Language-Image Pretraining — dual encoders mapping images and text into a shared vector space.", lesson: 6, tags: ["multimodal","vision"] },
-      { term: "Contrastive Loss", def: "A training loss pulling paired representations together while pushing non-paired representations apart.", lesson: 6, tags: ["training","loss"] }
+      { term: "Sentence-BERT", def: "BERT with pooling, fine-tuned so each sentence gets one vector that can be compared by cosine similarity.", lesson: 5, tags: ["transformers","models"] },
+      { term: "CLIP", def: "A model with an image encoder and a text encoder trained on pairs into one shared space.", lesson: 6, tags: ["multimodal","vision"] },
+      { term: "Contrastive Loss", def: "A training loss that raises the similarity of matching pairs and lowers that of mismatched ones.", lesson: 6, tags: ["training","loss"] }
     ]
   },
   {
     id: "production", title: "Production & Visualization",
     terms: [
-      { term: "UMAP", def: "Uniform Manifold Approximation and Projection — a non-linear algorithm projecting high-dimensional vectors to 2D/3D.", lesson: 7, tags: ["visualization","dimension-reduction"] },
-      { term: "Matryoshka Embeddings", def: "Embeddings trained so early dimensions capture the core signal, enabling truncation to save 80% RAM.", lesson: 8, tags: ["embeddings","efficiency"] },
-      { term: "MTEB", def: "Massive Text Embedding Benchmark — an authoritative leaderboard evaluating embedding model performance.", lesson: 8, tags: ["benchmarks","evals"] }
+      { term: "UMAP", def: "A method that reduces vectors to fewer dimensions, often 2 for plotting. It can distort density and split clusters.", lesson: 7, tags: ["visualization","dimension-reduction"] },
+      { term: "Matryoshka Embeddings", def: "Embeddings trained so that the first part of each vector is useful on its own.", lesson: 8, tags: ["embeddings","efficiency"] },
+      { term: "MTEB", def: "Massive Text Embedding Benchmark: tests text embedding models across many tasks and languages.", lesson: 8, tags: ["benchmarks","evals"] }
     ]
   }
 ];

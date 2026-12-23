@@ -26,69 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Missing Data</span>
 
   <h1 class="lesson-title">Handling Missing Fields, Nulls, and Schema Mismatches</h1>
-  <p class="lesson-lede">
-    Handling the messy reality of data: optional attributes, nullable fields, default values, and schema mismatch defenses.
-  </p>
+  <p class="lesson-lede">Priya's next email says only: <em>“My lid is cracked again.”</em> Your schema demands an order number as text. The model has to put <em>something</em> there.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design defensive schemas that handle missing data honestly without hallucinations.</span>
-    <span><b>Mission link</b> Mastering handling missing fields, nulls, and schema mismatches across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Give missing information an honest place in your schema and handle it in code</span>
+    <span><b>Mission link</b> Avoid acting on invented data</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Handling Missing Fields, Nulls, and Schema Mismatches</h2>
-  <p>A critical trap in structured output engineering is <strong>Over-Constraining Required Fields</strong>. If you tell an LLM that <code>phone_number: str</code> is strictly required, and you feed it an email that contains no phone number, what will the model do?</p>
+  <h2><span class="n">1</span>Give the model a way out</h2>
+<p>If a value must be text and the email has none, the model might make one up. Anthropic's advice is to keep the property required and allow <code>null</code>.</p>
+  <pre><code data-lang="json">"order_id": {"type": ["string", "null"], "description": "Null if the email gives none"}</code></pre>
+  <div id="cards1"></div>
+<p>Allowing null and making a key optional are different things. A string-typed property does not accept null, and a required property cannot be left out.</p>
+  <pre><code data-lang="python">import json
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Handling the messy reality of data: optional attributes, nullable fields, default values, and schema mismatch defenses.
-  </div>
+for text in ['{"order_id": null}', '{"order_id": ""}', '{}']:
+    ticket = json.loads(text)
+    print("order_id" in ticket, repr(ticket.get("order_id")))</code></pre>
+  <pre><code data-lang="text">True None
+True ''
+False None</code></pre>
+<p>The first and last lines both show <code>None</code> from <code>get</code>, although only one of them is an answer. Check for the key when the difference matters.</p>
+  <div id="predict2"></div>
 
-  <div id="predict1"></div>
+  <h2><span class="n">2</span>Values that fit nowhere</h2>
+<p>The same problem appears with choices. If the only actions are refund and replace, a question about opening hours must become one of them. Add <code>"other"</code> so a mismatch is visible, and route it to a person.</p>
+  <pre><code data-lang="python">def next_step(ticket):
+    if ticket["order_id"] is None:
+        return "ask for order number"
+    if ticket["action"] == "other":
+        return "send to a person"
+    return f"{ticket['action']} {ticket['order_id']}"
 
-  <h2><span class="n">2</span>Required vs Nullable Fields</h2>
-  <p>Because the schema grammar forces it to emit a string, the model will <strong>hallucinate a fake phone number</strong> (e.g. <code>"555-0199"</code>) just to satisfy your schema!</p>
+print(next_step({"order_id": "A-1042", "action": "refund"}))
+print(next_step({"order_id": None, "action": "replace"}))
+print(next_step({"order_id": "A-1042", "action": "other"}))</code></pre>
+  <pre><code data-lang="text">refund A-1042
+ask for order number
+send to a person</code></pre>
+  <div id="trace3"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Default Collections Pattern</h2>
-  <p>To prevent hallucinated data, author schemas with defensive nullability:</p><ul><li><strong>1. Explicit Nullable Types:</strong> Use `str | None = None` in Python or `z.string().nullable()` in TypeScript for any attribute that might be missing in real documents.</li><li><strong>2. Explicit Sentinel Explanations:</strong> Add field descriptions guiding the model: <em>'Phone number if present in document, otherwise null.'</em></li><li><strong>3. Sensible Defaults:</strong> Use default values for collections: `tags: list[str] = Field(default_factory=list)`. An empty list `[]` is vastly cleaner to handle downstream than `null`.</li></ul><pre><code># Defensive Schema Design (Preventing Hallucinations):
-class ContactDetails(BaseModel):
-    name: str = Field(description="Full name of the contact person")
-    # Nullable fields: Model outputs null instead of inventing fake data!
-    phone: str | None = Field(default=None, description="Phone number if present, else null")
-    department: str | None = Field(default=None, description="Department if stated, else null")
-    notes: list[str] = Field(default_factory=list, description="Extracted notes (empty if none)")</code></pre><div class="callout"><p><strong>The Honesty Law:</strong> Allowing fields to be `null` gives the model the mathematical freedom to be honest when information is absent.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the missing fields sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice</h2>
+<p>Some replies still use a word instead of null, for example from an older prompt or an endpoint without schema support. Clean those at the boundary, before any other code sees them.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design defensive schemas that handle missing data honestly without hallucinations.</p>
+    <p>Keep the key required, allow null, and offer an “other” choice. Then decide what your code does with each.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where handling missing fields, nulls, and schema mismatches applies.</li>
-    <li>Author a unit test or verification script exercising handling missing fields, nulls, and schema mismatches.</li>
-    <li>Document team architectural conventions regarding handling missing fields, nulls, and schema mismatches.</li>
+    <li>For each field of your own schema, write down what the program should do when it is null.</li>
+    <li>Go on to <a href="0006-json-repair-loop-self-correction.html">Lesson 06</a>: when the reply still fails a check.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Handling Missing Fields, Nulls, and Schema Mismatches.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">Anthropic: Troubleshooting structured outputs</a>, under “A value is made up or missing”. Null versus missing is covered in <a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema: object</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should null or a default be used?", "who handles the “other” tickets?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,123 +110,124 @@ class ContactDetails(BaseModel):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens if an extraction schema declares a field as non-nullable 'phone: str' but the source document contains no phone number?",
-    a: ["The model will either hallucinate a fake phone number to satisfy the strict schema, or fail validation with an error","The model shuts down the computer","The model writes a letter to the customer","The phone number is found on the internet"],
-    c: 0,
-    why: "Strict non-nullable constraints force models to fabricate plausible fake data if real data is absent."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "null",
+      "body": "Asked, and the email does not say."
+    },
+    {
+      "title": "\"\"",
+      "body": "Text that happens to be empty. Ambiguous."
+    },
+    {
+      "title": "key absent",
+      "body": "Skipped. You cannot tell why."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Strict Required (phone: str)",
-            "lines": [
-                  "Document has no phone number",
-                  "Model forced to emit string -> INVENTS '555-0199'! (Fake data)"
-            ]
-      },
-      {
-            "title": "Defensive Nullable (phone: str | None)",
-            "lines": [
-                  "Document has no phone number",
-                  "Model emits null honestly -> Zero hallucination!"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The type is [\"string\", \"null\"] and the key is required. Which reply is valid?",
+  "a": [
+    "{}",
+    "{\"order_id\": null}",
+    "{\"order_id\": 1042}"
+  ],
+  "c": 1,
+  "why": "null is allowed and the key is present. An empty object misses a required key, and 1042 is a number."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Handling Missing Fields, Nulls, and Schema Mismatches",
-      "def execute_flow():",
-      "    # Handling the messy reality of data: optional attri...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Handling Missing Fields, Nulls, and Schema Mismatches"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Nullable List (tags: list | None)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Default Empty List (tags = [])"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow a ticket",
+  "code": [
+    "ticket = {\"order_id\": None, \"action\": \"replace\"}",
+    "if ticket[\"order_id\"] is None:",
+    "    step = \"ask for order number\"",
+    "else:",
+    "    step = ticket[\"action\"]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "step": "'ask for order number'"
       }
-]
-  });
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Making fields nullable gives models the mathematical permission to return {1} when data is absent, preventing forced {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "null"
-            ],
-            "why": "None or null value"
-      },
-      {
-            "a": [
-                  "hallucinations"
-            ],
-            "why": "Fabricating fake data to satisfy schemas"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Change clean so that the placeholders \"\", \"unknown\" and \"N/A\" (any capitals) become None. Real order numbers must stay as they are.",
+  "starter": "def clean(order_id):\n    return order_id\n\nprint(clean(\"N/A\"))\n",
+  "solution": "def clean(order_id):\n    if order_id is None or order_id.strip().lower() in (\"\", \"unknown\", \"n/a\"):\n        return None\n    return order_id\n\nprint(clean(\"N/A\"))\n",
+  "tests": [
+    {
+      "code": "assert clean(\"N/A\") is None and clean(\"unknown\") is None and clean(\"\") is None",
+      "message": "Placeholders become None"
+    },
+    {
+      "code": "assert clean(\"A-1042\") == \"A-1042\"",
+      "message": "A real order number is unchanged"
+    },
+    {
+      "code": "assert clean(None) is None",
+      "message": "None stays None and does not crash"
+    }
+  ],
+  "hints": [
+    "Handle None first, because it has no lower method.",
+    "Compare order_id.strip().lower() with a tuple of placeholders."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does making a field strictly required in a schema sometimes cause hallucinations?",
-      a: ["The model is grammatically forced to output a value of that type, so it invents a plausible fake value if the source text lacks one","The model gets angry","The computer processor fails","Required fields are illegal in JSON"],
-      c: 0,
-      why: "Grammar constraints enforce that the field must be emitted; missing source data leads to fabrication."
-    },
-    {
-      q: "What is the recommended default value for array fields in Pydantic extraction schemas?",
-      a: ["Field(default_factory=list), ensuring the field defaults to an empty list () rather than null","None","A list with 10 zeros","False"],
-      c: 0,
-      why: "Defaulting to an empty list avoids downstream NoneType errors when iterating over collections."
-    },
-    {
-      q: "How does explicit Field(description='...') text guide null handling?",
-      a: ["It tells the model under what exact conditions it should emit null (e.g. 'Set to null if not explicitly mentioned in the text')","It deletes the field","It turns off the linter","It converts null to zero"],
-      c: 0,
-      why: "Clear instructions explicitly authorize the model to emit null when information is missing."
-    },
-    {
-      q: "What Python typing syntax represents a nullable string in Python 3.10+?",
-      a: ["str | None","Nullable(str)","string?","void*"],
-      c: 0,
-      why: "Python 3.10+ uses union syntax `str | None` to represent optional/nullable types cleanly."
-    }
-  ]);
+  {
+    "q": "The email has no order number and the schema demands a string. What is the risk?",
+    "a": [
+      "The whole request is always rejected",
+      "The key is silently renamed",
+      "The model may invent one",
+      "The reply becomes plain text"
+    ],
+    "c": 2,
+    "why": "The schema leaves no honest answer. The request itself is valid, so nothing rejects it."
+  },
+  {
+    "q": "Which schema keeps the key present but allows no value?",
+    "a": [
+      "Required, type string or null",
+      "Optional, with the type set to string",
+      "Required, type string",
+      "Optional, type null only"
+    ],
+    "c": 0,
+    "why": "Required keeps the key; the null type permits the empty answer. An optional string can vanish altogether."
+  },
+  {
+    "q": "ticket.get(\"order_id\") returns None. What do you know?",
+    "a": [
+      "The model certainly answered with null",
+      "The key was left out",
+      "The value was an empty string",
+      "Either the key is absent or it is null"
+    ],
+    "c": 3,
+    "why": "get cannot separate the two. An empty string would be returned as an empty string."
+  },
+  {
+    "q": "Why add \"other\" to the action enum?",
+    "a": [
+      "It makes replies shorter",
+      "Unfitting cases become visible",
+      "It lets the model write any text as the value",
+      "It replaces the need for null"
+    ],
+    "c": 1,
+    "why": "Without it, an unrelated email is forced into refund or replace. It adds one value, not free text."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,78 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Constrained Decoding</span>
 
   <h1 class="lesson-title">JSON Mode vs Constrained Decoding (Grammar Sampling)</h1>
-  <p class="lesson-lede">
-    The evolution of structured generation: Prompting hints -> JSON Mode -> Grammar-Constrained Decoding (100% schema guarantee).
-  </p>
+  <p class="lesson-lede">You switch on “JSON mode”. Priya's ticket now always parses, and one day it arrives as <code>{"message": "refund"}</code>. Valid JSON, useless ticket.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mechanics and guarantees of grammar-based constrained decoding.</span>
-    <span><b>Mission link</b> Mastering json mode vs constrained decoding (grammar sampling) across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain the difference between JSON mode and constrained decoding, and show how a mask stops a wrong token</span>
+    <span><b>Mission link</b> Know what your provider actually promises</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of JSON Mode vs Constrained Decoding (Grammar Sampling)</h2>
-  <p>Historically, getting an LLM to return JSON was a battle of prompt hacks: <em>'Return JSON. Do not write text. Please!'</em>. The evolution of structured output enforcement progressed across three distinct eras:</p>
+  <h2><span class="n">1</span>Two different promises</h2>
+<p>OpenAI's guide describes the difference this way: both JSON mode and Structured Outputs produce valid JSON, but only Structured Outputs also follow your schema. Other providers have their own names, so read what each one promises.</p>
+  <div id="cards1"></div>
+  <div id="predict2"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The evolution of structured generation: Prompting hints -> JSON Mode -> Grammar-Constrained Decoding (100% schema guarantee).
-  </div>
+  <h2><span class="n">2</span>Masking the next token</h2>
+<p>A model writes one <b>token</b> (a small piece of text) at a time, by scoring every possible next token. <b>Constrained decoding</b> removes, before each choice, the tokens that could not lead to a valid result. Willard and Louf (2023) show how to do this by treating the allowed format as a finite-state machine or grammar.</p>
+<p>Here is a toy version. The scores are invented. The <b>mask</b> is the list of tokens allowed at each step.</p>
+  <pre><code data-lang="python">scores = [
+    {"Sure!": 9, '{"action":': 5},
+    {'"please refund"': 8, '"refund"': 6, '"replace"': 1},
+    {" Thanks!": 7, "}": 4},
+]
+allowed = [
+    {'{"action":'},
+    {'"refund"', '"replace"'},
+    {"}"},
+]
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Structured Output Evolution</h2>
-  <ul><li><strong>Era 1: Prompted JSON (Unreliable):</strong> Telling the model in text to output JSON. The model would still occasionally emit markdown fences or conversational preambles (85-90% reliability).</li><li><strong>Era 2: JSON Mode (Semi-Constrained):</strong> Provider flags (e.g. `response_format={"type": "json_object"}`). Forces the model to emit syntactically valid JSON, but <em>does not guarantee field names or types</em>. The model could emit `{}` or `{"random_key": 123}`!</li><li><strong>Era 3: Constrained Decoding / Structured Outputs (Guaranteed):</strong> Modern engines (OpenAI Structured Outputs, Outlines, Guidance, llama.cpp GBNF grammars). The model is constrained at the <strong>logit sampling level</strong>: any token that would violate the JSON Schema is masked to $-\infty$! <strong>100% mathematical schema compliance!</strong></li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>How Grammar Masking Works</h2>
-  <pre><code># OpenAI Structured Outputs with Pydantic:
-from pydantic import BaseModel
-
-class UserProfile(BaseModel):
-    name: str
-    age: int
-    roles: list[str]
-
-# Enforces 100% schema guarantee via constrained decoding:
-completion = client.beta.chat.completions.parse(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Extract user profile: Bob is 32, admin and editor"}],
-    response_format=UserProfile # Guaranteed exact Pydantic instance!
+free = "".join(max(s, key=s.get) for s in scores)
+masked = "".join(
+    max((t for t in s if t in ok), key=s.get)
+    for s, ok in zip(scores, allowed)
 )
-user: UserProfile = completion.choices[0].message.parsed
-print(user.name)  # "Bob" (Strictly typed, 0% parse failure risk!)</code></pre><div class="callout"><p><strong>The Mathematical Guarantee:</strong> With constrained decoding, it is impossible for the model to emit invalid JSON, miss required fields, or invent unapproved keys. The grammar engine will not permit it to sample an illegal token!</p></div>
+print(free)
+print(masked)</code></pre>
+  <pre><code data-lang="text">Sure!"please refund" Thanks!
+{"action":"refund"}</code></pre>
+<p>The model still chooses. It chooses only among tokens the mask lets through, so <code>"refund"</code> beats <code>"replace"</code> on its own score.</p>
+  <div id="trace3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the constrained decoding sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What a mask cannot do</h2>
+<p>The mask controls form, not truth. If Priya wanted a replacement, <code>"refund"</code> still passes. It also cannot force a finished document: if generation stops early at the token limit, you get the first half of a valid object.</p>
+<p>Real services support only part of JSON Schema. Anthropic's documentation, for example, says recursive schemas and numeric limits such as <code>minimum</code> are not supported, and string lengths are not enforced. Check those in your own code.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mechanics and guarantees of grammar-based constrained decoding.</p>
+    <p>JSON mode aims at valid JSON. Schema-constrained decoding also rules out tokens that would break your schema.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where json mode vs constrained decoding (grammar sampling) applies.</li>
-    <li>Author a unit test or verification script exercising json mode vs constrained decoding (grammar sampling).</li>
-    <li>Document team architectural conventions regarding json mode vs constrained decoding (grammar sampling).</li>
+    <li>In the toy script, remove "replace" from the mask and give "please refund" a score of 100. Predict the output first.</li>
+    <li>Go on to <a href="0003-defining-strict-schemas-pydantic-zod.html">Lesson 03</a>: writing the schema the mask follows.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for JSON Mode vs Constrained Decoding (Grammar Sampling).
+    <a href="https://arxiv.org/abs/2307.09702">Willard and Louf, Efficient Guided Generation for Large Language Models</a> (2023), on restricting generation with finite-state machines and grammars. The JSON mode comparison is in <a href="https://developers.openai.com/api/docs/guides/structured-outputs">OpenAI's Structured Outputs guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is a token?", "does masking make the model slower?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,130 +108,137 @@ print(user.name)  # "Bob" (Strictly typed, 0% parse failure risk!)</code></pre><
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Constrained Decoding' (or Grammar-Guided Sampling) in modern LLM serving?",
-    a: ["The inference engine masks out all vocabulary tokens that would violate the JSON schema grammar, mathematically guaranteeing 100% valid JSON","A prompt that asks nicely for JSON","A Python linter that runs after generation","A database constraint"],
-    c: 0,
-    why: "Constrained decoding modifies logit sampling dynamically to enforce Context-Free Grammar rules at every step."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Ask in the prompt",
+      "body": "\"Reply with JSON only.\" A request. Chat text can still appear."
+    },
+    {
+      "title": "JSON mode",
+      "body": "Aims at valid JSON. Keys and types are up to the model."
+    },
+    {
+      "title": "Schema-constrained",
+      "body": "Valid JSON with your keys, types and allowed values."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Era 1: Prompted JSON",
-            "lines": [
-                  "'Please return JSON'",
-                  "85% reliability, frequent markdown fences & crashes"
-            ]
-      },
-      {
-            "title": "Era 2: JSON Mode",
-            "lines": [
-                  "Syntactically valid JSON guaranteed",
-                  "Field names & types still unconstrained"
-            ]
-      },
-      {
-            "title": "Era 3: Constrained Decoding",
-            "lines": [
-                  "Logit masking via Context-Free Grammars",
-                  "100% schema & type guarantee!"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In JSON mode, which of these can still happen?",
+  "a": [
+    "A greeting before the brace",
+    "The key message instead of action",
+    "A missing closing quote in a complete reply"
+  ],
+  "c": 1,
+  "why": "A wrong key is perfectly valid JSON, so JSON mode has no reason to prevent it. The other two would make the reply invalid JSON."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing JSON Mode vs Constrained Decoding (Grammar Sampling)",
-      "def execute_flow():",
-      "    # The evolution of structured generation: Prompting ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "JSON Mode vs Constrained Decoding (Grammar Sampling)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Token Position: Expecting Key"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Token Position: Expecting Integer"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow the mask",
+  "code": [
+    "scores = {'\"please refund\"': 8, '\"refund\"': 6, '\"replace\"': 1}",
+    "allowed = ['\"refund\"', '\"replace\"']",
+    "kept = {}",
+    "for token in scores:",
+    "    if token in allowed:",
+    "        kept[token] = scores[token]",
+    "best = max(kept, key=kept.get)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "kept": "{}"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Constrained decoding uses grammar masking at the {1} level to mathematically guarantee 100% compliance with defined JSON {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "logit"
-            ],
-            "why": "Raw probability score level"
-      },
-      {
-            "a": [
-                  "schemas"
-            ],
-            "why": "Structural data definitions"
+    },
+    {
+      "line": 3,
+      "vars": {
+        "token": "'\"please refund\"'"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "token": "'\"refund\"'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "{'\"refund\"': 6}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "token": "'\"replace\"'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "{'\"refund\"': 6, '\"replace\"': 1}"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "best": "'\"refund\"'"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the key limitation of basic 'JSON Mode' compared to true 'Structured Outputs'?",
-      a: ["JSON Mode guarantees valid JSON syntax, but does not guarantee that specific keys, required fields, or types match your schema","JSON Mode only works on numbers","JSON Mode is illegal in Python","JSON Mode runs 10x slower"],
-      c: 0,
-      why: "JSON Mode guarantees syntactic JSON, but allows arbitrary, unpredictable keys and missing fields."
-    },
-    {
-      q: "How does grammar-based constrained decoding (like Outlines or GBNF) enforce schema validity?",
-      a: ["It converts the JSON Schema into a finite state machine, dynamically masking invalid tokens to -infinity before sampling","It asks the user to check each token","It reboots the GPU on syntax errors","It deletes invalid words"],
-      c: 0,
-      why: "State machine grammars eliminate illegal tokens from the sampling distribution in real time."
-    },
-    {
-      q: "What method on OpenAI's beta client parses structured responses directly into Pydantic models?",
-      a: ["client.beta.chat.completions.parse()","client.chat.completions.create()","client.json()","client.pydantic()"],
-      c: 0,
-      why: "The beta .parse() method compiles Pydantic schemas into constrained decoding grammar contracts."
-    },
-    {
-      q: "Does constrained decoding reduce the model's creative intelligence?",
-      a: ["No; it guides formatting at the surface without impairing the model's underlying reasoning and comprehension capabilities","Yes; it reduces intelligence by 90%","It turns off the model weights","It forces models to output Spanish"],
-      c: 0,
-      why: "Grammar constraints guide output syntax while allowing unconstrained internal semantic reasoning."
-    }
-  ]);
+  {
+    "q": "What does JSON mode, as described by OpenAI, not ensure?",
+    "a": [
+      "That quotes are balanced",
+      "That the reply is JSON",
+      "That braces are closed in a finished reply",
+      "That the reply matches your schema"
+    ],
+    "c": 3,
+    "why": "Valid JSON is what it is for. Matching your schema is what Structured Outputs add."
+  },
+  {
+    "q": "What does constrained decoding change?",
+    "a": [
+      "The model's training weights",
+      "Which tokens may be chosen next",
+      "The text of your prompt only",
+      "The reply after it is written"
+    ],
+    "c": 1,
+    "why": "It filters choices during generation. It is not retraining, and it is not a repair applied afterwards."
+  },
+  {
+    "q": "A masked reply says \"refund\" but the customer asked for a replacement. Why did the mask allow it?",
+    "a": [
+      "\"refund\" is an allowed token",
+      "The mask was applied too late",
+      "The schema was not valid JSON",
+      "Masks only check the keys"
+    ],
+    "c": 0,
+    "why": "Both words are permitted values. A mask cannot know which one is true."
+  },
+  {
+    "q": "The reply hits the token limit halfway through. What do you get?",
+    "a": [
+      "A shorter but complete object",
+      "An empty object with all keys",
+      "Possibly an incomplete document",
+      "An automatic second request"
+    ],
+    "c": 2,
+    "why": "Masking guides each token but cannot add ones that were never generated. Check the stop reason before parsing."
+  }
+]);
 </script>
 </body>
 </html>

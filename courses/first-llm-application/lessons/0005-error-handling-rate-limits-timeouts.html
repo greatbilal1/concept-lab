@@ -26,77 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Error Handling</span>
 
   <h1 class="lesson-title">Error Handling: Rate Limits, Timeouts, and API Outages</h1>
-  <p class="lesson-lede">
-    Building resilient API clients: handling HTTP 429 (Rate Limits), HTTP 500 (Outages), timeouts, and exponential backoff.
-  </p>
+  <p class="lesson-lede">Saturday morning, the shop's busiest hour. The API answers 529: overloaded. Your app shows a stack trace to a customer.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build bulletproof error handling, timeouts, and retry loops for LLM APIs.</span>
-    <span><b>Mission link</b> Mastering error handling: rate limits, timeouts, and api outages across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Retry only the errors that can succeed later, wait between tries, and give up politely</span>
+    <span><b>Mission link</b> Step 3 of the app will fail sometimes, and the visitor should still get a reply</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Error Handling: Rate Limits, Timeouts, and API Outages</h2>
-  <p>Cloud LLM APIs are shared distributed services. They will fail. They will return HTTP 429 (Rate Limited), HTTP 500 (Internal Server Error), HTTP 503 (Overloaded), and occasionally hang for 30 seconds. A production app must be engineered to expect failure.</p>
+  <h2><span class="n">1</span>Which failures are worth another try</h2>
+<p>A retry helps only if the same request could work a moment later.</p>
+  <div id="cards1"></div>
+<p>One exception: a 429 for a reached monthly spend cap has no <code>retry-after</code>, and retrying keeps failing until access resumes.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Building resilient API clients: handling HTTP 429 (Rate Limits), HTTP 500 (Outages), timeouts, and exponential backoff.
-  </div>
+  <h2><span class="n">2</span>A retry loop you can read</h2>
+<p>Wait longer after each failure (<b>exponential backoff</b>). If the server sends <code>retry-after</code>, use that instead. The fake call below fails twice, and the fake sleep only prints.</p>
+  <pre><code data-lang="python">class ApiError(Exception):
+    def __init__(self, status, retry_after=None):
+        self.status, self.retry_after = status, retry_after
 
-  <div id="predict1"></div>
+def with_retries(call, sleep, max_retries=2):
+    for attempt in range(max_retries + 1):
+        try:
+            return call()
+        except ApiError as error:
+            retryable = error.status in (408, 409, 429) or error.status &gt;= 500
+            if not retryable or attempt == max_retries:
+                raise
+            sleep(error.retry_after or 0.5 * 2 ** attempt)
 
-  <h2><span class="n">2</span>The Resilience Triangle</h2>
-  <p>Three essential resilience patterns for LLM error handling:</p>
+failures = [ApiError(529), ApiError(429, retry_after=3)]
 
-  <div id="diagram1"></div>
+def call():
+    if failures:
+        raise failures.pop(0)
+    return "Ready in 2 days."
 
-  <h2><span class="n">3</span>Thundering Herd Prevention</h2>
-  <ul><li><strong>1. Explicit Timeouts:</strong> Never allow an API call to wait indefinitely! Set a strict timeout (e.g. `timeout=15.0`). If the provider hangs, fail fast.</li><li><strong>2. Exponential Backoff with Jitter:</strong> When retrying after a 429 or 500, double the wait time on each attempt ($1\text{s}, 2\text{s}, 4\text{s}, 8\text{s}$) plus a random jitter ($+ \text{random}(0, 0.5\text{s})$) to prevent thousands of clients retrying at the exact same millisecond (Thundering Herd).</li><li><strong>3. Multi-Provider Fallbacks:</strong> If OpenAI is down, automatically catch the error and dispatch the request to Anthropic or a self-hosted vLLM endpoint.</li></ul><pre><code># Robust Retry Loop using Tenacity in Python:
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-import openai
+print(with_retries(call, lambda s: print("wait", s)))</code></pre>
+  <pre><code data-lang="text">wait 0.5
+wait 3
+Ready in 2 days.</code></pre>
+<p>With many visitors, clients that fail together also retry together. Adding a small random amount to each wait, called <b>jitter</b>, spreads them out.</p>
+  <div id="predict2"></div>
 
-@retry(
-    stop=stop_after_attempt(3), # Retry up to 3 times
-    wait=wait_exponential(multiplier=1, min=2, max=10), # 2s, 4s, 8s backoff
-    retry=retry_if_exception_type((openai.RateLimitError, openai.APIConnectionError))
-)
-def call_llm_with_resilience(prompt):
-    return client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        timeout=15.0 # Fail fast if server hangs!
-    )</code></pre><div class="callout"><p><strong>The Golden Rule:</strong> An unhandled API exception in an endpoint is an engineering failure. Always wrap LLM calls in timeouts and exponential retries.</p></div>
+  <h2><span class="n">3</span>Let the SDK do it</h2>
+<p>The Python SDK already retries connection errors, timeouts, 408, 409, 429 and 5xx, twice by default, and obeys <code>retry-after</code>. It also follows an <code>x-should-retry</code> header. Its default timeout is 10 minutes, far too long for a shop visitor.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and ANTHROPIC_API_KEY set
+import anthropic
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the error handling sentence</p>
-
-  <div id="fill1"></div>
+client = anthropic.Anthropic(timeout=20.0, max_retries=2)
+try:
+    reply = client.messages.create(
+        model="claude-opus-5-6", max_tokens=1024,
+        messages=[{"role": "user", "content": "When is my bike ready?"}],
+    )
+except anthropic.APIConnectionError:      # includes timeouts
+    print("Please phone the shop.")
+except anthropic.APIStatusError as error:
+    print("Please phone the shop.")
+    print("log:", error.status_code)</code></pre>
+<p>Timed-out requests are retried too, so a 20 second timeout can keep a visitor waiting over a minute in the worst case. Do not add your own loop around the SDK's: the attempts multiply.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build bulletproof error handling, timeouts, and retry loops for LLM APIs.</p>
+    <p>You retry 408, 409, 429 and server errors a limited number of times, obey <code>retry-after</code>, and fall back to a plain message.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where error handling: rate limits, timeouts, and api outages applies.</li>
-    <li>Author a unit test or verification script exercising error handling: rate limits, timeouts, and api outages.</li>
-    <li>Document team architectural conventions regarding error handling: rate limits, timeouts, and api outages.</li>
+    <li>Add jitter to <code>wait_time</code> with <code>random.uniform</code> and print a few values.</li>
+    <li>Go on to <a href="0006-sanitizing-validating-responses.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Error Handling: Rate Limits, Timeouts, and API Outages.
+    <a href="https://platform.claude.com/docs/en/api/errors">Anthropic: Errors</a>, on status codes and SDK retries, with <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a> for spend caps. Jitter: <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders' Library: Timeouts, retries, and backoff with jitter</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I queue requests instead?", "what do I do when the outage lasts an hour?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,130 +127,109 @@ def call_llm_with_resilience(prompt):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What should an application do when an LLM API returns an HTTP 429 'Rate Limit Exceeded' error?",
-    a: ["Pause execution, read the 'Retry-After' header if present, and retry using exponential backoff with random jitter","Crash the application immediately","Send 50 requests per second until it works","Delete the user account"],
-    c: 0,
-    why: "Exponential backoff with jitter prevents thundering herd retries and recovers smoothly from rate limits."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "400, 401: fix it",
+      "body": "Bad request or bad key. The same call fails again."
+    },
+    {
+      "title": "429: wait",
+      "body": "Rate limit. The retry-after header says how long."
+    },
+    {
+      "title": "500, 529: wait",
+      "body": "Error or overload on the provider's side."
+    },
+    {
+      "title": "Timeout: maybe",
+      "body": "No reply in time. Try again, a limited number of times."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Explicit Timeouts",
-            "lines": [
-                  "timeout=15.0 seconds",
-                  "Fails fast, prevents hung threads"
-            ]
-      },
-      {
-            "title": "2. Exponential Backoff",
-            "lines": [
-                  "Wait 2s -> 4s -> 8s + jitter",
-                  "Absorbs temporary rate limits"
-            ]
-      },
-      {
-            "title": "3. Provider Fallback",
-            "lines": [
-                  "If Provider A stays down",
-                  "Route request to Provider B (Zero outage)"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With max_retries=2, how many times is call() run if it always returns 529?",
+  "a": [
+    "2",
+    "3",
+    "Without end"
+  ],
+  "c": 1,
+  "why": "The first attempt plus two retries. Then the last error is raised for your code to handle."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Error Handling: Rate Limits, Timeouts, and API Outages",
-      "def execute_flow():",
-      "    # Building resilient API clients: handling HTTP 429 ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Error Handling: Rate Limits, Timeouts, and API Outages"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Fixed Retries (Herd)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Jittered Retries (Spread)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Resilient LLM clients protect against rate limits and outages using explicit timeouts and {1} backoff with random {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "exponential"
-            ],
-            "why": "Doubling wait times 2s, 4s, 8s"
-      },
-      {
-            "a": [
-                  "jitter"
-            ],
-            "why": "Small random time variation"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This wait ignores the server and grows without limit. Make wait_time return retry_after when given, and otherwise 0.5 doubled per attempt, never above 8.",
+  "starter": "def wait_time(attempt, retry_after=None):\n    return 0.5 * attempt\n\nprint([wait_time(n) for n in range(6)])\n",
+  "solution": "def wait_time(attempt, retry_after=None):\n    if retry_after is not None:\n        return retry_after\n    return min(0.5 * 2 ** attempt, 8)\n\nprint([wait_time(n) for n in range(6)])\n",
+  "tests": [
+    {
+      "code": "assert [wait_time(n) for n in range(4)] == [0.5, 1, 2, 4]",
+      "message": "The wait doubles from 0.5"
+    },
+    {
+      "code": "assert wait_time(10) == 8",
+      "message": "The wait never passes 8 seconds"
+    },
+    {
+      "code": "assert wait_time(0, retry_after=30) == 30",
+      "message": "retry_after wins"
+    }
+  ],
+  "hints": [
+    "2 ** attempt doubles each time, and min() caps a value.",
+    "Test retry_after with 'is not None' first."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What causes an HTTP 429 status code from an LLM provider?",
-      a: ["Exceeding the allowed Requests-Per-Minute (RPM) or Tokens-Per-Minute (TPM) rate limit quota for your account tier","A typo in a prompt","A syntax error in Python","An expired credit card"],
-      c: 0,
-      why: "HTTP 429 indicates that your request volume exceeded the provider's rate limits."
-    },
-    {
-      q: "Why is adding random 'jitter' to exponential backoff wait times critical?",
-      a: ["It prevents thousands of concurrent client processes from retrying at the exact same millisecond and re-overloading the server","It makes the code run faster","It reduces GPU temperature","It encrypts the retry request"],
-      c: 0,
-      why: "Jitter de-synchronizes retries, smoothing out traffic spikes during service recovery."
-    },
-    {
-      q: "What happens if a developer does not configure a timeout on an LLM client call?",
-      a: ["If the provider experiences network degradation, the client connection can hang indefinitely, exhausting server worker threads","The call will finish in 1 second","The request is free of charge","The computer restarts"],
-      c: 0,
-      why: "Unbounded network calls tie up server thread pools, causing cascading application failures."
-    },
-    {
-      q: "What popular Python library provides clean decorator-based retry logic for API calls?",
-      a: ["tenacity","requests","flask","numpy"],
-      c: 0,
-      why: "Tenacity is the standard, battle-tested retry library for Python applications."
-    }
-  ]);
+  {
+    "q": "Which error should not be retried?",
+    "a": [
+      "401, bad key",
+      "429 with retry-after",
+      "529, overloaded",
+      "A dropped connection"
+    ],
+    "c": 0,
+    "why": "A wrong key stays wrong. The others can clear up on their own."
+  },
+  {
+    "q": "The response says retry-after: 30. Your backoff says 1 second. What do you wait?",
+    "a": [
+      "1 second",
+      "30 seconds",
+      "Nothing",
+      "15.5 seconds"
+    ],
+    "c": 1,
+    "why": "The server knows when capacity returns. Retrying sooner fails again and adds load."
+  },
+  {
+    "q": "Why add jitter?",
+    "a": [
+      "To make each single retry run faster",
+      "To lower the token price",
+      "So clients do not retry in step",
+      "To turn 400 into success"
+    ],
+    "c": 2,
+    "why": "Random spread stops a crowd of clients hitting a recovering server at the same instant. It does not speed up any one retry."
+  },
+  {
+    "q": "You wrap the SDK, with max_retries=2, in your own loop of 3 attempts. Worst case number of requests?",
+    "a": [
+      "3",
+      "5",
+      "6",
+      "9"
+    ],
+    "c": 3,
+    "why": "Each of your 3 attempts is up to 3 requests. Adding the numbers is the tempting mistake; they multiply."
+  }
+]);
 </script>
 </body>
 </html>

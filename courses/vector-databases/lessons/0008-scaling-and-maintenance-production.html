@@ -26,70 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Production Operations</span>
 
   <h1 class="lesson-title">Scaling and Maintenance: Index Build Times, Memory, and Updates</h1>
-  <p class="lesson-lede">
-    Operating vector databases at scale: managing index build times, memory sizing, dynamic updates, and quantization.
-  </p>
+  <p class="lesson-lede">The demo had four notes. The shop chain now wants a million, with 1,536 numbers each. Will it fit in the server's memory, and how will you know if results get worse?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Vector Databases & Semantic Search course.</span>
-    <span><b>Mission link</b> Mastering scaling and maintenance: index build times, memory, and updates across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Estimate vector storage and measure an index's recall</span>
+    <span><b>Mission link</b> Keep search fast and correct after launch</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Scaling and Maintenance: Index Build Times, Memory, and Updates</h2>
-  <p>Operating a vector database in production is an infrastructure discipline. While inserting 1,000 vectors is trivial, scaling to 10 million vectors introduces serious <strong>Operational and Scaling Constraints</strong>:</p>
+  <h2><span class="n">1</span>Do the sum first</h2>
+<p>pgvector stores a <code>vector</code> in <code>4 * dimensions + 8</code> bytes. A <code>halfvec</code>, with half-precision numbers, takes <code>2 * dimensions + 8</code>.</p>
+  <pre><code data-lang="python">rows, dims = 1_000_000, 1536
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Operating vector databases at scale: managing index build times, memory sizing, dynamic updates, and quantization.
-  </div>
-
+for name, size in (("vector", 4 * dims + 8), ("halfvec", 2 * dims + 8)):
+    print(f"{name:8} {size:5} bytes each, {rows * size / 1e9:.2f} GB")</code></pre>
+  <pre><code data-lang="text">vector    6152 bytes each, 6.15 GB
+halfvec   3080 bytes each, 3.08 GB</code></pre>
+<p>That is the vectors alone, not the index or other columns. An index need not fit in memory, but you will likely see better performance if it does. Ask PostgreSQL for the real size:</p>
+  <pre><code data-lang="sql">SELECT pg_size_pretty(pg_relation_size('index_name'));</code></pre>
+<p><b>Quantization</b> shrinks vectors further by storing them less precisely. In Qdrant, binary quantization keeps one bit per number, 32 times smaller. Precision is lost, so test it, and re-rank candidates with the original vectors.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Production Vector Index Operations</h2>
-  <ul><li><strong>1. Memory Sizing (RAM is Non-Negotiable):</strong> An HNSW index <em>must live entirely in RAM</em> to achieve millisecond latency. If an index exceeds physical memory and pages to disk, query latency explodes from 2ms to 2,000ms!</li><li><strong>2. Index Build Time Management:</strong> Building an HNSW index on 10 million vectors can take hours of 100% CPU utilization. In PostgreSQL, always set <code>maintenance_work_mem = '8GB'</code> before building indexes!</li><li><strong>3. Dynamic Updates & Graph Fragmentation:</strong> Deleting and updating vectors leaves 'tombstones' in HNSW graphs. Over time, graph connectivity degrades. Production databases require periodic re-indexing or background compaction.</li><li><strong>4. Scalar & Product Quantization (PQ):</strong> Compressing stored vectors from 32-bit floats to 8-bit or 1-bit inside the index reduces RAM usage by 4x to 8x, allowing 4x more vectors to fit on the same hardware.</li></ul>
+  <h2><span class="n">2</span>Builds and updates</h2>
+  <pre><code data-lang="sql">-- HNSW builds much faster when the graph fits in this memory
+SET maintenance_work_mem = '8GB';
 
-  <div id="diagram1"></div>
+-- do not block writes while building
+CREATE INDEX CONCURRENTLY ON notes USING hnsw (embedding vector_cosine_ops);
 
-  <h2><span class="n">3</span>Graph Compaction and Tombstones</h2>
-  <pre><code># PostgreSQL Maintenance Optimization for pgvector Index Creation:
-SET maintenance_work_mem = '8GB'; -- Allocate sufficient RAM for HNSW graph build
-SET max_parallel_maintenance_workers = 4; -- Leverage 4 CPU cores
+-- vacuuming HNSW is slow; reindex first
+REINDEX INDEX CONCURRENTLY index_name;
+VACUUM notes;</code></pre>
+<p>Choose the memory value for your server: too high can exhaust it. Libraries differ on changes too. Faiss, for example, documents that its HNSW index does not support removing vectors.</p>
 
--- Build index concurrently to prevent locking read queries:
-CREATE INDEX CONCURRENTLY ON documents 
-USING hnsw (embedding vector_cosine_ops)
-WITH (m = 16, ef_construction = 64);</code></pre><div class="callout"><p><strong>The Scale Rule:</strong> Size your vector server RAM so that: `Total RAM > (Vector_Data_Size + Index_Size) * 1.3`. Keep your index in memory, and your semantic search will remain blazing fast forever.</p></div>
-
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Watch recall</h2>
+<p>A slow query shows up in your logs. A worse result does not. pgvector advises monitoring recall by comparing approximate results with exact ones.</p>
+  <div id="diagram2"></div>
+  <div id="trace3"></div>
+<p>If recall drops, search harder (<code>ef_search</code> or <code>probes</code>, Lesson 02) and measure the speed you lose. For IVFFlat, rebuilding after the data has changed a lot also gives it new centres.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the scaling operations sentence</p>
-
-  <div id="fill1"></div>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Vector Databases & Semantic Search course.</p>
+    <p>Work out the bytes first, then watch recall against exact search.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where scaling and maintenance: index build times, memory, and updates applies.</li>
-    <li>Author a unit test or verification script exercising scaling and maintenance: index build times, memory, and updates.</li>
-    <li>Document team architectural conventions regarding scaling and maintenance: index build times, memory, and updates.</li>
+    <li>Put your own row count and dimension into the script.</li>
+    <li>Open the <a href="../reference/vector-databases-cheatsheet.html">cheat sheet</a> and build a small search over your own notes.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Scaling and Maintenance: Index Build Times, Memory, and Updates.
+    <a href="https://github.com/pgvector/pgvector#performance">pgvector README: Performance</a>, on builds, vacuuming and monitoring. Also <a href="https://qdrant.tech/documentation/guides/quantization/">Qdrant: Quantization</a> and <a href="https://github.com/facebookresearch/faiss/wiki/Faiss-indexes">Faiss indexes</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when should I partition the table?", "how often should I check recall?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,129 +108,180 @@ WITH (m = 16, ef_construction = 64);</code></pre><div class="callout"><p><strong
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why can building an HNSW index on a table with 5 million vectors cause high CPU and memory spikes?",
-    a: ["Constructing HNSW graphs requires computing millions of distance calculations to establish nearest-neighbor graph edges","HNSW compiles the operating system","Building indexes requires downloading the internet","HNSW deletes table rows"],
-    c: 0,
-    why: "Building graph indexes requires dense distance calculations across all nodes to establish edge topologies."
-  });
+  "q": "You halve the number of dimensions and keep <code>vector<\/code>. Storage for the vectors becomes",
+  "a": [
+    "About half",
+    "About a quarter",
+    "The same"
+  ],
+  "c": 0,
+  "why": "Size grows in a straight line with dimensions. Only the fixed 8 bytes does not halve."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "In-Memory Requirement",
-            "lines": [
-                  "HNSW must reside in RAM",
-                  "Paging to disk degrades latency 1,000x"
-            ]
-      },
-      {
-            "title": "Index Build Optimization",
-            "lines": [
-                  "Allocate maintenance_work_mem",
-                  "Build CONCURRENTLY to prevent locking"
-            ]
-      },
-      {
-            "title": "Vector Quantization (PQ)",
-            "lines": [
-                  "Compresses vectors 4x-8x in RAM",
-                  "Enables scaling on affordable hardware"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Sample",
+      "lines": [
+        "real queries"
+      ]
+    },
+    {
+      "title": "2. Exact",
+      "lines": [
+        "true top k",
+        "(slow, rare)"
+      ]
+    },
+    {
+      "title": "3. Index",
+      "lines": [
+        "normal top k"
+      ]
+    },
+    {
+      "title": "4. Compare",
+      "lines": [
+        "share found",
+        "= recall"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Scaling and Maintenance: Index Build Times, Memory, and Updates",
-      "def execute_flow():",
-      "    # Operating vector databases at scale: managing inde...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Scaling and Maintenance: Index Build Times, Memory, and Updates"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Frequent Deletes & Updates"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Periodic Maintenance"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Score one query",
+  "code": [
+    "exact = [\"a\", \"b\", \"c\", \"d\"]",
+    "index = [\"a\", \"c\", \"e\", \"f\"]",
+    "hits = 0",
+    "for doc in index:",
+    "    if doc in exact:",
+    "        hits += 1",
+    "recall = hits / len(exact)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "hits": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "doc": "'a'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "doc": "'c'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "doc": "'e'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "doc": "'f'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "recall": "0.5"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "HNSW vector indexes must reside in {1} to maintain millisecond latency, and large builds should run {2} to prevent locking tables."
-],
-    blanks: [
-      {
-            "a": [
-                  "RAM"
-            ],
-            "why": "High-speed volatile system memory"
-      },
-      {
-            "a": [
-                  "concurrently"
-            ],
-            "why": "Background non-blocking execution"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Size a smaller shop",
+  "lines": [
+    "100,000 vectors of 768 numbers as vector: each takes <0> bytes.",
+    "As halfvec, each takes <1> bytes."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "3080",
+        "3,080"
+      ],
+      "why": "4 * 768 + 8 = 3080."
+    },
+    {
+      "a": [
+        "1544",
+        "1,544"
+      ],
+      "why": "2 * 768 + 8 = 1544."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens to vector search query latency if an HNSW index exceeds available RAM and pages to SSD disk?",
-      a: ["Latency explodes from single-digit milliseconds to multiple seconds due to slow disk I/O bottlenecks","Latency improves by 10x","The database automatically turns off","The vectors are converted to integers"],
-      c: 0,
-      why: "Graph traversal requires random memory access; reading non-contiguous nodes from disk is catastrophically slow."
-    },
-    {
-      q: "What PostgreSQL parameter should be temporarily increased before building a large pgvector HNSW index?",
-      a: ["maintenance_work_mem","shared_buffers","max_connections","port"],
-      c: 0,
-      why: "maintenance_work_mem allocates dedicated memory for index building, speeding up construction."
-    },
-    {
-      q: "How does Product Quantization (PQ) reduce memory consumption in vector databases?",
-      a: ["It divides vectors into sub-vectors and quantizes them into compact codebook centroids, slashing RAM usage by up to 75-90%","It deletes half the database rows","It turns off the database server","It removes all vowels from text"],
-      c: 0,
-      why: "Product quantization compresses vectors into compact integer cluster codes in memory."
-    },
-    {
-      q: "What is the benefit of the 'CREATE INDEX CONCURRENTLY' command in PostgreSQL?",
-      a: ["It builds the index in the background without acquiring exclusive table locks that block ongoing user reads and writes","It makes the index 10x smaller","It compiles Python code","It reduces electricity costs"],
-      c: 0,
-      why: "CONCURRENTLY avoids locking tables, allowing production traffic to proceed during long index builds."
-    }
-  ]);
+  {
+    "q": "Roughly how much do a million 1,536-number vectors take as <code>vector<\/code>?",
+    "a": [
+      "6 MB",
+      "60 MB",
+      "600 MB",
+      "6 GB"
+    ],
+    "c": 3,
+    "why": "About 6,152 bytes each, times a million, before any index."
+  },
+  {
+    "q": "How do you measure an index's recall?",
+    "a": [
+      "Time the queries",
+      "Compare with exact search",
+      "Count the rows",
+      "Read the index size"
+    ],
+    "c": 1,
+    "why": "Exact search gives the true neighbours. Speed and size say nothing about what was missed."
+  },
+  {
+    "q": "Why use <code>CREATE INDEX CONCURRENTLY<\/code> in production?",
+    "a": [
+      "Writes are not blocked",
+      "Recall becomes exact",
+      "The index is smaller",
+      "Vacuum is not needed"
+    ],
+    "c": 0,
+    "why": "It changes how the build locks the table, not what gets built."
+  },
+  {
+    "q": "What is the cost of quantization?",
+    "a": [
+      "More dimensions",
+      "No filtering",
+      "Lost precision",
+      "Longer texts"
+    ],
+    "c": 2,
+    "why": "Smaller values describe the vector less exactly, which can lower recall unless you re-rank."
+  }
+]);
 </script>
 </body>
 </html>

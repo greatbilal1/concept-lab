@@ -26,69 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Vector Scale</span>
 
   <h1 class="lesson-title">Why Relational Databases Struggle with Vector Similarity at Scale</h1>
-  <p class="lesson-lede">
-    The curse of dimensionality: why standard B-tree indexes fail on high-dimensional vectors and demand specialized indexes.
-  </p>
+  <p class="lesson-lede">A customer types <b>puncture</b> into your bike shop's help search. The note they need is called "Patch a flat tyre". <code>WHERE title LIKE '%puncture%'</code> returns nothing at all.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand why high-dimensional vectors require specialized index architectures.</span>
-    <span><b>Mission link</b> Mastering why relational databases struggle with vector similarity at scale across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Write an exact nearest-neighbour search and say how much work it does</span>
+    <span><b>Mission link</b> Know what a vector database saves you before you add one</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Why Relational Databases Struggle with Vector Similarity at Scale</h2>
-  <p>Relational databases are the bedrock of software engineering. For decades, standard <strong>B-Tree indexes</strong> made queries over numbers, strings, and dates lightning fast: <code>WHERE age > 21</code> runs in $O(\log N)$ time by traversing a sorted tree.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The curse of dimensionality: why standard B-tree indexes fail on high-dimensional vectors and demand specialized indexes.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>B-Trees vs High Dimensions</h2>
-  <p>However, when you store 1,536-dimensional embedding vectors, traditional B-tree indexing fails completely due to the <strong>Curse of Dimensionality</strong>:</p>
-
+  <h2><span class="n">1</span>From words to points</h2>
+<p>An <b>embedding model</b> turns a text into a list of numbers, called a <b>vector</b>. Texts with similar meaning get vectors that lie close together. Real vectors have hundreds of numbers. In this course we draw them by hand with two: <i>how much is it about brakes</i> and <i>how much about tyres</i>.</p>
+<p>The question "puncture" becomes a point near the tyre notes, even though they share no word. Search then means: <b>which stored points are nearest to the question's point?</b></p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Exact Flat vs Approximate Search (ANN)</h2>
-  <ul><li><strong>No 1D Scalar Order:</strong> Is $[0.2, 0.8]$ 'greater than' $[0.7, 0.1]$? There is no single linear order in high dimensions. A B-tree cannot sort multi-dimensional vectors!</li><li><strong>The Linear Scan Collapse:</strong> Without an index, finding the nearest neighbor requires a <strong>Brute-Force Flat Scan ($O(N)$)</strong>: computing cosine similarity against every single row in the table! At 10 million rows, a single search takes 45 seconds and consumes 100% CPU.</li></ul><pre><code># The Brute-Force Collapse at Scale (Flat Search):
-# 1,000 vectors:        Takes 0.002s (Fast)
-# 100,000 vectors:      Takes 0.25s  (Sluggish)
-# 10,000,000 vectors:   Takes 25.0s  (Unusable in production!)
-#
-# Solution: Specialized Vector Indexes (HNSW, IVFFlat)
-# Trade exact precision for 99% accuracy at 2 milliseconds!</code></pre><p>To search millions of vectors in single-digit milliseconds, computer science invented <strong>Approximate Nearest Neighbor (ANN)</strong> indexing.</p><div class="callout"><p><strong>The Trade-off:</strong> Vector databases trade a tiny fraction of accuracy (1-2% recall) for a 1,000x speedup, making million-scale semantic search instantaneous.</p></div>
+  <h2><span class="n">2</span>Ask a relational database</h2>
+<p>SQLite can do this if we teach it a distance function. The counter shows how often it is called.</p>
+  <pre><code data-lang="python">import math, sqlite3
 
-  <div id="trace1"></div>
+calls = 0
+def distance(x1, y1, x2, y2):
+    global calls
+    calls += 1
+    return math.dist((x1, y1), (x2, y2))
+
+db = sqlite3.connect(":memory:")
+db.create_function("distance", 4, distance)
+db.execute("CREATE TABLE notes (title TEXT, brakes REAL, tyres REAL)")
+db.executemany("INSERT INTO notes VALUES (?, ?, ?)", [
+    ("Adjust rim brakes", 0.9, 0.1), ("Fix a squealing brake", 0.8, 0.2),
+    ("Patch a flat tyre", 0.1, 0.9), ("Set tyre pressure", 0.2, 0.8)])
+
+query = "SELECT title FROM notes ORDER BY distance(brakes, tyres, 0.0, 1.0) LIMIT 2"
+for row in db.execute(query):
+    print(row[0])
+print("distance calls:", calls)</code></pre>
+  <pre><code data-lang="text">Patch a flat tyre
+Set tyre pressure
+distance calls: 4</code></pre>
+<p>The answer is right. But to find the best two, the database measured <b>all four</b> rows. With a million rows it measures a million, for every question.</p>
+<p>An ordinary <b>B-tree index</b> does not help. The PostgreSQL manual describes B-trees as handling equality and range queries on data that can be sorted into an order. "Nearest to this point" has no fixed order: every new question sorts the rows differently.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>This is called exact search</h2>
+<p>Checking every row is called <b>exact</b>, <b>flat</b> or <b>brute-force</b> search. It is not wrong. The pgvector extension, which adds vectors to PostgreSQL, does exactly this by default and so finds the true nearest neighbours. You add an <b>approximate</b> index only when this becomes too slow, and you give up some of that accuracy.</p>
+  <div id="trace3"></div>
+<p>The trace adds up the differences to keep the numbers short. Lesson 03 compares the real distance measures.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the vector scale sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand why high-dimensional vectors require specialized index architectures.</p>
+    <p>You can write an exact nearest-neighbour search, and you know it measures every row.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where why relational databases struggle with vector similarity at scale applies.</li>
-    <li>Author a unit test or verification script exercising why relational databases struggle with vector similarity at scale.</li>
-    <li>Document team architectural conventions regarding why relational databases struggle with vector similarity at scale.</li>
+    <li>In the SQLite code, insert 1,000 copies of one row and print the call count again.</li>
+    <li>Go on to <a href="0002-vector-index-algorithms-hnsw-ivfflat.html">Lesson 02</a> to skip most of those rows.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Why Relational Databases Struggle with Vector Similarity at Scale.
+    <a href="https://github.com/pgvector/pgvector#indexing">pgvector README: Indexing</a>, on exact search by default and what approximate indexes trade. B-trees: <a href="https://www.postgresql.org/docs/current/indexes-types.html">PostgreSQL: Index Types</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where do the numbers in an embedding come from?", "how many rows is too many for exact search?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,123 +114,174 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why can standard relational B-tree indexes (like those in PostgreSQL or MySQL) not index 1,536-dimensional vectors?",
-    a: ["B-trees rely on a 1D scalar ordering (greater than / less than), which does not exist in high-dimensional vector spaces","B-trees cannot store floating point numbers","B-trees are prohibited by SQL standards","Relational databases cannot store arrays"],
-    c: 0,
-    why: "B-trees require a total scalar ordering; in 1,536 dimensions, there is no single greater-than direction."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1D Scalar Data (B-Tree)",
-            "lines": [
-                  "Numbers: 1 < 5 < 12 < 42",
-                  "B-tree sorts linearly in O(log N)"
-            ]
-      },
-      {
-            "title": "1,536D Vector Space",
-            "lines": [
-                  "No greater-than scalar order",
-                  "B-tree fails -> Collapses to O(N) full table scan!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Notes",
+      "lines": [
+        "4 help texts",
+        "turned to points"
+      ]
+    },
+    {
+      "title": "2. Question",
+      "lines": [
+        "\"puncture\"",
+        "-> (0.0, 1.0)"
+      ]
+    },
+    {
+      "title": "3. Distances",
+      "lines": [
+        "measure to each",
+        "stored point"
+      ]
+    },
+    {
+      "title": "4. Nearest",
+      "lines": [
+        "sort, keep",
+        "the closest k"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Why Relational Databases Struggle with Vector Similarity at Scale",
-      "def execute_flow():",
-      "    # The curse of dimensionality: why standard B-tree i...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Why Relational Databases Struggle with Vector Similarity at Scale"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Exact Flat Search (Brute Force)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Approximate Nearest Neighbor (ANN)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You add an index on the <code>brakes<\/code> column. What happens to the query above?",
+  "a": [
+    "It now measures only two rows",
+    "It still measures every row",
+    "It returns different notes"
+  ],
+  "c": 1,
+  "why": "The query orders by a distance computed from two columns and the question. A sorted list of brake values does not say which rows are nearest."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Relational B-tree indexes fail on high-dimensional vectors because multidimensional space lacks a single {1} order, forcing brute-force {2} scans."
-],
-    blanks: [
-      {
-            "a": [
-                  "scalar"
-            ],
-            "why": "One-dimensional greater-than order"
-      },
-      {
-            "a": [
-                  "table"
-            ],
-            "why": "Checking every row sequentially"
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow the search",
+  "code": [
+    "notes = {\"rim brakes\": (0.9, 0.1), \"flat tyre\": (0.1, 0.9)}",
+    "query = (0.0, 1.0)",
+    "best = None",
+    "for name, (x, y) in notes.items():",
+    "    d = abs(x - query[0]) + abs(y - query[1])",
+    "    if best is None or d < best[0]:",
+    "        best = (round(d, 1), name)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "best": "None"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'rim brakes'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "d": "1.8"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "best": "(1.8, 'rim brakes')"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'flat tyre'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "d": "0.19999999999999998"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "best": "(0.2, 'flat tyre')"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Write exact search",
+  "task": "Return the names of the k notes nearest to the query. The starter returns the first k notes and ignores the query.",
+  "starter": "import math\n\nnotes = {\"rim brakes\": (0.9, 0.1), \"squeal\": (0.8, 0.2), \"flat tyre\": (0.1, 0.9)}\n\ndef nearest(query, notes, k):\n    return list(notes)[:k]\n\nprint(nearest((0.0, 1.0), notes, 1))\n",
+  "solution": "import math\n\nnotes = {\"rim brakes\": (0.9, 0.1), \"squeal\": (0.8, 0.2), \"flat tyre\": (0.1, 0.9)}\n\ndef nearest(query, notes, k):\n    return sorted(notes, key=lambda name: math.dist(query, notes[name]))[:k]\n\nprint(nearest((0.0, 1.0), notes, 1))\n",
+  "tests": [
+    {
+      "code": "assert nearest((0.0, 1.0), notes, 1) == [\"flat tyre\"]",
+      "message": "A tyre question finds the tyre note"
+    },
+    {
+      "code": "assert nearest((1.0, 0.0), notes, 2) == [\"rim brakes\", \"squeal\"]",
+      "message": "Results come closest first"
+    }
+  ],
+  "hints": [
+    "math.dist(a, b) gives the distance between two points.",
+    "Use sorted() with a key, then slice."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an Approximate Nearest Neighbor (ANN) algorithm?",
-      a: ["An index algorithm that finds vectors close to a query in milliseconds by searching a structured graph or cluster, trading slight precision for massive speed","An algorithm that guesses randomly","A tool for finding lost neighbors","A relational database join"],
-      c: 0,
-      why: "ANN indexes navigate sub-spaces to find nearest neighbors in sub-linear time."
-    },
-    {
-      q: "What is 'Recall@K' in vector search benchmarking?",
-      a: ["The percentage of true nearest neighbors found by the approximate ANN index compared to an exhaustive brute-force search","The speed of the network cable","The cost of the cloud server","The number of rows in the table"],
-      c: 0,
-      why: "Recall@K evaluates how accurately an approximate index approximates exact brute-force search."
-    },
-    {
-      q: "Why does a flat vector search (without an index) work acceptably on small datasets of 500 rows?",
-      a: ["Modern CPUs can compute 500 dot products in microseconds using SIMD instructions; scale only becomes problematic past tens of thousands of rows","Flat search is powered by AI","Small datasets use 2D vectors","500 rows bypass linear algebra"],
-      c: 0,
-      why: "SIMD hardware acceleration handles small vector collections easily without indexing overhead."
-    },
-    {
-      q: "What happens to the computational cost of brute-force vector search as the dataset size N doubles?",
-      a: ["The search duration doubles linearly: O(N) complexity","The search duration quadruples","The search duration is cut in half","The search duration stays constant"],
-      c: 0,
-      why: "Brute-force comparison checks every vector, scaling linearly with row count."
-    }
-  ]);
+  {
+    "q": "Why did the word search miss the right note?",
+    "a": [
+      "It matches letters, not meaning",
+      "The table had no index",
+      "SQL cannot search text",
+      "The note was too short"
+    ],
+    "c": 0,
+    "why": "\"puncture\" and \"flat tyre\" mean the same but share no word. An index would make the same miss, only faster."
+  },
+  {
+    "q": "Exact search over 50,000 rows measures how many distances?",
+    "a": [
+      "About 16",
+      "The top k only",
+      "All 50,000",
+      "About 224"
+    ],
+    "c": 2,
+    "why": "Every row is a candidate until measured. Small counts like 16 describe a B-tree lookup, which does not apply here."
+  },
+  {
+    "q": "What does pgvector do before you create a vector index?",
+    "a": [
+      "Refuses to search",
+      "Searches a random sample",
+      "Uses the B-tree index",
+      "Runs exact search"
+    ],
+    "c": 3,
+    "why": "It compares the query with every row, so results are exact. An approximate index trades some accuracy for speed."
+  },
+  {
+    "q": "When is an approximate index worth adding?",
+    "a": [
+      "Before the first row",
+      "When exact search is too slow",
+      "When answers are wrong",
+      "When text has synonyms"
+    ],
+    "c": 1,
+    "why": "Approximate indexes buy speed. They cannot make results more accurate than exact search, and synonyms are the embedding model's job."
+  }
+]);
 </script>
 </body>
 </html>

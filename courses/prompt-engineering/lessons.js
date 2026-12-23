@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "prompts", title: "System Prompts & Delimiters",
     terms: [
-      { term: "System Prompt", def: "A high-authority directive setting global persona, behavioral rules, constraints, and output formatting for an AI session.", lesson: 1, tags: ["prompting","roles"] },
-      { term: "Structural Delimiters", def: "Explicit markup boundary tags (e.g. <context>) separating developer instructions from untrusted external text.", lesson: 2, tags: ["prompting","security"] },
-      { term: "Conversational Filler", def: "Unnecessary introductory or closing chatter ('Sure, here is...') that wastes tokens and breaks JSON parsers.", lesson: 1, tags: ["prompting","efficiency"] }
+      { term: "System Prompt", def: "The standing briefing sent with a request, apart from the message being handled: role, job, context and output rules.", lesson: 1, tags: ["prompting","roles"] },
+      { term: "Structural Delimiters", def: "Markers such as XML-style tags that show where a piece of content starts and ends. They clarify structure and are not a security boundary.", lesson: 2, tags: ["prompting","security"] },
+      { term: "Conversational Filler", def: "Greetings and chatter around the answer, which break a program expecting one exact value.", lesson: 1, tags: ["prompting","efficiency"] }
     ]
   },
   {
     id: "techniques", title: "Few-Shot & Reasoning",
     terms: [
-      { term: "Few-Shot Prompting", def: "Providing 2 to 5 concrete input-output demonstration examples in context to anchor formatting and accuracy.", lesson: 3, tags: ["prompting","few-shot"] },
-      { term: "Chain of Thought", def: "Prompting models to emit intermediate reasoning steps before arriving at a final logical or mathematical answer.", lesson: 4, tags: ["reasoning","prompting"] },
-      { term: "Persona Steering", def: "Calibrating model vocabulary, skepticism, and depth by assigning an explicit professional domain identity.", lesson: 5, tags: ["prompting","personas"] }
+      { term: "Few-Shot Prompting", def: "Including a few example inputs with the wanted answers in the prompt. No training happens.", lesson: 3, tags: ["prompting","few-shot"] },
+      { term: "Chain of Thought", def: "Asking for intermediate reasoning steps before the final answer.", lesson: 4, tags: ["reasoning","prompting"] },
+      { term: "Persona Steering", def: "Giving the model a role to focus its behaviour and tone. A role adds no facts.", lesson: 5, tags: ["prompting","personas"] }
     ]
   },
   {
     id: "guardrails", title: "Guardrails & Clarification",
     terms: [
-      { term: "Negative Prompting", def: "Explicitly stating what a model must NOT do to prevent scope creep, dependency hallucination, and rewrites.", lesson: 6, tags: ["prompting","guardrails"] },
-      { term: "Clarification Protocol", def: "Instructing an agent to detect ambiguous requirements, propose options, and pause for human confirmation.", lesson: 7, tags: ["agents","workflow"] },
-      { term: "Scope Restraint", def: "A constraint forbidding an agent from modifying files or functions outside an explicitly declared task boundary.", lesson: 6, tags: ["safety","agents"] }
+      { term: "Negative Prompting", def: "Stating what the model must not do. Usually clearer when paired with what to do instead and why.", lesson: 6, tags: ["prompting","guardrails"] },
+      { term: "Clarification Protocol", def: "A rule for when to ask the user a question, when to proceed with a stated assumption and when to leave the item for a person.", lesson: 7, tags: ["agents","workflow"] },
+      { term: "Scope Restraint", def: "An instruction naming what the model may do and what is left to others. Code and permissions enforce it.", lesson: 6, tags: ["safety","agents"] }
     ]
   },
   {
     id: "evaluation", title: "Evaluation & Tooling",
     terms: [
-      { term: "Prompt Eval Pipeline", def: "An automated testing suite that evaluates prompt versions against golden benchmark datasets to prevent regressions.", lesson: 8, tags: ["evals","ci"] },
-      { term: "LLM-as-a-Judge", def: "Using a frontier model to score and evaluate candidate outputs against a structured grading rubric.", lesson: 8, tags: ["evals","metrics"] },
-      { term: "Golden Eval Dataset", def: "A curated benchmark set of representative input-output pairs used to test prompt accuracy and consistency.", lesson: 8, tags: ["evals","testing"] }
+      { term: "Prompt Eval Pipeline", def: "A repeatable run of one prompt version over labelled test cases, with grading and comparison.", lesson: 8, tags: ["evals","ci"] },
+      { term: "LLM-as-a-Judge", def: "Using a model with a rubric to grade another model's output. Check the grader before trusting it.", lesson: 8, tags: ["evals","metrics"] },
+      { term: "Golden Eval Dataset", def: "A set of realistic inputs, including edge cases, with the expected results.", lesson: 8, tags: ["evals","testing"] }
     ]
   }
 ];

@@ -26,69 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Filtered Search</span>
 
   <h1 class="lesson-title">Metadata Filtering: Pre-Filtering vs Post-Filtering</h1>
-  <p class="lesson-lede">
-    The filtered vector search challenge: Pre-filtering (filter then search) vs Post-filtering (search then filter) vs Single-Stage HNSW.
-  </p>
+  <p class="lesson-lede">A customer filters the help search to <b>e-bike</b> notes and asks about brakes. You have an e-bike brake note. The search returns nothing.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the challenges and solutions of filtered vector search across enterprise databases.</span>
-    <span><b>Mission link</b> Mastering metadata filtering: pre-filtering vs post-filtering across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Explain why a filtered search comes back short, and fix it</span>
+    <span><b>Mission link</b> Real searches almost always have a WHERE clause</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Metadata Filtering: Pre-Filtering vs Post-Filtering</h2>
-  <p>In real-world enterprise software, you never do raw vector search alone. You do <strong>Filtered Vector Search</strong>: <em>'Find the 5 most similar documents, BUT ONLY where `department == "finance"` AND `created_year >= 2024`.'</em></p>
+  <h2><span class="n">1</span>Two orders of work</h2>
+<p>Each note now has <b>metadata</b>: ordinary fields stored beside the vector, here <code>bike</code>. A filter can run at two moments.</p>
+  <div id="cards1"></div>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The filtered vector search challenge: Pre-filtering (filter then search) vs Post-filtering (search then filter) vs Single-Stage HNSW.
-  </div>
+notes = [("rim brakes", "road", (0.9, 0.1)), ("squealing brake", "road", (0.8, 0.2)),
+         ("motor cut-off brake", "ebike", (0.6, 0.4)), ("battery and tyres", "ebike", (0.1, 0.9))]
+q = (1.0, 0.0)
 
-  <div id="predict1"></div>
+def nearest(rows, k):
+    return sorted(rows, key=lambda r: math.dist(q, r[2]))[:k]
 
-  <h2><span class="n">2</span>Filtered Vector Search Strategies</h2>
-  <p>Combining metadata filtering with vector indexing is notoriously difficult:</p>
+post = [r[0] for r in nearest(notes, 2) if r[1] == "ebike"]
+pre = [r[0] for r in nearest([r for r in notes if r[1] == "ebike"], 2)]
+print("post-filter:", post)
+print("pre-filter: ", pre)</code></pre>
+  <pre><code data-lang="text">post-filter: []
+pre-filter:  ['motor cut-off brake', 'battery and tyres']</code></pre>
+<p>Both nearest notes were for road bikes, so the post-filter had nothing left.</p>
+  <div id="predict2"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>What happens with an index</h2>
+<p>pgvector 0.8.7's README states that with an approximate index, filtering is applied <b>after</b> the index is scanned. Its example: a condition matching 10% of rows, with HNSW's default candidate list of 40, leaves about 4 rows on average.</p>
+<p><b>Iterative index scans</b> fix this by scanning further until there are enough results or a limit is hit. They arrived in 0.8.0 as an option, and pgvector 1.0 turns them on for HNSW by default. The limit matters: <code>hnsw.max_scan_tuples</code> is 20,000, so a very strict filter can still come back short.</p>
+  <div id="trace3"></div>
 
-  <h2><span class="n">3</span>Multi-Tenant Isolation</h2>
-  <ul><li><strong>1. Post-Filtering (Naive & Flawed):</strong> Run vector search first to find the top 50 candidates, then filter by metadata. <em>Fatal Flaw:</em> If only 1% of your documents belong to 'finance', all 50 candidates might be engineering docs! The user gets an empty result even though finance docs exist in the database!</li><li><strong>2. Pre-Filtering (Slow):</strong> Find all matching metadata rows first, then do a flat brute-force vector search over the filtered subset. <em>Flaw:</em> Bypasses the fast HNSW index, resulting in slow sequential scans.</li><li><strong>3. Single-Stage Filtered HNSW (Modern Standard):</strong> Used by pgvector, Qdrant, and Pinecone. The HNSW graph traversal is <strong>filter-aware in real time</strong>: as the search hops from node to node, it inspects metadata masks, exploring only nodes that satisfy the metadata filter!</li></ul><pre><code># Single-Stage Filtered Vector Search in SQL (pgvector):
-SELECT id, content, 1 - (embedding <=> :query_vector) AS similarity
-FROM documents
-WHERE tenant_id = 'acme_corp'          -- Relational metadata filter
-  AND status = 'published'
-ORDER BY embedding <=> :query_vector  -- HNSW vector similarity
-LIMIT 5;</code></pre><div class="callout"><p><strong>The Engineering Choice:</strong> Modern vector engines solve this through single-stage filtered HNSW or payload-indexing, ensuring you get both sub-second graph speed AND 100% strict metadata filtering.</p></div>
+  <h2><span class="n">3</span>Other fixes</h2>
+  <pre><code data-lang="sql">-- a few rows match: an ordinary index on the column, then exact search
+CREATE INDEX ON notes (bike);
 
-  <div id="trace1"></div>
+-- a few fixed values: one vector index per value
+CREATE INDEX ON notes USING hnsw (embedding vector_l2_ops) WHERE (bike = 'ebike');
+
+-- pgvector before 1.0: turn iterative scans on
+SET hnsw.iterative_scan = strict_order;
+
+SELECT title FROM notes WHERE bike = 'ebike' ORDER BY embedding &lt;-&gt; '[1,0]' LIMIT 2;</code></pre>
+<p>pgvector also suggests partitioning when there are many values. Qdrant takes another route: it adds extra links to its HNSW graph based on indexed metadata, so the filter is applied while walking the graph. Create those payload indexes before loading data.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the metadata filtering sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the challenges and solutions of filtered vector search across enterprise databases.</p>
+    <p>Filtering after the search can leave too few rows. Filter first, or keep searching.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where metadata filtering: pre-filtering vs post-filtering applies.</li>
-    <li>Author a unit test or verification script exercising metadata filtering: pre-filtering vs post-filtering.</li>
-    <li>Document team architectural conventions regarding metadata filtering: pre-filtering vs post-filtering.</li>
+    <li>Raise k to 3 in the first script and see when the post-filter starts finding something.</li>
+    <li>Go on to <a href="0005-hybrid-search-bm25-vectors.html">Lesson 05</a>: when meaning is not enough.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Metadata Filtering: Pre-Filtering vs Post-Filtering.
+    <a href="https://github.com/pgvector/pgvector/tree/v0.8.7#iterative-index-scans">pgvector 0.8.7: Iterative Index Scans</a>, on filtering after the scan. The <a href="https://github.com/pgvector/pgvector#filtering">current README</a> covers the other fixes, and <a href="https://qdrant.tech/documentation/concepts/indexing/">Qdrant: Indexing</a> the filterable graph.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I know which version of pgvector I have?", "can a filter make an index slower?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +115,169 @@ LIMIT 5;</code></pre><div class="callout"><p><strong>The Engineering Choice:</st
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why does naive 'Post-Filtering' (searching Top-K vectors first, then filtering by metadata) fail when filters are restrictive?",
-    a: ["If you search Top-10 vectors and then filter by tenant_id, all 10 candidates might belong to other tenants, returning zero results!","Post-filtering is illegal in SQL","Metadata cannot be filtered","Post-filtering crashes the GPU"],
-    c: 0,
-    why: "Post-filtering risks returning zero results if none of the top-K nearest neighbors match the metadata filter."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Post-filter",
+      "body": "Find the nearest k first, then throw away rows that do not match. May return fewer than k, even zero."
+    },
+    {
+      "title": "Pre-filter",
+      "body": "Keep only matching rows, then find the nearest among them. Exact, but must measure every match."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Post-Filtering (Flawed)",
-            "lines": [
-                  "Find top 20 vectors first -> Filter by tenant",
-                  "Fails if no top vectors match filter (Empty results!)"
-            ]
-      },
-      {
-            "title": "Pre-Filtering (Slow)",
-            "lines": [
-                  "Filter 5,000 rows first -> Brute-force scan",
-                  "Bypasses fast HNSW graph index"
-            ]
-      },
-      {
-            "title": "Single-Stage Filtered HNSW",
-            "lines": [
-                  "Graph navigation respects metadata mask in real time",
-                  "Fast, accurate, and 100% compliant"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Only 1 row in 100 matches the filter. You post-filter the 10 nearest rows, and matches are spread evenly. How many results would you expect?",
+  "a": [
+    "Usually 10",
+    "Usually none",
+    "Exactly 1"
+  ],
+  "c": 1,
+  "why": "Ten rows with a 1 in 100 chance each average 0.1 matches, so most searches return nothing."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Metadata Filtering: Pre-Filtering vs Post-Filtering",
-      "def execute_flow():",
-      "    # The filtered vector search challenge: Pre-filterin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Metadata Filtering: Pre-Filtering vs Post-Filtering"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User Query (Tenant A)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Secure Result"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Keep scanning until full",
+  "code": [
+    "ranked = [\"road\", \"road\", \"ebike\", \"road\", \"ebike\"]",
+    "k = 2",
+    "found = []",
+    "for position, bike in enumerate(ranked):",
+    "    if bike == \"ebike\":",
+    "        found.append(position)",
+    "    if len(found) == k:",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "found": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "position": "0",
+        "bike": "'road'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "position": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "position": "2",
+        "bike": "'ebike'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "found": "[2]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "position": "3",
+        "bike": "'road'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "position": "4",
+        "bike": "'ebike'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "found": "[2, 4]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Single-stage filtered vector search navigates the HNSW graph while checking metadata {1} in real time, preventing empty results from {2} filtering."
-],
-    blanks: [
-      {
-            "a": [
-                  "masks"
-            ],
-            "why": "Filter bitmasks during graph traversal"
-      },
-      {
-            "a": [
-                  "post"
-            ],
-            "why": "Filtering after vector search"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Return k matches",
+  "task": "<code>ranked<\/code> is already sorted by distance. Return the first k notes for the wanted bike. The starter filters too late.",
+  "starter": "ranked = [(\"rim brakes\", \"road\"), (\"squeal\", \"road\"), (\"motor cut-off\", \"ebike\"),\n          (\"cables\", \"road\"), (\"battery\", \"ebike\")]\n\ndef search(ranked, bike, k):\n    return [name for name, b in ranked[:k] if b == bike]\n\nprint(search(ranked, \"ebike\", 2))\n",
+  "solution": "ranked = [(\"rim brakes\", \"road\"), (\"squeal\", \"road\"), (\"motor cut-off\", \"ebike\"),\n          (\"cables\", \"road\"), (\"battery\", \"ebike\")]\n\ndef search(ranked, bike, k):\n    return [name for name, b in ranked if b == bike][:k]\n\nprint(search(ranked, \"ebike\", 2))\n",
+  "tests": [
+    {
+      "code": "assert search(ranked, \"ebike\", 2) == [\"motor cut-off\", \"battery\"]",
+      "message": "Two e-bike notes are found"
+    },
+    {
+      "code": "assert search(ranked, \"road\", 2) == [\"rim brakes\", \"squeal\"]",
+      "message": "The closest road notes still come first"
+    },
+    {
+      "code": "assert search(ranked, \"cargo\", 2) == []",
+      "message": "No matching notes gives an empty list"
+    }
+  ],
+  "hints": [
+    "The slice is in the wrong place.",
+    "Filter the whole ranking, then take k."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens in post-filtering if a user searches for a rare topic with a very restrictive metadata filter?",
-      a: ["The vector search fills the Top-K with popular irrelevant documents, and filtering removes them all, returning an empty result","The database creates fake documents","The server crashes","The user is charged double"],
-      c: 0,
-      why: "Post-filtering fails when the intersection between vector nearest neighbors and metadata filters is small."
-    },
-    {
-      q: "How does Qdrant or pgvector implement single-stage filtered vector search?",
-      a: ["By creating an inverted payload index and consulting the filter mask during the HNSW graph traversal hops","By running two separate databases","By converting text into SQL","By asking human operators to filter"],
-      c: 0,
-      why: "Filter-aware graph traversal only explores nodes that satisfy the pre-computed metadata mask."
-    },
-    {
-      q: "Why is multi-tenant metadata filtering critical for enterprise security in RAG?",
-      a: ["It prevents customer A from accidentally retrieving and viewing sensitive private documents belonging to customer B","It makes the database faster","It reduces electric bills","It is required by Python syntax"],
-      c: 0,
-      why: "Metadata filtering enforces hard cross-tenant isolation boundaries in shared database tables."
-    },
-    {
-      q: "Can you filter on multiple metadata fields simultaneously (e.g. tenant_id AND date AND author)?",
-      a: ["Yes; vector databases support standard SQL Boolean combinations (AND, OR, NOT) over metadata attributes","No; only one filter is allowed","Only in JavaScript","Only on weekends"],
-      c: 0,
-      why: "Modern vector engines support rich Boolean filtering expressions alongside similarity search."
-    }
-  ]);
+  {
+    "q": "Why can a post-filter return zero rows when matches exist?",
+    "a": [
+      "The matches were not among the k",
+      "Filters delete vectors",
+      "Metadata is not searchable",
+      "The distance function was chosen wrongly"
+    ],
+    "c": 0,
+    "why": "Only the k already chosen are tested. A match ranked k+1 is never looked at."
+  },
+  {
+    "q": "When is pre-filtering with exact search a good plan?",
+    "a": [
+      "Most rows match",
+      "No rows match",
+      "Few rows match",
+      "k is very large"
+    ],
+    "c": 2,
+    "why": "Measuring a few matches is cheap and exact. With most rows matching it is close to a full scan."
+  },
+  {
+    "q": "What do iterative index scans do?",
+    "a": [
+      "Rebuild the index per query",
+      "Keep scanning for more matches",
+      "Drop the filter and search everything",
+      "Sort rows twice"
+    ],
+    "c": 1,
+    "why": "They continue until enough rows pass or a scan limit is reached, so results can still be short."
+  },
+  {
+    "q": "Tenants share one approximate index. What does pgvector warn?",
+    "a": [
+      "Vectors become identical",
+      "Filters stop working",
+      "Rows of one tenant cannot be deleted",
+      "Others can affect your recall"
+    ],
+    "c": 3,
+    "why": "Other tenants' vectors take up places in the search. It suggests list partitioning or separate tables."
+  }
+]);
 </script>
 </body>
 </html>

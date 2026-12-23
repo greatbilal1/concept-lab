@@ -26,72 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Dimensionality Reduction</span>
 
   <h1 class="lesson-title">Visualizing High Dimensions: t-SNE and UMAP</h1>
-  <p class="lesson-lede">
-    Projecting 1,536-dimensional vector spaces into 2D and 3D maps using PCA, t-SNE, and UMAP.
-  </p>
+  <p class="lesson-lede">You cannot picture 384 dimensions, so you flatten them to 2 and look at the plot. Two points sit on top of each other. Are they really alike?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to project and inspect high-dimensional vector spaces using UMAP and t-SNE.</span>
-    <span><b>Mission link</b> Mastering visualizing high dimensions: t-sne and umap across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Show how a projection can merge different items, and read a t-SNE plot with the right doubts</span>
+    <span><b>Mission link</b> Plots are for forming questions; the vectors answer them</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Visualizing High Dimensions: t-SNE and UMAP</h2>
-  <p>When an embedding model outputs a 1,536-dimensional vector, our human brains cannot visualize it. We cannot draw 1,536 orthogonal axes! To audit our vector spaces, detect clusters, and diagnose anomalies, we must project high dimensions down to <strong>2D or 3D scatter plots</strong>.</p>
+  <h2><span class="n">1</span>Flattening loses something</h2>
+<p>A <b>projection</b> gives each item fewer numbers. The crudest one drops a column. Drop the second number from our table:</p>
+  <pre><code data-lang="python">words = {
+    "king":   [0.9, 0.1, 0.9],
+    "queen":  [0.9, 0.9, 0.7],
+    "man":    [0.1, 0.1, 0.8],
+    "woman":  [0.2, 0.45, 0.8],
+    "prince": [0.9, 0.1, 0.2],
+    "apple":  [0.1, 0.2, 0.1],
+}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Projecting 1,536-dimensional vector spaces into 2D and 3D maps using PCA, t-SNE, and UMAP.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Dimensionality Reduction Methods</h2>
-  <p>Three classic dimensionality reduction algorithms govern this projection:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The 2D Semantic Landscape</h2>
-  <ul><li><strong>1. Principal Component Analysis (PCA):</strong> A fast, linear technique that finds the directions (principal components) of maximum variance. Great for an initial macro-overview, but cannot capture complex non-linear manifolds.</li><li><strong>2. t-SNE (t-Distributed Stochastic Neighbor Embedding):</strong> A non-linear probabilistic technique that preserves <em>local neighborhoods</em>. Points that are close in 1,536D cluster tightly together in 2D. (Warning: global distances between distant clusters in t-SNE are meaningless!).</li><li><strong>3. UMAP (Uniform Manifold Approximation and Projection):</strong> The modern gold standard. Faster than t-SNE, preserves both <strong>local clusters AND global macro-structure</strong>, and scales to millions of vectors.</li></ul><pre><code># Projecting Embeddings to 2D with UMAP in Python:
-import umap
-import matplotlib.pyplot as plt
-
-# Reduce 10,000 vectors from 1,536D -> 2D coordinates
-reducer = umap.UMAP(n_neighbors=15, min_dist=0.1, metric='cosine')
-embedding_2d = reducer.fit_transform(embeddings_1536d)
-
-# Plot the resulting 2D semantic landscape!
-plt.scatter(embedding_2d[:, 0], embedding_2d[:, 1], c=labels, cmap='Spectral')</code></pre><div class="callout"><p><strong>The Visual Audit:</strong> Plotting your RAG document chunks with UMAP reveals topic clusters, gaps in knowledge, and outliers where poor data quality lurks.</p></div>
-
+import math
+for a, b in [("king", "queen"), ("king", "man")]:
+    full = math.dist(words[a], words[b])
+    flat = math.dist(words[a][::2], words[b][::2])
+    print(f"{a}-{b:6} 3D={full:.2f}  2D={flat:.2f}")</code></pre>
+  <pre><code data-lang="text">king-queen  3D=0.82  2D=0.20
+king-man    3D=0.81  2D=0.81</code></pre>
+<p>In 3D, <code>queen</code> is farther from <code>king</code> than <code>man</code> is. In 2D, <code>queen</code> almost lands on top of <code>king</code>. The picture reversed the answer.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the dimensionality reduction sentence</p>
+  <h2><span class="n">2</span>t-SNE and UMAP</h2>
+<p><b>t-SNE</b> and <b>UMAP</b> choose 2D positions cleverly, trying to keep neighbourhoods rather than just dropping columns. They are still squeezing, so something gives.</p>
+<p>Distill's study of t-SNE found: cluster sizes in the plot mean nothing; distances between well-separated clusters may mean nothing; and random noise can look like structure. The <b>perplexity</b> setting, loosely the number of neighbours each point has, changes the picture a lot and should be smaller than the number of points.</p>
+<p>The UMAP authors report that it arguably keeps more of the global structure than t-SNE and runs faster. Its documentation still warns that it does not fully preserve density and can create false tears, splitting one cluster into several.</p>
+  <pre><code data-lang="python"># Needs: pip install scikit-learn umap-learn
+import numpy as np
+from sklearn.manifold import TSNE
+import umap
 
-  <div id="fill1"></div>
+X = np.random.default_rng(0).normal(size=(200, 50))  # pure noise
+a = TSNE(perplexity=5, random_state=0).fit_transform(X)
+b = TSNE(perplexity=50, random_state=0).fit_transform(X)
+c = umap.UMAP(random_state=0).fit_transform(X)
+# Scatter-plot a, b and c side by side and compare.</code></pre>
+<p>Running this on noise first is a good habit: it shows what a method can invent.</p>
+
+  <h2><span class="n">3</span>A safe way to use plots</h2>
+  <div id="diagram3"></div>
+<p>If a group survives new settings and its items are close in the original space, you have a finding. If not, you had a picture.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to project and inspect high-dimensional vector spaces using UMAP and t-SNE.</p>
+    <p>You can explain what a 2D projection loses and what not to read from t-SNE and UMAP.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where visualizing high dimensions: t-sne and umap applies.</li>
-    <li>Author a unit test or verification script exercising visualizing high dimensions: t-sne and umap.</li>
-    <li>Document team architectural conventions regarding visualizing high dimensions: t-sne and umap.</li>
+    <li>In the first code sample, drop the first column instead and find which pair becomes closest.</li>
+    <li>Go on to <a href="0008-practical-embedding-models.html">Lesson 08, Practical Embedding Models</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Visualizing High Dimensions: t-SNE and UMAP.
+    <a href="https://distill.pub/2016/misread-tsne/">Wattenberg, Viégas and Johnson, How to Use t-SNE Effectively (2016)</a>, on what not to read from plots. See also <a href="https://umap-learn.readthedocs.io/en/latest/clustering.html">UMAP: using UMAP for clustering</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is PCA safer than t-SNE?", "how many points do I need for a plot to be useful?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,131 +115,125 @@ plt.scatter(embedding_2d[:, 0], embedding_2d[:, 1], c=labels, cmap='Spectral')</
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why can humans not directly visualize high-dimensional embedding spaces (e.g. 1,536 dimensions) without dimensionality reduction?",
-    a: ["Human visual perception is biologically constrained to three spatial dimensions","Monitors cannot display more than 256 colors","High-dimensional math is illegal in graphics cards","Python limits plot axes to three"],
-    c: 0,
-    why: "Dimensionality reduction algorithms project high-dimensional manifolds down to 2D/3D for human inspection."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "PCA (Linear)",
-            "lines": [
-                  "Fast linear projection",
-                  "Preserves global variance",
-                  "Poor at separating dense non-linear clusters"
-            ]
-      },
-      {
-            "title": "t-SNE (Non-Linear)",
-            "lines": [
-                  "Preserves local neighborhood clusters",
-                  "Global distances between clusters are distorted"
-            ]
-      },
-      {
-            "title": "UMAP (Modern Standard)",
-            "lines": [
-                  "Preserves local clusters AND global geometry",
-                  "Blazing fast, scales to millions of points"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Visualizing High Dimensions: t-SNE and UMAP",
-      "def execute_flow():",
-      "    # Projecting 1,536-dimensional vector spaces into 2D...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Visualizing High Dimensions: t-SNE and UMAP"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cluster A: Auth Docs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Cluster B: Billing Docs"
-            }
+  "label": "Drop a column",
+  "code": [
+    "king = [0.9, 0.1, 0.9]",
+    "queen = [0.9, 0.9, 0.7]",
+    "keep = [0, 2]",
+    "flat_k = [king[i] for i in keep]",
+    "flat_q = [queen[i] for i in keep]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "keep": "[0, 2]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "flat_k": "[0.9, 0.9]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "flat_q": "[0.9, 0.7]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Algorithms like {1} project high-dimensional embeddings into 2D plots while preserving both local clusters and {2} relationships."
-],
-    blanks: [
-      {
-            "a": [
-                  "UMAP"
-            ],
-            "why": "Uniform Manifold Approximation and Projection"
-      },
-      {
-            "a": [
-                  "global"
-            ],
-            "why": "Macro-level spatial arrangement"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which column would you drop to merge prince with king?",
+  "a": [
+    "The first, royal",
+    "The second, female",
+    "The third, grown-up"
+  ],
+  "c": 2,
+  "why": "prince and king are equal in the first two numbers and differ only in the third."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Plot",
+      "lines": [
+        "notice a group"
+      ]
+    },
+    {
+      "title": "2. Vary",
+      "lines": [
+        "other settings",
+        "and seeds"
+      ]
+    },
+    {
+      "title": "3. Check",
+      "lines": [
+        "distances in the",
+        "full vectors"
+      ]
+    },
+    {
+      "title": "4. Read",
+      "lines": [
+        "the actual items"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary limitation of Principal Component Analysis (PCA) compared to UMAP?",
-      a: ["PCA is a linear projection and cannot untangle complex, non-linear high-dimensional manifolds","PCA takes 100x longer to compute than UMAP","PCA is only supported in C++","PCA cannot handle numbers"],
-      c: 0,
-      why: "Linear projections flatten non-linear manifolds, overlapping distinct clusters."
-    },
-    {
-      q: "Why should you never measure the physical distance between two distant clusters on a t-SNE plot?",
-      a: ["t-SNE optimizes strictly for preserving local neighbor distances; global distances across the plot are arbitrary and non-interpretable","t-SNE plots change their scale every second","t-SNE uses non-Euclidean monitors","The distance is always zero"],
-      c: 0,
-      why: "t-SNE's optimization objective focuses on local neighborhood preservation at the expense of global geometry."
-    },
-    {
-      q: "How does visualizing document embeddings help engineers debugging a RAG pipeline?",
-      a: ["It visually reveals semantic gaps, overlapping confusing clusters, and outlier documents that degrade search quality","It compiles Python code into WebAssembly","It speeds up network latency","It turns off database logging"],
-      c: 0,
-      why: "Visual inspection of embedding clusters highlights data quality anomalies and boundary overlaps."
-    },
-    {
-      q: "What distance metric should you configure UMAP to use when reducing text embeddings?",
-      a: ["Cosine distance (metric='cosine')","Manhattan distance on integers","Hamming distance on strings","Pixel brightness"],
-      c: 0,
-      why: "Text embeddings are normalized direction vectors; using cosine distance matches their intrinsic geometry."
-    }
-  ]);
+  {
+    "q": "Why did king and queen nearly coincide in 2D?",
+    "a": [
+      "The column that separated them was dropped",
+      "Distances always shrink to zero",
+      "They are the same word",
+      "math.dist rounds very small gaps down to zero when printing"
+    ],
+    "c": 0,
+    "why": "They differ mainly in the second number. Dropping a column can never increase this distance, but it need not remove it all."
+  },
+  {
+    "q": "In a t-SNE plot, one cluster looks twice as big. What can you conclude?",
+    "a": [
+      "That group contains twice as many items as the other one",
+      "It is twice as spread out",
+      "Nothing about its true spread",
+      "It is more important"
+    ],
+    "c": 2,
+    "why": "Distill shows that apparent cluster sizes are not meaningful."
+  },
+  {
+    "q": "Two clusters sit far apart in a t-SNE plot. Best reading?",
+    "a": [
+      "Those two groups are the least related pair in the whole data set",
+      "The gap may mean nothing; check the full vectors",
+      "The data is wrong",
+      "They must be merged"
+    ],
+    "c": 1,
+    "why": "Distances between well-separated clusters may carry no information."
+  },
+  {
+    "q": "What does the UMAP documentation warn about?",
+    "a": [
+      "It only works on images",
+      "It cannot run unless every point already has a label",
+      "It cannot exceed 3 dimensions",
+      "It can split a cluster that is not really split"
+    ],
+    "c": 3,
+    "why": "These are the false tears. UMAP can also reduce to more than 3 dimensions."
+  }
+]);
 </script>
 </body>
 </html>

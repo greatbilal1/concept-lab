@@ -26,79 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Tool Orchestration</span>
 
   <h1 class="lesson-title">Tool Orchestration and Environment Execution</h1>
-  <p class="lesson-lede">
-    Orchestrating tools in production: tool registries, argument validation, environment dispatch, and handling long-running commands.
-  </p>
+  <p class="lesson-lede">The model asks to refund order "A71" by "forty". There is no order A71, and forty is not a number. If your code just runs it, the whole agent crashes on one typo.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design, secure, and dispatch tool execution registries in production.</span>
-    <span><b>Mission link</b> Mastering tool orchestration and environment execution across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Build a dispatcher that checks a tool request and turns every failure into a message the model can use</span>
+    <span><b>Mission link</b> Tools are where an agent touches real things</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tool Orchestration and Environment Execution</h2>
-  <p>In a toy demo, you write an `if tool_name == 'search': ...` statement. In an enterprise agent supporting 30 different tools (file operations, git commands, database queries, terminal runners), you need a robust <strong>Tool Orchestration Engine</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Orchestrating tools in production: tool registries, argument validation, environment dispatch, and handling long-running commands.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Tool Registry Architecture</h2>
-  <p>The four components of a production Tool Registry:</p>
-
+  <h2><span class="n">1</span>One door for every tool</h2>
+<p>A <b>tool registry</b> maps each tool name to its function and the arguments it accepts. A <b>dispatcher</b> is the single place that runs requests from it. Anything not registered cannot run.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Async Timeout Protection</h2>
-  <ul><li><strong>1. Tool Definition Decorator:</strong> A decorator that registers functions, extracts their docstrings, and generates JSON Schemas via Pydantic: `@registry.register(name="grep_search")`.</li><li><strong>2. Permission & Scope Gates:</strong> Checks whether the active user or session is authorized to execute that specific tool: <code>if not user.has_permission(tool.permission_level): raise AccessDenied()</code>.</li><li><strong>3. Argument Validation:</strong> Validates incoming model arguments against the tool's Pydantic schema before executing the underlying function.</li><li><strong>4. Async Execution Dispatcher:</strong> Dispatches execution asynchronously, enforcing strict timeouts (e.g. max 30s per tool call) to prevent hung processes.</li></ul><pre><code># Production Tool Registry Pattern in Python:
-class ToolRegistry:
-    def __init__(self):
-        self._tools = {}
+  <h2><span class="n">2</span>Errors are observations</h2>
+  <pre><code data-lang="python">ORDERS = {"A17": {"total": 40}}
 
-    def register(self, name, description):
-        def decorator(func):
-            self._tools[name] = {"func": func, "desc": description, "schema": build_schema(func)}
-            return func
-        return decorator
+def refund(order_id, amount):
+    if order_id not in ORDERS:
+        raise ValueError(f"no order {order_id}; known: {list(ORDERS)}")
+    return f"refunded {amount}"
 
-    async def dispatch(self, name, args):
-        if name not in self._tools:
-            return {"error": f"Tool '{name}' is not recognized."}
-        tool = self._tools[name]
-        # Execute with timeout guard:
-        return await asyncio.wait_for(tool["func"](**args), timeout=30.0)</code></pre><div class="callout"><p><strong>The Execution Sandbox:</strong> Never run agent tools on your bare operating system without process isolation. Wrap shell commands in containerized sandboxes or restricted user accounts.</p></div>
+TOOLS = {"refund": (refund, {"order_id": str, "amount": int})}
 
-  <div id="trace1"></div>
+def dispatch(name, args):
+    if name not in TOOLS:
+        return {"is_error": True, "content": f"unknown tool {name}"}
+    func, schema = TOOLS[name]
+    for key, kind in schema.items():
+        if not isinstance(args.get(key), kind):
+            return {"is_error": True, "content": f"{key} must be {kind.__name__}"}
+    try:
+        return {"is_error": False, "content": func(**args)}
+    except Exception as error:
+        return {"is_error": True, "content": str(error)}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tool orchestration sentence</p>
+print(dispatch("refund", {"order_id": "A71", "amount": "forty"}))
+print(dispatch("refund", {"order_id": "A71", "amount": 40}))
+print(dispatch("refund", {"order_id": "A17", "amount": 40}))</code></pre>
+  <pre><code data-lang="text">{'is_error': True, 'content': 'amount must be int'}
+{'is_error': True, 'content': "no order A71; known: ['A17']"}
+{'is_error': False, 'content': 'refunded 40'}</code></pre>
+<p>Nothing crashed. Each error says what was wrong, and the second one lists the real order ids, so the model has something to correct itself with.</p>
+<p>The Claude API has a field for this. Send the <code>tool_result</code> with <code>is_error</code> set to <code>true</code>. Its docs advise instructive messages: say what went wrong and what to try next, not just <code>"failed"</code>.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make wrong calls hard</h2>
+<p>Anthropic calls this poka-yoke: shape the arguments so mistakes are harder to make. A refund tool that takes only an order id and reads the amount itself cannot be asked for 4000.</p>
+<div class="note warn"><span class="note-label">Watch out</span>Arguments come from a model, which may have read text written by a stranger. Treat them as untrusted input. Never pass them to a shell or build SQL from them by joining strings. An error message also goes to the model, so keep secrets out of it.</div>
+
+  <h2><span class="n">4</span>Practice: harden the dispatcher</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design, secure, and dispatch tool execution registries in production.</p>
+    <p>You can register tools, check arguments and send errors back as results.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tool orchestration and environment execution applies.</li>
-    <li>Author a unit test or verification script exercising tool orchestration and environment execution.</li>
-    <li>Document team architectural conventions regarding tool orchestration and environment execution.</li>
+    <li>Change refund so it takes only an order id and reads the amount from ORDERS.</li>
+    <li>Go on to <a href="0005-state-management-agent-working-memory.html">Lesson 05</a>: what the agent remembers between steps.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tool Orchestration and Environment Execution.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Claude docs: Handle tool calls</a>, on tool_result blocks, is_error and instructive error messages.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the dispatcher have a timeout?", "how many tools are too many?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,130 +116,117 @@ class ToolRegistry:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Tool Registry' in an agentic software architecture?",
-    a: ["A centralized catalog that manages available tool definitions, schemas, permissions, and dispatch handler functions","A database of government tools","A tool for fixing hard drives","A list of computer passwords"],
-    c: 0,
-    why: "A tool registry maps model tool names to concrete executable functions and schema definitions."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Tool Registry Catalog",
-            "lines": [
-                  "Maps 'search_db' -> db_service.query()",
-                  "Extracts JSON Schemas via Pydantic"
-            ]
-      },
-      {
-            "title": "Security & Permission Gate",
-            "lines": [
-                  "Verifies user role & token scope",
-                  "Blocks unauthorized tool actions"
-            ]
-      },
-      {
-            "title": "Execution Dispatcher",
-            "lines": [
-                  "Async execution with 30s timeout",
-                  "Captures stdout, stderr, and exceptions"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Known name?",
+      "lines": [
+        "else: error"
+      ]
+    },
+    {
+      "title": "2. Right types?",
+      "lines": [
+        "else: error"
+      ]
+    },
+    {
+      "title": "3. Run it",
+      "lines": [
+        "catch failures"
+      ]
+    },
+    {
+      "title": "4. Reply",
+      "lines": [
+        "result or error"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tool Orchestration and Environment Execution",
-      "def execute_flow():",
-      "    # Orchestrating tools in production: tool registries...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tool Orchestration and Environment Execution"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Hung Shell Command"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Timeout Circuit Breaker"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A model sends amount 4000 for a 40 order. Does this dispatcher stop it?",
+  "a": [
+    "Yes, the type check catches it",
+    "No, 4000 is a valid int",
+    "Yes, refund raises an error"
+  ],
+  "c": 1,
+  "why": "A type check knows nothing about the order. Business rules such as amount <= total must be written into the tool."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A tool registry manages available tools by extracting schemas, enforcing {1} permissions, and dispatching execution with {2} guards."
-],
-    blanks: [
-      {
-            "a": [
-                  "access"
-            ],
-            "why": "Role-based security permissions"
-      },
-      {
-            "a": [
-                  "timeout"
-            ],
-            "why": "Time limits preventing hung processes"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This dispatcher crashes on bad input. Return (False, message) for an unknown tool or a tool that raises, and (True, result) on success.",
+  "starter": "def dispatch(tools, name, args):\n    return (True, tools[name](**args))\n",
+  "solution": "def dispatch(tools, name, args):\n    if name not in tools:\n        return (False, f\"unknown tool {name}; use one of {list(tools)}\")\n    try:\n        return (True, tools[name](**args))\n    except Exception as error:\n        return (False, str(error))\n",
+  "tests": [
+    {
+      "code": "assert dispatch({\"double\": lambda n: n * 2}, \"double\", {\"n\": 4}) == (True, 8)",
+      "message": "A good call returns its result"
+    },
+    {
+      "code": "ok, msg = dispatch({\"double\": lambda n: n * 2}, \"tripel\", {})\nassert ok is False and \"double\" in msg",
+      "message": "An unknown tool lists the real ones"
+    },
+    {
+      "code": "ok, msg = dispatch({\"double\": lambda n: n * 2}, \"double\", {\"x\": 1})\nassert ok is False",
+      "message": "Wrong arguments do not crash"
+    }
+  ],
+  "hints": [
+    "Check name in tools first.",
+    "Wrap the call in try and except Exception."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a tool call takes longer than the configured timeout threshold (e.g. 30 seconds)?",
-      a: ["The execution dispatcher terminates the task and returns a 'ToolExecutionTimeout' error message to the agent context","The computer restarts","The database is deleted","The timeout is ignored"],
-      c: 0,
-      why: "Timeout guards terminate hung processes and return actionable timeout errors to the model."
-    },
-    {
-      q: "Why is validating tool arguments against Pydantic schemas essential before calling the Python function?",
-      a: ["It catches missing parameters and wrong datatypes immediately before they trigger cryptic internal Python exceptions","It makes the network faster","It compresses the arguments","It is required by git"],
-      c: 0,
-      why: "Schema validation ensures functions receive expected types, returning clear format errors on mismatch."
-    },
-    {
-      q: "How does a tool registry prevent an agent from invoking unapproved administrative tools?",
-      a: ["By filtering available tool schemas based on the authenticated user's session role before sending them to the model","By turning off the GPU","By renaming the tools randomly","By deleting user accounts"],
-      c: 0,
-      why: "Dynamically filtering tool schemas ensures models only see tools the current user is authorized to run."
-    },
-    {
-      q: "What should a terminal execution tool do with outputs exceeding 50,000 lines of text?",
-      a: ["Truncate the middle, save the full output to a temporary file on disk, and return the exit code and first/last 50 lines","Dump all 50,000 lines into the model prompt","Crash the IDE","Delete the terminal session"],
-      c: 0,
-      why: "Truncation protects context budgets while temporary files allow targeted inspection via grep."
-    }
-  ]);
+  {
+    "q": "What should happen when a tool raises an error?",
+    "a": [
+      "The agent should crash",
+      "Send the error to the model",
+      "Retry forever in silence",
+      "Pretend it worked"
+    ],
+    "c": 1,
+    "why": "With the message, the model can correct the call or explain the problem. Silent retries hide it, and pretending invents facts."
+  },
+  {
+    "q": "Which error message helps the model most?",
+    "a": [
+      "failed",
+      "Error 1",
+      "No order A71. Known: A17.",
+      "Something went wrong, sorry"
+    ],
+    "c": 2,
+    "why": "It says what was wrong and what would work. The others give the model nothing to change."
+  },
+  {
+    "q": "What does a type check on arguments catch?",
+    "a": [
+      "\"forty\" where a number is due",
+      "A refund larger than the order",
+      "A refund of the wrong order",
+      "A second refund of one order"
+    ],
+    "c": 0,
+    "why": "The other three are well-typed values that break a business rule, which needs its own check."
+  },
+  {
+    "q": "How should tool arguments from a model be treated?",
+    "a": [
+      "As trusted code",
+      "As untrusted input",
+      "As already validated",
+      "As comments"
+    ],
+    "c": 1,
+    "why": "They can be mistaken, or steered by text the model read. Validate them as you would a web form."
+  }
+]);
 </script>
 </body>
 </html>

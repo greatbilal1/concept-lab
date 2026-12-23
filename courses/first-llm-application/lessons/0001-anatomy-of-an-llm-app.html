@@ -26,87 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Architecture</span>
 
   <h1 class="lesson-title">Anatomy of an LLM Application</h1>
-  <p class="lesson-lede">
-    The anatomy of an LLM application: user input, prompt construction, client invocation, response validation, and UI delivery.
-  </p>
+  <p class="lesson-lede">A bike shop wants its website to answer &quot;When can I collect my bike?&quot;. Calling a model takes a few lines. What happens when the reply comes back empty, or cut off halfway?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the five-stage architecture of production LLM applications.</span>
-    <span><b>Mission link</b> Mastering anatomy of an llm application across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Name the four steps of an LLM request and write them as separate functions</span>
+    <span><b>Mission link</b> The map for every other lesson in this course</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Anatomy of an LLM Application</h2>
-  <p>Building an AI-powered software feature is not about writing raw prompts in chat sidebars. It is about constructing an <strong>end-to-end software pipeline</strong> that connects user input to language models, validates the result, and integrates with existing backend services.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The anatomy of an LLM application: user input, prompt construction, client invocation, response validation, and UI delivery.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The 5-Stage LLM Application Pipeline</h2>
-  <p>A production LLM application consists of five sequential stages:</p>
-
+  <h2><span class="n">1</span>One question, four steps</h2>
+<p>The course builds one small app: the help desk of a bike shop called Spokes. A visitor types a question and reads an answer. Between the two, your own code does more than forward text.</p>
   <div id="diagram1"></div>
+<p>Step 3 is the only one you do not control. The other three are ordinary code that you can test without an API key, by putting a stand-in function where the model goes.</p>
 
-  <h2><span class="n">3</span>API Pipeline Separation</h2>
-  <ul><li><strong>1. Input Ingestion & Sanitization:</strong> Capturing user requests, trimming whitespace, and stripping potential prompt injections.</li><li><strong>2. Dynamic Prompt Assembly:</strong> Merging user inputs with system rules, few-shot examples, and retrieved context into a structured message array.</li><li><strong>3. Model Client Invocation:</strong> Executing the API call (OpenAI, Anthropic, Ollama) with appropriate timeout and retry policies.</li><li><strong>4. Output Parsing & Validation:</strong> Validating the model's response against a strict schema (e.g. Pydantic) to ensure it did not hallucinate or omit fields.</li><li><strong>5. Delivery & Storage:</strong> Streaming results to the frontend and logging telemetry for analytics.</li></ul><pre><code># The Minimal Production LLM Endpoint in Python (FastAPI):
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from openai import OpenAI
+  <h2><span class="n">2</span>The app with a stand-in model</h2>
+<p>The fake model below returns the same shape of information a real one does: some text, and a <code>stop_reason</code> saying why it stopped.</p>
+  <pre><code data-lang="python">def fake_model(request):
+    if "brakes" in request["question"]:
+        return {"text": "Brake checks take", "stop_reason": "max_tokens"}
+    return {"text": "Repairs are ready after 2 working days.", "stop_reason": "end_turn"}
 
-app = FastAPI()
-client = OpenAI()
+def answer(question, model):
+    question = question.strip()
+    if not question or len(question) &gt; 500:
+        return "Please ask a short question."
+    request = {"rules": "You answer for Spokes bike shop.", "question": question}
+    reply = model(request)
+    if reply["stop_reason"] != "end_turn":
+        return "Sorry, please phone the shop."
+    return reply["text"]
 
-class SummaryRequest(BaseModel):
-    text: str
+for q in ["When is my bike ready?", "How long for brakes?", "   "]:
+    print(repr(q), "-&gt;", answer(q, fake_model))</code></pre>
+  <pre><code data-lang="text">'When is my bike ready?' -&gt; Repairs are ready after 2 working days.
+'How long for brakes?' -&gt; Sorry, please phone the shop.
+'   ' -&gt; Please ask a short question.</code></pre>
+<p>The second question shows the failure worth designing for. The model call <b>succeeded</b>, but the text stops in the middle of a sentence. In the Claude API, <code>stop_reason</code> is <code>max_tokens</code> when a reply hits your length limit, and <code>end_turn</code> when the model finished normally.</p>
+  <div id="predict2"></div>
 
-@app.post("/api/summarize")
-def summarize_text(req: SummaryRequest):
-    if len(req.text.strip()) == 0:
-        raise HTTPException(status_code=400, detail="Text cannot be empty")
-    
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": "Summarize the user text in exactly two sentences."},
-            {"role": "user", "content": req.text}
-        ],
-        temperature=0.3
-    )
-    return {"summary": response.choices[0].message.content}</code></pre><div class="callout"><p><strong>The Core Principle:</strong> Never expose raw model outputs directly to your database or frontend without passing through an explicit validation gate.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the LLM app anatomy sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Follow a request through</h2>
+<p>Step through the path for one good question.</p>
+  <div id="trace3"></div>
+<p>Passing the model in as an argument, as <code>answer(question, model)</code> does, is what makes this testable. In a test you pass a function that returns whatever bad reply you want to try. In production you pass the function that calls the API.</p>
+<p>The Messages API is also <b>stateless</b>: it does not remember the last question. If Spokes wants follow-up questions, your code must keep the earlier turns and send them again with each request.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the five-stage architecture of production LLM applications.</p>
+    <p>You can split one question into check, build, call and deliver, and say where each failure is caught.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where anatomy of an llm application applies.</li>
-    <li>Author a unit test or verification script exercising anatomy of an llm application.</li>
-    <li>Document team architectural conventions regarding anatomy of an llm application.</li>
+    <li>Add a third fake reply with empty text and <code>end_turn</code>, and decide what the visitor should see.</li>
+    <li>Go on to <a href="0002-sdk-setup-and-secure-api-keys.html">Lesson 02</a>: the key that lets step 3 reach a real model.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Anatomy of an LLM Application.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">Anthropic: Handling stop reasons</a>, on <code>end_turn</code>, <code>max_tokens</code> and <code>refusal</code>. Statelessness is in <a href="https://platform.claude.com/docs/en/build-with-claude/working-with-messages">Using the Messages API</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where should conversation history be stored?", "what if the model returns empty text?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -123,144 +109,134 @@ def summarize_text(req: SummaryRequest):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the foundational architectural pipeline of an LLM-powered software application?",
-    a: ["User input -> Prompt Template -> Model API Invocation -> Output Schema Validation -> User Delivery","User input -> Database query -> Printer","User input -> Hard drive format -> Compiler","There is no pipeline"],
-    c: 0,
-    why: "Every LLM application follows this core pipeline: template assembly, API call, validation gate, and UI delivery."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Ingest & Sanitize",
-            "lines": [
-                  "Validate user input bounds",
-                  "Clean text & check limits"
-            ]
-      },
-      {
-            "title": "2. Prompt Assembly",
-            "lines": [
-                  "System prompt + Examples + User query",
-                  "Formatted as structured messages"
-            ]
-      },
-      {
-            "title": "3. Client Invocation",
-            "lines": [
-                  "SDK call with timeout & retries",
-                  "Network dispatch to LLM"
-            ]
-      },
-      {
-            "title": "4. Validation Gate",
-            "lines": [
-                  "Pydantic schema validation",
-                  "Guarantees data integrity"
-            ]
-      },
-      {
-            "title": "5. UI Stream Delivery",
-            "lines": [
-                  "Server-Sent Events streaming",
-                  "Instant user feedback"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Check input",
+      "lines": [
+        "empty? too long?",
+        "reject early"
+      ]
+    },
+    {
+      "title": "2. Build",
+      "lines": [
+        "shop rules +",
+        "the question"
+      ]
+    },
+    {
+      "title": "3. Call",
+      "lines": [
+        "slow, can fail,",
+        "costs money"
+      ]
+    },
+    {
+      "title": "4. Check reply",
+      "lines": [
+        "cut off? empty?",
+        "then deliver"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Anatomy of an LLM Application",
-      "def execute_flow():",
-      "    # The anatomy of an LLM application: user input, pro...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Anatomy of an LLM Application"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Web Controller Layer"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "LLM Service Layer"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You delete the two lines that test stop_reason. What does the visitor who asked about brakes see?",
+  "a": [
+    "An error page",
+    "Brake checks take",
+    "Please ask a short question."
+  ],
+  "c": 1,
+  "why": "Nothing crashes. The unfinished text is returned as if it were a real answer, which is why this bug is easy to miss."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A production LLM application passes user input through a prompt {1}, calls the model client, and validates output against a {2} before delivery."
-],
-    blanks: [
-      {
-            "a": [
-                  "template"
-            ],
-            "why": "Structured prompt framework"
-      },
-      {
-            "a": [
-                  "schema"
-            ],
-            "why": "Strict data validation contract"
+  TeachWidgets.trace("#trace3", {
+  "label": "One question, step by step",
+  "code": [
+    "question = \"  Do you sell lights?  \"",
+    "question = question.strip()",
+    "request = {\"question\": question}",
+    "reply = {\"text\": \"Yes, front and rear.\", \"stop_reason\": \"end_turn\"}",
+    "ok = reply[\"stop_reason\"] == \"end_turn\"",
+    "shown = reply[\"text\"] if ok else \"Please phone the shop.\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "question": "'  Do you sell lights?  '"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "question": "'Do you sell lights?'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "shown": "'Yes, front and rear.'"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is client-side or backend validation of user inputs critical before calling an LLM API?",
-      a: ["To prevent empty queries, excessive token payloads, and obvious prompt injection attacks from reaching the API","To make Python run in parallel","Because APIs do not accept text","To turn on the computer monitor"],
-      c: 0,
-      why: "Input sanitization protects token budgets and blocks malicious inputs early."
-    },
-    {
-      q: "What happens if you do not validate the model's response before storing it in a database?",
-      a: ["The model could return malformed JSON, missing fields, or unexpected nulls that crash downstream application services","The database automatically repairs itself","The API refunds the cost","The operating system restarts"],
-      c: 0,
-      why: "Unvalidated LLM outputs can introduce malformed records that corrupt persistent application state."
-    },
-    {
-      q: "What layer in a web architecture should manage prompt templates and LLM client calls?",
-      a: ["A dedicated Service layer, completely decoupled from HTTP route handlers and controllers","The HTML template directly","The database migration script","The CSS stylesheet"],
-      c: 0,
-      why: "Decoupling AI logic into services keeps controllers clean and makes testing straightforward."
-    },
-    {
-      q: "How does setting temperature=0.3 benefit an endpoint performing text summarization?",
-      a: ["It keeps the summary factual and focused while allowing natural phrasing without erratic creative deviations","It makes the model run for free","It reduces network bandwidth by 90%","It translates text into French"],
-      c: 0,
-      why: "Low temperatures maintain factual alignment with source text."
-    }
-  ]);
+  {
+    "q": "Why check the question before calling the model?",
+    "a": [
+      "The model cannot read text that is very short",
+      "It avoids a slow, paid call for bad input",
+      "The API has no limits of its own",
+      "It makes the answer more accurate"
+    ],
+    "c": 1,
+    "why": "Rejecting an empty or huge input in your own code is instant and free. It does nothing for accuracy, and the API does have limits, you just should not rely on reaching them."
+  },
+  {
+    "q": "A call returns without an exception and stop_reason is max_tokens. What happened?",
+    "a": [
+      "The request failed before it reached the model",
+      "The account ran out of credit",
+      "The reply was cut off at your limit",
+      "The model refused to answer"
+    ],
+    "c": 2,
+    "why": "The request worked and the reply reached max_tokens. A refusal has its own stop reason, refusal."
+  },
+  {
+    "q": "Why pass the model function into answer()?",
+    "a": [
+      "Tests can supply any reply, without a key",
+      "Python requires it for network calls",
+      "It makes each real call to the model cheaper",
+      "It lets the model remember earlier chats"
+    ],
+    "c": 0,
+    "why": "A stand-in lets you force the failures you care about. It changes nothing about price or memory."
+  },
+  {
+    "q": "A visitor asks a follow-up: &quot;And on Sunday?&quot;. What must your app do?",
+    "a": [
+      "Nothing, the API remembers",
+      "Send the earlier turns again",
+      "Use a longer max_tokens",
+      "Open a new API key for them"
+    ],
+    "c": 1,
+    "why": "The Messages API is stateless, so the history travels with every request. max_tokens only limits the reply."
+  }
+]);
 </script>
 </body>
 </html>

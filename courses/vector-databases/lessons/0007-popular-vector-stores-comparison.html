@@ -26,67 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Vector Stores</span>
 
   <h1 class="lesson-title">Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone</h1>
-  <p class="lesson-lede">
-    Comparing vector database engines: pgvector (Postgres extension), Chroma (local embedded), Qdrant (Rust high-performance), and Pinecone (cloud managed).
-  </p>
+  <p class="lesson-lede">You move the bike shop search from your own script to a vector store, and the order of results changes. Same notes, same vectors, different default distance.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate and select the optimal vector database for your application architecture.</span>
-    <span><b>Mission link</b> Mastering popular vector stores: pgvector, chroma, qdrant, pinecone across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Pick a store for a project and check its distance setting</span>
+    <span><b>Mission link</b> Choose by what you already run and who will operate it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone</h2>
-  <p>The vector database market has matured into distinct architectural categories. Choosing the right vector store depends on your existing tech stack, scale, and operational maturity:</p>
+  <h2><span class="n">1</span>Four common choices</h2>
+  <div id="cards1"></div>
+<p>Features change quickly. These cards reflect the official pages in December 2026; check them again before you decide.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Comparing vector database engines: pgvector (Postgres extension), Chroma (local embedded), Qdrant (Rust high-performance), and Pinecone (cloud managed).
-  </div>
+  <h2><span class="n">2</span>Defaults bite</h2>
+<p>Chroma's documentation gives <code>l2</code> (squared L2) as the default distance; an embedding function may set its own. Our notes, with a long vector among them, show why it matters.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="predict1"></div>
+notes = {"brake pads": (0.2, 0.0), "brake and tyre tips": (0.8, 0.6)}
+q = (1.0, 0.0)
 
-  <h2><span class="n">2</span>Vector Database Archetypes</h2>
-  <ul><li><strong>1. pgvector (The Pragmatic Postgres Extension):</strong> An open-source extension for PostgreSQL. <em>Best for:</em> Teams already using Postgres. You keep your users, orders, and embeddings in <strong>one single database</strong> with ACID transactions, standard SQL joins, and existing backups. Handles millions of vectors with HNSW indexing!</li><li><strong>2. ChromaDB (The Embedded Python Native):</strong> An open-source embedded vector database that runs inside your Python process (like SQLite). <em>Best for:</em> Local prototypes, notebooks, desktop apps, and lightweight microservices. Zero server setup required!</li><li><strong>3. Qdrant (The High-Performance Rust Engine):</strong> An open-source, purpose-built vector engine written in Rust. <em>Best for:</em> Extreme performance, advanced payload filtering, billion-scale deployments, and high-throughput production clusters.</li><li><strong>4. Pinecone (The Managed Serverless Cloud):</strong> A proprietary, fully-managed cloud vector database. <em>Best for:</em> Teams wanting zero infrastructure management, automatic scaling, and enterprise SOC2 compliance.</li></ul>
+def l2_squared(a, b):
+    return math.dist(a, b) ** 2
 
-  <div id="diagram1"></div>
+def cosine_distance(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    return 1 - dot / (math.hypot(*a) * math.hypot(*b))
 
-  <h2><span class="n">3</span>Tech Stack Consolidation</h2>
-  <pre><code># The Vector Store Selection Matrix:
-# Already using PostgreSQL?         -> pgvector (Consolidate tech stack!)
-# Building a prototype or local app? -> ChromaDB (pip install chromadb, zero setup!)
-# Extreme scale (> 50M vectors)?    -> Qdrant / Milvus (Dedicated Rust performance)
-# Zero-DevOps enterprise cloud?     -> Pinecone / Weaviate Cloud</code></pre><div class="callout"><p><strong>The Boring Technology Rule:</strong> Default to <strong>pgvector</strong> if you already use Postgres. You probably don't need a separate dedicated vector database cluster until you exceed tens of millions of vectors.</p></div>
+for measure in (l2_squared, cosine_distance):
+    best = min(notes, key=lambda n: measure(q, notes[n]))
+    print(measure.__name__, "-&gt;", best)</code></pre>
+  <pre><code data-lang="text">l2_squared -&gt; brake and tyre tips
+cosine_distance -&gt; brake pads</code></pre>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Try one</h2>
+<p>Chroma is the quickest to try on a laptop. Passing <code>query_texts</code> makes it embed the text for you.</p>
+  <pre><code data-lang="python"># Needs: pip install chromadb (the default embedding model downloads on first use)
+import chromadb
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the vector stores sentence</p>
+client = chromadb.PersistentClient(path="./shop_db")
+notes = client.get_or_create_collection("notes")
+notes.add(
+    ids=["1", "2"],
+    documents=["Patch a flat tyre", "Adjust rim brakes"],
+    metadatas=[{"bike": "road"}, {"bike": "road"}],
+)
+result = notes.query(query_texts=["puncture"], n_results=1, where={"bike": "road"})
+print(result["documents"])</code></pre>
+<p>With pgvector the same search is one SQL statement, and you state the distance in the query itself:</p>
+  <pre><code data-lang="sql">SELECT content FROM notes
+WHERE bike = 'road'
+ORDER BY embedding &lt;=&gt; $1   -- your question's vector
+LIMIT 1;</code></pre>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Decide</h2>
+<p>Ask in this order. Do you already run PostgreSQL? Then try pgvector first: one system to back up, and your filters are ordinary SQL. Building a prototype? An in-process store is enough. Do not want to run servers? Use a managed service and compare its price for your size. Need a dedicated search service you can host yourself? Look at Qdrant.</p>
+<div class="note"><span class="note-label">Tip</span>Keep the original texts and the name of the embedding model. Vectors from different models cannot be compared, so changing model or store means being able to embed again.</div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate and select the optimal vector database for your application architecture.</p>
+    <p>Start from your existing database and your operating budget, then check the defaults.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where popular vector stores: pgvector, chroma, qdrant, pinecone applies.</li>
-    <li>Author a unit test or verification script exercising popular vector stores: pgvector, chroma, qdrant, pinecone.</li>
-    <li>Document team architectural conventions regarding popular vector stores: pgvector, chroma, qdrant, pinecone.</li>
+    <li>Run the Chroma sample, then ask about "squeaky stopping".</li>
+    <li>Go on to <a href="0008-scaling-and-maintenance-production.html">Lesson 08</a>: keeping it healthy.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone.
+    <a href="https://docs.trychroma.com/docs/collections/configure">Chroma: Configure collections</a>, for the default distance. Others: <a href="https://github.com/pgvector/pgvector">pgvector</a>, <a href="https://qdrant.tech/documentation/overview/">Qdrant overview</a>, <a href="https://docs.pinecone.io/guides/get-started/database-architecture">Pinecone architecture</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I move vectors between stores?", "what does a managed service cost at my size?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,141 +123,107 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the primary architectural advantage of using pgvector (PostgreSQL vector extension) over dedicated standalone vector databases?",
-    a: ["It allows storing relational business tables, user accounts, and vector embeddings in a single database with ACID transactions","It makes PostgreSQL free","It requires no memory","It only runs on Macs"],
-    c: 0,
-    why: "pgvector consolidates relational data, metadata, and vector search into your existing PostgreSQL infrastructure."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "pgvector",
+      "body": "A PostgreSQL extension. Vectors sit beside your tables; replication works through Postgres's write-ahead log."
+    },
+    {
+      "title": "Chroma",
+      "body": "Open source. Can run inside a Python program and save to a folder, or as a server or cloud service."
+    },
+    {
+      "title": "Qdrant",
+      "body": "A separate server with client libraries and HTTP and gRPC APIs. Open source or managed cloud."
+    },
+    {
+      "title": "Pinecone",
+      "body": "A managed service. Full-text, semantic and sparse-vector search from one index."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "pgvector (PostgreSQL)",
-            "lines": [
-                  "Relational + Vector in 1 DB",
-                  "ACID transactions & standard SQL",
-                  "Zero new infrastructure to manage"
-            ]
-      },
-      {
-            "title": "ChromaDB (Embedded)",
-            "lines": [
-                  "Runs in-process like SQLite",
-                  "pip install chromadb -> instant start",
-                  "Ideal for prototypes & local tools"
-            ]
-      },
-      {
-            "title": "Qdrant (Dedicated Rust)",
-            "lines": [
-                  "High-throughput Rust engine",
-                  "Advanced single-stage filtering",
-                  "Billion-scale clustering"
-            ]
-      },
-      {
-            "title": "Pinecone (Cloud Managed)",
-            "lines": [
-                  "Serverless managed cloud",
-                  "Zero DevOps, automatic scaling",
-                  "Proprietary pay-per-use"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Both vectors are normalized to length 1 first. What happens to the disagreement?",
+  "a": [
+    "It grows larger",
+    "Both measures now agree",
+    "L2 returns zero"
+  ],
+  "c": 1,
+  "why": "For unit vectors, squared L2 is twice the cosine distance, so the order is the same."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone",
-      "def execute_flow():",
-      "    # Comparing vector database engines: pgvector (Postg...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Two Databases (Messy)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Unified pgvector (Clean)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "See why the order matches",
+  "code": [
+    "a, b = (1.0, 0.0), (0.8, 0.6)",
+    "l2_sq = round((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, 2)",
+    "cos_dist = round(1 - (a[0] * b[0] + a[1] * b[1]), 2)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "l2_sq": "0.4"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While Chroma provides embedded in-process storage for prototypes, {1} allows consolidating relational data and vector search into a single {2} database."
-],
-    blanks: [
-      {
-            "a": [
-                  "pgvector"
-            ],
-            "why": "PostgreSQL vector extension"
-      },
-      {
-            "a": [
-                  "PostgreSQL"
-            ],
-            "why": "Standard enterprise relational database"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "cos_dist": "0.2"
       }
-]
-  });
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is keeping relational tables and vector embeddings in the same PostgreSQL database (via pgvector) operationally cleaner?",
-      a: ["It eliminates the need to synchronize data across two separate databases and allows standard SQL JOINs across users and embeddings","Postgres runs faster than all other software","Postgres uses no RAM","Postgres deletes duplicate vectors"],
-      c: 0,
-      why: "Unified storage prevents distributed consistency bugs between relational data and vector search."
-    },
-    {
-      q: "What makes ChromaDB popular for quick prototyping and local agent development?",
-      a: ["It installs via 'pip install chromadb' and runs in-memory or persists to a local folder with zero external servers to configure","It is written in assembly","It requires no CPU","It was invented by Apple"],
-      c: 0,
-      why: "Chroma operates as an embedded database with zero infrastructure setup friction."
-    },
-    {
-      q: "What programming language powers the high-performance Qdrant vector database?",
-      a: ["Rust","Python","JavaScript","PHP"],
-      c: 0,
-      why: "Qdrant is implemented in Rust for memory safety, low latency, and high concurrency."
-    },
-    {
-      q: "When is migrating from pgvector to a dedicated vector database (like Qdrant or Pinecone) justified?",
-      a: ["When vector collection size exceeds tens of millions of records or search query throughput overwhelms the primary relational database","When you want to spend more money","When switching from Python to Java","After 100 queries"],
-      c: 0,
-      why: "Dedicated engines scale to tens or hundreds of millions of vectors without competing for relational database resources."
-    }
-  ]);
+  {
+    "q": "Your app already stores everything in PostgreSQL. First thing to try?",
+    "a": [
+      "pgvector",
+      "A second database",
+      "A spreadsheet",
+      "Your own index code"
+    ],
+    "c": 0,
+    "why": "It adds vector search where the data and backups already are. Move out later if measurements say so."
+  },
+  {
+    "q": "What is Chroma's documented default distance?",
+    "a": [
+      "Cosine",
+      "Inner product",
+      "Squared L2",
+      "Hamming"
+    ],
+    "c": 2,
+    "why": "Cosine must be chosen, unless the embedding function sets its own default."
+  },
+  {
+    "q": "Which is the managed service in this lesson's list?",
+    "a": [
+      "pgvector",
+      "Pinecone",
+      "Python's sqlite3",
+      "A local folder"
+    ],
+    "c": 1,
+    "why": "Pinecone runs it for you. pgvector runs wherever you run PostgreSQL."
+  },
+  {
+    "q": "Why keep the original texts beside the vectors?",
+    "a": [
+      "Vectors are too short",
+      "Indexes require text",
+      "Distances need words",
+      "To embed again later"
+    ],
+    "c": 3,
+    "why": "A new model needs the text. Old and new vectors cannot be compared."
+  }
+]);
 </script>
 </body>
 </html>

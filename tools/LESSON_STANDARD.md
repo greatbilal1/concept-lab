@@ -32,16 +32,7 @@ A course leaves draft when every lesson passes.
 
 ## Rewriting a draft course
 
-The [RAG course](../courses/rag/course.html) is the model. What worked there:
-
-1. Before writing, choose one small example for the whole course, whose failures show up when the code runs.
-2. Let a script run the samples and paste their real output and trace values. Do not type them.
-3. Look for a source for every claim. Drop fixed numbers and "always" rules that no source backs.
-4. Label samples that need a package or a key, and check them against the current official docs.
-5. Write fill-in blanks as `<0>`, `<1>`. The old template used `{0}`, which shows no input box.
-6. Escape `<` as `&lt;` in trace values. They are inserted as HTML.
-7. Update the course's terms in `data/glossary.js` too.
-8. When every lesson passes, remove `draft: true` and the notice on the course page together.
+Follow [REWRITE_GUIDE.md](REWRITE_GUIDE.md). The [RAG course](../courses/rag/course.html) is the model.
 
 ## Two examples
 

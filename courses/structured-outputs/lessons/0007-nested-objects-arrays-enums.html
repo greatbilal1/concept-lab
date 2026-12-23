@@ -26,77 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Complex Schemas</span>
 
   <h1 class="lesson-title">Nested Objects, Arrays, and Enums in Output Schemas</h1>
-  <p class="lesson-lede">
-    Authoring complex hierarchical schemas: nested sub-models, typed arrays, polymorphic unions, and categorical enums.
-  </p>
+  <p class="lesson-lede">Priya's order had two problems: a cracked lid and a missing strap. A ticket with one <code>issue</code> field keeps one of them.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to author complex hierarchical schemas with nested objects, arrays, and enums.</span>
-    <span><b>Mission link</b> Mastering nested objects, arrays, and enums in output schemas across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Model a list of items with fixed choices, and report exactly which entry is wrong</span>
+    <span><b>Mission link</b> Represent real tickets without losing data</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Nested Objects, Arrays, and Enums in Output Schemas</h2>
-  <p>Real enterprise data is rarely flat. A single customer order contains shipping addresses, billing addresses, lists of purchased line items, tax breakdowns, and payment status enums. To capture this complexity, engineers use <strong>Hierarchical Nested Schemas</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Authoring complex hierarchical schemas: nested sub-models, typed arrays, polymorphic unions, and categorical enums.
-  </div>
-
+  <h2><span class="n">1</span>A list of small objects</h2>
+<p>An <b>array</b> holds any number of items; <code>items</code> gives the schema for each one. Every nested object is closed in the same way as the outer one.</p>
+  <pre><code data-lang="json">{
+  "type": "object",
+  "properties": {
+    "order_id": {"type": ["string", "null"]},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {"type": "string"},
+          "problem": {"type": "string", "enum": ["broken", "missing", "other"]}
+        },
+        "required": ["part", "problem"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["order_id", "items"],
+  "additionalProperties": false
+}</code></pre>
+<p>An <code>enum</code> is a fixed list of allowed values. Your code can branch on <code>"missing"</code> safely, which it could not on free text such as “didn't arrive”.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Hierarchical Schema Architecture</h2>
-  <p>Key patterns for complex schema composition in Pydantic v2:</p>
+  <h2><span class="n">2</span>Point at the bad entry</h2>
+<p>With nesting, “bad value” is not enough. Record the path to it.</p>
+  <pre><code data-lang="python">ticket = {"order_id": "A-1042", "items": [
+    {"part": "lid", "problem": "broken"},
+    {"part": "strap", "problem": "lost"},
+]}
 
-  <div id="diagram1"></div>
+for i, item in enumerate(ticket["items"]):
+    if item["problem"] not in ("broken", "missing", "other"):
+        print(f"items[{i}].problem: {item['problem']!r} is not allowed")</code></pre>
+  <pre><code data-lang="text">items[1].problem: 'lost' is not allowed</code></pre>
+  <div id="trace2"></div>
+<p>Pydantic reports the same idea as a <code>loc</code> tuple, such as <code>('items', 1, 'problem')</code>.</p>
 
-  <h2><span class="n">3</span>Nesting Depth Guideline</h2>
-  <ul><li><strong>1. Nested Child Models:</strong> Break complexity into reusable sub-models (`Address`, `LineItem`, `TaxDetails`) and compose them inside the top-level entity.</li><li><strong>2. Typed Array Collections:</strong> Use `list[ChildModel]` with `min_length` constraints: `items: list[LineItem] = Field(min_length=1)`.</li><li><strong>3. Enums for State:</strong> Use Python standard `Enum` or `Literal` for finite status fields: `status: OrderStatus = OrderStatus.PENDING`.</li><li><strong>4. Constrained Primitives:</strong> Use specialized types like `EmailStr`, `HttpUrl`, and `PositiveInt` to guarantee valid primitive formats.</li></ul><pre><code># Complex Hierarchical Schema Composition:
-from pydantic import BaseModel, Field, EmailStr
-from typing import Literal
-
-class LineItem(BaseModel):
-    sku: str = Field(description="Product SKU")
-    quantity: int = Field(gt=0, description="Quantity purchased")
-    price_cents: int = Field(ge=0, description="Unit price in integer cents")
-
-class CompleteOrder(BaseModel):
-    order_id: str
-    customer_email: EmailStr
-    status: Literal["pending", "paid", "shipped", "cancelled"]
-    items: list[LineItem] = Field(min_length=1, description="List of purchased items")
-    subtotal_cents: int = Field(ge=0)</code></pre><p>When compiled to JSON Schema, this provides a complete hierarchical blueprint that constrained decoding engines follow with mathematical precision.</p><div class="callout"><p><strong>Hierarchy Depth Limit:</strong> Keep nesting under 3-4 levels deep. Excessively deep nesting (8+ levels) strains model attention and increases decoding latency.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the complex schema sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Two shapes to avoid</h2>
+<p>Anthropic's structured outputs do not support <b>recursive</b> schemas or objects with keys you have not listed. Both have a flat alternative.</p>
+  <div id="cards3"></div>
+  <pre><code data-lang="python">rows = [{"key": "colour", "value": "blue"}, {"key": "size", "value": "1 litre"}]
+attributes = {row["key"]: row["value"] for row in rows}
+print(attributes)</code></pre>
+  <pre><code data-lang="text">{'colour': 'blue', 'size': '1 litre'}</code></pre>
+<p>Duplicate keys would overwrite each other in that last step, so count them first if it matters. Also keep nesting shallow: the documentation suggests flattening when a schema is reported as too complex.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to author complex hierarchical schemas with nested objects, arrays, and enums.</p>
+    <p>Use an array of closed objects, enums for choices, and a path to point at each error.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where nested objects, arrays, and enums in output schemas applies.</li>
-    <li>Author a unit test or verification script exercising nested objects, arrays, and enums in output schemas.</li>
-    <li>Document team architectural conventions regarding nested objects, arrays, and enums in output schemas.</li>
+    <li>Add a quantity to each item and decide what null should mean for it.</li>
+    <li>Go on to <a href="0008-production-schema-migration-compatibility.html">Lesson 08</a>: changing this schema after it is in use.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Nested Objects, Arrays, and Enums in Output Schemas.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules">Anthropic: Structured outputs schema rules</a>, on enums, arrays, recursion and objects with arbitrary keys.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how deep can nesting go?", "when should an enum include “other”?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,129 +123,143 @@ class CompleteOrder(BaseModel):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "How does Pydantic represent a 1-to-many relationship (like an Invoice with multiple Line Items) in a structured output schema?",
-    a: ["A parent BaseModel containing an attribute typed as a list of child BaseModels: items: list(LineItem)","A giant flat string separated by commas","A separate SQL database table file","A while loop"],
-    c: 0,
-    why: "Hierarchical data is represented cleanly by composing child BaseModel classes inside parent lists."
-  });
+  "q": "The array must contain at least two items. Can Anthropic's structured outputs enforce minItems: 2?",
+  "a": [
+    "Yes, any number works",
+    "No, only 0 and 1 are supported",
+    "No, arrays are unsupported"
+  ],
+  "c": 1,
+  "why": "The documentation lists minItems values 0 and 1 only. Check larger minimums in your own code."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Child Model: LineItem",
-            "lines": [
-                  "sku: str, quantity: int, price_cents: int",
-                  "Encapsulates single product item"
-            ]
-      },
-      {
-            "title": "Parent Model: CompleteOrder",
-            "lines": [
-                  "order_id, email, status enum",
-                  "items: list[LineItem] (1-to-many relationship)"
-            ]
-      },
-      {
-            "title": "Generated JSON Output",
-            "lines": [
-                  "Cleanly nested JSON tree structure",
-                  "100% type-safe across all levels"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the index",
+  "code": [
+    "problems = [\"broken\", \"lost\", \"missing\"]",
+    "bad = []",
+    "for i, problem in enumerate(problems):",
+    "    if problem not in (\"broken\", \"missing\", \"other\"):",
+    "        bad.append(i)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "bad": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "i": "0",
+        "problem": "'broken'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "i": "1",
+        "problem": "'lost'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "bad": "[1]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "i": "2",
+        "problem": "'missing'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Nested Objects, Arrays, and Enums in Output Schemas",
-      "def execute_flow():",
-      "    # Authoring complex hierarchical schemas: nested sub...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Nested Objects, Arrays, and Enums in Output Schemas"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Optimal Depth (1-3 levels)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Excessive Depth (6+ levels)"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "Tree of replies",
+      "body": "Use a flat array where each entry names its parent."
+    },
+    {
+      "title": "Unknown keys",
+      "body": "Use an array of {key, value} objects instead of a map."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hierarchical schemas model 1-to-many relationships by composing child {1} inside parent models as typed {2} collections."
-],
-    blanks: [
-      {
-            "a": [
-                  "models"
-            ],
-            "why": "BaseModel classes like LineItem"
-      },
-      {
-            "a": [
-                  "list"
-            ],
-            "why": "Array collections like list[LineItem]"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the array schema",
+  "lines": [
+    "\"type\": \"<0>\",",
+    "\"<1>\": {\"type\": \"object\", ...}"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "array"
+      ],
+      "why": "A JSON list is called an array."
+    },
+    {
+      "a": [
+        "items"
+      ],
+      "why": "items describes each entry."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens when an LLM is constrained by a schema containing 'items: list[LineItem] = Field(min_length=1)'?",
-      a: ["The grammar requires the model to emit a valid JSON array containing at least one valid LineItem object before closing the array","The model crashes on empty lists","The model runs in reverse","The list is deleted"],
-      c: 0,
-      why: "min_length=1 grammatically prevents the model from returning an empty array."
-    },
-    {
-      q: "Why is using Pydantic's EmailStr type safer than a generic str for email fields?",
-      a: ["EmailStr automatically validates that the string contains a valid email format with an @ symbol and a valid domain","EmailStr encrypts the email","EmailStr sends an email automatically","EmailStr uses less RAM"],
-      c: 0,
-      why: "EmailStr enforces strict email syntax validation at runtime."
-    },
-    {
-      q: "How does defining an enum (e.g. Status = Literal['active', 'inactive']) prevent downstream bugs?",
-      a: ["It prevents the model from returning synonyms like 'enabled', 'running', or 'live' that would break downstream if-statements","It translates text into French","It makes the database free","It turns off logging"],
-      c: 0,
-      why: "Enums restrict model outputs strictly to approved canonical string tokens."
-    },
-    {
-      q: "What is the recommended maximum nesting depth for production LLM schemas?",
-      a: ["Around 3 to 4 levels of nesting to maintain fast generation and high attention focus","100 levels","Exactly 1 level (no nesting allowed)","Infinity"],
-      c: 0,
-      why: "Keeping nesting under 4 levels preserves low decoding latency and high reasoning accuracy."
-    }
-  ]);
+  {
+    "q": "How should two problems on one order be modelled?",
+    "a": [
+      "One string joined with commas",
+      "An array of item objects",
+      "Fields issue1 and issue2",
+      "Two separate schemas"
+    ],
+    "c": 1,
+    "why": "An array takes any number with the same structure. Joined text and numbered fields must be taken apart again and run out."
+  },
+  {
+    "q": "Why use an enum for problem?",
+    "a": [
+      "Code can branch on known values",
+      "It guarantees the right choice",
+      "It lets any synonym through",
+      "It removes the need to describe it"
+    ],
+    "c": 0,
+    "why": "The set of values is fixed. The model can still pick the wrong member."
+  },
+  {
+    "q": "Keys like colour or size are unknown in advance. What works?",
+    "a": [
+      "An object with empty properties",
+      "additionalProperties: true",
+      "A recursive schema",
+      "An array of key and value pairs"
+    ],
+    "c": 3,
+    "why": "An object with no listed keys can only come back empty, and open or recursive schemas are not supported."
+  },
+  {
+    "q": "What does the path items[1].problem tell you?",
+    "a": [
+      "The first item is wrong",
+      "There is one item too many",
+      "The second item's problem is wrong",
+      "The schema has a syntax error"
+    ],
+    "c": 2,
+    "why": "Indexes start at 0, so 1 is the second entry. It points at data, not at the schema."
+  }
+]);
 </script>
 </body>
 </html>

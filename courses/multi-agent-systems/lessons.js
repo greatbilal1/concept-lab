@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "topologies", title: "Topologies & Architecture",
     terms: [
-      { term: "Multi-Agent System", def: "An architecture distributing complex tasks across multiple specialized agents with distinct roles and tools.", lesson: 1, tags: ["agents","multi-agent"] },
-      { term: "Supervisor Topology", def: "A hierarchical architecture where a central manager agent plans, delegates to workers, and reviews outputs.", lesson: 2, tags: ["architecture","hierarchical"] },
-      { term: "Swarm Topology", def: "A decentralized peer-to-peer architecture where agents coordinate directly via dynamic handoffs.", lesson: 2, tags: ["architecture","swarms"] }
+      { term: "Multi-Agent System", def: "Several agents, each with its own role, instructions or tools, working on one job.", lesson: 1, tags: ["agents","multi-agent"] },
+      { term: "Supervisor Topology", def: "A central agent that calls specialist agents and combines their results. All routing passes through it.", lesson: 2, tags: ["architecture","hierarchical"] },
+      { term: "Swarm Topology", def: "A design with no central planner: the active agent decides when to hand control to another.", lesson: 2, tags: ["architecture","swarms"] }
     ]
   },
   {
     id: "specialization", title: "Specialization & Handoffs",
     terms: [
-      { term: "Tool Interference", def: "A failure mode where an agent with an overloaded tool registry confuses functions or argument schemas.", lesson: 1, tags: ["tools","pitfalls"] },
-      { term: "Structured Handoff", def: "Transferring state between agents using strictly-typed data contracts rather than noisy chat transcripts.", lesson: 4, tags: ["protocols","handoffs"] },
-      { term: "Telephone Game", def: "The degradation and loss of critical constraints as information is repeatedly summarized across agent hops.", lesson: 4, tags: ["communication","pitfalls"] }
+      { term: "Tool Interference", def: "Picking the wrong tool because an agent has many tools with overlapping descriptions.", lesson: 1, tags: ["tools","pitfalls"] },
+      { term: "Structured Handoff", def: "Passing work on as a record with named fields, checked before the receiver uses it.", lesson: 4, tags: ["protocols","handoffs"] },
+      { term: "Telephone Game", def: "Detail lost or changed each time information is retold from one agent to the next.", lesson: 4, tags: ["communication","pitfalls"] }
     ]
   },
   {
     id: "state-consensus", title: "State & Consensus",
     terms: [
-      { term: "Blackboard Pattern", def: "A shared central memory workspace where multiple agents read state and post discoveries asynchronously.", lesson: 5, tags: ["memory","patterns"] },
-      { term: "Multi-Agent Debate", def: "A consensus technique where agents cross-examine and critique each other's reasoning to eliminate errors.", lesson: 6, tags: ["consensus","reasoning"] },
-      { term: "Arbitrator Agent", def: "A designated lead agent that evaluates conflicting arguments from specialist agents and makes binding decisions.", lesson: 6, tags: ["governance","consensus"] }
+      { term: "Blackboard Pattern", def: "A common store that specialists read and add to, with a control part that decides who acts next.", lesson: 5, tags: ["memory","patterns"] },
+      { term: "Multi-Agent Debate", def: "Model instances propose answers, read each other's and revise over rounds. Agreement is not proof.", lesson: 6, tags: ["consensus","reasoning"] },
+      { term: "Arbitrator Agent", def: "An agent, or a person, given the final say when others disagree.", lesson: 6, tags: ["governance","consensus"] }
     ]
   },
   {
     id: "orchestration", title: "Orchestration & Economics",
     terms: [
-      { term: "Coordination Tax", def: "The multiplicative increase in token costs and latency resulting from multi-agent communication overhead.", lesson: 7, tags: ["economics","latency"] },
-      { term: "LangGraph", def: "A state machine orchestration framework that models multi-agent systems as cyclic directed graphs with checkpoints.", lesson: 8, tags: ["frameworks","tools"] },
-      { term: "Conditional Edge", def: "A graph transition rule that inspects state variables to dynamically determine which agent node executes next.", lesson: 8, tags: ["langgraph","routing"] }
+      { term: "Coordination Tax", def: "The extra tokens and time spent planning, briefing and merging between agents.", lesson: 7, tags: ["economics","latency"] },
+      { term: "LangGraph", def: "A framework that runs a program as a graph of nodes and edges over shared state, with optional checkpoints.", lesson: 8, tags: ["frameworks","tools"] },
+      { term: "Conditional Edge", def: "A graph edge that looks at the state to choose which node runs next.", lesson: 8, tags: ["langgraph","routing"] }
     ]
   }
 ];

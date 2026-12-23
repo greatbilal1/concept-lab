@@ -26,81 +26,66 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Buffer Management</span>
 
   <h1 class="lesson-title">Conversation Buffers, Windows, and FIFO Truncation</h1>
-  <p class="lesson-lede">
-    Pruning conversational history: sliding message windows, token-bounded FIFO buffers, and system prompt protection.
-  </p>
+  <p class="lesson-lede">Your assistant now resends everything. After a long week of recipes the request is too big, so you drop the oldest messages. The oldest one said Maya is allergic to peanuts.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement robust token-bounded sliding windows with system prompt pinning.</span>
-    <span><b>Mission link</b> Mastering conversation buffers, windows, and fifo truncation across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a window that stays within a budget and never drops the pinned rules</span>
+    <span><b>Mission link</b> A window is the simplest way to stop a conversation outgrowing the model</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Conversation Buffers, Windows, and FIFO Truncation</h2>
-  <p>The simplest way to manage conversation history is a <strong>Sliding Window</strong>. As new messages arrive, older messages are dropped from the prompt to keep total token consumption within a fixed budget.</p>
+  <h2><span class="n">1</span>The limit is real</h2>
+<p>The <b>context window</b> is all the text the model can use for one response, including the response. It holds your system prompt, messages and tool definitions. In the Claude API, input that is already larger than the window is rejected with a "prompt is too long" error. Anthropic's documentation also warns that recall gets worse as the token count grows, which it calls <b>context rot</b>.</p>
+<p>A <b>sliding window</b> sends only the most recent messages: first in, first out. To keep the arithmetic visible, this lesson counts words. Models count tokens, so use your provider's token counter in real code.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Pruning conversational history: sliding message windows, token-bounded FIFO buffers, and system prompt protection.
-  </div>
+  <h2><span class="n">2</span>Newest first, until full</h2>
+  <pre><code data-lang="python">def size(text):
+    return len(text.split())
 
-  <div id="predict1"></div>
+def window(history, budget):
+    kept = []
+    for text in reversed(history):
+        if size(text) &gt; budget:
+            break
+        kept.insert(0, text)
+        budget -= size(text)
+    return kept
 
-  <h2><span class="n">2</span>Sliding Window Eviction</h2>
-  <p>Three sliding window implementation strategies:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Turn-Count vs Token-Bounded</h2>
-  <ul><li><strong>1. Turn-Count Window (Naive):</strong> Keep strictly the last $N$ turns (e.g. last 6 messages). Flaw: If turn 5 includes a giant 4,000-token code block, a turn-count window will still overflow the token budget!</li><li><strong>2. Token-Bounded FIFO Buffer (Professional):</strong> Track exact token counts for every message. Keep appending recent messages from newest to oldest until you hit a strict token budget (e.g. 6,000 tokens). Evict everything older!</li><li><strong>3. System Prompt Pinning:</strong> Always pin the System Prompt at the top! Never allow the FIFO eviction algorithm to drop the system message.</li></ul><pre><code># Token-Bounded Sliding Window in Python:
-import tiktoken
-enc = tiktoken.get_encoding("cl100k_base")
-
-def build_sliding_window(system_prompt, all_history_turns, token_limit=6000):
-    budget = token_limit - len(enc.encode(system_prompt))
-    selected_turns = []
-    current_tokens = 0
-    
-    # Iterate backwards from newest message to oldest:
-    for msg in reversed(all_history_turns):
-        msg_tokens = len(enc.encode(msg["content"]))
-        if current_tokens + msg_tokens <= budget:
-            selected_turns.append(msg)
-            current_tokens += msg_tokens
-        else:
-            break # Budget reached, stop adding older turns!
-            
-    return [{"role": "system", "content": system_prompt}] + list(reversed(selected_turns))</code></pre><div class="callout"><p><strong>The Amnesia Trade-off:</strong> Sliding windows prevent crashes, but introduce amnesia: the agent forgets decisions made at the start of the chat. To solve amnesia, combine sliding windows with summarization!</p></div>
-
+history = ["I am allergic to peanuts.", "Suggest a lunch.", "Try a tomato soup.", "Now a sauce for noodles."]
+print(window(history, 12))</code></pre>
+  <pre><code data-lang="text">['Suggest a lunch.', 'Try a tomato soup.', 'Now a sauce for noodles.']</code></pre>
+<p>The allergy is gone. The next reply could easily be a peanut sauce.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the buffer management sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Pin what must stay</h2>
+<p><b>Pinning</b> means some text is always sent. Subtract its size from the budget first, then fill the rest with recent turns. In the Claude API the pinned text fits naturally in the <code>system</code> parameter, outside the message list.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement robust token-bounded sliding windows with system prompt pinning.</p>
+    <p>Count the pinned text first, then fill what is left with the newest messages. What falls out is gone unless you saved it elsewhere.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where conversation buffers, windows, and fifo truncation applies.</li>
-    <li>Author a unit test or verification script exercising conversation buffers, windows, and fifo truncation.</li>
-    <li>Document team architectural conventions regarding conversation buffers, windows, and fifo truncation.</li>
+    <li>In the lab, make one message larger than the whole budget and decide what your program should do.</li>
+    <li>Go on to <a href="0004-rolling-summarization-checkpoints.html">Lesson 04</a>, which keeps a short version of what falls out.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Conversation Buffers, Windows, and FIFO Truncation.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Anthropic: Context windows</a>, on what counts towards the window, context rot and overflow errors. Read in December 2026.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I count tokens before sending?", "should the allergy be in long-term memory too?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,130 +102,200 @@ def build_sliding_window(system_prompt, all_history_turns, token_limit=6000):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Token-Bounded Sliding Window' in conversation buffer management?",
-    a: ["A strategy that retains recent messages up to a strict token ceiling (e.g. 8,000 tokens), discarding the oldest turns as new ones arrive","A window in your office that opens automatically","A tool for sliding text across computer screens","A method for deleting all user data"],
-    c: 0,
-    why: "Token-bounded windows dynamically evict the oldest messages to maintain a fixed context budget."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "System Prompt (Pinned)",
-            "lines": [
-                  "Always preserved at index 0",
-                  "Never evicted by sliding window"
-            ]
-      },
-      {
-            "title": "Evicted Turns (1-10)",
-            "lines": [
-                  "Oldest messages dropped",
-                  "Prevents context overflow"
-            ]
-      },
-      {
-            "title": "Active Window (Turns 11-16)",
-            "lines": [
-                  "Most recent conversation state",
-                  "Fits comfortably in 6,000 token budget"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Conversation Buffers, Windows, and FIFO Truncation",
-      "def execute_flow():",
-      "    # Pruning conversational history: sliding message wi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Conversation Buffers, Windows, and FIFO Truncation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Turn-Count (K=6 messages)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Token-Bounded (Max 6k tokens)"
-            }
+  "label": "Fill the window",
+  "code": [
+    "history = [\"I am allergic to peanuts.\", \"Suggest a lunch.\", \"Try a tomato soup.\", \"Now a sauce for noodles.\"]",
+    "budget = 12",
+    "kept = []",
+    "for text in reversed(history):",
+    "    words = len(text.split())",
+    "    if words > budget:",
+    "        break",
+    "    kept.insert(0, text)",
+    "    budget -= words"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "budget": "12"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "kept": "[]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "words": "5"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "kept": "['Now a sauce for noodles.']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "budget": "7"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "words": "4"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "kept": "['Try a tomato soup.', 'Now a sauce for noodles.']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "budget": "3"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "words": "3"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "kept": "['Suggest a lunch.', 'Try a tomato soup.', 'Now a sauce for noodles.']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "budget": "0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "words": "5"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Token-bounded sliding windows maintain predictable costs by keeping the newest turns within a token budget while {1} older turns and pinning the {2} prompt."
-],
-    blanks: [
-      {
-            "a": [
-                  "evicting"
-            ],
-            "why": "Discarding or dropping oldest items"
-      },
-      {
-            "a": [
-                  "system"
-            ],
-            "why": "Foundational behavioral instruction"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Pinned",
+      "lines": [
+        "rules, allergy"
+      ]
+    },
+    {
+      "title": "2. Newest turns",
+      "lines": [
+        "as many as fit"
+      ]
+    },
+    {
+      "title": "3. Room left",
+      "lines": [
+        "for the reply"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "The budget is 12 and the pinned text is 5 words. The two newest messages are 4 words (older) and 5 words (newest). How many of them fit?",
+  "a": [
+    "Both",
+    "Only the newest",
+    "Neither"
+  ],
+  "c": 1,
+  "why": "12 - 5 leaves 7. The newest takes 5, leaving 2, too few for the 4-word message."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This window can drop the allergy. Change build so the pinned text is always first, counts against the budget, and recent messages fill what is left.",
+  "starter": "def build(pinned, history, budget):\n    kept = []\n    for text in reversed([pinned] + history):\n        if len(text.split()) > budget:\n            break\n        kept.insert(0, text)\n        budget -= len(text.split())\n    return kept\n\nprint(build(\"Allergy: peanuts.\", [\"Suggest a lunch.\", \"Try a tomato soup.\", \"Now a sauce.\"], 9))\n",
+  "solution": "def build(pinned, history, budget):\n    budget -= len(pinned.split())\n    kept = []\n    for text in reversed(history):\n        if len(text.split()) > budget:\n            break\n        kept.insert(0, text)\n        budget -= len(text.split())\n    return [pinned] + kept\n\nprint(build(\"Allergy: peanuts.\", [\"Suggest a lunch.\", \"Try a tomato soup.\", \"Now a sauce.\"], 9))\n",
+  "tests": [
+    {
+      "code": "assert build(\"Allergy: peanuts.\", [\"a b c\", \"d e f\"], 5)[0] == \"Allergy: peanuts.\"",
+      "message": "The pinned text is always first"
+    },
+    {
+      "code": "assert build(\"P q.\", [\"a b c\", \"d e f\"], 5) == [\"P q.\", \"d e f\"]",
+      "message": "Pinned words count against the budget, and the newest turn is kept"
+    },
+    {
+      "code": "assert build(\"P.\", [\"a\", \"b\"], 10) == [\"P.\", \"a\", \"b\"]",
+      "message": "With room to spare, everything stays in order"
+    }
+  ],
+  "hints": [
+    "Subtract the pinned size from budget before the loop.",
+    "Loop over history only, and add the pinned text in the return."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is token-bounded eviction safer than message-count eviction?",
-      a: ["Message lengths vary from 5 words to 5,000 words; tracking token counts guarantees the prompt never exceeds hardware limits","Token-bounded eviction is free","Message-count eviction is illegal","Tokens run faster on CPUs"],
-      c: 0,
-      why: "Token-bounded buffers prevent context overflows caused by unexpectedly large individual messages."
-    },
-    {
-      q: "Why must the system prompt remain pinned outside the FIFO eviction queue?",
-      a: ["Dropping the system prompt strips the model of its core persona, safety constraints, and formatting rules","The API throws an error without system prompts","System prompts cannot be deleted","System prompts take 0 tokens"],
-      c: 0,
-      why: "The system prompt anchors model behavior and must never be evicted."
-    },
-    {
-      q: "What is the primary user-facing downside of a pure sliding window without summarization?",
-      a: ["Conversational amnesia: the model forgets instructions, constraints, or decisions made in the early turns of the chat","The font changes","The chat window closes","The computer restarts"],
-      c: 0,
-      why: "Pure eviction erases early context completely, causing the model to forget initial user instructions."
-    },
-    {
-      q: "How should tool-calling turns be handled during sliding window eviction?",
-      a: ["Tool calls and tool results must be evicted together as an atomic pair to prevent orphaned tool messages that cause API errors","Evict only the result","Evict only the call","Never evict tools"],
-      c: 0,
-      why: "APIs require strict call-and-response pairing; evicting only one half breaks message schemas."
-    }
-  ]);
+  {
+    "q": "What does a first-in, first-out window remove first?",
+    "a": [
+      "The longest message",
+      "The oldest message",
+      "The least useful message",
+      "The newest reply"
+    ],
+    "c": 1,
+    "why": "It goes by age only. It cannot tell that an old message is the important one."
+  },
+  {
+    "q": "Why subtract the pinned text from the budget first?",
+    "a": [
+      "Pinned text is free",
+      "It is sent last",
+      "It still takes room",
+      "To shorten the rules"
+    ],
+    "c": 2,
+    "why": "Everything in the request counts towards the window, pinned or not."
+  },
+  {
+    "q": "Maya's allergy fell out of the window. What does the model know about it?",
+    "a": [
+      "Nothing from this request",
+      "A compressed version",
+      "All of it, from earlier",
+      "Only the word peanut"
+    ],
+    "c": 0,
+    "why": "A dropped message is not summarised or half-remembered. It is simply not in the request."
+  },
+  {
+    "q": "Why count tokens rather than words in real code?",
+    "a": [
+      "Words cannot be counted",
+      "Tokens ignore punctuation",
+      "Tokens are always shorter",
+      "The limit is in tokens"
+    ],
+    "c": 3,
+    "why": "The window is measured in tokens, and one word can be more than one. Word counts are only a teaching shortcut."
+  }
+]);
 </script>
 </body>
 </html>

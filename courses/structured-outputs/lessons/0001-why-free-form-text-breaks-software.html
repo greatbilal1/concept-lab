@@ -26,73 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Software Integration</span>
 
   <h1 class="lesson-title">Why Free-Form Text Breaks Downstream Software</h1>
-  <p class="lesson-lede">
-    Why unconstrained natural language breaks software pipelines, and the necessity of rigid data contracts.
-  </p>
+  <p class="lesson-lede">Priya writes: <em>“Order A-1042 arrived with a cracked lid. I'd like a refund.”</em> A model reads it perfectly and answers in a friendly sentence. Your refund program crashes on the first character.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand why programmatic software pipelines demand strictly structured outputs.</span>
-    <span><b>Mission link</b> Mastering why free-form text breaks downstream software across modern software engineering</span>
+    <span><b>Time</b> ~11 min</span>
+    <span><b>Win</b> Say why a readable reply can still be unusable to a program, and name what the program needs instead</span>
+    <span><b>Mission link</b> Every later lesson builds this one refund ticket</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Why Free-Form Text Breaks Downstream Software</h2>
-  <p>Traditional software systems communicate using rigid, predictable data contracts: REST APIs exchange JSON, databases exchange typed tuples, and microservices exchange Protocol Buffers. Every field has an exact name, a defined datatype, and strict validation rules.</p>
+  <h2><span class="n">1</span>A person reads it, a parser does not</h2>
+<p>Our running example: turn Priya's message into a <b>refund ticket</b> with an order ID, an issue and an action. A program downstream reads it with <code>json.loads</code>, which accepts a JSON document and nothing around it.</p>
+  <pre><code data-lang="python">import json
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why unconstrained natural language breaks software pipelines, and the necessity of rigid data contracts.
-  </div>
-
+replies = {
+    "bare": '{"order_id": "A-1042", "action": "refund"}',
+    "chatty": 'Sure! Here is the ticket: {"order_id": "A-1042", "action": "refund"}',
+    "fenced": '```json\n{"order_id": "A-1042", "action": "refund"}\n```',
+    "cut off": '{"order_id": "A-1042", "act',
+}
+for name, text in replies.items():
+    try:
+        json.loads(text)
+        print(name, "-&gt; parsed")
+    except json.JSONDecodeError as e:
+        print(name, "-&gt;", e.msg)</code></pre>
+  <pre><code data-lang="text">bare -&gt; parsed
+chatty -&gt; Expecting value
+fenced -&gt; Expecting value
+cut off -&gt; Unterminated string starting at</code></pre>
+<p>Three of the four fail, and all four look fine or nearly fine to you.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Free-Form Chaos vs Structured Stability</h2>
-  <p>When you pipe the output of an unconstrained language model directly into a software pipeline, catastrophe ensues:</p>
+  <h2><span class="n">2</span>Parsing is only the first gate</h2>
+<p>A reply can be perfect JSON and still wrong for your program. This one parses:</p>
+  <pre><code data-lang="python">import json
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Downstream Pipeline Seam</h2>
-  <ul><li><strong>Casing & Key Inconsistency:</strong> On turn 1, the model returns <code>{"user_id": 42}</code>; on turn 2, it returns <code>{"userId": 42}</code>; on turn 3, it returns <code>{"id": 42}</code>!</li><li><strong>Conversational Pollution:</strong> The model prepends friendly chatter: <em>'Here is the JSON you requested:
-```json ...```'</em>, crashing <code>json.loads()</code> with a syntax error.</li><li><strong>Hallucinated Schemas:</strong> The model invents unexpected fields or omits mandatory non-nullable database columns.</li></ul><pre><code># The Tragedy of Free-Form Text Integration:
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Extract customer name and email in JSON"}]
-)
-# Output received:
-# "Sure! Here is the extracted customer information:
-#  Name: Alice
-#  Email: alice@example.com"
-# json.loads(response) -> CRASH! json.decoder.JSONDecodeError!</code></pre><p>To integrate AI into production software, the model must be forced to speak the native language of computers: <strong>Strictly Validated Structured Data</strong>.</p><div class="callout"><p><strong>The Contract Law:</strong> Never allow an LLM to emit free-form text if downstream code intends to parse it programmatically. Enforce structured outputs at the API level.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the structured outputs sentence</p>
-
-  <div id="fill1"></div>
+ticket = json.loads('{"orderId": "A-1042", "action": "Refund please"}')
+print(ticket.get("order_id"))
+print(ticket.get("action") == "refund")</code></pre>
+  <pre><code data-lang="text">None
+False</code></pre>
+<p>The key is spelled differently and the action is not one of your words. Nothing raised an error: the refund is silently skipped, which is worse than a crash. The agreement about keys, types and allowed values is the <b>data contract</b>.</p>
+  <div id="diagram2"></div>
+<p><b>Structured outputs</b> are a model feature in which you send a schema with the request and the reply is made to follow it. That covers gates 1 to 3 to a large extent, not gate 4. It also has exceptions: a reply cut off by the token limit, or a refusal, might not match. So your code still checks.</p>
+<p>Those gates suggest where to look when something breaks. A decoding error points at the text around the JSON or at truncation. A missing key points at the contract. A wrong order number that passes every check points at the reading of the message itself, and no schema will find it for you.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand why programmatic software pipelines demand strictly structured outputs.</p>
+    <p>A program needs an agreed shape, not a good sentence. You can now spot the difference and reject a reply that does not match.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where why free-form text breaks downstream software applies.</li>
-    <li>Author a unit test or verification script exercising why free-form text breaks downstream software.</li>
-    <li>Document team architectural conventions regarding why free-form text breaks downstream software.</li>
+    <li>Change the chatty reply in the first script and write down which trimming rule would break next.</li>
+    <li>Go on to <a href="0002-json-mode-vs-constrained-decoding.html">Lesson 02</a>: how the shape gets enforced.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Why Free-Form Text Breaks Downstream Software.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">Anthropic: Structured outputs</a>, on following a schema and the stop reasons that can prevent it.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why not use a regular expression?", "what is a data contract?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,130 +111,95 @@ response = client.chat.completions.create(
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is free-form conversational text unsuitable for programmatic software integration?",
-    a: ["Downstream software requires predictable, strictly-typed schemas (JSON/SQL); parsing unpredictable text variations causes runtime crashes","Computers cannot read text","Free-form text is copyrighted by OpenAI","Free-form text only works in browsers"],
-    c: 0,
-    why: "Software systems depend on deterministic data contracts; unconstrained text causes catastrophic parsing failures."
-  });
+  "q": "A helper takes everything from the first { to the last } and parses that. Which of the four replies is still broken?",
+  "a": [
+    "The chatty one",
+    "The fenced one",
+    "The cut off one"
+  ],
+  "c": 2,
+  "why": "Trimming removes chat and code fences, but it cannot put back text that was never written. The cut off reply has no closing brace at all."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Free-Form Text (Chaos)",
-            "lines": [
-                  "Rambling conversational filler",
-                  "Inconsistent key names & casing",
-                  "Crashes downstream JSON parsers"
-            ]
-      },
-      {
-            "title": "Structured Output (Stability)",
-            "lines": [
-                  "Guaranteed JSON schema compliance",
-                  "Strictly typed fields & enums",
-                  "Seamless programmatic ingestion"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Why Free-Form Text Breaks Downstream Software",
-      "def execute_flow():",
-      "    # Why unconstrained natural language breaks software...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Why Free-Form Text Breaks Downstream Software"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Model Generation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pydantic Parser"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Database Ingestion"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Free-form text breaks software pipelines due to unpredictable variations, demanding strictly enforced {1} outputs for programmatic {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "structured"
-            ],
-            "why": "Rigidly formatted JSON data"
-      },
-      {
-            "a": [
-                  "integration"
-            ],
-            "why": "Connecting to databases and APIs"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Parses?",
+      "lines": [
+        "Is it JSON",
+        "at all"
+      ]
+    },
+    {
+      "title": "2. Shape?",
+      "lines": [
+        "Right keys",
+        "and types"
+      ]
+    },
+    {
+      "title": "3. Values?",
+      "lines": [
+        "Allowed words",
+        "only"
+      ]
+    },
+    {
+      "title": "4. True?",
+      "lines": [
+        "Matches what",
+        "Priya wrote"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens when code calls json.loads() on a response containing 'Here is your data: { ... }'?",
-      a: ["It raises a JSONDecodeError exception because introductory conversational text is invalid JSON syntax","It automatically extracts the JSON","It converts the text to Python","It deletes the file"],
-      c: 0,
-      why: "JSON parsers require pure JSON syntax from character 0 to the end of the string."
-    },
-    {
-      q: "Why is key name consistency (e.g. always 'customer_id') mandatory in production backends?",
-      a: ["Downstream database queries, frontend models, and payment APIs access properties by exact case-sensitive key names","Key names change computer speed","Python allows only 3 key names","Key names are encrypted"],
-      c: 0,
-      why: "Accessing payload['customer_id'] raises a KeyError if the model returned 'customerId'."
-    },
-    {
-      q: "How does structured output enforcement benefit frontend web applications?",
-      a: ["It guarantees that API endpoints return predictable TypeScript interfaces that frontend components can render safely","It makes CSS unnecessary","It turns off web browsers","It makes internet bandwidth free"],
-      c: 0,
-      why: "Predictable JSON schemas match TypeScript component prop contracts perfectly."
-    },
-    {
-      q: "What is the primary vulnerability of relying on regex to extract JSON from free-form text?",
-      a: ["Regex is fragile and easily breaks on nested brackets, strings with escaped quotes, or multiline formatting variations","Regex is illegal in Python","Regex uses too much RAM","Regex only works on numbers"],
-      c: 0,
-      why: "Regex is poorly suited for parsing recursively nested structures like arbitrary JSON objects."
-    }
-  ]);
+  {
+    "q": "Why does json.loads reject 'Sure! Here is the ticket: {...}'?",
+    "a": [
+      "The greeting is not part of a JSON document",
+      "The greeting uses an exclamation mark",
+      "A JSON object has to be written on a single line",
+      "The keys should use single quotes"
+    ],
+    "c": 0,
+    "why": "The parser expects a JSON value from the first character. Line breaks are allowed, and single quotes would make it worse."
+  },
+  {
+    "q": "A reply parses but uses orderId where you expect order_id. What happens with ticket.get(\"order_id\")?",
+    "a": [
+      "A JSONDecodeError is raised at that line",
+      "Python matches the closest key",
+      "It returns None without an error",
+      "It returns the orderId value"
+    ],
+    "c": 2,
+    "why": "get returns None for a missing key. Parsing already succeeded, so no decoding error can follow."
+  },
+  {
+    "q": "What can a schema on its own not check?",
+    "a": [
+      "That a field is text",
+      "Which order Priya meant",
+      "That an action is one of the three allowed words",
+      "That a key is present"
+    ],
+    "c": 1,
+    "why": "A schema describes shape and allowed values. A well-formed but wrong order number fits it."
+  },
+  {
+    "q": "When might a structured-output reply still not match the schema?",
+    "a": [
+      "When the key names are long",
+      "When the message is in English",
+      "When the schema lists no more than two fields",
+      "When it was cut off or refused"
+    ],
+    "c": 3,
+    "why": "Anthropic's documentation lists token limits and refusals as cases where the output may not match. The other options have no such effect."
+  }
+]);
 </script>
 </body>
 </html>

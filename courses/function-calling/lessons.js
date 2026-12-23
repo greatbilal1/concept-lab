@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "dispatch", title: "Dispatch & Schemas",
     terms: [
-      { term: "Function Calling", def: "A mechanism where models emit structured JSON arguments to invoke external host application tools.", lesson: 1, tags: ["tools","architecture"] },
-      { term: "Tool Schema", def: "A formal JSON Schema specifying a tool's name, purpose description, and parameter types.", lesson: 2, tags: ["schemas","tools"] },
-      { term: "Tool Call ID", def: "A unique string identifier binding a model's tool execution request to its subsequent result message.", lesson: 3, tags: ["api","protocols"] }
+      { term: "Function Calling", def: "The model replies with a tool name and arguments; your application runs the function and sends the result back. Also called tool use.", lesson: 1, tags: ["tools","architecture"] },
+      { term: "Tool Schema", def: "The JSON Schema for a tool's input. In Claude's API it is input_schema, alongside the tool's name and description.", lesson: 2, tags: ["schemas","tools"] },
+      { term: "Tool Call ID", def: "The id of a tool_use block. Your result quotes it as tool_use_id so the two can be matched.", lesson: 3, tags: ["api","protocols"] }
     ]
   },
   {
     id: "execution", title: "Execution & Concurrency",
     terms: [
-      { term: "Tool Message Role", def: "The dedicated message role (role='tool') used to return function results back into conversation context.", lesson: 4, tags: ["api","roles"] },
-      { term: "Parallel Tool Calling", def: "The capability of a model to request multiple independent tools in a single turn for concurrent execution.", lesson: 6, tags: ["performance","concurrency"] },
-      { term: "Agent Execution Loop", def: "An iterative cycle executing tool calls and feeding results back until the model determines completion.", lesson: 5, tags: ["agents","loops"] }
+      { term: "Tool Message Role", def: "A role='tool' message, used by some APIs to return results. Claude's API instead puts tool_result blocks in a user message.", lesson: 4, tags: ["api","roles"] },
+      { term: "Parallel Tool Calling", def: "Several tool calls in one model reply. Your code chooses whether to run them together or in order.", lesson: 6, tags: ["performance","concurrency"] },
+      { term: "Agent Execution Loop", def: "Run the requested tools, send the results, and repeat while stop_reason is tool_use.", lesson: 5, tags: ["agents","loops"] }
     ]
   },
   {
     id: "resilience", title: "Resilience & Recovery",
     terms: [
-      { term: "Circuit Breaker", def: "A maximum turn ceiling (e.g. 10 turns) halting agent loops to prevent infinite execution and runaway bills.", lesson: 5, tags: ["safety","limits"] },
-      { term: "Autonomous Self-Correction", def: "The ability of a model to read tool error feedback and emit corrected arguments in a subsequent turn.", lesson: 7, tags: ["agents","resilience"] },
-      { term: "Actionable Error", def: "An error message containing explicit guidance and expected formats that allows models to self-correct.", lesson: 7, tags: ["debugging","tools"] }
+      { term: "Circuit Breaker", def: "Here, a maximum number of turns that stops a loop which keeps asking for tools.", lesson: 5, tags: ["safety","limits"] },
+      { term: "Autonomous Self-Correction", def: "The model reads an error result and tries a corrected call. It is possible, not guaranteed.", lesson: 7, tags: ["agents","resilience"] },
+      { term: "Actionable Error", def: "An error message that says what went wrong and what to try next.", lesson: 7, tags: ["debugging","tools"] }
     ]
   },
   {
     id: "security", title: "Security & Boundaries",
     terms: [
-      { term: "Confirmation Gate", def: "A mandatory manual approval checkpoint requiring human authorization before executing destructive write tools.", lesson: 8, tags: ["security","governance"] },
-      { term: "Least Privilege", def: "Restricting an agent's available tools and data access strictly to what is necessary for the active task.", lesson: 8, tags: ["security","architecture"] },
-      { term: "Read-Only Boundary", def: "Separating autonomous read queries from sensitive state-mutating write operations.", lesson: 8, tags: ["architecture","security"] }
+      { term: "Confirmation Gate", def: "A check in code that waits for a person's approval before a high-impact tool runs.", lesson: 8, tags: ["security","governance"] },
+      { term: "Least Privilege", def: "Giving an agent only the tools and permissions its task needs.", lesson: 8, tags: ["security","architecture"] },
+      { term: "Read-Only Boundary", def: "The line between tools that only read and tools that change something.", lesson: 8, tags: ["architecture","security"] }
     ]
   }
 ];

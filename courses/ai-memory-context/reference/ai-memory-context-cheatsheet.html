@@ -33,62 +33,85 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Token-Bounded Sliding Window</a>
-    <a href="#sec-2">Rolling Summary Prompt Assembly</a>
-    <a href="#sec-3">Long-Term Memory Schema (PostgreSQL)</a>
-    <a href="#sec-4">Working Memory Scratchpad Pattern</a>
+    <a href="#sec-1">Resend the history</a>
+    <a href="#sec-2">Two lifetimes</a>
+    <a href="#sec-3">Window with pinning</a>
+    <a href="#sec-4">Rolling summary</a>
+    <a href="#sec-5">Facts that change</a>
+    <a href="#sec-6">Scratchpad</a>
+    <a href="#sec-7">Retrieve and inject</a>
+    <a href="#sec-8">Forget</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Token-Bounded Sliding Window</h2>
+  <h2 id="sec-1"><span class="n">1</span>Resend the history</h2>
   <div class="snippet">
-    <div class="lbl">FIFO buffer with system pinning</div>
-    <pre><code>def get_active_window(system_prompt, history, max_tokens=6000):
-    budget = max_tokens - count_tokens(system_prompt)
-    window, total = [], 0
-    for msg in reversed(history):
-        t = count_tokens(msg['content'])
-        if total + t &lt;= budget:
-            window.append(msg); total += t
-        else: break
-    return [{'role': 'system', 'content': system_prompt}] + list(reversed(window))</code></pre>
+    <div class="lbl">The model sees what is in the request</div>
+    <pre><code>history.append({"role": "user", "content": text})
+# send the whole list, then append the reply</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0001-stateless-nature-of-llms.html">Lesson 01 — The Stateless Nature of LLMs: Why Models Forget</a>.</p>
+
+  <h2 id="sec-2"><span class="n">2</span>Two lifetimes</h2>
+  <div class="snippet">
+    <div class="lbl">Thread for now, user for later</div>
+    <pre><code>context = profiles.get(user, []) + threads.get(thread, [])</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-short-term-vs-long-term-memory.html">Lesson 02 — Short-Term vs Long-Term Memory Architecture</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Window with pinning</h2>
+  <div class="snippet">
+    <div class="lbl">Pinned text first, then newest turns</div>
+    <pre><code>budget -= size(pinned)
+for text in reversed(history):
+    if size(text) &gt; budget:
+        break
+    kept.insert(0, text)
+    budget -= size(text)</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-conversation-buffers-windows-fifo.html">Lesson 03 — Conversation Buffers, Windows, and FIFO Truncation</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Rolling Summary Prompt Assembly</h2>
+  <h2 id="sec-4"><span class="n">4</span>Rolling summary</h2>
   <div class="snippet">
-    <div class="lbl">Preserving context across long chats</div>
-    <pre><code>messages = [
-    {"role": "system", "content": f"{system_rules}\n\n&lt;summary&gt;\n{distilled_summary}\n&lt;/summary&gt;"},
-    *recent_turns,
-    {"role": "user", "content": current_query}
-]</code></pre>
+    <div class="lbl">Checkpoint, summarise, check</div>
+    <pre><code>checkpoint = list(history)
+old, recent = history[:-keep], history[-keep:]
+summary = summarise(summary, old)
+# test that must-keep facts are still there</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-rolling-summarization-checkpoints.html">Lesson 04 — Rolling Summarization and Checkpoint Memory</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Long-Term Memory Schema (PostgreSQL)</h2>
+  <h2 id="sec-5"><span class="n">5</span>Facts that change</h2>
   <div class="snippet">
-    <div class="lbl">GDPR-compliant memory table</div>
-    <pre><code>CREATE TABLE user_memories (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    fact TEXT NOT NULL,
-    embedding vector(1536),
-    expires_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);</code></pre>
+    <div class="lbl">Same key, newer value</div>
+    <pre><code>store.setdefault(user, {})[key] = value</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-memory-hygiene-forgetting-privacy.html">Lesson 08 — Memory Hygiene, Forgetting, and Privacy Compliance</a>.</p>
+  <p class="see">See <a href="../lessons/0005-external-entity-semantic-memory.html">Lesson 05 — External Entity and Semantic Memory (Vector Stores)</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Working Memory Scratchpad Pattern</h2>
+  <h2 id="sec-6"><span class="n">6</span>Scratchpad</h2>
   <div class="snippet">
-    <div class="lbl">Active subtask state tracking</div>
-    <pre><code># Pass active checklist to agent:
-scratchpad = """Current Progress:
-- [x] Step 1: Export DB (Done)
-- [-] Step 2: Run migration (IN-PROGRESS)
-- [ ] Step 3: Verify tests (Pending)"""</code></pre>
+    <div class="lbl">Goal, done, next, rules</div>
+    <pre><code>Goal: a week of dinners
+- [x] Mon: curry
+- [ ] Tue: to do
+Rule: no peanuts</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-working-memory-scratchpad-state.html">Lesson 06 — Working Memory and Scratchpad State Management</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Retrieve and inject</h2>
+  <div class="snippet">
+    <div class="lbl">Top few, marked as data, question last</div>
+    <pre><code>score = 0.995 ** hours + importance / 10 + relevance
+best = sorted(scored, reverse=True)[:k]</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-memory-retrieval-runtime-injection.html">Lesson 07 — Memory Retrieval: Re-Injecting Facts at Runtime</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Forget</h2>
+  <div class="snippet">
+    <div class="lbl">Every store, not only the profile</div>
+    <pre><code>for data in stores.values():
+    data.pop(user, None)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-memory-hygiene-forgetting-privacy.html">Lesson 08 — Memory Hygiene, Forgetting, and Privacy Compliance</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

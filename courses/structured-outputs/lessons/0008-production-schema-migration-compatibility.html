@@ -26,70 +26,67 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Schema Evolution</span>
 
   <h1 class="lesson-title">Production Schema Migration and Backward Compatibility</h1>
-  <p class="lesson-lede">
-    Evolving schemas in production: adding fields safely, backward compatibility, versioning, and deprecation cycles.
-  </p>
+  <p class="lesson-lede">You add a required <code>phone</code> field to the ticket. New tickets are fine. The job that rereads last month's 4,000 saved tickets fails on every one.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Structured Outputs & JSON course.</span>
-    <span><b>Mission link</b> Mastering production schema migration and backward compatibility across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Tell whether a schema change breaks old data or old readers, and upgrade old records on read</span>
+    <span><b>Mission link</b> Change the contract without breaking what depends on it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Production Schema Migration and Backward Compatibility</h2>
-  <p>Software is never static. As products evolve, schemas change: you add a <code>discount_code</code> field, split <code>full_name</code> into <code>first_name</code> and <code>last_name</code>, or introduce a new status enum. In an AI application, modifying a schema touches prompt templates, model outputs, cached records, and database rows.</p>
+  <h2><span class="n">1</span>Two directions</h2>
+<p>Schemas outlive requests: tickets are stored, and other programs read them. Confluent's schema registry documentation names the two directions.</p>
+  <div id="cards1"></div>
+<p>Here a closed reader rejects unknown keys, as <code>additionalProperties: false</code> does. We add <code>phone</code> as required.</p>
+  <pre><code data-lang="python">v1 = {"required": {"order_id"}, "allowed": {"order_id"}}
+v2 = {"required": {"order_id", "phone"}, "allowed": {"order_id", "phone"}}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Evolving schemas in production: adding fields safely, backward compatibility, versioning, and deprecation cycles.
-  </div>
+def reads(reader, data):
+    keys = set(data)
+    return reader["required"] &lt;= keys &lt;= reader["allowed"]
 
-  <div id="predict1"></div>
+old = {"order_id": "A-1042"}
+new = {"order_id": "A-1043", "phone": None}
+print("new reads old:", reads(v2, old))
+print("old reads new:", reads(v1, new))</code></pre>
+  <pre><code data-lang="text">new reads old: False
+old reads new: False</code></pre>
+<p>Both directions fail. Now make <code>phone</code> optional in v2: new code reads old data, but the closed v1 reader still rejects the extra key.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">2</span>Backward-Compatible Schema Migration</h2>
-  <p>To manage <strong>Schema Evolution without Breaking Production</strong>:</p>
+  <h2><span class="n">2</span>Upgrade on read</h2>
+<p>Strict model output and lenient storage can coexist. The model is asked for the newest shape, with <code>phone</code> required and nullable. When loading stored tickets, fill the gap first, then validate.</p>
+  <div id="trace3"></div>
+<p>A <code>version</code> field in the data says which rules it was written under, so your code does not have to guess from the keys.</p>
+  <div id="diagram4"></div>
+<p>Renaming a key is a removal plus an addition. Do it in the same staged way: read both names, then switch the writers, then drop the old name.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Missing Default Trap</h2>
-  <ul><li><strong>1. The Additive Default Rule:</strong> When adding a new field to an existing schema, <strong>always provide a default value</strong>: `discount_code: str | None = None`. This ensures that historical JSON objects stored in your database can still be deserialized cleanly!</li><li><strong>2. Schema Versioning:</strong> Name or tag schemas with explicit version identifiers: `InvoiceSchemaV1`, `InvoiceSchemaV2`. This allows you to run parallel endpoints during migrations.</li><li><strong>3. Two-Phase Migrations:</strong> Phase 1: Deploy code that can parse both V1 and V2 formats. Phase 2: Update the prompt to generate V2. Phase 3: Deprecate V1 after all cached responses have expired.</li></ul><pre><code># Backward-Compatible Schema Evolution (Pydantic v2):
-class UserProfileV2(BaseModel):
-    user_id: str
-    email: EmailStr
-    # NEW FIELD: Has default value, ensuring V1 records parse without errors!
-    tier: Literal["free", "pro", "enterprise"] = "free"
-    # DEPRECATED FIELD: Kept as optional for backward compatibility with old records
-    legacy_notes: str | None = None</code></pre><div class="callout"><p><strong>The Final Takeaway:</strong> You now possess the complete toolkit for structured data engineering: from grammar-constrained decoding to defensive validation, self-healing repair loops, and backward-compatible schema migrations.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the schema migration sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice</h2>
+  <div id="lab5"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Structured Outputs & JSON course.</p>
+    <p>Ask two questions of every change: can new code read old data, and can old code read new data?</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where production schema migration and backward compatibility applies.</li>
-    <li>Author a unit test or verification script exercising production schema migration and backward compatibility.</li>
-    <li>Document team architectural conventions regarding production schema migration and backward compatibility.</li>
+    <li>Rename order_id to order_number in three deployable steps and write down what each step can read.</li>
+    <li>Return to the <a href="../course.html">course map</a> and take any quiz you have not passed.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Production Schema Migration and Backward Compatibility.
+    <a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html">Confluent: Schema evolution and compatibility</a>, on backward, forward and full compatibility and upgrade order. Its JSON Schema rules differ for open and closed objects.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when can I drop the old reader?", "is removing a field ever safe?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,130 +103,168 @@ class UserProfileV2(BaseModel):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the golden rule of backward compatibility when adding new fields to a production LLM schema?",
-    a: ["Always provide sensible default values for new fields so older records and cached responses continue to parse without errors","Delete all old database tables immediately","Change all existing field names to uppercase","Stop using schemas"],
-    c: 0,
-    why: "Providing defaults for new fields ensures that historical records and cached data remain fully backward-compatible."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Backward compatible",
+      "body": "New readers can read old data."
+    },
+    {
+      "title": "Forward compatible",
+      "body": "Old readers can read new data."
+    },
+    {
+      "title": "Full",
+      "body": "Both of the above."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Phase 1: Dual-Compatible Parser",
-            "lines": [
-                  "Deploy code accepting V1 & V2 schemas",
-                  "New fields have default values"
-            ]
-      },
-      {
-            "title": "Phase 2: Update LLM Prompt",
-            "lines": [
-                  "Update prompt to generate V2 output",
-                  "New fields populated by model"
-            ]
-      },
-      {
-            "title": "Phase 3: Clean Deprecation",
-            "lines": [
-                  "Remove legacy V1 support",
-                  "Safe, zero-downtime evolution"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "v2 has phone as optional. Which side must you upgrade first?",
+  "a": [
+    "The writers",
+    "The readers",
+    "Either, in any order"
+  ],
+  "c": 1,
+  "why": "The change is only backward compatible here: new readers accept both forms, but old closed readers reject new tickets. Upgrade readers, then writers."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Production Schema Migration and Backward Compatibility",
-      "def execute_flow():",
-      "    # Evolving schemas in production: adding fields safe...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Production Schema Migration and Backward Compatibility"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "New Field Without Default (Broken)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "New Field With Default (Safe)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow an old ticket",
+  "code": [
+    "ticket = {\"order_id\": \"A-1042\"}",
+    "version = ticket.get(\"version\", 1)",
+    "if version == 1:",
+    "    ticket = dict(ticket, phone=None, version=2)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "ticket": "{'order_id': 'A-1042'}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "version": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "ticket": "{'order_id': 'A-1042', 'phone': None, 'version': 2}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Backward-compatible schema migrations require providing {1} values for new attributes to ensure historical records remain fully {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "default"
-            ],
-            "why": "Fallback values like = None or = 'free'"
-      },
-      {
-            "a": [
-                  "parseable"
-            ],
-            "why": "Able to be deserialized without error"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram4", {
+  "boxes": [
+    {
+      "title": "1. Readers",
+      "lines": [
+        "accept v1",
+        "and v2"
+      ]
+    },
+    {
+      "title": "2. Writers",
+      "lines": [
+        "start sending",
+        "v2"
+      ]
+    },
+    {
+      "title": "3. Backfill",
+      "lines": [
+        "rewrite old",
+        "records"
+      ]
+    },
+    {
+      "title": "4. Remove",
+      "lines": [
+        "drop the v1",
+        "path"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab5", {
+  "label": "Run it, then fix it",
+  "task": "Write upgrade so that a v1 ticket gets phone None and version 2. A v2 ticket must come back unchanged, and the input must not be modified.",
+  "starter": "def upgrade(ticket):\n    return ticket\n\nprint(upgrade({\"order_id\": \"A-1042\"}))\n",
+  "solution": "def upgrade(ticket):\n    if ticket.get(\"version\", 1) == 1:\n        return dict(ticket, phone=None, version=2)\n    return ticket\n\nprint(upgrade({\"order_id\": \"A-1042\"}))\n",
+  "tests": [
+    {
+      "code": "assert upgrade({\"order_id\": \"A\"}) == {\"order_id\": \"A\", \"phone\": None, \"version\": 2}",
+      "message": "A v1 ticket is upgraded"
+    },
+    {
+      "code": "t = {\"order_id\": \"A\", \"phone\": \"555\", \"version\": 2}\nassert upgrade(t) == {\"order_id\": \"A\", \"phone\": \"555\", \"version\": 2}",
+      "message": "A v2 ticket keeps its phone"
+    },
+    {
+      "code": "old = {\"order_id\": \"A\"}\nupgrade(old)\nassert old == {\"order_id\": \"A\"}",
+      "message": "The input is not changed"
+    }
+  ],
+  "hints": [
+    "A ticket with no version key counts as version 1.",
+    "dict(ticket, phone=None) makes a changed copy."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why will adding a non-default required field 'company: str' break existing database records?",
-      a: ["Existing historical JSON records in the database lack the 'company' key, causing Pydantic to raise a missing field ValidationError upon deserialization","The database will delete the records","Python will refuse to run","The server runs out of disk space"],
-      c: 0,
-      why: "Strict validation fails when reading historical records that do not contain the newly required field."
-    },
-    {
-      q: "What is the recommended way to handle a breaking schema migration across frontend and backend?",
-      a: ["Version the schema (e.g. /v2/extract), supporting both versions in parallel until the frontend is fully updated","Deploy at midnight and hope nothing breaks","Change the database password","Shut down the application for three days"],
-      c: 0,
-      why: "Explicit schema versioning enables zero-downtime migrations with independent deployment schedules."
-    },
-    {
-      q: "What does Pydantic's 'Field(deprecated=True)' annotation communicate?",
-      a: ["It marks the field as deprecated in generated OpenAPI documentation, warning developers that the attribute will be removed in future versions","It immediately deletes the field","It turns off validation","It converts the field to null"],
-      c: 0,
-      why: "Deprecation flags signal future phase-out in API documentation without breaking active code."
-    },
-    {
-      q: "What is the ultimate mark of mature structured output engineering?",
-      a: ["Strict schema contracts, zero-hallucination constrained decoding, self-healing repair loops, and seamless backward-compatible evolution","Never changing a schema once written","Writing all schemas by hand in assembly","Using raw strings everywhere"],
-      c: 0,
-      why: "Combining constrained decoding, self-healing loops, and schema lifecycle discipline creates enterprise resilience."
-    }
-  ]);
+  {
+    "q": "What does backward compatible mean in Confluent's terms?",
+    "a": [
+      "Old readers can read new data",
+      "New readers can read old data",
+      "Old data is deleted safely",
+      "Writers never need upgrading"
+    ],
+    "c": 1,
+    "why": "It is defined from the new schema looking back. Old readers on new data is forward compatibility."
+  },
+  {
+    "q": "Why does adding a required field break reading old tickets?",
+    "a": [
+      "Old tickets become invalid JSON",
+      "New readers reject extra keys",
+      "The version number is too low",
+      "Old tickets do not contain it"
+    ],
+    "c": 3,
+    "why": "The text still parses; it fails the new required rule."
+  },
+  {
+    "q": "A reader is closed to unknown keys and writers add an optional field. What happens?",
+    "a": [
+      "That reader rejects the new data",
+      "It ignores the new field",
+      "It fills the field with null",
+      "Nothing, as optional is always safe"
+    ],
+    "c": 0,
+    "why": "Optional says it may be absent, not that strict old readers accept it. Ignoring is what a lenient reader would do."
+  },
+  {
+    "q": "What is the point of a version field?",
+    "a": [
+      "It makes data smaller",
+      "It upgrades old records itself",
+      "It says which rules apply to a record",
+      "It replaces validation"
+    ],
+    "c": 2,
+    "why": "It lets code choose the right upgrade step. It changes nothing by itself."
+  }
+]);
 </script>
 </body>
 </html>
