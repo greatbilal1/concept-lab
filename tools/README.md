@@ -92,6 +92,16 @@ existence, and — for every live course's lesson HTML — that:
 Quiz-count findings are warnings (`✗`) that do **not** force a non-zero exit,
 but they should be driven to zero. Run this after every change.
 
+### `browser-test.js` — the browser tests
+
+```bash
+node tools/browser-test.js [page.html ...]
+```
+
+Opens every page (or only the ones named) in headless Chrome and fails on any
+script error, missing file or partly hidden code sample. Also tries a quiz, lesson
+completion, search and a lab. Takes under a minute. Runs in CI.
+
 ### `verify-pages.js` — the page audit
 
 ```bash
