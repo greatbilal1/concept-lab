@@ -33,66 +33,76 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">OpenAI Pydantic Structured Output Call</a>
-    <a href="#sec-2">Self-Healing JSON Repair Loop</a>
-    <a href="#sec-3">Hierarchical Nested Schema Pattern</a>
-    <a href="#sec-4">Defensive Nullable Attribute</a>
+    <a href="#sec-1">Four gates</a>
+    <a href="#sec-2">Strict object</a>
+    <a href="#sec-3">Claude call</a>
+    <a href="#sec-4">Null and other</a>
+    <a href="#sec-5">Repair loop</a>
+    <a href="#sec-6">Changing a schema</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>OpenAI Pydantic Structured Output Call</h2>
+  <h2 id="sec-1"><span class="n">1</span>Four gates</h2>
   <div class="snippet">
-    <div class="lbl">100% guaranteed schema contract</div>
-    <pre><code>from pydantic import BaseModel, Field
+    <div class="lbl">Check in this order</div>
+    <pre><code>1. parses?  2. right keys and types?
+3. allowed values?  4. true to the source?</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0001-why-free-form-text-breaks-software.html">Lesson 01, Why Free-Form Text Breaks Downstream Software</a>.</p>
 
-class OrderData(BaseModel):
-    order_id: str = Field(description="Order ID like ORD-12345")
-    total_cents: int = Field(ge=0, description="Price in integer cents")
+  <h2 id="sec-2"><span class="n">2</span>Strict object</h2>
+  <div class="snippet">
+    <div class="lbl">Name, require, close</div>
+    <pre><code>{"type": "object",
+ "properties": {"order_id": {"type": ["string", "null"]},
+                "action": {"type": "string", "enum": ["refund", "replace", "other"]}},
+ "required": ["order_id", "action"],
+ "additionalProperties": false}</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-defining-strict-schemas-pydantic-zod.html">Lesson 03, Defining Strict Schemas with JSON Schema and Pydantic/Zod</a>.</p>
 
-# Guaranteed Pydantic instance:
-res = client.beta.chat.completions.parse(
-    model="gpt-4o",
+  <h2 id="sec-3"><span class="n">3</span>Claude call</h2>
+  <div class="snippet">
+    <div class="lbl">Needs: pip install anthropic pydantic</div>
+    <pre><code>response = client.messages.parse(
+    model="claude-opus-5-6", max_tokens=1024,
     messages=[{"role": "user", "content": prompt}],
-    response_format=OrderData
+    output_format=Ticket,
 )
-data: OrderData = res.choices[0].message.parsed</code></pre>
+if response.stop_reason == "end_turn":
+    ticket = response.parsed_output</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-json-mode-vs-constrained-decoding.html">Lesson 02 — JSON Mode vs Constrained Decoding (Grammar / Guided Sampling)</a>.</p>
+  <p class="see">See <a href="../lessons/0004-extracting-data-unstructured-text.html">Lesson 04, Extracting Structured Data from Unstructured Text</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Self-Healing JSON Repair Loop</h2>
+  <h2 id="sec-4"><span class="n">4</span>Null and other</h2>
   <div class="snippet">
-    <div class="lbl">Automated error recovery pattern</div>
-    <pre><code>from pydantic import ValidationError
-for attempt in range(3):
-    res = call_llm(prompt)
-    try:
-        return MySchema.model_validate_json(res)
-    except ValidationError as err:
-        prompt = f"Validation failed:\n{err.json()}\nPlease fix and return valid JSON."</code></pre>
+    <div class="lbl">An honest way out</div>
+    <pre><code>order_id: str | None   # required, may be None
+action: Literal["refund", "replace", "other"]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-json-repair-loop-self-correction.html">Lesson 06 — The JSON Repair Loop: Self-Correction with Error Feedback</a>.</p>
+  <p class="see">See <a href="../lessons/0005-handling-missing-fields-nulls.html">Lesson 05, Handling Missing Fields, Nulls, and Schema Mismatches</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Hierarchical Nested Schema Pattern</h2>
+  <h2 id="sec-5"><span class="n">5</span>Repair loop</h2>
   <div class="snippet">
-    <div class="lbl">Composing child models</div>
-    <pre><code>class LineItem(BaseModel):
-    sku: str
-    qty: int = Field(gt=0)
-
-class Invoice(BaseModel):
-    invoice_id: str
-    items: list[LineItem] = Field(min_length=1)</code></pre>
+    <div class="lbl">Specific errors, capped attempts</div>
+    <pre><code>for n in range(attempts):
+    reply = model(messages)
+    errors = problems(reply)
+    if not errors:
+        return json.loads(reply)
+    messages.append({"role": "assistant", "content": reply})
+    messages.append({"role": "user", "content": "Fix these: " + "; ".join(errors)})
+return None  # hand to a person</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-nested-objects-arrays-enums.html">Lesson 07 — Nested Objects, Arrays, and Enums in Output Schemas</a>.</p>
+  <p class="see">See <a href="../lessons/0006-json-repair-loop-self-correction.html">Lesson 06, The JSON Repair Loop: Self-Correction with Error Feedback</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Defensive Nullable Attribute</h2>
+  <h2 id="sec-6"><span class="n">6</span>Changing a schema</h2>
   <div class="snippet">
-    <div class="lbl">Preventing forced hallucinations</div>
-    <pre><code>class Customer(BaseModel):
-    name: str
-    # Nullable with default prevents model from hallucinating fake phone:
-    phone: str | None = Field(default=None, description="Phone if stated, else null")</code></pre>
+    <div class="lbl">Two directions</div>
+    <pre><code>backward: new readers read old data  -&gt; upgrade readers first
+forward:  old readers read new data  -&gt; upgrade writers first
+full:     both</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-handling-missing-fields-nulls.html">Lesson 05 — Handling Missing Fields, Nulls, and Schema Mismatches</a>.</p>
+  <p class="see">See <a href="../lessons/0008-production-schema-migration-compatibility.html">Lesson 08, Production Schema Migration and Backward Compatibility</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
