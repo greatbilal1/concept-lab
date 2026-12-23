@@ -13587,7 +13587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Agent System",
-    "def": "An architecture distributing complex tasks across multiple specialized agents with distinct roles and tools.",
+    "def": "Several agents, each with its own role, instructions or tools, working on one job.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13597,7 +13597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervisor Topology",
-    "def": "A hierarchical architecture where a central manager agent plans, delegates to workers, and reviews outputs.",
+    "def": "A central agent that calls specialist agents and combines their results. All routing passes through it.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13607,7 +13607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Swarm Topology",
-    "def": "A decentralized peer-to-peer architecture where agents coordinate directly via dynamic handoffs.",
+    "def": "A design with no central planner: the active agent decides when to hand control to another.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13617,7 +13617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Interference",
-    "def": "A failure mode where an agent with an overloaded tool registry confuses functions or argument schemas.",
+    "def": "Picking the wrong tool because an agent has many tools with overlapping descriptions.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13627,7 +13627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structured Handoff",
-    "def": "Transferring state between agents using strictly-typed data contracts rather than noisy chat transcripts.",
+    "def": "Passing work on as a record with named fields, checked before the receiver uses it.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13637,7 +13637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Telephone Game",
-    "def": "The degradation and loss of critical constraints as information is repeatedly summarized across agent hops.",
+    "def": "Detail lost or changed each time information is retold from one agent to the next.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13647,7 +13647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blackboard Pattern",
-    "def": "A shared central memory workspace where multiple agents read state and post discoveries asynchronously.",
+    "def": "A common store that specialists read and add to, with a control part that decides who acts next.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13657,7 +13657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Agent Debate",
-    "def": "A consensus technique where agents cross-examine and critique each other's reasoning to eliminate errors.",
+    "def": "Model instances propose answers, read each other's and revise over rounds. Agreement is not proof.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13667,7 +13667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arbitrator Agent",
-    "def": "A designated lead agent that evaluates conflicting arguments from specialist agents and makes binding decisions.",
+    "def": "An agent, or a person, given the final say when others disagree.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13677,7 +13677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Coordination Tax",
-    "def": "The multiplicative increase in token costs and latency resulting from multi-agent communication overhead.",
+    "def": "The extra tokens and time spent planning, briefing and merging between agents.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [
@@ -13687,7 +13687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LangGraph",
-    "def": "A state machine orchestration framework that models multi-agent systems as cyclic directed graphs with checkpoints.",
+    "def": "A framework that runs a program as a graph of nodes and edges over shared state, with optional checkpoints.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [
@@ -13697,7 +13697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conditional Edge",
-    "def": "A graph transition rule that inspects state variables to dynamically determine which agent node executes next.",
+    "def": "A graph edge that looks at the state to choose which node runs next.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [

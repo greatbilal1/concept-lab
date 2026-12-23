@@ -26,80 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Agent Handoffs</span>
 
   <h1 class="lesson-title">Agent Handoffs and Communication Protocols</h1>
-  <p class="lesson-lede">
-    Engineering clean agent-to-agent handoffs: structured transfer payloads, context sanitization, and preventing telephone games.
-  </p>
+  <p class="lesson-lede">Front desk knows the customer paid cash and must not be refunded online. It passes the case to the refunds agent as a short summary. The refunds agent issues the refund.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design structured communication protocols and lossless agent handoffs.</span>
-    <span><b>Mission link</b> Mastering agent handoffs and communication protocols across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Define a handoff as a checked data record, so a missing constraint fails loudly</span>
+    <span><b>Mission link</b> Most of a team's knowledge crosses between agents, so make that crossing explicit</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Agent Handoffs and Communication Protocols</h2>
-  <p>When Agent A finishes a task and transfers control to Agent B, how should data be passed? If you pass raw chat logs, Agent B receives 40 turns of Agent A's internal debugging confusion. If you ask Agent A to summarize in free-form prose, critical details get lost in the <strong>Telephone Game</strong>.</p>
+  <h2><span class="n">1</span>What gets lost</h2>
+<p>A <b>handoff</b> moves work from one agent to another. The receiver knows only what reaches it. Each rewrite can drop something, the children's game of <b>telephone</b>.</p>
+  <pre><code data-lang="python">case = {"order": 17, "problem": "bell not arrived", "rule": "no refund to cash buyers"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Engineering clean agent-to-agent handoffs: structured transfer payloads, context sanitization, and preventing telephone games.
-  </div>
+def summarise(note):
+    return {"order": note["order"], "problem": note["problem"]}
 
+print(summarise(case))</code></pre>
+  <pre><code data-lang="text">{'order': 17, 'problem': 'bell not arrived'}</code></pre>
+<p>The rule is gone, and nothing raised an error. The next agent has no way to know it ever existed.</p>
+
+  <h2><span class="n">2</span>Make the record strict</h2>
+<p>Name the fields the receiver needs, and refuse a handoff without them. <code>dataclass</code> makes Python raise an error for a missing field. It does not check types at run time, so check values yourself where it matters.</p>
+  <pre><code data-lang="python">from dataclasses import dataclass
+
+@dataclass
+class RefundHandoff:
+    order: int
+    problem: str
+    rule: str
+
+try:
+    RefundHandoff(order=17, problem="bell not arrived")
+except TypeError as error:
+    print("rejected:", error)</code></pre>
+  <pre><code data-lang="text">rejected: RefundHandoff.__init__() missing 1 required positional argument: 'rule'</code></pre>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Telephone Game vs Structured Handoff</h2>
-  <p>Professional multi-agent systems use <strong>Structured Handoff Protocols</strong>:</p>
+  <h2><span class="n">3</span>Record, history, or files?</h2>
+<p>Libraries differ in what the receiver sees. In the OpenAI Agents SDK the new agent sees the conversation history unless you filter it, and <code>input_type</code> describes only the arguments of the handoff call. It does not replace that history. In AutoGen's Swarm, agents share one message context. So a record adds to the history or replaces it, depending on your choice.</p>
+<p>There is also a detail in tool-calling APIs: a handoff is often a tool call, and the call needs a matching result. LangGraph's guide says to add a <code>ToolMessage</code> for it, or the history is left malformed.</p>
+<p>For large results, Anthropic suggests that workers save output to a file system and pass back a reference, so it is not copied through the lead agent.</p>
+  <div id="diagram2"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Context Sanitization at Handoff</h2>
-  <ul><li><strong>1. Structured Handoff Artifacts:</strong> Agents communicate via strictly-typed data payloads (Pydantic schemas), not chatty prose.</li><li><strong>2. Context Sanitization:</strong> When handing off, prune Agent A's noisy intermediate tool calls! Pass only the clean <em>Artifact</em> (the code diff or spec) to Agent B.</li><li><strong>3. Explicit Transfer Functions:</strong> In swarm architectures (OpenAI Swarm), handoffs are implemented as special tool calls: `transfer_to_coder_agent(blueprint=...)`.</li></ul><pre><code># Structured Agent Handoff Payload (Pydantic):
-class ArchitectHandoffPayload(BaseModel):
-    feature_name: str
-    affected_files: list[str]
-    architectural_invariants: list[str]
-    step_by_step_tasks: list[str]
-    verification_command: str
-
-# Agent A invokes the transfer tool:
-transfer_to_coder(
-    payload=ArchitectHandoffPayload(
-        feature_name="User Avatars",
-        affected_files=["src/models.py", "src/routes.py"],
-        architectural_invariants=["Max avatar size is 2MB", "Must store locally"],
-        step_by_step_tasks=["Add avatar_url column", "Implement POST /avatar"],
-        verification_command="pytest tests/test_avatar.py"
-    )
-)</code></pre><div class="callout"><p><strong>The Handoff Law:</strong> Never pass unstructured conversational history between agents. Pass structured, validated artifacts.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the agent handoffs sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: keep the rule</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design structured communication protocols and lossless agent handoffs.</p>
+    <p>You can write a handoff record with required fields and reject it when one is missing.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where agent handoffs and communication protocols applies.</li>
-    <li>Author a unit test or verification script exercising agent handoffs and communication protocols.</li>
-    <li>Document team architectural conventions regarding agent handoffs and communication protocols.</li>
+    <li>List the fields your own handoff would need, and which must never be empty.</li>
+    <li>Go on to <a href="0005-shared-state-blackboard-isolated-state.html">Lesson 05, Shared and isolated state</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Agent Handoffs and Communication Protocols.
+    <a href="https://openai.github.io/openai-agents-python/handoffs/">OpenAI Agents SDK: Handoffs</a>, on history and input_type. See also <a href="https://docs.langchain.com/oss/python/langchain/multi-agent/handoffs">LangChain: Handoffs</a> and, for file references, Anthropic's research system article.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the receiver see the whole chat?", "what if the receiver hands it back?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,124 +111,117 @@ transfer_to_coder(
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the 'Telephone Game' failure mode in multi-agent communication?",
-    a: ["Information degrades, distorts, or drops critical details as it is repeatedly passed and summarized across multiple agent hops","Agents calling each other on landline phones","A bug in the audio driver","An internet routing failure"],
-    c: 0,
-    why: "Successive summaries across multiple agents degrade fidelity, losing critical constraints like the children's game of telephone."
-  });
+  "q": "What does RefundHandoff(order=\"seventeen\", problem=\"late\", rule=\"none\") do?",
+  "a": [
+    "Raises TypeError",
+    "Creates the record anyway",
+    "Converts the word to 17"
+  ],
+  "c": 1,
+  "why": "Type hints on a dataclass are not enforced. Only the missing argument was an error above."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unstructured Prose Handoff (Lossy)",
-            "lines": [
-                  "Agent A writes chatty summary",
-                  "Agent B misinterprets subtle rule",
-                  "Agent C acts on distorted premise (Failure!)"
-            ]
-      },
-      {
-            "title": "Structured Schema Payload (Lossless)",
-            "lines": [
-                  "ArchitectHandoffPayload (Pydantic)",
-                  "Exact file paths, invariants, & test command",
-                  "100% fidelity across all agent hops"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Sender",
+      "lines": [
+        "fills the",
+        "record"
+      ]
+    },
+    {
+      "title": "2. Check",
+      "lines": [
+        "all fields",
+        "present?"
+      ]
+    },
+    {
+      "title": "3. Receiver",
+      "lines": [
+        "reads record",
+        "and history"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Agent Handoffs and Communication Protocols",
-      "def execute_flow():",
-      "    # Engineering clean agent-to-agent handoffs: structu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Agent Handoffs and Communication Protocols"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Agent A Context (80k tokens)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Sanitized Handoff (400 tokens)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Structured handoff protocols eliminate the telephone game by passing strictly-typed {1} payloads and sanitizing intermediate tool {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "artifact"
-            ],
-            "why": "Validated Pydantic or JSON contracts"
-      },
-      {
-            "a": [
-                  "noise"
-            ],
-            "why": "Verbose logs and failed exploratory turns"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Change hand_off() so it keeps the rule, and raises ValueError if the case has no \"rule\" key or it is empty.",
+  "starter": "case = {\"order\": 17, \"problem\": \"bell not arrived\", \"rule\": \"no refund to cash buyers\"}\n\ndef summarise(note):\n    return {\"order\": note[\"order\"], \"problem\": note[\"problem\"]}\n\ndef hand_off(note):\n    return summarise(note)\n\nprint(hand_off(case))\n",
+  "solution": "case = {\"order\": 17, \"problem\": \"bell not arrived\", \"rule\": \"no refund to cash buyers\"}\n\ndef summarise(note):\n    return {\"order\": note[\"order\"], \"problem\": note[\"problem\"]}\n\ndef hand_off(note):\n    if not note.get(\"rule\"):\n        raise ValueError(\"handoff has no rule\")\n    record = summarise(note)\n    record[\"rule\"] = note[\"rule\"]\n    return record\n\nprint(hand_off(case))\n",
+  "tests": [
+    {
+      "code": "assert hand_off(case)[\"rule\"] == \"no refund to cash buyers\"",
+      "message": "The rule survives the handoff"
+    },
+    {
+      "code": "assert hand_off(case)[\"order\"] == 17",
+      "message": "The order number is still there"
+    },
+    {
+      "code": "try:\n    hand_off({\"order\": 1, \"problem\": \"x\", \"rule\": \"\"})\n    raise AssertionError(\"no error\")\nexcept ValueError:\n    pass",
+      "message": "An empty rule is rejected"
+    },
+    {
+      "code": "try:\n    hand_off({\"order\": 1, \"problem\": \"x\"})\n    raise AssertionError(\"no error\")\nexcept ValueError:\n    pass",
+      "message": "A missing rule is rejected"
+    }
+  ],
+  "hints": [
+    "note.get(\"rule\") is None when the key is absent.",
+    "Check first, then add the rule to the summary."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should Agent B NOT inherit the full raw conversational history of Agent A upon handoff?",
-      a: ["Inheriting raw history floods Agent B's context window with Agent A's trial-and-error noise, degrading reasoning focus","The API throws an error","Agents cannot read other agents' words","History is deleted upon handoff"],
-      c: 0,
-      why: "Passing raw history pollutes context budgets; passing clean artifacts preserves high signal density."
-    },
-    {
-      q: "What is an 'Agent Transfer Tool' in swarm frameworks like OpenAI Swarm?",
-      a: ["A function call that returns the instance of another specialized agent, transferring conversation execution directly to it","A tool for moving files between hard drives","A tool for transferring money","A git push command"],
-      c: 0,
-      why: "Transfer tools allow agents to execute dynamic handoffs to peer agents cleanly."
-    },
-    {
-      q: "What should happen if an agent receives a malformed or incomplete handoff payload from a peer agent?",
-      a: ["Reject the handoff and return a validation error to the sending agent with instructions to complete missing fields","Guess the missing data","Crash the host process","Delete the project"],
-      c: 0,
-      why: "Validating handoffs at the boundary ensures downstream agents never operate on incomplete specifications."
-    },
-    {
-      q: "How does defining an explicit verification_command in the handoff payload empower the receiving QA agent?",
-      a: ["The QA agent knows the exact command to execute to prove the coder agent's work met specifications","It turns off the terminal","It makes the test pass automatically","It compiles Python to C"],
-      c: 0,
-      why: "Including verification commands establishes clear objective proof requirements for the receiving agent."
-    }
-  ]);
+  {
+    "q": "Why did the summary cause a wrong refund?",
+    "a": [
+      "It silently dropped a constraint",
+      "It changed the order number",
+      "It was far too long to read",
+      "It used the wrong programming language"
+    ],
+    "c": 0,
+    "why": "Nothing errored; the receiver simply never saw the rule."
+  },
+  {
+    "q": "What does a dataclass check when you create a record?",
+    "a": [
+      "That every value has the right type",
+      "That required fields are given",
+      "That text fields are not empty",
+      "That the order really exists"
+    ],
+    "c": 1,
+    "why": "A missing argument raises TypeError. Types, empty strings and real orders need your own checks."
+  },
+  {
+    "q": "In the OpenAI Agents SDK, what does input_type replace?",
+    "a": [
+      "The whole conversation history",
+      "The receiving agent's instructions",
+      "Nothing: it describes the call's arguments",
+      "The choice of destination agent"
+    ],
+    "c": 2,
+    "why": "It gives the handoff call a schema. The next agent still sees the history unless you filter it."
+  },
+  {
+    "q": "Why pass a file reference for a large report?",
+    "a": [
+      "Files are never wrong",
+      "It removes the need for a brief",
+      "It lets agents skip all checks",
+      "The report is not copied through every agent"
+    ],
+    "c": 3,
+    "why": "This avoids spending tokens and losing detail on each retelling."
+  }
+]);
 </script>
 </body>
 </html>

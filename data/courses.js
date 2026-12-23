@@ -1318,7 +1318,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Splitting work across specialised agents: roles, handoffs, shared state and coordination cost.",
     chips: ["Roles", "Handoffs", "Coordination"], colors: { c1: "#ec4899", c2: "#8b5cf6" }, stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/multi-agent-systems/course.html",
+    status: "live", href: "courses/multi-agent-systems/course.html",
     lessons: { href: "courses/multi-agent-systems/course.html", label: "Guided lessons" },
     glossary: "courses/multi-agent-systems/reference/multi-agent-systems-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
