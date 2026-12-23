@@ -13467,7 +13467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Agent",
-    "def": "An autonomous AI system that pursues an objective by perceiving its environment, planning actions, and using tools.",
+    "def": "A system in which the model chooses its own next steps and tools to reach a goal.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13477,7 +13477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReAct Loop",
-    "def": "An execution cycle interleaving verbal reasoning ('Thoughts') with environmental tool actions ('Actions') and feedback ('Observations').",
+    "def": "A pattern that interleaves reasoning, an action and the observation it produces.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13487,7 +13487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agency",
-    "def": "The capacity of an automated software system to act independently upon an external environment to achieve a goal.",
+    "def": "How much of the choice of what to do next is left to the model rather than fixed in code.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13497,7 +13497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Plan-and-Solve",
-    "def": "A planning paradigm generating an upfront multi-step blueprint before beginning execution.",
+    "def": "A prompting method that asks a model to plan the subtasks first, then carry them out.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13507,7 +13507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Registry",
-    "def": "A centralized architectural catalog managing tool schemas, permissions, argument validation, and dispatchers.",
+    "def": "A table mapping each allowed tool name to its function and expected arguments.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13517,7 +13517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Replanning",
-    "def": "Updating and adapting an existing execution plan when unexpected roadblocks or errors are observed.",
+    "def": "Replacing the rest of a plan when an observation contradicts what it assumed.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13527,7 +13527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent State",
-    "def": "A centralized, typed data structure tracking message history, working scratchpads, and execution variables.",
+    "def": "The data the next step depends on: history, facts found and actions already done.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13537,7 +13537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "State Checkpoint",
-    "def": "A serialized snapshot of agent state saved to a database after each turn to enable pause, resume, and rewinds.",
+    "def": "A saved copy of state that a run can resume from.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13547,7 +13547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A safety mechanism that halts agent execution when error thresholds, token budgets, or turn counts are exceeded.",
+    "def": "Code outside the model that ends a run on a turn limit, repeated call or error streak.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13557,7 +13557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Interruptibility",
-    "def": "The capability of an agent workflow to pause execution safely for human authorization and resume cleanly.",
+    "def": "The ability to pause a run, save it and resume it with a decision.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [
@@ -13567,7 +13567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A mandatory manual approval checkpoint requiring human authorization before executing high-consequence write tools.",
+    "def": "A check that holds a risky tool call until a person approves that exact call.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [
@@ -13577,7 +13577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Thrashing",
-    "def": "A failure state where an agent makes circular, repetitive edits without resolving root causes.",
+    "def": "Repeating moves that do not fix the cause of a failure.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [

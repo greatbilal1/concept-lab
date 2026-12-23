@@ -26,73 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Error Recovery</span>
 
   <h1 class="lesson-title">Self-Correction, Error Recovery, and Circuit Breakers</h1>
-  <p class="lesson-lede">
-    Building resilient agent loops: automated error reflection, recovery protocols, thrashing detection, and circuit breakers.
-  </p>
+  <p class="lesson-lede">The agent asks for order A71, gets "no such order", and asks for A71 again. And again. A turn limit will end it eventually, but why wait for twenty identical calls?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design self-correction loops and robust multi-layered circuit breakers.</span>
-    <span><b>Mission link</b> Mastering self-correction, error recovery, and circuit breakers across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Stop a stuck agent with a turn limit, a repeat check and an error limit</span>
+    <span><b>Mission link</b> An agent that cannot stop is a bill and a risk</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Self-Correction, Error Recovery, and Circuit Breakers</h2>
-  <p>Autonomous agents are resilient, but they are not infallible. When an agent encounters an unfixable bug (e.g. an external API is down, or a test has contradictory requirements), it can enter an infinite loop of frantic, circular edits. In AI engineering, this is called <strong>Thrashing</strong>.</p>
+  <h2><span class="n">1</span>Recover first, then give up</h2>
+<p>An error fed back to the model, as in Lesson 4, gives it a chance to fix the call. That is <b>self-correction</b>. It does not always work: a model can thrash, repeating the same move without fixing the cause.</p>
+<p>A <b>circuit breaker</b> is ordinary code that watches the loop and ends it. The model does not get a vote.</p>
+  <div id="cards1"></div>
+<p>Anthropic notes that agents commonly include stopping conditions, such as a maximum number of iterations, to keep control.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Building resilient agent loops: automated error reflection, recovery protocols, thrashing detection, and circuit breakers.
-  </div>
+  <h2><span class="n">2</span>The breaker in code</h2>
+  <pre><code data-lang="python">def breaker(calls, max_turns=8, max_repeat=2, max_errors=3):
+    seen, streak = {}, 0
+    for turn, (tool, arg, ok) in enumerate(calls, start=1):
+        key = (tool, arg)
+        seen[key] = seen.get(key, 0) + 1
+        streak = 0 if ok else streak + 1
+        if seen[key] &gt; max_repeat:
+            return f"turn {turn}: repeated {tool}({arg})"
+        if streak &gt;= max_errors:
+            return f"turn {turn}: {streak} errors in a row"
+        if turn &gt;= max_turns:
+            return f"turn {turn}: turn limit"
+    return "finished"
 
-  <div id="predict1"></div>
+print(breaker([("lookup", "A71", False)] * 20))
+print(breaker([("lookup", "A71", False), ("lookup", "A72", False), ("lookup", "A73", False)]))
+print(breaker([("lookup", "A17", True), ("refund", "A17", True)]))</code></pre>
+  <pre><code data-lang="text">turn 3: repeated lookup(A71)
+turn 3: 3 errors in a row
+finished</code></pre>
+<p>Each rule catches what the others miss. Guessing new ids never repeats a call, but the error streak ends it.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">2</span>The Four Circuit Breaker Layers</h2>
-  <p>A production agent architecture must enforce four layers of <strong>Circuit Breakers and Recovery Protocols</strong>:</p>
+  <h2><span class="n">3</span>After the trip</h2>
+<p>Stopping is not the end of the job. Return the reason and what was done so far, and hand over to a person. A silent stop looks like success.</p>
+<p>You can also limit tokens, money or time in the same place. Choose numbers by looking at how many steps your good runs take, then leave some room.</p>
+<div class="note warn"><span class="note-label">Watch out</span>A repeat can be fine, such as polling a parcel until it arrives. Give such tools their own limit.</div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Self-Reflection Pause</h2>
-  <ul><li><strong>1. Turn Count Circuit Breaker:</strong> Strict limit on maximum turns (e.g. `max_turns = 15`). Once exceeded, execution halts immediately.</li><li><strong>2. Cost & Token Budget Breaker:</strong> Cap cumulative token spend per task (e.g. max $2.00 or 150k tokens). Prevents runaway API billing.</li><li><strong>3. Repetition & Thrashing Detector:</strong> If an agent emits the exact same tool call three times consecutively, or modifies the same file back-and-forth, trip the breaker!</li><li><strong>4. Reflection & Self-Correction Protocol:</strong> Before throwing an error, require the agent to execute a <strong>Reflection Step</strong>: <em>'Analyze why your last 2 attempts failed. State what went wrong and try a completely different approach.'</em></li></ul><pre><code># Circuit Breaker Protection Pattern:
-def evaluate_circuit_breakers(state):
-    if state["turns"] >= 15:
-        raise CircuitBreakerTripped("Maximum turn limit reached (15 turns).")
-        
-    if state["cumulative_cost"] >= 2.00:
-        raise CircuitBreakerTripped("Token budget ceiling reached ($2.00).")
-        
-    if state["consecutive_tool_failures"] >= 3:
-        # Route to human intervention gate!
-        return "escalate_to_human"</code></pre><div class="callout"><p><strong>The Safety Law:</strong> Never deploy an agent without hard financial and operational circuit breakers. Bounding the worst-case failure is what makes autonomy safe.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the circuit breaker sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: write the breaker</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design self-correction loops and robust multi-layered circuit breakers.</p>
+    <p>You can write a circuit breaker that says why it stopped.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where self-correction, error recovery, and circuit breakers applies.</li>
-    <li>Author a unit test or verification script exercising self-correction, error recovery, and circuit breakers.</li>
-    <li>Document team architectural conventions regarding self-correction, error recovery, and circuit breakers.</li>
+    <li>Add a money budget to the breaker: stop when refunds pass 100 in one run.</li>
+    <li>Go on to <a href="0007-human-in-the-loop-approval-gates.html">Lesson 07</a>: asking a person first.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Self-Correction, Error Recovery, and Circuit Breakers.
+    <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic: Building effective agents</a>, on stopping conditions, compounding errors and guardrails.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the breaker warn the model before stopping?", "how do I detect near-identical calls?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,143 +112,189 @@ def evaluate_circuit_breakers(state):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Circuit Breaker' in an autonomous agent execution loop?",
-    a: ["A hard safety constraint that halts automated execution when error thresholds, token budgets, or turn counts are exceeded","An electrical switch on a wall","A tool for breaking computer monitors","A feature in web browsers"],
-    c: 0,
-    why: "Circuit breakers bound failures, stopping runaway loops and returning control to human engineers safely."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Turn limit",
+      "body": "No more than N steps, whatever happens."
+    },
+    {
+      "title": "Repeat check",
+      "body": "The same tool with the same arguments, again."
+    },
+    {
+      "title": "Error streak",
+      "body": "Several failures in a row."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Turn Limit Breaker",
-            "lines": [
-                  "Max 15 turns per task",
-                  "Stops infinite execution loops"
-            ]
-      },
-      {
-            "title": "2. Financial Budget Breaker",
-            "lines": [
-                  "Max $2.00 token spend per task",
-                  "Prevents runaway cloud API bills"
-            ]
-      },
-      {
-            "title": "3. Thrashing Detector",
-            "lines": [
-                  "Catches identical repeating tool calls",
-                  "Detects circular code churn"
-            ]
-      },
-      {
-            "title": "4. Human Escalation Gate",
-            "lines": [
-                  "Pauses workflow safely",
-                  "Alerts human engineer with diagnostic trace"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Watch the counters",
+  "code": [
+    "seen = {}",
+    "streak = 0",
+    "for arg in [\"A71\", \"A71\", \"A71\"]:",
+    "    seen[arg] = seen.get(arg, 0) + 1",
+    "    streak = streak + 1",
+    "    stop = seen[arg] > 2 or streak >= 3"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "seen": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "streak": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "arg": "'A71'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "seen": "{'A71': 1}"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "streak": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "stop": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "seen": "{'A71': 2}"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "streak": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "seen": "{'A71': 3}"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "streak": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "stop": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Self-Correction, Error Recovery, and Circuit Breakers",
-      "def execute_flow():",
-      "    # Building resilient agent loops: automated error re...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Self-Correction, Error Recovery, and Circuit Breakers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Attempt 1 & 2 Failed"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Reflection Prompt Injected"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Fresh Breakthrough"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "An agent alternates a failing call and a working one, each with new arguments. What stops it?",
+  "a": [
+    "The error streak",
+    "The repeat check",
+    "Only the turn limit"
+  ],
+  "c": 2,
+  "why": "Each success resets the streak and no call repeats. This is why the plain turn limit must always be there."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Circuit breakers safeguard autonomous agent loops by bounding maximum turns, capping token {1}, and halting execution when {2} loops are detected."
-],
-    blanks: [
-      {
-            "a": [
-                  "budgets"
-            ],
-            "why": "Financial and token spending ceilings"
-      },
-      {
-            "a": [
-                  "thrashing"
-            ],
-            "why": "Circular, repetitive failure cycles"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Return \"repeat\" when one call appears a third time, \"limit\" when there are more than max_turns calls, and \"ok\" otherwise. The starter lets everything through.",
+  "starter": "def check(calls, max_turns=5):\n    return \"ok\"\n",
+  "solution": "def check(calls, max_turns=5):\n    seen = {}\n    for turn, call in enumerate(calls, start=1):\n        seen[call] = seen.get(call, 0) + 1\n        if seen[call] >= 3:\n            return \"repeat\"\n        if turn > max_turns:\n            return \"limit\"\n    return \"ok\"\n",
+  "tests": [
+    {
+      "code": "assert check([\"a\", \"b\", \"a\"]) == \"ok\"",
+      "message": "Two of the same call is allowed"
+    },
+    {
+      "code": "assert check([\"a\", \"a\", \"a\"]) == \"repeat\"",
+      "message": "A third identical call trips it"
+    },
+    {
+      "code": "assert check(list(\"abcdef\")) == \"limit\"",
+      "message": "Six calls exceed a limit of 5"
+    },
+    {
+      "code": "assert check(list(\"abcde\")) == \"ok\"",
+      "message": "Five calls are within the limit"
+    }
+  ],
+  "hints": [
+    "Count each call in a dictionary.",
+    "enumerate(calls, start=1) gives you the turn number."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Agent Thrashing'?",
-      a: ["An unrecoverable failure state where an agent makes circular, guessing edits back and forth without resolving the root cause","A physical hardware defect","A high volume of git commits","A fast computer processor"],
-      c: 0,
-      why: "Thrashing occurs when an agent gets trapped in repetitive, contradictory trial-and-error cycles."
-    },
-    {
-      q: "Why is a financial budget circuit breaker essential for autonomous agent systems?",
-      a: ["It guarantees that a runaway loop or unexpected recursion cannot generate unbounded API bills exceeding a fixed dollar ceiling","It is required by banks","It makes APIs free","It turns off the internet"],
-      c: 0,
-      why: "Financial caps protect companies from unexpected multi-thousand dollar API billing spikes."
-    },
-    {
-      q: "What does a 'Reflection Step' prompt an agent to do after repeated failures?",
-      a: ["Stop making immediate code edits, analyze the underlying pattern of past failures, and explicitly hypothesize a new strategy","Apologize to the user","Delete the code editor","Restart the computer"],
-      c: 0,
-      why: "Reflection forces the model to deliberate on root causes rather than continuing blind trial-and-error."
-    },
-    {
-      q: "When a circuit breaker trips, what should the system return to the user?",
-      a: ["A clear diagnostic summary explaining which breaker tripped, what the agent accomplished, and the active blocker","A blank screen","An unhandled Python crash","A fake success message"],
-      c: 0,
-      why: "Actionable summaries allow human engineers to understand the failure and intervene cleanly."
-    }
-  ]);
+  {
+    "q": "Who decides that the circuit breaker trips?",
+    "a": [
+      "The model, in its reply",
+      "Ordinary code outside it",
+      "The tool that failed",
+      "The user's first message"
+    ],
+    "c": 1,
+    "why": "A stuck model is the problem being guarded against, so the check must not depend on it."
+  },
+  {
+    "q": "Which rule catches the same call repeated?",
+    "a": [
+      "The repeat check",
+      "The type check",
+      "The approval gate",
+      "The checkpoint"
+    ],
+    "c": 0,
+    "why": "It counts each tool and arguments pair. Types can be perfectly valid on a repeated call."
+  },
+  {
+    "q": "Why keep a turn limit if you have other checks?",
+    "a": [
+      "It makes the model smarter",
+      "It replaces error messages",
+      "Varied loops slip past them",
+      "It saves the state"
+    ],
+    "c": 2,
+    "why": "A loop with changing arguments and some successes avoids both other rules."
+  },
+  {
+    "q": "What should a tripped breaker return?",
+    "a": [
+      "An empty success message",
+      "The same request once more",
+      "Nothing at all",
+      "The reason and work so far"
+    ],
+    "c": 3,
+    "why": "Someone has to take over, and needs to know what was already done. An empty success hides the failure."
+  }
+]);
 </script>
 </body>
 </html>

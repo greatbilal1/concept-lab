@@ -26,72 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · State Management</span>
 
   <h1 class="lesson-title">State Management and Agent Working Memory</h1>
-  <p class="lesson-lede">
-    Agent state architectures: conversational state, execution context, scratchpad memory, and StateGraph patterns.
-  </p>
+  <p class="lesson-lede">The agent has looked up order A17 and is about to refund it when the server restarts. When it comes back, does it know what it already did? If not, it may start again and pay twice.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect robust state management and graph workflows for AI agents.</span>
-    <span><b>Mission link</b> Mastering state management and agent working memory across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Keep an agent's state in one object, save it after each step and resume from it</span>
+    <span><b>Mission link</b> An agent that forgets repeats its own actions</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of State Management and Agent Working Memory</h2>
-  <p>In a simple chatbot, state is just a list of messages. In an autonomous agent, state is an evolving, rich <strong>State Machine</strong>. An agent tracks active goals, extracted variables, files modified, remaining retries, and tool results across time.</p>
+  <h2><span class="n">1</span>What state holds</h2>
+<p><b>State</b> is everything the next step depends on. For the order desk that is the message history, the facts found so far and which actions are done. Keep it in one place, in data you can print and save.</p>
+<p>A <b>checkpoint</b> is a saved copy of that state. If the program stops, you load the last copy and carry on.</p>
+  <pre><code data-lang="python">import json
+PAID = []                                    # money really sent; survives restarts
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Agent state architectures: conversational state, execution context, scratchpad memory, and StateGraph patterns.
-  </div>
+def step(state):
+    if "lookup" not in state["done"]:
+        state["done"].append("lookup")
+    elif "refund" not in state["done"]:
+        PAID.append(40)
+        state["done"].append("refund")
+    return state
 
-  <div id="predict1"></div>
+saved = json.dumps(step(step({"done": []})))   # checkpoint after two steps
 
-  <h2><span class="n">2</span>The Stateful Agent Graph</h2>
-  <p>Modern agent frameworks (such as <strong>LangGraph</strong>) model agents as stateful graphs:</p>
+step(json.loads(saved))                       # restart from the checkpoint
+print("resumed, paid:", PAID)
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>State Checkpointing and Rewind</h2>
-  <ul><li><strong>1. The State Schema:</strong> An explicit typed structure (e.g. TypedDict or Pydantic) defining all variables the agent tracks: `messages`, `working_todo`, `modified_files`, `error_count`.</li><li><strong>2. Nodes (State Mutators):</strong> Functions that take the current state, perform an action (reasoning, tool execution, human input), and return updated state variables.</li><li><strong>3. Edges (Conditional Transitions):</strong> Logic deciding the next node: <em>'If tests fail and error_count < 3, transition to DebugNode; else transition to HumanReviewNode.'</em></li></ul><pre><code># LangGraph Agent State Schema in Python:
-from typing import TypedDict, Annotated
-import operator
-
-class AgentState(TypedDict):
-    messages: Annotated[list, operator.add] # Appends new messages
-    todo_list: list[str]
-    active_task_index: int
-    consecutive_errors: int
-    is_verified: bool</code></pre><p>By modeling state explicitly, you gain complete auditability: you can inspect the exact state at turn 4, rewind state, or save checkpoints to PostgreSQL for long-running workflows.</p><div class="callout"><p><strong>The Graph Power:</strong> Explicit state graphs turn unpredictable agent chaos into structured, auditable, and deterministic state machine transitions.</p></div>
-
+step(step({"done": []}))                      # restart with no checkpoint
+print("forgot, paid:", PAID)</code></pre>
+  <pre><code data-lang="text">resumed, paid: [40]
+forgot, paid: [40, 40]</code></pre>
+<p>The resumed run sees <code>refund</code> in <code>done</code> and pays nothing more. The forgetful run starts over and sends the 40 a second time.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the state management sentence</p>
+  <h2><span class="n">2</span>Threads in a framework</h2>
+<p>Frameworks do the saving for you. LangGraph's <b>checkpointer</b> persists a graph's state for each <code>thread_id</code>, which it uses for conversation memory, human approval and recovery from failures.</p>
+  <pre><code data-lang="python"># Needs: pip install langgraph
+from typing import TypedDict
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph, START, END
 
-  <div id="fill1"></div>
+class State(TypedDict):
+    order_id: str
+    status: str
+
+def lookup(state: State):
+    return {"status": "delivered"}
+
+builder = StateGraph(State)
+builder.add_node("lookup", lookup)
+builder.add_edge(START, "lookup")
+builder.add_edge("lookup", END)
+graph = builder.compile(checkpointer=InMemorySaver())  # lost on restart
+
+config = {"configurable": {"thread_id": "A17"}}
+print(graph.invoke({"order_id": "A17"}, config))</code></pre>
+<p>An in-memory saver does not survive a restart. For real work use one backed by a database.</p>
+
+  <h2><span class="n">3</span>State is not the same as context</h2>
+<p>You can store everything, but you should not send everything to the model. Anthropic describes <b>context rot</b>: as the context grows, a model recalls information from it less accurately.</p>
+<p>Two remedies from its guide: <b>compaction</b>, which summarises an old conversation and continues from the summary, and <b>notes</b> the agent writes outside the context and reads back later. In both cases keep hard facts, such as "refund sent", in your own state, not only in prose a summary might drop.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect robust state management and graph workflows for AI agents.</p>
+    <p>You can save state after every step and carry on where you left off.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where state management and agent working memory applies.</li>
-    <li>Author a unit test or verification script exercising state management and agent working memory.</li>
-    <li>Document team architectural conventions regarding state management and agent working memory.</li>
+    <li>Change the first example to write the JSON to a file and read it back.</li>
+    <li>Go on to <a href="0006-self-correction-circuit-breakers.html">Lesson 06</a>: stopping an agent that is stuck.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for State Management and Agent Working Memory.
+    <a href="https://docs.langchain.com/oss/python/langgraph/persistence">LangGraph docs: Persistence</a>, on checkpointers and threads. Context rot and compaction are from <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic's context engineering article</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what should a summary never drop?", "how long should checkpoints be kept?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +129,146 @@ class AgentState(TypedDict):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Agent State' in modern orchestration frameworks like LangGraph or AutoGen?",
-    a: ["A structured data object tracking message history, accumulated tool outputs, active task status, and working variables across turns","The physical state of the computer processor","The state of the company's bank account","A US state where servers are located"],
-    c: 0,
-    why: "Agent state is the centralized data structure passed and mutated across nodes in an agentic workflow."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "State: {messages, todo, errors}",
-            "lines": [
-                  "Centralized shared data structure",
-                  "Passed to all active nodes"
-            ]
-      },
-      {
-            "title": "Agent Node (Reasoning)",
-            "lines": [
-                  "Reads state -> Emits tool call",
-                  "Updates messages array"
-            ]
-      },
-      {
-            "title": "Conditional Edge",
-            "lines": [
-                  "If tool_call requested -> ToolNode",
-                  "If goal complete -> EndNode"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing State Management and Agent Working Memory",
-      "def execute_flow():",
-      "    # Agent state architectures: conversational state, e...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "State Management and Agent Working Memory"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Turn Checkpoint (Turn 4)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Human Intervention"
-            }
+  "label": "Save, then resume",
+  "code": [
+    "done = []",
+    "checkpoint = []",
+    "for action in [\"lookup\", \"refund\"]:",
+    "    done.append(action)",
+    "    checkpoint = list(done)",
+    "restored = list(checkpoint)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "done": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "checkpoint": "[]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "action": "'lookup'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "done": "['lookup']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "checkpoint": "['lookup']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "action": "'refund'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "done": "['lookup', 'refund']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "checkpoint": "['lookup', 'refund']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "restored": "['lookup', 'refund']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Modern agent frameworks model workflows as state machines where nodes mutate a centralized {1} object and conditional {2} govern transitions."
-],
-    blanks: [
-      {
-            "a": [
-                  "state"
-            ],
-            "why": "Centralized shared data dictionary"
-      },
-      {
-            "a": [
-                  "edges"
-            ],
-            "why": "Conditional routing paths between nodes"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The crash hits after the refund is sent but before the checkpoint is saved. What happens on resume?",
+  "a": [
+    "The refund is skipped",
+    "The refund may be sent again",
+    "The state repairs itself"
+  ],
+  "c": 1,
+  "why": "The saved state does not know about it. The payment system needs its own guard, such as refusing a second refund with the same order id."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the idea",
+  "lines": [
+    "A saved copy of state you can resume from is a <0>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "checkpoint"
+      ],
+      "why": "It records where the run had got to."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of modeling an agent as a state graph (like LangGraph) over a plain Python while-loop?",
-      a: ["It provides explicit branching logic, state persistence, automated checkpointing, and human-in-the-loop pause/resume capabilities","It eliminates the need for an LLM","It makes Python run in web browsers","It compiles code into assembly"],
-      c: 0,
-      why: "Graph frameworks provide formal state machine governance, persistence, and checkpoint recovery."
-    },
-    {
-      q: "What is 'State Checkpointing' in long-running agent workflows?",
-      a: ["Saving a serialized snapshot of the complete agent state to a database after each turn to allow resuming or rewinding","Saving a screenshot of the desktop","Backing up the operating system","Running git push"],
-      c: 0,
-      why: "Checkpointing enables persistent execution that survives process restarts and allows time-travel debugging."
-    },
-    {
-      q: "How does tracking 'consecutive_errors' in the agent state prevent thrashing?",
-      a: ["A conditional edge can check if errors >= 3 and automatically route the agent to a human escalation node rather than looping forever","It deletes the error messages","It turns off the model","It makes the model smarter"],
-      c: 0,
-      why: "Explicit error counters provide the circuit-breaking condition needed to halt thrashing loops."
-    },
-    {
-      q: "Can multiple agents in a workflow share and mutate the same central state object?",
-      a: ["Yes; in blackboard and graph architectures, multiple specialized agents read and update shared state fields collaboratively","No; agents can never share data","Only in Java","Only if running on the same GPU"],
-      c: 0,
-      why: "Shared state architectures allow collaborating agents to build upon each other's contributions."
-    }
-  ]);
+  {
+    "q": "Why save state after each step?",
+    "a": [
+      "To resume without repeating",
+      "To make the model faster",
+      "To train the model later",
+      "To remove the turn limit"
+    ],
+    "c": 0,
+    "why": "The saved record of finished actions is what stops a restart from doing them again."
+  },
+  {
+    "q": "In LangGraph, what picks which saved state to load?",
+    "a": [
+      "The model name",
+      "The thread_id",
+      "The tool name",
+      "The node order"
+    ],
+    "c": 1,
+    "why": "Each thread keeps its own checkpoints. A new id starts with empty state."
+  },
+  {
+    "q": "Where should \"refund already sent\" be recorded?",
+    "a": [
+      "Only in a chat summary",
+      "Only in the model's weights",
+      "In structured state",
+      "In the system prompt alone"
+    ],
+    "c": 2,
+    "why": "Code can check a field reliably. A summary may leave it out, and you cannot write to model weights during a run."
+  },
+  {
+    "q": "What does compaction do?",
+    "a": [
+      "Deletes all saved state",
+      "Adds more tools to the agent",
+      "Summarises a long history",
+      "Compresses the database file"
+    ],
+    "c": 2,
+    "why": "It replaces old conversation with a shorter summary. It does not touch your own records."
+  }
+]);
 </script>
 </body>
 </html>

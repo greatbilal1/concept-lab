@@ -1304,7 +1304,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Goal, plan, act, observe, repeat — building a loop that can use tools and recover from failure.",
     chips: ["Loops", "Planning", "Tools"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/ai-agents/course.html",
+    status: "live", href: "courses/ai-agents/course.html",
     lessons: { href: "courses/ai-agents/course.html", label: "Guided lessons" },
     glossary: "courses/ai-agents/reference/ai-agents-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
