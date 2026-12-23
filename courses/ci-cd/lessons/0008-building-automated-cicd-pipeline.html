@@ -26,91 +26,99 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · CI/CD Pipeline</span>
 
   <h1 class="lesson-title">Building an End-to-End Automated CI/CD Pipeline</h1>
-  <p class="lesson-lede">
-    Synthesizing deployment: building a complete GitHub Actions pipeline from commit to test, security scan, container build, and deployment.
-  </p>
+  <p class="lesson-lede">You have tests, a gate, a matrix, an artifact and a canary plan. Wired in the wrong order, they still ship the bug.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the CI/CD & Automated Deployment course.</span>
-    <span><b>Mission link</b> Mastering building an end-to-end automated ci/cd pipeline across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Join test, build and deploy so that nothing reaches production unchecked</span>
+    <span><b>Mission link</b> This is the pipeline the course has been building</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building an End-to-End Automated CI/CD Pipeline</h2>
-  <p>We have covered the complete engineering discipline of CI/CD & Automated Deployment: continuous delivery philosophy, GitHub Actions workflows, automated quality gates, matrix testing, dependency caching, Blue-Green deployments, and GitOps IaC.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing deployment: building a complete GitHub Actions pipeline from commit to test, security scan, container build, and deployment.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The End-to-End Delivery Pipeline</h2>
-  <p>Now, we synthesize these into a <strong>Complete Production-Grade CI/CD Pipeline</strong>:</p>
-
+  <h2><span class="n">1</span>The order that protects you</h2>
+<p>The shop's pipeline has three jobs. <b>Test</b> runs the gate on each Python version. <b>Build</b> makes one artifact, only if every test passed. <b>Deploy</b> takes that artifact and releases it. Each arrow is a <code>needs</code> line.</p>
   <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Developer Workflow Velocity</h2>
-  <ul><li><strong>Stage 1 (Code Quality Gate - 30s):</strong> Runs Ruff linter and Pyright static type checker concurrently.</li><li><strong>Stage 2 (Automated Test Suite - 45s):</strong> Restores cached pip dependencies; runs pytest with an 85% coverage threshold gate.</li><li><strong>Stage 3 (Security & Container Build - 40s):</strong> Builds a hardened multi-stage Docker image tagged with git commit SHA; scans image with Trivy for Critical CVEs.</li><li><strong>Stage 4 (Deploy to Staging):</strong> Deploys container image to staging Kubernetes cluster; executes automated end-to-end integration tests.</li><li><strong>Stage 5 (Production Release):</strong> On merge to `main`, executes zero-downtime deployment with automated rollback on error rate spikes!</li></ul><pre><code># The Complete Master CI/CD Pipeline (.github/workflows/deploy.yml):
-name: Production Release Pipeline
+  <pre><code data-lang="yaml"># Needs: a GitHub repository; replace the last line with your own deploy command
+name: shop
 on:
+  pull_request:
   push:
     branches: [main]
-
+permissions:
+  contents: read
 jobs:
-  verify:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest
+  build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: "pip" }
-      - run: pip install -r requirements.txt
-      - run: ruff check . && pyright src/ && pytest --cov=src
-
-  build-and-deploy:
-    needs: [verify] # Only runs if verification succeeds!
+      - uses: actions/checkout@v7
+      - run: tar czf shop.tar.gz total.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shop
+          path: shop.tar.gz
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
     runs-on: ubuntu-latest
+    environment: production
+    concurrency: production
     steps:
-      - uses: actions/checkout@v4
-      - name: Build & Scan Docker Image
-        run: |
-          docker build -t company/api:${{ github.sha }} .
-          trivy image --exit-code 1 --severity CRITICAL company/api:${{ github.sha }}
-      - name: Deploy to Cloud (Keyless OIDC!)
-        uses: aws-actions/configure-aws-credentials@v4
-        with: { role-to-assume: "arn:aws:iam::123:role/DeployerRole", aws-region: "us-east-1" }
-      - run: aws ecs update-service --cluster prod --service api --force-new-deployment</code></pre><div class="callout"><p><strong>The Final Engineering Victory:</strong> Every commit is tested, scanned, containerized, and deployed automatically. You have built a software delivery machine that turns ideas into production reality with mathematical safety.</p></div>
+      - uses: actions/download-artifact@v8
+        with:
+          name: shop
+      - run: echo "deploy shop.tar.gz"</code></pre>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>What the extra lines do</h2>
+<p><code>permissions</code> narrows what the workflow's token may do, following GitHub's least-privilege advice. The <code>if</code> line keeps pull requests from deploying: they run test and build only.</p>
+<p><code>environment: production</code> ties the job to an environment you configure in the repository settings. It can require a reviewer to approve before the job runs, and its secrets are not readable by the job until then. On Free, Pro and Team plans, required reviewers work only for public repositories (GitHub docs, checked December 2026).</p>
+<p><code>concurrency: production</code> stops two deployments running at the same moment. By default only one run can wait in the group, and a newer one replaces it.</p>
+  <div id="predict2"></div>
+<p>Build the pipeline in stages rather than all at once. Start with the test job and require it on main. Add the build job and download the artifact once by hand to see what is in it. Only then add deployment, first to an environment where a mistake costs nothing. At each stage, break something on purpose and check that the pipeline stops where you expect.</p>
+<p>Notice what this file does not do. It does not route a canary, switch blue to green or check the health of the shop, because those depend on where the shop runs. The echo line is a placeholder for your own command. Until that command and a real health check are there, you have a tested build, not a finished delivery system.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the CI/CD pipeline sentence</p>
+  <h2><span class="n">3</span>Plan the way back</h2>
+<p>Decide how to undo a release before you need to. With blue-green you switch the router. With a canary you send its users back. With GitOps you revert the commit that changed the desired state. In every case a database change has to work with both versions.</p>
+  <div id="trace3"></div>
+<p>The health check is the part to work on. A deploy command that exits with zero only says the command ran. Ask the running shop a question with a known answer, such as the price of a cart with a coupon, and fail the step if the answer is wrong.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: the whole path</h2>
+  <div id="lab4"></div>
+<p>Look back at lesson 1. Small changes keep the suspect list short, the gate catches what you can predict, the gradual release limits what you cannot, and the way back keeps a miss short. Each part covers a gap the others leave.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the CI/CD & Automated Deployment course.</p>
+    <p>You can write a pipeline that tests, builds once, deploys the same file and can be undone.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building an end-to-end automated ci/cd pipeline applies.</li>
-    <li>Author a unit test or verification script exercising building an end-to-end automated ci/cd pipeline.</li>
-    <li>Document team architectural conventions regarding building an end-to-end automated ci/cd pipeline.</li>
+    <li>Run this pipeline in a test repository, break a test, and confirm that build and deploy are skipped.</li>
+    <li>Return to the <a href="../course.html">course map</a> and the cheat sheet.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building an End-to-End Automated CI/CD Pipeline.
+    <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments">GitHub Docs: Deployments and environments</a>, on approvals and environment secrets. Permissions advice is in the <a href="https://docs.github.com/en/actions/reference/security/secure-use">secure use reference</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I deploy to a real cloud without long-lived keys?", "what should a health check ask?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -127,131 +135,178 @@ jobs:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What complete sequence of automated gates defines a production-grade Continuous Delivery pipeline?",
-    a: ["Linting, static typing, automated unit tests, container build, Trivy security scan, and automated deployment with rollback gates","Typing code and uploading via FTP","Saving files to a USB drive","Running tests only on holidays"],
-    c: 0,
-    why: "A production CI/CD pipeline automates verification, security scanning, container packaging, and zero-downtime deployment."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Verify Gate (30s)",
-            "lines": [
-                  "Ruff Linter + Pyright Types + Pytest Suite",
-                  "Must pass 100% to proceed"
-            ]
-      },
-      {
-            "title": "2. Security & Build (40s)",
-            "lines": [
-                  "Multi-stage Docker build with Git SHA tag",
-                  "Trivy scans for Critical vulnerabilities"
-            ]
-      },
-      {
-            "title": "3. Keyless Cloud Deploy",
-            "lines": [
-                  "OIDC authentication to AWS / K8s",
-                  "Zero static secrets in GitHub"
-            ]
-      },
-      {
-            "title": "4. Rolling Zero Downtime",
-            "lines": [
-                  "Traffic shifts to healthy new containers",
-                  "Automated instant rollback if errors occur!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. test",
+      "lines": [
+        "matrix, gate"
+      ]
+    },
+    {
+      "title": "2. build",
+      "lines": [
+        "one artifact"
+      ]
+    },
+    {
+      "title": "3. approve",
+      "lines": [
+        "environment rule"
+      ]
+    },
+    {
+      "title": "4. deploy",
+      "lines": [
+        "same artifact"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building an End-to-End Automated CI/CD Pipeline",
-      "def execute_flow():",
-      "    # Synthesizing deployment: building a complete GitHu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building an End-to-End Automated CI/CD Pipeline"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Developer Workflow"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A test fails on Python 3.12 only, on a push to main. What gets deployed?",
+  "a": [
+    "The 3.13 build",
+    "Nothing",
+    "The last artifact"
+  ],
+  "c": 1,
+  "why": "build needs test, and test includes the whole matrix. A failed job there skips build, and so deploy."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An end-to-end continuous delivery pipeline verifies code quality with automated test gates, scans container images for vulnerabilities, and executes keyless zero-downtime {1} to {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "deployments"
-            ],
-            "why": "Releasing software to servers"
-      },
-      {
-            "a": [
-                  "production"
-            ],
-            "why": "Live customer environment"
+  TeachWidgets.trace("#trace3", {
+  "label": "Release, check, undo",
+  "code": [
+    "live = \"v1\"",
+    "previous = None",
+    "for version, healthy in [(\"v2\", True), (\"v3\", False)]:",
+    "    previous, live = live, version",
+    "    if not healthy:",
+    "        live = previous",
+    "print(live)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "live": "'v1'"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "previous": "None"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "version": "'v2'",
+        "healthy": "True"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "previous": "'v1'",
+        "live": "'v2'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "version": "'v3'",
+        "healthy": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "previous": "'v2'",
+        "live": "'v3'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "live": "'v2'"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Test, then deploy, then verify",
+  "task": "Finish <code>release(live, new, tests_pass, healthy)<\/code>. Return the version live afterwards: the old one if tests fail or the new one is unhealthy.",
+  "starter": "def release(live, new, tests_pass, healthy):\n    return new\n",
+  "solution": "def release(live, new, tests_pass, healthy):\n    if not tests_pass:\n        return live\n    if not healthy:\n        return live\n    return new\n",
+  "tests": [
+    {
+      "code": "assert release(\"v1\", \"v2\", True, True) == \"v2\"",
+      "message": "A good release goes live"
+    },
+    {
+      "code": "assert release(\"v1\", \"v2\", False, True) == \"v1\"",
+      "message": "Failed tests block the deploy"
+    },
+    {
+      "code": "assert release(\"v1\", \"v2\", True, False) == \"v1\"",
+      "message": "An unhealthy release is undone"
+    }
+  ],
+  "hints": [
+    "Two different things can stop a release.",
+    "Handle each with its own <code>if<\/code> before returning <code>new<\/code>."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a developer's code passes linting and unit tests, but the Docker image contains a newly announced Critical security CVE?",
-      a: ["The Trivy security scanning step fails with exit code 1, halting the pipeline and preventing vulnerable code from deploying to production","The image deploys anyway","The pipeline reboots the computer","The CVE is ignored"],
-      c: 0,
-      why: "Automated security gates prevent images containing critical vulnerabilities from reaching production."
-    },
-    {
-      q: "Why is deploying code to a staging environment and running integration tests before production deployment valuable?",
-      a: ["It validates that the application functions correctly against real databases, cloud networks, and external APIs in an environment identical to production","Staging servers are free","It eliminates the need for unit tests","Staging is required by git"],
-      c: 0,
-      why: "Staging testing catches environmental, database, and integration defects before customer exposure."
-    },
-    {
-      q: "What is the primary benefit of using keyless OIDC authentication in GitHub Actions deployment steps?",
-      a: ["Zero permanent cloud access keys are stored in GitHub Secrets, eliminating credential leak risks if repository settings are breached","It speeds up deployment times by 10x","It compiles Python to assembly","It makes cloud storage free"],
-      c: 0,
-      why: "OIDC eliminates static cloud credentials entirely, drastically improving security posture."
-    },
-    {
-      q: "What is the ultimate mark of an expert DevOps and Continuous Delivery engineer?",
-      a: ["Building fully automated, self-defending pipelines that test, scan, package, and deploy software reliably multiple times a day with zero downtime","Deploying code manually via SSH at 2 AM","Refusing to write automated tests","Writing code directly on production servers"],
-      c: 0,
-      why: "Automating safe, reliable, and repeatable continuous delivery defines elite DevOps engineering."
-    }
-  ]);
+  {
+    "q": "Why deploy the artifact rather than rebuild in the deploy job?",
+    "a": [
+      "Rebuilding is not allowed",
+      "You release the very file the build job made after tests passed",
+      "Artifacts are encrypted",
+      "It skips the need for needs"
+    ],
+    "c": 1,
+    "why": "A second build could pick up something different."
+  },
+  {
+    "q": "What keeps pull requests from deploying here?",
+    "a": [
+      "The if condition on the branch",
+      "The matrix",
+      "The artifact name",
+      "Nothing, so every pull request is released to production"
+    ],
+    "c": 0,
+    "why": "The deploy job runs only when the ref is main."
+  },
+  {
+    "q": "What can an environment with required reviewers do?",
+    "a": [
+      "Write your tests",
+      "Hold the job and its secrets until someone approves",
+      "Roll back by itself",
+      "Speed up the runner"
+    ],
+    "c": 1,
+    "why": "It is a manual gate. It does not check health or undo anything."
+  },
+  {
+    "q": "A deploy command exits with 0. What do you know?",
+    "a": [
+      "The site works",
+      "The release is safe for every user and every input it might receive",
+      "Only that the command reported success",
+      "Rollback is not needed"
+    ],
+    "c": 2,
+    "why": "Check the running service separately."
+  }
+]);
 </script>
 </body>
 </html>

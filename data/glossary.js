@@ -15747,7 +15747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Delivery",
-    "def": "A software engineering discipline where code changes are automatically prepared and safely released to production.",
+    "def": "Building software so that it can be released to production at any time.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15757,7 +15757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trunk-Based Development",
-    "def": "A branching practice where developers merge short-lived branches into main daily to prevent merge conflicts.",
+    "def": "Each developer works in small batches and merges into the main branch at least once a day.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15767,7 +15767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GitHub Actions",
-    "def": "A cloud-native CI/CD automation platform orchestrating workflows, jobs, and steps triggered by repository events.",
+    "def": "GitHub's automation: a workflow runs jobs, made of steps, when an event happens.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15777,7 +15777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quality Gate",
-    "def": "A mandatory automated check (lint, type, test, scan) that must pass before code can be merged or deployed.",
+    "def": "An automated check whose non-zero exit code stops the pipeline.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15787,7 +15787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Branch Protection Rule",
-    "def": "Repository configuration blocking pull request merges until designated status checks pass and approvals are granted.",
+    "def": "Repository settings that can require passing status checks or reviews before a branch changes.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15797,7 +15797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matrix Build",
-    "def": "A strategy duplicating a job across combinations of language versions and operating systems in parallel.",
+    "def": "One job definition run once for each combination of listed values, such as system and version.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15807,7 +15807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dependency Caching",
-    "def": "Reusing downloaded package caches based on lockfile hashes to slash pipeline duration from minutes to seconds.",
+    "def": "Keeping downloaded packages between runs, found by a key, to save time.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15817,7 +15817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blue-Green Deployment",
-    "def": "Running two identical environments (Blue and Green) and switching router traffic instantly for zero-downtime rollouts.",
+    "def": "Two alike production environments; a router switches traffic from the live one to the updated one.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15827,7 +15827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Canary Release",
-    "def": "Incrementally routing a tiny percentage of live traffic to a new version to bound the blast radius of unexpected defects.",
+    "def": "Sending a new version to a small share of users first, then widening while you watch.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15837,7 +15837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Infrastructure as Code",
-    "def": "Provisioning and managing cloud infrastructure using declarative, version-controlled code files (Terraform).",
+    "def": "Describing infrastructure in version-controlled files that a tool applies.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15847,7 +15847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GitOps",
-    "def": "A methodology using Git as the single source of truth for infrastructure, with operators (ArgoCD) enforcing state.",
+    "def": "Desired state is declared and versioned in Git, pulled by agents and continuously reconciled.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15857,7 +15857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Configuration Drift",
-    "def": "When live cloud infrastructure diverges from the declarative code definitions in version control.",
+    "def": "A gap between the real system and the files that describe it.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [

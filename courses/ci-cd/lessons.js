@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "cd-foundations", title: "Continuous Delivery & Actions",
     terms: [
-      { term: "Continuous Delivery", def: "A software engineering discipline where code changes are automatically prepared and safely released to production.", lesson: 1, tags: ["cicd","devops"] },
-      { term: "Trunk-Based Development", def: "A branching practice where developers merge short-lived branches into main daily to prevent merge conflicts.", lesson: 1, tags: ["git","branching"] },
-      { term: "GitHub Actions", def: "A cloud-native CI/CD automation platform orchestrating workflows, jobs, and steps triggered by repository events.", lesson: 2, tags: ["tools","actions"] }
+      { term: "Continuous Delivery", def: "Building software so that it can be released to production at any time.", lesson: 1, tags: ["cicd","devops"] },
+      { term: "Trunk-Based Development", def: "Each developer works in small batches and merges into the main branch at least once a day.", lesson: 1, tags: ["git","branching"] },
+      { term: "GitHub Actions", def: "GitHub's automation: a workflow runs jobs, made of steps, when an event happens.", lesson: 2, tags: ["tools","actions"] }
     ]
   },
   {
     id: "gates-testing", title: "Gates & Matrix",
     terms: [
-      { term: "Quality Gate", def: "A mandatory automated check (lint, type, test, scan) that must pass before code can be merged or deployed.", lesson: 3, tags: ["quality","gates"] },
-      { term: "Branch Protection Rule", def: "Repository configuration blocking pull request merges until designated status checks pass and approvals are granted.", lesson: 3, tags: ["github","governance"] },
-      { term: "Matrix Build", def: "A strategy duplicating a job across combinations of language versions and operating systems in parallel.", lesson: 4, tags: ["testing","matrix"] }
+      { term: "Quality Gate", def: "An automated check whose non-zero exit code stops the pipeline.", lesson: 3, tags: ["quality","gates"] },
+      { term: "Branch Protection Rule", def: "Repository settings that can require passing status checks or reviews before a branch changes.", lesson: 3, tags: ["github","governance"] },
+      { term: "Matrix Build", def: "One job definition run once for each combination of listed values, such as system and version.", lesson: 4, tags: ["testing","matrix"] }
     ]
   },
   {
     id: "optimization-deploy", title: "Optimization & Deployments",
     terms: [
-      { term: "Dependency Caching", def: "Reusing downloaded package caches based on lockfile hashes to slash pipeline duration from minutes to seconds.", lesson: 5, tags: ["performance","caching"] },
-      { term: "Blue-Green Deployment", def: "Running two identical environments (Blue and Green) and switching router traffic instantly for zero-downtime rollouts.", lesson: 6, tags: ["deploy","bluegreen"] },
-      { term: "Canary Release", def: "Incrementally routing a tiny percentage of live traffic to a new version to bound the blast radius of unexpected defects.", lesson: 6, tags: ["deploy","canary"] }
+      { term: "Dependency Caching", def: "Keeping downloaded packages between runs, found by a key, to save time.", lesson: 5, tags: ["performance","caching"] },
+      { term: "Blue-Green Deployment", def: "Two alike production environments; a router switches traffic from the live one to the updated one.", lesson: 6, tags: ["deploy","bluegreen"] },
+      { term: "Canary Release", def: "Sending a new version to a small share of users first, then widening while you watch.", lesson: 6, tags: ["deploy","canary"] }
     ]
   },
   {
     id: "iac-gitops", title: "IaC & GitOps",
     terms: [
-      { term: "Infrastructure as Code", def: "Provisioning and managing cloud infrastructure using declarative, version-controlled code files (Terraform).", lesson: 7, tags: ["iac","terraform"] },
-      { term: "GitOps", def: "A methodology using Git as the single source of truth for infrastructure, with operators (ArgoCD) enforcing state.", lesson: 7, tags: ["gitops","argocd"] },
-      { term: "Configuration Drift", def: "When live cloud infrastructure diverges from the declarative code definitions in version control.", lesson: 7, tags: ["drift","cloud"] }
+      { term: "Infrastructure as Code", def: "Describing infrastructure in version-controlled files that a tool applies.", lesson: 7, tags: ["iac","terraform"] },
+      { term: "GitOps", def: "Desired state is declared and versioned in Git, pulled by agents and continuously reconciled.", lesson: 7, tags: ["gitops","argocd"] },
+      { term: "Configuration Drift", def: "A gap between the real system and the files that describe it.", lesson: 7, tags: ["drift","cloud"] }
     ]
   }
 ];
