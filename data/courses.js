@@ -1391,7 +1391,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Measuring retrieval and generation separately: recall, precision, faithfulness and answer quality.",
     chips: ["Recall", "Faithfulness", "Quality"], stageArt: "bars-nodes",
-    status: "live", draft: true, href: "courses/rag-evaluation/course.html",
+    status: "live", href: "courses/rag-evaluation/course.html",
     lessons: { href: "courses/rag-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/rag-evaluation/reference/rag-evaluation-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

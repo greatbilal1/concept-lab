@@ -26,77 +26,68 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Continuous RAG Evals</span>
 
   <h1 class="lesson-title">Building an Automated RAG Evaluation Pipeline</h1>
-  <p class="lesson-lede">
-    Synthesizing RAG evaluation: building a production-grade CI/CD pipeline evaluating Context Recall, Faithfulness, and Answer Relevance.
-  </p>
+  <p class="lesson-lede">Someone tidies the prompt and changes the chunk size on Tuesday. On Friday a customer is told there is no deposit. The test set existed. Nobody ran it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the RAG Evaluation course.</span>
-    <span><b>Mission link</b> Mastering building an automated rag evaluation pipeline across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a gate that fails a build when RAG quality drops</span>
+    <span><b>Mission link</b> Keep the quality you worked for</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building an Automated RAG Evaluation Pipeline</h2>
-  <p>We have explored the complete science of RAG Evaluation: the RAG Triad, Context Recall and Precision, Faithfulness, Ragas and TruLens frameworks, synthetic test generation, root cause triage, and benchmark experiment matrices.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing RAG evaluation: building a production-grade CI/CD pipeline evaluating Context Recall, Faithfulness, and Answer Relevance.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Continuous RAG CI/CD Pipeline</h2>
-  <p>Now, we synthesize these into a <strong>Continuous Production RAG Evaluation Pipeline</strong>:</p>
-
+  <h2><span class="n">1</span>What the gate checks</h2>
+<p>An automated evaluation is the earlier lessons in a loop. Load the test cases, run your app on each, record what was retrieved and answered, score, then compare with a standard. The last step turns a report into a <b>gate</b>: if the standard is not met, the program exits with a failing code and your CI system marks the build as failed. In GitHub Actions any nonzero exit code does that.</p>
+<p>Set the standard from your own baseline. Run the current version, note the scores, and set floors a little below them. A borrowed target such as 0.95 means little if your set or your judge differs from the author's. Anthropic's guidance is to make success criteria specific and measurable, and to include edge cases, so include questions your documents cannot answer and check that the app declines.</p>
   <div id="diagram1"></div>
+<p>Make the report readable by someone who did not write it. Print each metric with its floor, then each failing case with its question, the chunk IDs that came back and the reply. A red build that only says the score was too low invites people to rerun it until it passes. A red build that shows the lost deposit rule gets fixed. Keep the report of the last passing run, so there is something to compare against.</p>
 
-  <h2><span class="n">3</span>From Hope to Mathematical Certainty</h2>
-  <ul><li><strong>1. Versioned Golden Dataset:</strong> A benchmark set of 100 diverse questions, contexts, and ground truths in `evals/rag_golden.jsonl`.</li><li><strong>2. Automated Test Runner:</strong> A Python script that queries the active RAG service, collects generated answers, and computes Ragas metrics.</li><li><strong>3. Multi-Metric Gate in CI:</strong> Evaluates three non-negotiable gates:<ul><li><em>Gate 1: Context Recall $\ge 0.90$</em> (Did retrieval find the facts?).</li><li><em>Gate 2: Faithfulness $\ge 0.95$</em> (Did the model avoid hallucinating?).</li><li><em>Gate 3: Answer Relevance $\ge 0.85$</em> (Did the model answer the question?).</li></ul></li><li><strong>4. Automated Report & Block:</strong> If any metric drops below threshold, CI exits with code `1`, blocking deployment and posting a diagnostic breakdown to GitHub!</li></ul><pre><code># Automated RAG CI Verification Script (verify_rag.py):
-async def verify_rag_pipeline():
-    results = await run_ragas_evaluation(dataset="evals/rag_golden.jsonl")
-    df = results.to_pandas()
-    
-    recall = df["context_recall"].mean()
-    faithfulness = df["faithfulness"].mean()
-    
-    print(f"Context Recall: {recall:.2f} | Faithfulness: {faithfulness:.2f}")
-    
-    if recall < 0.90 or faithfulness < 0.95:
-        print("CI GATE FAILED: RAG accuracy threshold breached!")
-        sys.exit(1) # Blocks merge in GitHub Actions!
-    print("CI GATE PASSED: Production release verified safe!")
-    sys.exit(0)</code></pre><div class="callout"><p><strong>The Final Engineering Victory:</strong> You have built an automated, self-defending RAG pipeline. You can refactor embeddings, tune chunking, and modify prompts with absolute mathematical confidence.</p></div>
+  <h2><span class="n">2</span>Averages hide single disasters</h2>
+<p>Mean scores are a blunt tool. One lost deposit question among fifty barely moves the average, and it is the one that costs you money. Mark such cases <b>critical</b> and require each of them to pass on its own.</p>
+  <pre><code data-lang="python">def gate(rows, floors):
+    failures = []
+    for name, floor in floors.items():
+        mean = sum(r[name] for r in rows) / len(rows)
+        if mean &lt; floor:
+            failures.append(f"{name} {mean:.2f} &lt; {floor}")
+    for r in rows:
+        if r["critical"] and r["recall"] &lt; 1.0:
+            failures.append(f"critical case lost: {r['id']}")
+    return failures
 
-  <div id="trace1"></div>
+rows = [{"id": f"q{i}", "recall": 1.0, "critical": False} for i in range(19)]
+rows.append({"id": "deposit", "recall": 0.0, "critical": True})
+print(gate(rows, {"recall": 0.9}))</code></pre>
+  <pre><code data-lang="text">['critical case lost: deposit']</code></pre>
+<p>The mean recall is 0.95 and clears the floor of 0.9. Only the critical rule stops the release. In the real script, end with <code>sys.exit(1 if failures else 0)</code> and print the failures, so that whoever opens the failed build sees which case broke without rerunning anything.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the continuous RAG evals sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make it cheap and steady enough to keep</h2>
+<p>A gate that takes an hour or fails at random gets switched off. Run the code based checks, ID based recall and precision, exact string checks, on every change. They are free and give the same result for the same input. Model judged scores cost money and can vary between runs, so run them on a smaller set for each change and on the full set nightly. Anthropic's guide similarly favours code based grading where it fits.</p>
+<p>Pin what you can: the judge model, the library version, the test file. When the judge model is upgraded, rerun the old app with the new judge first, so you do not mistake a change of ruler for a change in the app. Keep some cases aside that nobody tunes against, and look at them before a release. Finally, feed the loop: every bad answer found in production becomes a new case with its failure point from Lesson 06.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the RAG Evaluation course.</p>
+    <p>You can score a fixed test set, compare it with floors and critical cases, and stop a release that regresses.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building an automated rag evaluation pipeline applies.</li>
-    <li>Author a unit test or verification script exercising building an automated rag evaluation pipeline.</li>
-    <li>Document team architectural conventions regarding building an automated rag evaluation pipeline.</li>
+    <li>Put the gate on five real cases and run it before your next prompt change.</li>
+    <li>You have finished the course: add one production failure to your test set each week.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building an Automated RAG Evaluation Pipeline.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Anthropic: Define success criteria and build evaluations</a>. Exit codes: <a href="https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes">GitHub Actions</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I handle a flaky judged score?", "where should the test file live?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,130 +104,121 @@ async def verify_rag_pipeline():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What automated quality gate should an engineering team enforce in CI before deploying a RAG pipeline update?",
-    a: ["Context Recall must exceed 90% and Faithfulness must exceed 95% across the golden benchmark suite","The code must be written in Latin","The prompt must contain 100 adjectives","The database must be restarted"],
-    c: 0,
-    why: "Enforcing hard quantitative thresholds on Recall (>=90%) and Faithfulness (>=95%) prevents production regressions."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Code / Prompt PR",
-            "lines": [
-                  "Developer updates chunking or prompt",
-                  "Triggers GitHub Actions CI runner"
-            ]
-      },
-      {
-            "title": "2. Ragas Evaluation",
-            "lines": [
-                  "Runs 100 golden cases against RAG",
-                  "Computes Recall, Faithfulness, Relevance"
-            ]
-      },
-      {
-            "title": "3. The Quality Gates",
-            "lines": [
-                  "Recall >= 0.90 AND Faithfulness >= 0.95",
-                  "Passes -> Deploy to production! Fail -> Block PR"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Cases",
+      "lines": [
+        "fixed file in",
+        "version control"
+      ]
+    },
+    {
+      "title": "2. Run app",
+      "lines": [
+        "save chunks",
+        "and answers"
+      ]
+    },
+    {
+      "title": "3. Score",
+      "lines": [
+        "code first,",
+        "judge second"
+      ]
+    },
+    {
+      "title": "4. Gate",
+      "lines": [
+        "below floor?",
+        "exit 1"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building an Automated RAG Evaluation Pipeline",
-      "def execute_flow():",
-      "    # Synthesizing RAG evaluation: building a production...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building an Automated RAG Evaluation Pipeline"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Amateur RAG"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Engineered RAG"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Mean faithfulness drops from 0.93 to 0.91 with a floor of 0.90, and no critical case fails. What happens?",
+  "a": [
+    "The build fails, since it dropped",
+    "The build passes",
+    "The judge is rerun automatically"
+  ],
+  "c": 1,
+  "why": "A gate compares with the floor, not with last week. Print the trend too, so slow decline is visible."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An automated RAG evaluation pipeline enforces quantitative CI gates on context {1} and generation {2} to guarantee production quality."
-],
-    blanks: [
-      {
-            "a": [
-                  "recall"
-            ],
-            "why": "Retrieval completeness metric"
-      },
-      {
-            "a": [
-                  "faithfulness"
-            ],
-            "why": "Groundedness and zero-hallucination metric"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This gate only looks at the average. Make it also fail any critical row whose recall is below 1.0, naming the row id.",
+  "starter": "def gate(rows, floors):\n    failures = []\n    for name, floor in floors.items():\n        mean = sum(r[name] for r in rows) / len(rows)\n        if mean < floor:\n            failures.append(f\"{name} {mean:.2f} < {floor}\")\n    return failures\n",
+  "solution": "def gate(rows, floors):\n    failures = []\n    for name, floor in floors.items():\n        mean = sum(r[name] for r in rows) / len(rows)\n        if mean < floor:\n            failures.append(f\"{name} {mean:.2f} < {floor}\")\n    for r in rows:\n        if r[\"critical\"] and r[\"recall\"] < 1.0:\n            failures.append(f\"critical case lost: {r['id']}\")\n    return failures\n",
+  "tests": [
+    {
+      "code": "assert gate([{\"id\": \"a\", \"recall\": 1.0, \"critical\": True}], {\"recall\": 0.9}) == []",
+      "message": "A passing set gives no failures"
+    },
+    {
+      "code": "assert len(gate([{\"id\": \"a\", \"recall\": 0.5, \"critical\": False}], {\"recall\": 0.9})) == 1",
+      "message": "A low mean is still reported"
+    },
+    {
+      "code": "rows = [{\"id\": \"ok\", \"recall\": 1.0, \"critical\": False}] * 19 + [{\"id\": \"dep\", \"recall\": 0.0, \"critical\": True}]\nassert any(\"dep\" in f for f in gate(rows, {\"recall\": 0.9}))",
+      "message": "A failed critical case is named even when the mean passes"
+    }
+  ],
+  "hints": [
+    "Add a second loop over rows after the floors loop.",
+    "Append a message that includes r['id']."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What exit code does the RAG verification script return when Faithfulness drops below the 0.95 threshold?",
-      a: ["Exit code 1, which fails the GitHub Actions workflow and blocks the pull request from merging","Exit code 0","Exit code 200","Exit code 404"],
-      c: 0,
-      why: "Non-zero exit codes signal failure to CI environments, preventing broken code from deploying."
-    },
-    {
-      q: "Why is running the RAG evaluation suite against a staging vector database recommended before production release?",
-      a: ["It tests real database query latency, real embedding generation, and real network connections in an isolated staging environment","It makes the database free","It turns off logging","It compiles Python into assembly"],
-      c: 0,
-      why: "Testing against real staging infrastructure catches network, indexing, and configuration anomalies."
-    },
-    {
-      q: "How does automated RAG evaluation protect a company against silent model provider updates?",
-      a: ["If a cloud provider updates its model weights and causes subtle formatting or grounding regressions, the nightly eval suite catches it immediately","It prevents the provider from updating","It sues the provider","It deletes the model"],
-      c: 0,
-      why: "Nightly evaluation runs detect upstream provider drift before customer complaints emerge."
-    },
-    {
-      q: "What is the ultimate mark of an expert RAG systems architect?",
-      a: ["Treating RAG as an instrumented, measurable pipeline with quantitative recall and faithfulness gates rather than a black-box prompt demo","Using the largest possible chunk size","Writing all code in one file","Refusing to measure metrics"],
-      c: 0,
-      why: "Scientific measurement, component isolation, and automated CI gates define engineering excellence."
-    }
-  ]);
+  {
+    "q": "How does a script fail a CI step?",
+    "a": [
+      "By printing the word FAIL",
+      "By exiting with a nonzero code",
+      "By writing a report file",
+      "By sending a message to the whole team about each score"
+    ],
+    "c": 1,
+    "why": "CI reads the exit status. Text in a log does not stop anything."
+  },
+  {
+    "q": "Where should the first score floors come from?",
+    "a": [
+      "A popular blog's targets",
+      "Your own current baseline",
+      "The judge model's vendor",
+      "Always 1.0"
+    ],
+    "c": 1,
+    "why": "Scores depend on your set and judge. A floor of 1.0 on averages would fail constantly and be ignored."
+  },
+  {
+    "q": "Why mark critical cases?",
+    "a": [
+      "An average can pass while one of them fails",
+      "They run faster",
+      "They need no labels",
+      "Judges score them more accurately than other cases"
+    ],
+    "c": 0,
+    "why": "One failure in twenty leaves a mean of 0.95. The flag changes the rule, not the scoring."
+  },
+  {
+    "q": "The judge model is upgraded and scores drop. What first?",
+    "a": [
+      "Lower every floor",
+      "Roll back the app",
+      "Score the previous app with the new judge",
+      "Delete the failing cases from the test file"
+    ],
+    "c": 2,
+    "why": "That separates a change in measurement from a change in quality."
+  }
+]);
 </script>
 </body>
 </html>

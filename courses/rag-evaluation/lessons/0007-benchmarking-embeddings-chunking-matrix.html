@@ -26,69 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Matrix Benchmarks</span>
 
   <h1 class="lesson-title">Benchmarking Embedding Models and Chunking Strategies</h1>
-  <p class="lesson-lede">
-    Running matrix experiments: testing combinations of embedding models (OpenAI, BGE, Cohere) and chunk sizes (200, 500, 1000).
-  </p>
+  <p class="lesson-lede">A blog says 512 words with overlap is the best chunk size. Another says small chunks win. Neither has seen your documents or your questions. A grid of settings, scored on your own test set, settles it in an afternoon.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to run comparative matrix experiments across embedding models and chunking strategies.</span>
-    <span><b>Mission link</b> Mastering benchmarking embedding models and chunking strategies across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Run a small benchmark grid over chunk settings and read the trade-off</span>
+    <span><b>Mission link</b> Choose settings by evidence</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Benchmarking Embedding Models and Chunking Strategies</h2>
-  <p>How do you know whether a 300-token chunk size is better than 800 tokens for your specific documentation? How do you know whether Cohere Embed beats OpenAI `text-embedding-3-large` on your technical vocabulary? <strong>You don't guess; you run an empirical Matrix Benchmark</strong>.</p>
+  <h2><span class="n">1</span>Hold everything else still</h2>
+<p>A benchmark answers one question: which setting works better here? That only holds if the documents, the questions, the number of chunks returned and the scoring stay identical while you change one or two knobs. Change the embedding model and the chunk size together and add new questions on the same day, and the numbers tell you nothing.</p>
+<p>There is one trap with labels. Chunk IDs change when the chunk size changes, so "the right chunk is number 4" stops meaning anything. Label the <b>evidence text</b> instead, the words that answer the question, and score how much of it was retrieved. Chroma's chunking study works like this, measuring at the level of tokens: <i>recall</i> is the share of relevant tokens retrieved, <i>precision</i> the share of retrieved tokens that were relevant.</p>
+<p>Run the grid from a script that saves every row with its settings, date and library versions. Then a rerun next month is one command, and you can see whether a new embedding model really beats the old result or only looks better from memory.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Running matrix experiments: testing combinations of embedding models (OpenAI, BGE, Cohere) and chunk sizes (200, 500, 1000).
-  </div>
+  <h2><span class="n">2</span>A grid you can read</h2>
+<p>This toy uses words for tokens, one question, and word overlap for search in place of an embedding model. It returns one chunk. The shape of the loop is the same as a real one.</p>
+  <pre><code data-lang="python">doc = ("rentals cost 12 euros per day . helmets are free . "
+       "every rental needs a deposit of 50 euros . late bikes cost 8 euros per hour").split()
+evidence = set(range(doc.index("every"), doc.index("every") + 8))
+query = {"deposit", "rental", "euros"}
 
+def chunks(size, overlap):
+    for start in range(0, len(doc), size - overlap):
+        yield range(start, min(start + size, len(doc)))
+
+for size, overlap in [(4, 0), (8, 0), (8, 4), (16, 0)]:
+    best = max(chunks(size, overlap), key=lambda c: len(query &amp; {doc[i] for i in c}))
+    hit = len(evidence &amp; set(best))
+    print(f"size={size:2} overlap={overlap}  recall={hit / len(evidence):.2f}  precision={hit / len(best):.2f}")</code></pre>
+  <pre><code data-lang="text">size= 4 overlap=0  recall=0.50  precision=1.00
+size= 8 overlap=0  recall=0.62  precision=0.62
+size= 8 overlap=4  recall=0.88  precision=0.88
+size=16 overlap=0  recall=0.62  precision=0.31</code></pre>
+<p>Read down the rows. Four word chunks cut the sentence in pieces: everything returned is relevant, but only half the evidence arrives. Eight words without overlap does not do much better, because a boundary falls inside the sentence. Overlap of four produces a chunk that covers most of it. Sixteen words recovers no more than plain eight does, and more than two thirds of what it returns is unrelated. These rows are about this one sentence, not a rule for your documents.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The RAG Optimization Matrix</h2>
-  <p>The RAG Configuration Grid Search:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Empirical Evidence vs Intuition</h2>
-  <ul><li><strong>1. Dimension 1: Chunk Sizes:</strong> Test [200 tokens, 500 tokens, 1,000 tokens].</li><li><strong>2. Dimension 2: Chunk Overlap:</strong> Test [0% overlap, 10% overlap, 20% overlap].</li><li><strong>3. Dimension 3: Embedding Models:</strong> Test [OpenAI text-embedding-3-small, BGE-Large, Cohere v3].</li><li><strong>4. Dimension 4: Hybrid Search:</strong> Test [Pure Vector vs Hybrid (Vector + BM25)].</li></ul><pre><code># The RAG Benchmark Experiment Matrix:
-# Config | Embedding Model    | Chunk | Overlap | Hybrid? | Context Recall | Cost/1k
-# ----------------------------------------------------------------------------------
-# C1     | text-embed-3-small | 200   | 0%      | NO      | 78.4%          | $0.02
-# C2     | text-embed-3-small | 500   | 15%     | NO      | 89.2%          | $0.02
-# C3     | bge-large-en-v1.5  | 500   | 15%     | YES     | 96.5% (WINNER!)| $0.00 (Local!)
-# C4     | text-embed-3-large | 1000  | 20%     | YES     | 95.8%          | $0.13</code></pre><p>Notice that Configuration C3 (BGE-Large with 500-token chunks, 15% overlap, and Hybrid BM25) delivered the highest recall (96.5%) at zero API cost!</p><div class="callout"><p><strong>The Empirical Proof:</strong> Stop debating architecture in meetings. Run the benchmark matrix over your golden dataset and let the data settle the debate.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the benchmark matrix sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What a real study found</h2>
+<p>Chroma ran several chunking methods over five collections with about 470 generated queries, returning five chunks. With one OpenAI embedding model, the choice of chunking strategy changed recall by up to 9 percent. A recursive character splitter at 200 tokens with no overlap did well: 88.1 recall. A token splitter at 800 tokens with 400 overlap had the lowest precision. With a smaller embedding model the ranking shifted, and overlap helped one splitter's recall noticeably, from 77.1 to 82.4.</p>
+<p>The lesson is not to copy 200. It is that the best setting depends on the embedding model, so the grid must cover both together, and that a second number catches waste that recall alone hides.</p>
+  <div id="diagram2"></div>
+<p>Also record build time, index size and price per query. Then pick the cheapest setting whose recall is close enough to the best. With a few dozen questions, a gap of one or two points is often a single question changing its result, so look at which questions moved before you celebrate. Finally, confirm the winner on questions you did not use to choose it, or you have only tuned to your test.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to run comparative matrix experiments across embedding models and chunking strategies.</p>
+    <p>You can vary chunk size and overlap, score each on the same questions, and weigh recall against wasted text.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where benchmarking embedding models and chunking strategies applies.</li>
-    <li>Author a unit test or verification script exercising benchmarking embedding models and chunking strategies.</li>
-    <li>Document team architectural conventions regarding benchmarking embedding models and chunking strategies.</li>
+    <li>Change the toy's sizes and overlaps and watch which rows move.</li>
+    <li>Go on to <a href="0008-building-automated-rag-eval-pipeline.html">Lesson 08</a>: run your checks on every change.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Benchmarking Embedding Models and Chunking Strategies.
+    <a href="https://www.trychroma.com/research/evaluating-chunking">Chroma: Evaluating Chunking Strategies for Retrieval</a> (Smith and Troynikov, 2024), token level metrics and the results quoted.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I add a reranker to the grid?", "what counts as a significant difference?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,129 +107,95 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'Grid Search Matrix' in RAG pipeline optimization?",
-    a: ["Evaluating combinations of different chunk sizes, overlaps, and embedding models against a benchmark dataset to find the winning configuration","A movie streaming service","A 3D graphics rendering tool","A spreadsheet of company salaries"],
-    c: 0,
-    why: "Grid search evaluates permutations of chunk sizes, overlaps, and embedding models empirically."
-  });
+  "q": "You move the deposit sentence two words later in the document. Will size 8, overlap 4 still score the same?",
+  "a": [
+    "Yes, it is the best setting",
+    "Not necessarily",
+    "Precision stays, recall cannot change"
+  ],
+  "c": 1,
+  "why": "Chunk boundaries are fixed by position, so moving text changes what gets split. One question is luck; you need many."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Chunk Size Axis",
-            "lines": [
-                  "Test 200 vs 500 vs 1,000 tokens",
-                  "Balances specificity vs context depth"
-            ]
-      },
-      {
-            "title": "Embedding Model Axis",
-            "lines": [
-                  "Test OpenAI vs BGE vs Cohere",
-                  "Evaluates domain vocabulary representation"
-            ]
-      },
-      {
-            "title": "Search Mode Axis",
-            "lines": [
-                  "Test Pure Vector vs Hybrid BM25",
-                  "Measures keyword capture lift"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Benchmarking Embedding Models and Chunking Strategies",
-      "def execute_flow():",
-      "    # Running matrix experiments: testing combinations o...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Benchmarking Embedding Models and Chunking Strategies"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Team Assumption"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Benchmark Discovery"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A RAG configuration matrix evaluates permutations of chunk sizes, overlap percentages, and {1} models to discover the configuration with highest context {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "embedding"
-            ],
-            "why": "Vectorization models"
-      },
-      {
-            "a": [
-                  "recall"
-            ],
-            "why": "Retrieval completeness metric"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Fix",
+      "lines": [
+        "docs, questions,",
+        "k, scoring"
+      ]
+    },
+    {
+      "title": "2. Grid",
+      "lines": [
+        "2 models x",
+        "3 sizes"
+      ]
+    },
+    {
+      "title": "3. Score",
+      "lines": [
+        "recall and",
+        "precision"
+      ]
+    },
+    {
+      "title": "4. Choose",
+      "lines": [
+        "recall first,",
+        "then cost"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is testing 1,000-token chunks sometimes worse for retrieval than 500-token chunks?",
-      a: ["Larger chunks contain multiple different topics, diluting the embedding vector and lowering similarity scores for specific queries","1,000 tokens is illegal in RAG","Vector databases refuse to store large chunks","Computers run out of RAM"],
-      c: 0,
-      why: "Topic dilution in large chunks reduces cosine similarity on specific, granular queries."
-    },
-    {
-      q: "What metric should serve as the primary objective when optimizing the retrieval configuration matrix?",
-      a: ["Context Recall: verifying that the correct factual chunks are successfully captured in Top-K","The number of lines of Python code","The color of the terminal output","The speed of the developer's laptop"],
-      c: 0,
-      why: "Context Recall is the prerequisite of downstream success; if recall is low, generation cannot succeed."
-    },
-    {
-      q: "Why does adding BM25 hybrid search almost always improve the benchmark score of pure vector search?",
-      a: ["It rescues exact keyword, acronym, and serial number queries that vector embeddings fail to match","It makes the database free","It eliminates the need for embeddings","It runs without a CPU"],
-      c: 0,
-      why: "BM25 captures exact lexical tokens that dense semantic vectors blur."
-    },
-    {
-      q: "How often should an enterprise re-run its RAG benchmark matrix?",
-      a: ["Whenever new frontier embedding models are released or when a major new documentation corpus is ingested","Every 5 seconds","Never; the configuration is frozen forever","Only on holidays"],
-      c: 0,
-      why: "Benchmarking new embedding releases ensures the stack adopts state-of-the-art retrieval improvements."
-    }
-  ]);
+  {
+    "q": "Why label evidence text instead of chunk IDs for this benchmark?",
+    "a": [
+      "IDs change when chunking changes",
+      "Text is smaller to store",
+      "Embedding models cannot read IDs",
+      "IDs make recall impossible to compute in any setup"
+    ],
+    "c": 0,
+    "why": "Labels must survive the thing you are varying. IDs are fine when chunking is fixed."
+  },
+  {
+    "q": "Setting A has recall 0.91 and precision 0.04. B has 0.89 and 0.08. What matters when choosing?",
+    "a": [
+      "Always A",
+      "Cost of extra text against two points of recall",
+      "Always B",
+      "Neither number"
+    ],
+    "c": 1,
+    "why": "B sends far less irrelevant text. Whether the lost recall is acceptable depends on your questions and budget."
+  },
+  {
+    "q": "Why test two embedding models across all chunk sizes?",
+    "a": [
+      "To double the run time",
+      "Because one model cannot be measured alone without a second for reference",
+      "The best size can differ by model",
+      "To avoid needing questions"
+    ],
+    "c": 2,
+    "why": "Chroma saw rankings shift with the model. Tuning size on one model and then swapping can mislead."
+  },
+  {
+    "q": "Your best setting wins by 1 point on 40 questions. What next?",
+    "a": [
+      "Ship it as proven",
+      "Delete the other rows",
+      "Check which questions changed, and test on held out ones",
+      "Raise k until it wins by more"
+    ],
+    "c": 2,
+    "why": "One point is less than one question out of 40. Held out questions show whether the gain is real."
+  }
+]);
 </script>
 </body>
 </html>

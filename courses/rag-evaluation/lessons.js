@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "triad", title: "The RAG Triad",
     terms: [
-      { term: "RAG Triad", def: "The three core evaluation pillars: Context Relevance, Groundedness (Faithfulness), and Answer Relevance.", lesson: 1, tags: ["evals","rag"] },
-      { term: "Context Recall", def: "The proportion of ground-truth factual statements needed to answer a query successfully captured in retrieved chunks.", lesson: 2, tags: ["retrieval","metrics"] },
-      { term: "Context Precision", def: "A metric evaluating whether the most relevant document chunks are ranked at the top of retrieved results.", lesson: 2, tags: ["retrieval","ranking"] }
+      { term: "RAG Triad", def: "Three checks: context relevance (question and chunks), groundedness (chunks and answer) and answer relevance (question and answer).", lesson: 1, tags: ["evals","rag"] },
+      { term: "Context Recall", def: "The share of what was needed that the retriever actually returned. Needs a reference.", lesson: 2, tags: ["retrieval","metrics"] },
+      { term: "Context Precision", def: "An average of precision at k over the ranks holding a relevant chunk, so relevant chunks near the top score higher.", lesson: 2, tags: ["retrieval","ranking"] }
     ]
   },
   {
     id: "generation-metrics", title: "Generation Metrics",
     terms: [
-      { term: "Faithfulness", def: "The ratio of factual claims in the generated response that can be logically inferred from retrieved context (zero hallucination).", lesson: 3, tags: ["generation","grounding"] },
-      { term: "Answer Relevance", def: "A metric measuring how directly and completely the generated response addresses the user's specific query.", lesson: 3, tags: ["generation","relevance"] },
-      { term: "Ragas", def: "An open-source industry standard Python library for automated RAG Triad evaluation and metric computation.", lesson: 4, tags: ["tools","evals"] }
+      { term: "Faithfulness", def: "Claims in the answer supported by the retrieved context, divided by all claims. It does not check truth.", lesson: 3, tags: ["generation","grounding"] },
+      { term: "Answer Relevance", def: "Whether the answer addresses the question. Ragas compares questions generated from the answer with the real one.", lesson: 3, tags: ["generation","relevance"] },
+      { term: "Ragas", def: "An open source Python library that scores RAG records, mostly using a language model as judge.", lesson: 4, tags: ["tools","evals"] }
     ]
   },
   {
     id: "synthesis-triage", title: "Synthesis & Triage",
     terms: [
-      { term: "Synthetic Test Generation", def: "Using LLMs to automatically synthesize realistic questions, multi-hop tasks, and ground truths from raw docs.", lesson: 5, tags: ["datasets","synthesis"] },
-      { term: "Retrieval Miss", def: "A RAG failure mode where the vector search engine fails to include supporting facts in the Top-K candidates.", lesson: 6, tags: ["debugging","retrieval"] },
-      { term: "Context Dilution", def: "Flooding the prompt with excessive low-relevance chunks, which degrades model attention on the true answer.", lesson: 6, tags: ["attention","pitfalls"] }
+      { term: "Synthetic Test Generation", def: "Using a model to write questions and reference answers from your documents. Needs filtering and review.", lesson: 5, tags: ["datasets","synthesis"] },
+      { term: "Retrieval Miss", def: "The supporting text exists but does not rank within the top k results.", lesson: 6, tags: ["debugging","retrieval"] },
+      { term: "Context Dilution", def: "Irrelevant chunks in the prompt that make it harder for the model to extract the answer.", lesson: 6, tags: ["attention","pitfalls"] }
     ]
   },
   {
     id: "benchmarks", title: "Optimization & Gates",
     terms: [
-      { term: "TruLens", def: "An open-source instrumentation framework for real-time RAG Triad feedback evaluation and dashboards.", lesson: 4, tags: ["tools","observability"] },
-      { term: "Matrix Benchmark", def: "A grid search experiment evaluating permutations of chunk sizes, overlaps, and embedding models empirically.", lesson: 7, tags: ["experiments","optimization"] },
-      { term: "Continuous RAG Gate", def: "An automated CI checkpoint requiring Context Recall >= 0.90 and Faithfulness >= 0.95 to deploy.", lesson: 8, tags: ["ci","quality"] }
+      { term: "TruLens", def: "An open source library that traces a running app, scores it with feedback functions and shows a dashboard.", lesson: 4, tags: ["tools","observability"] },
+      { term: "Matrix Benchmark", def: "Scoring each combination of settings, such as chunk size and embedding model, on the same questions.", lesson: 7, tags: ["experiments","optimization"] },
+      { term: "Continuous RAG Gate", def: "An automated check that fails a build when scores drop below your floors or a critical case fails.", lesson: 8, tags: ["ci","quality"] }
     ]
   }
 ];

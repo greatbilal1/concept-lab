@@ -26,80 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Eval Frameworks</span>
 
   <h1 class="lesson-title">The Ragas and TruLens Frameworks</h1>
-  <p class="lesson-lede">
-    Automating RAG evals: hands-on with Ragas and TruLens, metric computation, dataset structures, and dashboard analysis.
-  </p>
+  <p class="lesson-lede">You could write the claim splitter, the judge prompts, the retries and the result table yourself. Two open source libraries already have them. The catch: they use different names and shapes for nearly the same checks.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use Ragas and TruLens to automate RAG pipeline evaluation.</span>
-    <span><b>Mission link</b> Mastering the ragas and trulens frameworks across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Prepare an evaluation record and choose between Ragas and TruLens for a job</span>
+    <span><b>Mission link</b> Spend your time on the failures, not the plumbing</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Ragas and TruLens Frameworks</h2>
-  <p>Writing custom evaluation scripts from scratch for every RAG project is repetitive. The open-source AI community created dedicated <strong>RAG Evaluation Frameworks</strong>, with <strong>Ragas</strong> (Retrieval Augmented Generation Assessment) and <strong>TruLens</strong> leading the industry.</p>
+  <h2><span class="n">1</span>The record comes first</h2>
+<p>Either library needs the same raw material from your app: what the user asked, what was retrieved, and what was answered. Some metrics also need a <b>reference</b>, the answer a person considers correct. Ragas names these fields <code>user_input</code>, <code>retrieved_contexts</code>, <code>response</code> and <code>reference</code>. Collect them yourself in plain Python and you can switch tools later.</p>
+  <pre><code data-lang="python">def make_record(question, chunks, answer, reference=None):
+    record = {"user_input": question, "retrieved_contexts": list(chunks), "response": answer}
+    if reference:
+        record["reference"] = reference
+    return record
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Automating RAG evals: hands-on with Ragas and TruLens, metric computation, dataset structures, and dashboard analysis.
-  </div>
+def can_score(record):
+    scores = ["faithfulness", "answer relevancy"]
+    if "reference" in record:
+        scores += ["context recall", "context precision"]
+    return scores
 
-  <div id="predict1"></div>
+live = make_record("Deposit?", ["Every rental needs a 50 euro deposit."], "50 euros.")
+test = make_record("Deposit?", live["retrieved_contexts"], "50 euros.", reference="50 euros.")
+print("live:", can_score(live))
+print("test:", can_score(test))</code></pre>
+  <pre><code data-lang="text">live: ['faithfulness', 'answer relevancy']
+test: ['faithfulness', 'answer relevancy', 'context recall', 'context precision']</code></pre>
+<p>This small function states the key split. Live traffic has no reference answer, so you can only score faithfulness and relevance on it. Your hand written test set has references, so it can also score retrieval. The original Ragas paper stresses metrics that work without human written ground truth. The recall and precision versions shown in today's Ragas docs do take a reference.</p>
+<p>A practical first week looks like this. Log records from your app. Pick twenty of them and add a reference answer by hand. Score those twenty, then read every low score next to its chunks and reply. Some will be real failures. Others will be the judge being strict about wording, or a reference that was incomplete. Fix the references, note the judge's habits, and only then grow the set. Before sending records to a hosted judge, remember that they contain your users' questions and your documents, so check that you are allowed to share them.</p>
 
-  <h2><span class="n">2</span>The Ragas Dataset Schema</h2>
-  <p>The Ragas Evaluation Workflow:</p>
+  <h2><span class="n">2</span>Ragas: score records</h2>
+<p>Ragas is convenient when you have a list of records and want numbers. Each metric is an object with a <code>score</code> method, or <code>ascore</code> for async code. The older <code>SingleTurnSample</code> style that you will meet in many tutorials is deprecated from version 0.4 and scheduled for removal in 1.0.</p>
+  <pre><code data-lang="python"># Needs: pip install ragas openai, and an API key in OPENAI_API_KEY
+from openai import AsyncOpenAI
+from ragas.llms import llm_factory
+from ragas.metrics.collections import Faithfulness
 
-  <div id="diagram1"></div>
+llm = llm_factory("gpt-4o-mini", client=AsyncOpenAI())  # the judge; check current model names
+result = Faithfulness(llm=llm).score(
+    user_input="How much is the deposit?",
+    response="20 euros.",
+    retrieved_contexts=["Every rental needs a 50 euro deposit."],
+)
+print(result.value)</code></pre>
+<p>Each score costs at least one model call, often several, since claims are extracted and then verified. Scoring 200 records on three metrics is many hundreds of calls. Start with a small set.</p>
 
-  <h2><span class="n">3</span>TruLens Feedback Functions</h2>
-  <ul><li><strong>1. Dataset Format:</strong> Ragas evaluates a standardized dataset containing four core columns: `question`, `contexts` (list of retrieved chunk strings), `answer` (generated response), and `ground_truth` (human reference).</li><li><strong>2. Metric Selection:</strong> Import the standard metrics: `faithfulness`, `answer_relevancy`, `context_precision`, `context_recall`.</li><li><strong>3. Automated Evaluation:</strong> Call `evaluate(dataset, metrics)`: Ragas orchestrates LLM grader calls, computes mathematical scores, and returns a pandas DataFrame of results!</li></ul><pre><code># Automated RAG Evaluation with Ragas in Python:
-from datasets import Dataset
-from ragas import evaluate
-from ragas.metrics import faithfulness, answer_relevancy, context_precision, context_recall
+  <h2><span class="n">3</span>TruLens: watch a running app</h2>
+<p>TruLens is built around recording an app while it runs. You wrap your RAG class, attach feedback functions for groundedness, answer relevance and context relevance, and every query made inside the recording block is traced and scored. A dashboard shows the results by app version.</p>
+  <pre><code data-lang="python"># Needs: pip install trulens trulens-providers-openai
+# f_groundedness, f_answer_relevance and f_context_relevance are Metric
+# objects, built as in the TruLens quickstart.
+from trulens.apps.app import TruApp
 
-# Prepare evaluation dataset:
-eval_data = {
-    "question": ["What is the refund policy window?"],
-    "contexts": [["All products can be returned within 30 days for a full refund."]],
-    "answer": ["You have 30 days to return products for a complete refund."],
-    "ground_truth": ["Customers can request a refund within 30 days of purchase."]
-}
-
-dataset = Dataset.from_dict(eval_data)
-
-# Run automated evaluation pipeline:
-results = evaluate(dataset, metrics=[faithfulness, answer_relevancy, context_recall])
-print(results.to_pandas()) # Outputs detailed scores per test case!</code></pre><div class="callout"><p><strong>CI Integration:</strong> Ragas exports clean pandas DataFrames, making it trivial to assert `results['faithfulness'].mean() > 0.95` in automated CI pipelines!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the RAG frameworks sentence</p>
-
+tru_rag = TruApp(rag, app_name="BikeShop", app_version="v2",
+                 feedbacks=[f_groundedness, f_answer_relevance, f_context_relevance])
+with tru_rag as recording:
+    rag.query("How much is the deposit?")</code></pre>
+<p>Choose by the job. For a test file you score before a release, a list of records and Ragas is short. For comparing versions of a live app with traces you can click through, TruLens fits. Using both is possible, but their judges and prompts differ, so do not expect the same number from each. Compare a tool only with itself over time, and note which judge model and library version produced every report.</p>
   <div id="fill1"></div>
+  <div id="cards2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use Ragas and TruLens to automate RAG pipeline evaluation.</p>
+    <p>You know what each library needs from you, and that every judged score is a model call with a cost.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the ragas and trulens frameworks applies.</li>
-    <li>Author a unit test or verification script exercising the ragas and trulens frameworks.</li>
-    <li>Document team architectural conventions regarding the ragas and trulens frameworks.</li>
+    <li>Save ten records from your app as JSON lines in the four field format.</li>
+    <li>Go on to <a href="0005-synthetic-test-generation-rag.html">Lesson 05</a>: where test questions come from when you have none.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Ragas and TruLens Frameworks.
+    <a href="https://www.trulens.org/getting_started/quickstarts/quickstart/">TruLens quickstart</a>, the recording pattern. Ragas fields and the current API are on its <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/">faithfulness</a> page.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I use these with a local model?", "how many calls will my test set cost?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,131 +127,98 @@ print(results.to_pandas()) # Outputs detailed scores per test case!</code></pre>
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the primary role of open-source frameworks like Ragas and TruLens in an AI engineering stack?",
-    a: ["To provide automated, standardized calculation of RAG Triad metrics (Context Precision, Recall, Faithfulness, Relevance) across datasets","To host vector databases in memory","To replace Python with C++","To design website logos"],
-    c: 0,
-    why: "Ragas and TruLens automate the computation of RAG Triad metrics across benchmark datasets."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "question (str)",
-            "lines": [
-                  "User query prompt",
-                  "e.g. 'How do I cancel?'"
-            ]
-      },
-      {
-            "title": "contexts (list[str])",
-            "lines": [
-                  "Array of retrieved chunks",
-                  "The factual evidence provided to model"
-            ]
-      },
-      {
-            "title": "answer (str)",
-            "lines": [
-                  "Generated model response",
-                  "Evaluated for faithfulness & relevance"
-            ]
-      },
-      {
-            "title": "ground_truth (str)",
-            "lines": [
-                  "Human verified baseline answer",
-                  "Evaluated for context recall"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Ragas and TruLens Frameworks",
-      "def execute_flow():",
-      "    # Automating RAG evals: hands-on with Ragas and TruL...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Ragas and TruLens Frameworks"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "TruLens Feedback Functions"
-            }
-      }
-]
-  });
-
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Frameworks like Ragas evaluate datasets with question, contexts, answer, and ground truth to compute automated {1} Triad {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "RAG"
-            ],
-            "why": "Retrieval-Augmented Generation"
-      },
-      {
-            "a": [
-                  "metrics"
-            ],
-            "why": "Quantitative scores like faithfulness"
-      }
-]
-  });
+  "label": "Name the Ragas fields",
+  "lines": [
+    "The question goes in <0>.",
+    "The chunks go in <1>.",
+    "The correct answer, if you have one, goes in <2>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "user_input"
+      ],
+      "why": "Ragas calls the question user_input."
+    },
+    {
+      "a": [
+        "retrieved_contexts"
+      ],
+      "why": "A list of strings, one per chunk."
+    },
+    {
+      "a": [
+        "reference"
+      ],
+      "why": "Only test data usually has this."
+    }
+  ]
+});
+
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Ragas",
+      "body": "Records in, scores out. Good for test sets and release checks."
+    },
+    {
+      "title": "TruLens",
+      "body": "Wraps the app, traces calls, scores them, shows a dashboard."
+    },
+    {
+      "title": "Your own code",
+      "body": "Fine for ID based recall and precision. No model needed."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What four fields are required in a dataset to compute the full suite of Ragas metrics?",
-      a: ["question, contexts (retrieved text), answer (generated text), and ground_truth","name, age, email, and password","latitude, longitude, altitude, and time","CPU, RAM, GPU, and disk"],
-      c: 0,
-      why: "These four fields provide all the necessary evidence to evaluate both retrieval and generation stages."
-    },
-    {
-      q: "What model does Ragas use by default as the underlying evaluator engine?",
-      a: ["A frontier LLM (e.g. GPT-4) configured with structured prompt rubrics via LangChain","A local regex engine","A random number generator","A biological neuron"],
-      c: 0,
-      why: "Ragas uses frontier models like GPT-4 to perform semantic claim extraction and verification."
-    },
-    {
-      q: "How does TruLens visualize evaluation results for engineering teams?",
-      a: ["Through an interactive local Streamlit dashboard displaying RAG Triad score distributions and drill-down trace views","Through a printed book","Via audio podcast","In a video game"],
-      c: 0,
-      why: "TruLens provides an interactive dashboard for exploring metrics, traces, and failure modes."
-    },
-    {
-      q: "Why is exporting Ragas results to a pandas DataFrame useful for CI/CD?",
-      a: ["It allows writing simple Python assertions (e.g. assert df('faithfulness').min() >= 0.90) to gate builds","It converts the data to HTML","It makes the database faster","It reduces GPU temperature"],
-      c: 0,
-      why: "DataFrame export integrates seamlessly with standard Python test runners and assertion libraries."
-    }
-  ]);
+  {
+    "q": "Which score can you not compute on live traffic with no reference answer, using the Ragas reference based metric?",
+    "a": [
+      "Faithfulness",
+      "Context recall",
+      "Answer relevancy",
+      "None of them"
+    ],
+    "c": 1,
+    "why": "Recall asks what was missed, and that needs a statement of what was needed."
+  },
+  {
+    "q": "Why keep your own record format?",
+    "a": [
+      "The libraries cannot read dictionaries or lists that come from any other program",
+      "It lets you switch tools without changing the app",
+      "It makes model calls free",
+      "It improves retrieval"
+    ],
+    "c": 1,
+    "why": "Your data outlives a library's API. The legacy Ragas sample classes show how fast that API moves."
+  },
+  {
+    "q": "Ragas gives 0.8 and TruLens 0.6 for groundedness on one answer. What do you conclude?",
+    "a": [
+      "TruLens is wrong",
+      "The true value is 0.7",
+      "The judges differ, compare each with itself",
+      "Retrieval failed"
+    ],
+    "c": 2,
+    "why": "Different prompts and models give different numbers. Averaging them produces a number with no meaning."
+  },
+  {
+    "q": "What does each judged score cost?",
+    "a": [
+      "Nothing",
+      "A retrieval index rebuild",
+      "Model calls",
+      "One hand written label for every claim in every answer you score"
+    ],
+    "c": 2,
+    "why": "The judge is a language model. Hand labels are only needed to check that judge."
+  }
+]);
 </script>
 </body>
 </html>

@@ -14187,7 +14187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RAG Triad",
-    "def": "The three core evaluation pillars: Context Relevance, Groundedness (Faithfulness), and Answer Relevance.",
+    "def": "Three checks: context relevance (question and chunks), groundedness (chunks and answer) and answer relevance (question and answer).",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14197,7 +14197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Recall",
-    "def": "The proportion of ground-truth factual statements needed to answer a query successfully captured in retrieved chunks.",
+    "def": "The share of what was needed that the retriever actually returned. Needs a reference.",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14207,7 +14207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Precision",
-    "def": "A metric evaluating whether the most relevant document chunks are ranked at the top of retrieved results.",
+    "def": "An average of precision at k over the ranks holding a relevant chunk, so relevant chunks near the top score higher.",
     "course": "rag-evaluation",
     "section": "triad",
     "tags": [
@@ -14217,7 +14217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Faithfulness",
-    "def": "The ratio of factual claims in the generated response that can be logically inferred from retrieved context (zero hallucination).",
+    "def": "Claims in the answer supported by the retrieved context, divided by all claims. It does not check truth.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14227,7 +14227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Answer Relevance",
-    "def": "A metric measuring how directly and completely the generated response addresses the user's specific query.",
+    "def": "Whether the answer addresses the question. Ragas compares questions generated from the answer with the real one.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14237,7 +14237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ragas",
-    "def": "An open-source industry standard Python library for automated RAG Triad evaluation and metric computation.",
+    "def": "An open source Python library that scores RAG records, mostly using a language model as judge.",
     "course": "rag-evaluation",
     "section": "generation-metrics",
     "tags": [
@@ -14247,7 +14247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Synthetic Test Generation",
-    "def": "Using LLMs to automatically synthesize realistic questions, multi-hop tasks, and ground truths from raw docs.",
+    "def": "Using a model to write questions and reference answers from your documents. Needs filtering and review.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14257,7 +14257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Retrieval Miss",
-    "def": "A RAG failure mode where the vector search engine fails to include supporting facts in the Top-K candidates.",
+    "def": "The supporting text exists but does not rank within the top k results.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14267,7 +14267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Dilution",
-    "def": "Flooding the prompt with excessive low-relevance chunks, which degrades model attention on the true answer.",
+    "def": "Irrelevant chunks in the prompt that make it harder for the model to extract the answer.",
     "course": "rag-evaluation",
     "section": "synthesis-triage",
     "tags": [
@@ -14277,7 +14277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "TruLens",
-    "def": "An open-source instrumentation framework for real-time RAG Triad feedback evaluation and dashboards.",
+    "def": "An open source library that traces a running app, scores it with feedback functions and shows a dashboard.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [
@@ -14287,7 +14287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matrix Benchmark",
-    "def": "A grid search experiment evaluating permutations of chunk sizes, overlaps, and embedding models empirically.",
+    "def": "Scoring each combination of settings, such as chunk size and embedding model, on the same questions.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [
@@ -14297,7 +14297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous RAG Gate",
-    "def": "An automated CI checkpoint requiring Context Recall >= 0.90 and Faithfulness >= 0.95 to deploy.",
+    "def": "An automated check that fails a build when scores drop below your floors or a critical case fails.",
     "course": "rag-evaluation",
     "section": "benchmarks",
     "tags": [

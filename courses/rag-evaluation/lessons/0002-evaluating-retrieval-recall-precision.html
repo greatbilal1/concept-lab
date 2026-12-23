@@ -26,70 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Retrieval Metrics</span>
 
   <h1 class="lesson-title">Evaluating Retrieval: Context Recall and Precision</h1>
-  <p class="lesson-lede">
-    Measuring retrieval quality: Context Recall (did we find all required facts?), Context Precision (is the ranking clean?), and MRR/NDCG.
-  </p>
+  <p class="lesson-lede">A customer asks what renting a bike costs and what is due up front. Your search returns three chunks: opening hours, the price, and the deposit. Is that a good result? "Mostly" is not a number you can compare next week.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate vector retrieval using Context Recall, Context Precision, and ranking metrics.</span>
-    <span><b>Mission link</b> Mastering evaluating retrieval: context recall and precision across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Compute recall and rank-aware precision for one search result</span>
+    <span><b>Mission link</b> Retrieval sets the ceiling for every answer</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Evaluating Retrieval: Context Recall and Precision</h2>
-  <p>You cannot evaluate a vector database by typing one search query and saying 'looks okay'. You must evaluate retrieval quantitatively across a benchmark dataset using two foundational information retrieval metrics: <strong>Context Recall</strong> and <strong>Context Precision</strong>.</p>
+  <h2><span class="n">1</span>First, write down the right chunks</h2>
+<p>Both numbers in this lesson need a <b>reference</b>: for each test question, the IDs of the chunks that should come back. For the bike shop question "What does a rental cost and what do I pay up front?" a person marks two: <code>price</code> and <code>deposit</code>. This labelling is slow and dull, and it is the most valuable file in your project. Twenty labelled questions already let you compare two versions of a search.</p>
+<p>Then two questions about any result. <b>Recall</b>: of the chunks we needed, how many arrived? <b>Precision</b>: of what arrived, how much was needed, and was it near the top? A search that returns the whole handbook has perfect recall and poor precision. A search that returns one correct chunk out of two needed has the opposite shape.</p>
+<p>Ragas offers both. Its ID based recall is simply the share of reference IDs found among the retrieved IDs. It also has a version that uses a language model: it splits a reference <i>answer</i> into claims and checks which ones the context supports, which saves you from labelling chunk IDs at the price of a model call and a less repeatable score.</p>
+<p>Keep the labels next to the questions in version control, and update them when the documents change. A chunk that was split or renamed will show up as a sudden fall in recall that has nothing to do with the search itself. When a score drops, open the question and look at what came back before changing any setting.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Measuring retrieval quality: Context Recall (did we find all required facts?), Context Precision (is the ranking clean?), and MRR/NDCG.
-  </div>
+  <h2><span class="n">2</span>Recall, then order</h2>
+<p>Recall ignores order. Precision should not, because a relevant chunk at position 1 is more useful than the same chunk buried at position 3. Ragas defines context precision as an average of <i>precision at k</i> taken only at the positions that hold a relevant chunk. Precision at k means: among the first k results, what share is relevant?</p>
+  <pre><code data-lang="python">def recall(got, need):
+    return len(set(got) &amp; set(need)) / len(need)
 
-  <div id="predict1"></div>
+def context_precision(got, need):
+    hits, total = 0, 0.0
+    for k, chunk in enumerate(got, start=1):
+        if chunk in need:
+            hits += 1
+            total += hits / k
+    return total / hits if hits else 0.0
 
-  <h2><span class="n">2</span>Context Recall vs Context Precision</h2>
-  <ul><li><strong>1. Context Recall (Did we find everything?):</strong> To answer a complex query, suppose three distinct facts are required: Fact A (eligibility), Fact B (fee), Fact C (deadline). If your retriever returns chunks containing Facts A and B, but misses Fact C, Context Recall is $2/3 = 66.7\%$. The LLM will be incapable of giving a complete answer!</li><li><strong>2. Context Precision (Is the ranking clean?):</strong> Did the relevant chunks appear at Rank #1 and #2, or were they buried at Rank #5 underneath three noisy, irrelevant chunks? Higher precision means higher signal-to-noise ratio in the top positions.</li><li><strong>3. Mean Reciprocal Rank (MRR) & NDCG:</strong> Standard ranking metrics measuring how close the first relevant document is to the top of the search results list.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Impact of Poor Retrieval</h2>
-  <pre><code># Computing Context Recall with an Evaluator LLM:
-# Evaluator prompt:
-"You are an evaluation judge.
-Given the Ground Truth Answer: '{ground_truth}'
-And the Retrieved Context: '{retrieved_chunks}'
-Decompose the ground truth into atomic statements.
-For each statement, determine if it can be directly attributed to the context.
-Calculate Context Recall = (Attributed Statements) / (Total Statements)"</code></pre><div class="callout"><p><strong>The Retrieval Rule:</strong> If Context Recall is below 90%, your downstream generation is doomed. Optimize chunking, hybrid search, and embeddings until recall hits 95%+.</p></div>
-
+need = ["price", "deposit"]
+for got in (["price", "deposit", "hours"], ["hours", "price", "deposit"], ["price"]):
+    print(got, round(recall(got, need), 2), round(context_precision(got, need), 2))</code></pre>
+  <pre><code data-lang="text">['price', 'deposit', 'hours'] 1.0 1.0
+['hours', 'price', 'deposit'] 1.0 0.58
+['price'] 0.5 1.0</code></pre>
+<p>Read the three rows. The first two have the same chunks, so recall is 1.0 for both, but putting the useless opening hours first drops precision from 1.0 to 0.58. The third row has flawless precision and half the recall: everything it returned was right, and the deposit is missing, so the answer cannot be complete.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
+<p>Which number matters more? Start with recall. A missing fact cannot be recovered later, while a model can often skip past an extra chunk. Raising k, the number of chunks returned, usually raises recall and lowers the share that is useful, so always report both at a stated k. Report them per question too, not only as an average: a mean of 0.9 can hide one important question that scores zero every time.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the retrieval metrics sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: write both metrics</h2>
+<p>The starter below counts plain precision, so it cannot tell a good order from a bad one. Make it rank aware, and make it survive a result with no hits at all.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate vector retrieval using Context Recall, Context Precision, and ranking metrics.</p>
+    <p>You can score a ranked list of chunk IDs for what it missed and for how well it ordered what it found.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where evaluating retrieval: context recall and precision applies.</li>
-    <li>Author a unit test or verification script exercising evaluating retrieval: context recall and precision.</li>
-    <li>Document team architectural conventions regarding evaluating retrieval: context recall and precision.</li>
+    <li>Label the right chunk IDs for five real questions about your own documents.</li>
+    <li>Go on to <a href="0003-evaluating-generation-faithfulness-relevance.html">Lesson 03</a>: score what the model wrote.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Evaluating Retrieval: Context Recall and Precision.
+    <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/">Ragas: Context Precision</a>, the rank-aware formula. Recall variants are on its <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/">context recall</a> page.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is a good recall score?", "how is this different from precision in classification?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,124 +107,161 @@ Calculate Context Recall = (Attributed Statements) / (Total Statements)"</code><
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What does 'Context Recall' measure in RAG retrieval evaluation?",
-    a: ["The proportion of ground-truth factual statements needed to answer the question that were successfully captured in the retrieved chunks","The speed of the database query in milliseconds","The size of the vector embedding in bytes","The number of users logged into the system"],
-    c: 0,
-    why: "Context recall evaluates whether the retriever found all necessary factual pieces needed to answer the query."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Context Recall (Completeness)",
-            "lines": [
-                  "Necessary facts: [Fact A, Fact B, Fact C]",
-                  "Retrieved chunks contain: [Fact A, Fact B]",
-                  "Recall = 2/3 = 67% (Incomplete!)"
-            ]
-      },
-      {
-            "title": "Context Precision (Ranking)",
-            "lines": [
-                  "Are relevant chunks at Rank #1 and #2?",
-                  "Buried at Rank #5? Low precision!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Evaluating Retrieval: Context Recall and Precision",
-      "def execute_flow():",
-      "    # Measuring retrieval quality: Context Recall (did w...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Evaluating Retrieval: Context Recall and Precision"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Low Recall (< 70%)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Low Precision (Noisy)"
-            }
+  "label": "Watch precision add up",
+  "code": [
+    "need = [\"price\", \"deposit\"]",
+    "hits, total = 0, 0.0",
+    "for k, chunk in enumerate([\"hours\", \"price\", \"deposit\"], start=1):",
+    "    if chunk in need:",
+    "        hits += 1",
+    "        total += hits / k",
+    "score = total / hits"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "hits": "0",
+        "total": "0.0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "k": "1",
+        "chunk": "'hours'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "k": "2",
+        "chunk": "'price'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "hits": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "0.5"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "k": "3",
+        "chunk": "'deposit'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "hits": "2"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "total": "1.1666666666666665"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "score": "0.5833333333333333"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Context {1} evaluates whether all necessary factual statements were retrieved, while context {2} evaluates whether relevant chunks were ranked at the top."
-],
-    blanks: [
-      {
-            "a": [
-                  "recall"
-            ],
-            "why": "Completeness of retrieved facts"
-      },
-      {
-            "a": [
-                  "precision"
-            ],
-            "why": "Cleanliness of candidate ranking"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "need = [price, deposit]. The search returns [deposit, hours, price]. What is context precision?",
+  "a": [
+    "0.67",
+    "0.83",
+    "1.0"
+  ],
+  "c": 1,
+  "why": "At position 1 precision is 1/1, at position 3 it is 2/3. Their average is 0.83. The 0.67 answer is plain precision, which ignores order."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Change context_precision so it averages precision at k over the positions that hold a needed chunk. Return 0.0 when nothing relevant was found.",
+  "starter": "def context_precision(got, need):\n    hits = [c for c in got if c in need]\n    return len(hits) / len(got)\n\nprint(context_precision([\"hours\", \"price\"], [\"price\"]))\n",
+  "solution": "def context_precision(got, need):\n    hits, total = 0, 0.0\n    for k, chunk in enumerate(got, start=1):\n        if chunk in need:\n            hits += 1\n            total += hits / k\n    return total / hits if hits else 0.0\n\nprint(context_precision([\"hours\", \"price\"], [\"price\"]))\n",
+  "tests": [
+    {
+      "code": "assert context_precision([\"a\", \"x\"], [\"a\"]) == 1.0",
+      "message": "A relevant chunk on top scores 1.0"
+    },
+    {
+      "code": "assert context_precision([\"x\", \"a\"], [\"a\"]) == 0.5",
+      "message": "The same chunk in second place scores 0.5"
+    },
+    {
+      "code": "assert context_precision([\"x\", \"y\"], [\"a\"]) == 0.0",
+      "message": "No hits gives 0.0, not an error"
+    }
+  ],
+  "hints": [
+    "Loop with enumerate(got, start=1).",
+    "Add hits / k only when the chunk is needed, then divide the sum by hits."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is Mean Reciprocal Rank (MRR) in search evaluation?",
-      a: ["The average of the reciprocal ranks of the first relevant document across all queries: sum(1 / rank) / N","The speed of the network router","The average price of cloud servers","The memory size of the database"],
-      c: 0,
-      why: "MRR rewards search engines that place the first relevant result at Rank #1."
-    },
-    {
-      q: "Why is Context Precision critical even if Context Recall is 100%?",
-      a: ["Because burying relevant chunks underneath irrelevant noise triggers the Lost-in-the-Middle effect and inflates token bills","It is required by Python syntax","Low precision causes hard drives to crash","Precision makes fonts sharper"],
-      c: 0,
-      why: "High noise dilutes attention and increases latency and cost even if all facts are present."
-    },
-    {
-      q: "How can you improve Context Recall if your RAG system is missing relevant documents?",
-      a: ["Increase Top-K, implement hybrid BM25 search, adjust chunk size, or upgrade to a stronger embedding model","Delete the vector database","Ask the user to type shorter queries","Restart the server"],
-      c: 0,
-      why: "Hybrid search, larger K, and tuned chunking directly expand retrieval coverage."
-    },
-    {
-      q: "What tool in the RAG ecosystem automatically computes Context Recall and Context Precision?",
-      a: ["The Ragas framework (ragas.io) or TruLens","Photoshop","Git bash","Microsoft Excel"],
-      c: 0,
-      why: "Ragas is the open-source industry standard library for RAG-specific retrieval and generation metrics."
-    }
-  ]);
+  {
+    "q": "Which retrieval result has high recall and low precision?",
+    "a": [
+      "One right chunk of two needed",
+      "Both right chunks among twenty others",
+      "Nothing at all",
+      "Both right chunks, nothing else"
+    ],
+    "c": 1,
+    "why": "Everything needed arrived, surrounded by noise. One chunk of two is the reverse shape: clean but incomplete."
+  },
+  {
+    "q": "need = [a, b]. The search returns [a, x, y]. What is recall?",
+    "a": [
+      "0.33",
+      "1.0",
+      "0.5",
+      "0.67"
+    ],
+    "c": 2,
+    "why": "One of the two needed chunks arrived. 0.33 is the share of results that were useful, which is precision."
+  },
+  {
+    "q": "Why does context precision use precision at k instead of one overall fraction?",
+    "a": [
+      "To reward putting relevant chunks near the top",
+      "To make scores larger",
+      "To avoid needing labels",
+      "To count tokens"
+    ],
+    "c": 0,
+    "why": "Position changes each precision at k, so order affects the score. Labels of relevance are still needed."
+  },
+  {
+    "q": "You double the number of chunks returned. What is the usual trade?",
+    "a": [
+      "Recall falls while every retrieved chunk becomes more useful to the model that reads them",
+      "Both numbers must rise",
+      "Recall can rise, the useful share tends to fall",
+      "Nothing changes"
+    ],
+    "c": 2,
+    "why": "More results give more chances to include what is needed, and more room for noise. Recall cannot fall when you only add chunks."
+  }
+]);
 </script>
 </body>
 </html>
