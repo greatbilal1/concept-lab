@@ -26,78 +26,63 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Forensic Auditing</span>
 
   <h1 class="lesson-title">Audit Logging and Forensic Tracing for Agentic Actions</h1>
-  <p class="lesson-lede">
-    Accountability and forensics: recording complete agent trajectories, tool payloads, cryptographic signing, and reconstructing incidents.
-  </p>
+  <p class="lesson-lede">A customer says she was refunded twice. You open the server output and find: <code>tool ran</code>, <code>tool ran</code>, <code>tool ran</code>. Which tool, for whom, and who said yes?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design immutable audit trails and forensic telemetry for autonomous agents.</span>
-    <span><b>Mission link</b> Mastering audit logging and forensic tracing for agentic actions across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a log record that answers what happened, keeps secrets out and shows tampering</span>
+    <span><b>Mission link</b> What you cannot reconstruct, you cannot fix</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Audit Logging and Forensic Tracing for Agentic Actions</h2>
-  <p>When an autonomous agent makes a catastrophic mistake—such as executing an unauthorized financial trade or deleting a customer project—saying <em>'The AI did it'</em> is legally and operationally unacceptable. You must be able to conduct a <strong>Forensic Reconstruction</strong> of the exact turn-by-turn decision tree.</p>
+  <h2><span class="n">1</span>One record per attempt</h2>
+<p>OWASP's logging guidance asks each event to record <b>when, where, who and what</b>. It also recommends an interaction identifier that links all the events of one request. For an agent, that means one task id on every call, so you can read the whole chain in order.</p>
+<p>Record refused and failed attempts too, not only successes. A refused export after a page fetch is the clearest sign you will get that something tried to steer the agent. For an approved action, record who approved it and the arguments they saw.</p>
+  <div id="cards1"></div>
+<p>Write the record from the program that runs the tools. The model's own account of what it did is a story about the event, not the event.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Accountability and forensics: recording complete agent trajectories, tool payloads, cryptographic signing, and reconstructing incidents.
-  </div>
+  <h2><span class="n">2</span>Keep secrets out</h2>
+<p>A log is read by more people, and kept longer, than the data it came from. OWASP lists items that should usually not be recorded directly, including access tokens and passwords; remove, mask or hash them before writing. Deciding by field name is simple and predictable.</p>
+  <div id="trace2"></div>
+<p>Text from outside can also forge log lines: a value containing a line break can look like a second entry. Writing each record as one line of JSON keeps the break escaped inside its string.</p>
+  <pre><code data-lang="python">import json
 
-  <div id="predict1"></div>
+name = "ana\nrefund approved by boss"
+print("user " + name)
+print(json.dumps({"user": name}))</code></pre>
+  <pre><code data-lang="text">user ana
+refund approved by boss
+{"user": "ana\nrefund approved by boss"}</code></pre>
+<p>Decide as well how you will read the log. Start from the complaint: find the user, take the task id of the refund, then list everything with that id in time order. If you cannot answer <i>why did this happen</i> from those lines alone, a field is missing. Try this on a made-up incident before you have a real one.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">2</span>The Agent Black Box Flight Recorder</h2>
-  <p>The Anatomy of a Production Agent Audit Record:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Forensic Incident Reconstruction</h2>
-  <ul><li><strong>1. Turn-by-Turn Traceability:</strong> Record the exact prompt, model thought, tool chosen, argument payload, execution duration, and tool observation for every single turn.</li><li><strong>2. Immutable Append-Only Storage:</strong> Stream audit logs to a secure, write-once-read-many (WORM) storage bucket (AWS S3 Object Lock) that cannot be altered or deleted by developers or attackers.</li><li><strong>3. Identity Attribution:</strong> Every tool execution record must capture: `agent_id`, `session_id`, `authenticated_user_id`, `ip_address`, and `authorized_tenant_id`.</li><li><strong>4. Cryptographic Hashing:</strong> Chain audit records using SHA-256 hashes (like a blockchain log) so that any retroactive tampering with logs is mathematically detectable!</li></ul><pre><code># Structure of a Production Agent Forensic Audit Record (JSONL):
-{
-  "timestamp": "2026-09-28T14:22:01.402Z",
-  "trace_id": "tr_9f482a",
-  "session_id": "sess_8492",
-  "user_id": "usr_104",
-  "tenant_id": "org_42",
-  "turn": 3,
-  "thought": "User wants to refund order ORD-992. Checking order status first.",
-  "tool_name": "stripe_refund",
-  "tool_arguments": {"order_id": "ORD-992", "amount_cents": 5000},
-  "tool_result_status": "SUCCESS",
-  "human_approved": true,
-  "approved_by": "usr_104",
-  "prev_record_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-}</code></pre><div class="callout"><p><strong>The Black Box Flight Recorder:</strong> Treat your agent audit log like an airplane's black box. If the system crashes, the black box tells investigators the exact sequence of events leading to the failure.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the forensic auditing sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make edits show</h2>
+<p>OWASP asks for processes that detect tampering and deletion, and its agent guidance says to log decisions where the agent cannot write. Send records to a separate service or account that can only add. One extra technique is a <b>hash chain</b>: each record stores a fingerprint of the one before, so changing an old record breaks the link after it.</p>
+<p>The chain detects edits; it does not prevent them. Someone who can rewrite the whole file can rebuild the chain, and records removed from the end leave no broken link. Keep a copy of the latest fingerprint elsewhere to catch both.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design immutable audit trails and forensic telemetry for autonomous agents.</p>
+    <p>You can log each tool call with its context, redact secrets and detect an edited record</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where audit logging and forensic tracing for agentic actions applies.</li>
-    <li>Author a unit test or verification script exercising audit logging and forensic tracing for agentic actions.</li>
-    <li>Document team architectural conventions regarding audit logging and forensic tracing for agentic actions.</li>
+    <li>Extend <code>add</code> to store a time and a task id, then check that <code>verify</code> still works.</li>
+    <li>Go on to <a href="0008-designing-secure-agent-environment.html">Lesson 08</a>, where the layers come together.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Audit Logging and Forensic Tracing for Agentic Actions.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP Logging Cheat Sheet</a>, on when, where, who and what, interaction identifiers, data to exclude and tamper detection. Logging where the agent cannot write is from the <a href="https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html">OWASP AI Agent Security Cheat Sheet</a>. JSON and hashing use Python's standard library.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should audit logs be kept?", "should prompts be logged if they hold personal data?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,130 +99,148 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is immutable, cryptographically verifiable audit logging mandatory for autonomous agents executing business actions?",
-    a: ["To provide a complete forensic record proving why an agent made a decision, what data it observed, and what exact tool actions it executed","To fill up hard drive space","To make agents run faster","It is required by the computer monitor"],
-    c: 0,
-    why: "Audit logs provide non-repudiation and forensic visibility into every thought, tool call, and state mutation."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "When and task",
+      "body": "Time, and one task id shared by every step of the request."
+    },
+    {
+      "title": "Who",
+      "body": "The signed-in user, the agent, and the approver if there was one."
+    },
+    {
+      "title": "What",
+      "body": "Tool, arguments with secrets removed, and the outcome."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Turn-by-Turn Telemetry",
-            "lines": [
-                  "Records: Thought -> Tool -> Payload -> Result",
-                  "Exact prompt state preserved"
-            ]
-      },
-      {
-            "title": "2. Immutable S3 Object Lock",
-            "lines": [
-                  "WORM storage (Write Once, Read Many)",
-                  "Cannot be deleted even by root admins"
-            ]
-      },
-      {
-            "title": "3. Cryptographic Chain",
-            "lines": [
-                  "Each record hashes previous record",
-                  "Guarantees tamper-evident audit history"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Redact before writing",
+  "code": [
+    "SECRET = {\"api_key\", \"password\"}",
+    "args = {\"order\": 1, \"api_key\": \"FAKE-123\"}",
+    "safe = {}",
+    "for key, value in args.items():",
+    "    safe[key] = \"[removed]\" if key in SECRET else value"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "safe": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'order'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "safe": "{'order': 1}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'api_key'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "safe": "{'order': 1, 'api_key': '[removed]'}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Audit Logging and Forensic Tracing for Agentic Actions",
-      "def execute_flow():",
-      "    # Accountability and forensics: recording complete a...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Audit Logging and Forensic Tracing for Agentic Actions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Incident Occurs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Forensic Replay"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A tool fails because the password was wrong. What should the record hold?",
+  "a": [
+    "The tool, user and outcome, without the password",
+    "The password, so you can debug it",
+    "Nothing, since no action happened"
+  ],
+  "c": 0,
+  "why": "Failures matter for investigations. The password itself helps nobody and puts an account at risk."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Agent audit logging creates an immutable record of thoughts and tool actions stored in write-once {1} storage to enable forensic incident {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "WORM"
-            ],
-            "why": "Write Once Read Many storage standard"
-      },
-      {
-            "a": [
-                  "reconstruction"
-            ],
-            "why": "Replaying the sequence of past events"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Make add() store the previous record's hash in each new record, so verify() can spot a changed entry.",
+  "starter": "import hashlib, json\n\ndef digest(record):\n    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()\n\ndef add(log, event):\n    log.append({\"event\": event, \"prev\": \"\"})\n\ndef verify(log):\n    prev = \"\"\n    for record in log:\n        if record[\"prev\"] != prev:\n            return False\n        prev = digest(record)\n    return True\n\nlog = []\nadd(log, \"refund 12\")\nadd(log, \"refund 12\")\nprint(verify(log))\n",
+  "solution": "import hashlib, json\n\ndef digest(record):\n    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()\n\ndef add(log, event):\n    prev = digest(log[-1]) if log else \"\"\n    log.append({\"event\": event, \"prev\": prev})\n\ndef verify(log):\n    prev = \"\"\n    for record in log:\n        if record[\"prev\"] != prev:\n            return False\n        prev = digest(record)\n    return True\n\nlog = []\nadd(log, \"refund 12\")\nadd(log, \"refund 12\")\nprint(verify(log))\n",
+  "tests": [
+    {
+      "code": "log = []\nfor e in [\"a\", \"b\", \"c\"]:\n    add(log, e)\nassert verify(log)",
+      "message": "An untouched log verifies"
+    },
+    {
+      "code": "log = []\nfor e in [\"a\", \"b\", \"c\"]:\n    add(log, e)\nlog[0][\"event\"] = \"x\"\nassert not verify(log)",
+      "message": "Changing an early record is detected"
+    },
+    {
+      "code": "log = []\nfor e in [\"a\", \"b\", \"c\"]:\n    add(log, e)\ndel log[1]\nassert not verify(log)",
+      "message": "Removing a middle record is detected"
+    }
+  ],
+  "hints": [
+    "The first record has no earlier one, so its prev is empty.",
+    "digest(log[-1]) is the fingerprint of the latest record."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'WORM' (Write Once, Read Many) storage in compliance and security auditing?",
-      a: ["Storage where records can be written once but cannot be overwritten, modified, or deleted by anyone for a designated retention period","A computer virus that spreads through networks","A type of magnetic tape drive","A slow hard drive"],
-      c: 0,
-      why: "WORM storage guarantees that audit logs remain immutable and protected from tampering."
-    },
-    {
-      q: "Why is recording the agent's internal 'Thought' string in the audit log valuable for post-mortems?",
-      a: ["It reveals the model's reasoning rationale and internal assumptions that led it to choose a specific tool action","It makes the model smarter","It saves hard drive space","It is required by Python syntax"],
-      c: 0,
-      why: "Logging reasoning provides transparency into why the agent chose a specific tool action."
-    },
-    {
-      q: "How does chaining audit records with SHA-256 hashes make an audit trail tamper-evident?",
-      a: ["Modifying or deleting any historical log record breaks the cryptographic hash chain for all subsequent records, exposing tampering immediately","It encrypts the log files","It compresses the text","It speeds up log searching"],
-      c: 0,
-      why: "Hash chaining ensures that any retroactive modification invalidates all subsequent verification hashes."
-    },
-    {
-      q: "What information connects an agentic tool call to a specific human user in enterprise audit logs?",
-      a: ["The authenticated user_id, session_id, and tenant_id passed through from the initial user request context","The computer monitor serial number","The user's credit card number","The user's typing speed"],
-      c: 0,
-      why: "Capturing session context ensures identity attribution and non-repudiation for every action."
-    }
-  ]);
+  {
+    "q": "Why give every step of one request the same task id?",
+    "a": [
+      "To make each record shorter and cheaper to store for years",
+      "To follow the whole chain of actions",
+      "To hide which user acted",
+      "To let the model edit them later"
+    ],
+    "c": 1,
+    "why": "One refund is hard to judge alone. The fetch or approval before it explains it."
+  },
+  {
+    "q": "Which of these should be logged?",
+    "a": [
+      "Only the calls that succeeded and changed data",
+      "The user's password on failure",
+      "Refused calls as well as successful ones",
+      "Only the model's summary of the session"
+    ],
+    "c": 2,
+    "why": "Refusals show what was attempted. A summary from the model is not a record of what ran."
+  },
+  {
+    "q": "What does a hash chain give you?",
+    "a": [
+      "Evidence that an earlier record was changed",
+      "A guarantee nobody can change the file",
+      "Encryption of the arguments",
+      "A backup of deleted records"
+    ],
+    "c": 0,
+    "why": "It detects, it does not prevent or restore. Secrets still need to be removed first."
+  },
+  {
+    "q": "Where should audit records go?",
+    "a": [
+      "In the agent's working folder, so it can read its past actions",
+      "Into the next prompt",
+      "On the user's screen only",
+      "Somewhere the agent cannot rewrite"
+    ],
+    "c": 3,
+    "why": "A log the agent can edit may be changed by the same attack you are investigating."
+  }
+]);
 </script>
 </body>
 </html>
