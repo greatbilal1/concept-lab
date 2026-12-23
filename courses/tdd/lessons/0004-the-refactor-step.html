@@ -26,76 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Refactoring</span>
 
   <h1 class="lesson-title">The Refactor Step: Improving Without Breaking</h1>
-  <p class="lesson-lede">
-    Safely cleaning design, eliminating duplication, and improving clarity while tests remain green.
-  </p>
+  <p class="lesson-lede">All tests are green, but the fee function has grown numbers, nested branches and a variable called <code>x</code>. You want to clean it. How will you know you did not change what readers pay?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to safely and continuously refactor code under the protection of tests.</span>
-    <span><b>Mission link</b> Mastering the refactor step: improving without breaking across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Restructure working code in small steps and prove the behaviour did not move</span>
+    <span><b>Mission link</b> Skipping this step is how test-driven code still ends up messy</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Refactor Step: Improving Without Breaking</h2>
-  <p>Many developers treat TDD as just 'write tests first', completely neglecting the third and most important step: <strong>Refactor</strong>. When you rush from Green directly to the next Red test, your codebase accumulates tech debt and hacky shortcuts.</p>
+  <h2><span class="n">1</span>Same behaviour, better shape</h2>
+<p>Martin Fowler defines refactoring as a change to the internal structure of software that makes it easier to understand and cheaper to modify without changing its observable behaviour. Two parts of that sentence matter. The goal is readability and ease of change, and the limit is that a caller must not be able to tell the difference.</p>
+<p>So fixing a bug is not refactoring, and neither is adding the film rate. Do those with their own failing test. Beck also warns against mixing refactoring into the work of making a test pass: if something breaks, you want to know whether the new behaviour or the tidy-up caused it.</p>
+<p>Here is the starting point. It passes its tests and is hard to read.</p>
+  <pre><code data-lang="python">def late_fee(d):
+    if d &lt;= 3:
+        x = 0
+    else:
+        if (d - 3) * 50 &gt; 500:
+            x = 500
+        else:
+            x = (d - 3) * 50
+    return x
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Safely cleaning design, eliminating duplication, and improving clarity while tests remain green.
-  </div>
+print([late_fee(d) for d in [0, 3, 4, 13, 14]])</code></pre>
+  <pre><code data-lang="text">[0, 0, 50, 500, 500]</code></pre>
+<p>The printed list records today's answers around both edges: the 3 free days and the cap. Keep it. Any version you write next must print the same numbers.</p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Refactoring Safety Sandbox</h2>
-  <p>Refactoring is the dedicated phase where you pay back the debt incurred during the Green phase. Because all tests are passing, you have a completely safe sandbox to clean the code:</p>
-
+  <h2><span class="n">2</span>One move, then run</h2>
   <div id="diagram1"></div>
+<p>Make one change, run the tests, and only then make the next. When a run turns red, the cause is the line you just touched, and undoing it costs seconds. Ten edits followed by one run leave you searching through all ten.</p>
+  <pre><code data-lang="python">FREE_DAYS = 3
+CENTS_PER_DAY = 50
+MAX_FEE = 500
 
-  <h2><span class="n">3</span>Separation of Hats</h2>
-  <ul><li><strong>Extract Method:</strong> Break large functions into small, well-named helpers.</li><li><strong>Eliminate Duplication:</strong> Apply DRY (Don't Repeat Yourself) between production methods and tests.</li><li><strong>Improve Names:</strong> Rename cryptic variables to intention-revealing terms.</li><li><strong>Introduce Value Objects:</strong> Group primitive fields into domain objects.</li></ul><pre><code># GREEN: Works, but messy and contains duplication
-def calculate_invoice(items, user):
-    subtotal = 0
-    for item in items:
-        subtotal += item.price * item.quantity
-    if user.is_vip:
-        subtotal = subtotal * 0.90
-    return subtotal + (subtotal * 0.08)
+def late_fee(days_late):
+    billable_days = max(days_late - FREE_DAYS, 0)
+    return min(billable_days * CENTS_PER_DAY, MAX_FEE)
 
-# REFACTORED: Clean, modular, expressive (Tests still pass 100%!)
-def calculate_invoice(items, user):
-    subtotal = sum(item.total for item in items)
-    discounted = apply_discount(subtotal, user)
-    return apply_tax(discounted)</code></pre><div class="callout"><p><strong>Rule of Refactoring:</strong> Never add new features or fix unrelated bugs while in the Refactor step! If you want to add functionality, finish refactoring, ensure tests are green, and then write a new Red test.</p></div>
+print([late_fee(d) for d in [0, 3, 4, 13, 14]])</code></pre>
+  <pre><code data-lang="text">[0, 0, 50, 500, 500]</code></pre>
+<p>Same five numbers, and each rule of the library is now visible by name. Notice the <code>max(..., 0)</code>: drop it and a reader two days late would be charged a negative fee. The examples at 0 and 3 are what catch that.</p>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the refactoring definition</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Know when to stop</h2>
+<p>Repeated code is the usual thing you notice here, but it does not always need removing at once. Beck's phrase is that "duplication is a hint, not a command", and he counts abstracting too soon, or refactoring further than the current work needs, among the mistakes. Two similar lines may turn out to be two different rules.</p>
+<p>Refactoring is only as safe as the examples behind it. If no test calls 3 days, a change to the grace period can slip through green. Add the missing example first, see it pass against the old code, then refactor.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to safely and continuously refactor code under the protection of tests.</p>
+    <p>You can refactor in small steps with the tests run after each one</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the refactor step: improving without breaking applies.</li>
-    <li>Author a unit test or verification script exercising the refactor step: improving without breaking.</li>
-    <li>Document team architectural conventions regarding the refactor step: improving without breaking.</li>
+    <li>Change CENTS_PER_DAY in your lab solution and see which test reports it.</li>
+    <li>Go on to <a href="0005-tdd-as-a-design-tool.html">Lesson 05</a>: what a hard-to-write test says about design.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Refactor Step: Improving Without Breaking.
+    <a href="https://martinfowler.com/bliki/DefinitionOfRefactoring.html">Definition Of Refactoring</a> (Martin Fowler), with <a href="https://newsletter.kentbeck.com/p/canon-tdd">Canon TDD</a> on duplication and keeping refactoring separate.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I refactor test code too?", "when is duplication fine?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,130 +113,182 @@ def calculate_invoice(items, user):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the strict definition of Refactoring?",
-    a: ["Changing the internal structure of software to make it easier to understand and cheaper to modify, without changing its observable behavior","Adding new features while fixing old bugs","Rewriting an entire project in a different programming language","Formatting code with an automatic linter"],
-    c: 0,
-    why: "Refactoring improves internal structure while strictly preserving external behavior."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. All Green",
-            "lines": [
-                  "Test suite passes 100%",
-                  "Baseline behavior is locked"
-            ]
-      },
-      {
-            "title": "2. Structural Edit",
-            "lines": [
-                  "Extract method / rename",
-                  "No behavioral changes"
-            ]
-      },
-      {
-            "title": "3. Immediate Verify",
-            "lines": [
-                  "Run suite in 200ms",
-                  "Confirm still green"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Name values",
+      "lines": [
+        "3, 50, 500",
+        "run tests"
+      ]
+    },
+    {
+      "title": "2. Name the days",
+      "lines": [
+        "billable days",
+        "run tests"
+      ]
+    },
+    {
+      "title": "3. Use min",
+      "lines": [
+        "drop branches",
+        "run tests"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Refactor Step: Improving Without Breaking",
-      "def execute_flow():",
-      "    # Safely cleaning design, eliminating duplication, a...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Refactor Step: Improving Without Breaking"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Adding Functionality Hat"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Refactoring Hat"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A refactor removes max(days_late - FREE_DAYS, 0) and uses days_late - FREE_DAYS. What does late_fee(0) return?",
+  "a": [
+    "-150",
+    "0",
+    "150"
+  ],
+  "c": 0,
+  "why": "0 minus 3 free days is -3, times 50 is -150. min() picks it because it is smaller than 500."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Refactoring modifies the {1} structure of software without changing its {2} behavior."
-],
-    blanks: [
-      {
-            "a": [
-                  "internal"
-            ],
-            "why": "Code organization, names, and modules"
-      },
-      {
-            "a": [
-                  "observable"
-            ],
-            "why": "External outputs, results, and interfaces"
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow the clean version",
+  "code": [
+    "results = []",
+    "for days_late in [0, 4, 14]:",
+    "    billable = max(days_late - 3, 0)",
+    "    results.append(min(billable * 50, 500))"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "results": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days_late": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "billable": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "results": "[0]"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days_late": "4"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "billable": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "results": "[0, 50]"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days_late": "14"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "billable": "11"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "results": "[0, 50, 500]"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Refactor under tests",
+  "task": "This code is correct. Rewrite late_fee without the nested if, using the three named constants. The tests must stay green, including the new names.",
+  "starter": "def late_fee(d):\n    if d <= 3:\n        return 0\n    if (d - 3) * 50 > 500:\n        return 500\n    return (d - 3) * 50\n\nprint(late_fee(5))\n",
+  "solution": "FREE_DAYS = 3\nCENTS_PER_DAY = 50\nMAX_FEE = 500\n\ndef late_fee(days_late):\n    billable = max(days_late - FREE_DAYS, 0)\n    return min(billable * CENTS_PER_DAY, MAX_FEE)\n\nprint(late_fee(5))\n",
+  "tests": [
+    {
+      "code": "assert [late_fee(d) for d in [0, 3, 4, 13, 14]] == [0, 0, 50, 500, 500]",
+      "message": "Behaviour is unchanged"
+    },
+    {
+      "code": "assert (FREE_DAYS, CENTS_PER_DAY, MAX_FEE) == (3, 50, 500)",
+      "message": "The rules have names"
+    }
+  ],
+  "hints": [
+    "max(x, 0) stops negative days.",
+    "min(x, MAX_FEE) applies the cap."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why must you avoid adding new functionality while refactoring?",
-      a: ["If a test breaks, you cannot tell whether the failure was caused by your refactoring or your new feature","Compilers reject simultaneous edits","It violates git commit history rules","It resets the test coverage metric to zero"],
-      c: 0,
-      why: "Keeping refactoring separate from feature addition keeps debugging simple and focused."
-    },
-    {
-      q: "What enables a developer to refactor aggressively with complete confidence?",
-      a: ["A comprehensive, fast automated test suite that immediately catches any regression","Extensive inline code comments","Writing code exclusively in typed languages","Reading software architecture books"],
-      c: 0,
-      why: "Fast tests provide the safety net that makes bold structural improvements safe."
-    },
-    {
-      q: "What should you do if a test fails while you are refactoring?",
-      a: ["Revert your last structural edit immediately to get back to green, then take a smaller step","Change the test assertion so that it passes","Disable the failing test in CI","Add a print statement and push to git"],
-      c: 0,
-      why: "If a test fails during refactoring, you altered behavior; revert and take a smaller, safer step."
-    },
-    {
-      q: "What code smells should you look to eliminate during the Refactor step?",
-      a: ["Long methods, duplicated logic, cryptic names, and feature envy","Unit tests with descriptive names","Functions that return booleans","Modules with fewer than 100 lines of code"],
-      c: 0,
-      why: "Refactoring targets classic code smells that impede readability and maintainability."
-    }
-  ]);
+  {
+    "q": "Which of these is a refactoring?",
+    "a": [
+      "Charging weekends at a new rate",
+      "Fixing the negative fee bug",
+      "Renaming d to days_late",
+      "Raising the cap"
+    ],
+    "c": 2,
+    "why": "Only the rename leaves every answer as it was. The other three change what a caller sees."
+  },
+  {
+    "q": "Why run tests after each small change?",
+    "a": [
+      "So a failure points at the last edit",
+      "Tests expire",
+      "To keep the machine busy while you think about the design",
+      "It is required by Python"
+    ],
+    "c": 0,
+    "why": "A small gap between runs keeps the search small. Nothing expires."
+  },
+  {
+    "q": "Two functions share three similar lines. What is the sound response?",
+    "a": [
+      "Merge them immediately every time",
+      "Delete one",
+      "Ignore all duplication forever because it is harmless",
+      "Treat it as a hint and check they are one rule"
+    ],
+    "c": 3,
+    "why": "Similar code can express different rules. Merging early may tie them together wrongly."
+  },
+  {
+    "q": "Your tests never call late_fee(3). Before changing the grace logic, you should:",
+    "a": [
+      "Just be careful",
+      "Add that example and see it pass",
+      "Delete the grace period so there is nothing to test",
+      "Comment the code"
+    ],
+    "c": 1,
+    "why": "Without the example a changed edge goes unnoticed. Care and comments check nothing."
+  }
+]);
 </script>
 </body>
 </html>

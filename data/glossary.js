@@ -9987,7 +9987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Red-Green-Refactor",
-    "def": "The core three-phase micro-cycle of TDD: write a failing test (Red), make it pass (Green), and clean up the design (Refactor).",
+    "def": "The TDD loop: write a test and see it fail, write enough code to pass it, then tidy the code with the tests still passing.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -9997,7 +9997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-First",
-    "def": "The discipline of authoring an automated test before writing the production code required to satisfy it.",
+    "def": "Writing an automated test before the code that will make it pass.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -10007,7 +10007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Triangulation",
-    "def": "Driving the generalization of production algorithms by introducing two or more specific tests that refute hardcoded returns.",
+    "def": "Adding a second, different example so that a fixed answer can no longer pass and the code needs a general rule.",
     "course": "tdd",
     "section": "rhythm",
     "tags": [
@@ -10017,7 +10017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Refactoring",
-    "def": "Modifying internal software structure to improve maintainability and readability without altering observable behavior.",
+    "def": "Changing internal structure to make code easier to understand and cheaper to modify, without changing observable behaviour.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10027,7 +10027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "YAGNI",
-    "def": "'You Aren't Gonna Need It' — the principle of implementing functionality only when tests or requirements strictly demand it.",
+    "def": "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10037,7 +10037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Interface-First Design",
-    "def": "Designing APIs from the perspective of the caller by writing consumer test cases before implementation.",
+    "def": "Deciding how code is called, by writing the call in a test, before deciding how it works inside.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10047,7 +10047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chicago School",
-    "def": "Classicist inside-out TDD focusing on real domain models, state verification, and minimal mocking.",
+    "def": "Also called classical TDD: use real objects when practical and check the resulting state.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10057,7 +10057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "London School",
-    "def": "Mockist outside-in TDD focusing on top-down interface discovery and interaction verification using mocks.",
+    "def": "Also called mockist TDD: replace collaborators with mocks and check which calls were made.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10067,7 +10067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Spike Solution",
-    "def": "A time-boxed, throwaway prototype written to explore an unfamiliar technology or problem before TDD.",
+    "def": "The simplest possible program written to explore a potential solution and learn something.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10077,7 +10077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defect Reproduction Test",
-    "def": "A test written specifically to recreate a reported bug before implementing the bug fix.",
+    "def": "A test that fails because of a reported bug, written before the fix.",
     "course": "tdd",
     "section": "quality",
     "tags": [
@@ -10087,7 +10087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Friction",
-    "def": "Difficulty encountered when writing a test, which serves as early diagnostic feedback of architectural debt.",
+    "def": "Trouble writing a test, such as long setup or unpredictable results. A reason to look at the design, not proof it is wrong.",
     "course": "tdd",
     "section": "quality",
     "tags": [
@@ -10097,7 +10097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Code Smell",
-    "def": "A surface indication in source code that usually corresponds to a deeper architectural problem or design weakness.",
+    "def": "A surface sign in code that may point to a deeper design problem.",
     "course": "tdd",
     "section": "quality",
     "tags": [

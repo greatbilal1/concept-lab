@@ -26,73 +26,88 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Anti-Patterns</span>
 
   <h1 class="lesson-title">Common TDD Traps and Dogmatism</h1>
-  <p class="lesson-lede">
-    Avoiding the common pitfalls of TDD dogmatism: testing trivial code, over-mocking, and paralysis.
-  </p>
+  <p class="lesson-lede">The report says every line is covered and every test is green. The reader is still charged 999,999 cents. How can both be true?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to avoid TDD dogmatism and practice pragmatic test-first engineering.</span>
-    <span><b>Mission link</b> Mastering common tdd traps and dogmatism across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Recognise three kinds of test that pass while checking nothing</span>
+    <span><b>Mission link</b> A rule followed only for its number stops protecting you</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Common TDD Traps and Dogmatism</h2>
-  <p>Like many powerful engineering disciplines, TDD can be distorted into rigid dogmatism that slows teams down instead of speeding them up. Recognizing common TDD traps is essential for long-term sustainable practice.</p>
+  <h2><span class="n">1</span>Ran is not checked</h2>
+<p>Coverage measures which code ran during the tests. It says nothing about whether any result was examined. This test runs both branches of a broken function and passes.</p>
+  <pre><code data-lang="python">def late_fee(days_late):
+    if days_late == 0:
+        return 0
+    return 999999
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Avoiding the common pitfalls of TDD dogmatism: testing trivial code, over-mocking, and paralysis.
-  </div>
+def test_late_fee():
+    late_fee(0)
+    late_fee(3)
 
+test_late_fee()
+print("passed")
+print(late_fee(3))</code></pre>
+  <pre><code data-lang="text">passed
+999999</code></pre>
+<p>Fowler warns that setting a coverage target makes people chase the number, and assertion-free tests are the extreme form. He finds coverage useful for locating code no test touches, and of little use as a score for how good tests are. Beck names writing tests without assertions to gain coverage as a mistake.</p>
+<p>So use the report as a map of places to look, not as a grade. A better question is whether you feel safe changing the code, and whether bugs often slip through to readers. Fowler points to both as signs of testing enough.</p>
+
+  <h2><span class="n">2</span>Answers that cannot disagree</h2>
+<p>The second trap is the expected value taken from the code. You run the function, copy what it printed, and paste it into the assert. If the function was wrong, the test now defends the bug. Work the value out from the rule.</p>
+<p>Its cousin is weakening a test to get to green: deleting the assert, or loosening it until anything passes. Beck lists deleting assertions among the mistakes. If an expectation really was wrong, change it on purpose and say why.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Common TDD Anti-Patterns</h2>
-  <p>Key TDD anti-patterns to avoid:</p>
+  <h2><span class="n">3</span>Mocks that accept anything</h2>
+<p>A plain <code>Mock</code> creates any attribute you ask for. Misspell a method in the code and the mock takes the call without complaint. Building the mock from the real class with <code>create_autospec</code> makes it reject names and arguments the class does not have.</p>
+  <pre><code data-lang="python">from unittest.mock import Mock, create_autospec
 
-  <div id="diagram1"></div>
+class Mail:
+    def send(self, to, text): ...
 
-  <h2><span class="n">3</span>The Spike-and-Stabilize Loop</h2>
-  <ul><li><strong>Testing the Trivial:</strong> Writing tests for simple field accessors, standard library functions, or one-line ORM definitions. If code has zero conditional logic, a unit test has near-zero ROI.</li><li><strong>Mocking Every Seam:</strong> Replacing every single collaborator with a mock until your tests only verify that method A calls method B with arguments C. If you change a method name, 50 tests break even though behavior is intact!</li><li><strong>Refactoring Paralysis:</strong> Spending three hours polishing code during the Refactor step instead of taking small, focused steps.</li><li><strong>Never Spiking or Prototyping:</strong> Refusing to write exploratory code when exploring an unfamiliar API or architecture.</li></ul><pre><code># DOGMATIC ANTI-PATTERN: Testing trivial property accessors
-def test_user_set_name():
-    user = User()
-    user.name = "Bob"
-    assert user.name == "Bob"  # Zero value! You are testing Python itself!
+def notify(mail):
+    mail.sned("ana@example.org", "You owe 100 cents")
 
-# HIGH ROI: Testing genuine business decisions and edge cases
-def test_cannot_transfer_more_than_daily_limit():
-    account = Account(daily_limit=1000)
-    with pytest.raises(DailyLimitExceeded):
-        account.transfer(1500)</code></pre><div class="callout"><p><strong>The Spike Solution:</strong> When you do not know how a problem should be structured, throw away TDD temporarily! Write a dirty, exploratory prototype (a 'Spike') to learn the problem space, throw the code away, and then TDD the real solution cleanly.</p></div>
+loose = Mock()
+notify(loose)
+print("loose mock: no error")
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the TDD trap remediation sentence</p>
-
-  <div id="fill1"></div>
+strict = create_autospec(Mail, instance=True)
+try:
+    notify(strict)
+except AttributeError as e:
+    print("strict mock:", e)</code></pre>
+  <pre><code data-lang="text">loose mock: no error
+strict mock: Mock object has no attribute 'sned'</code></pre>
+<p>A test that only ran <code>notify(loose)</code> would be green while no email could ever be sent.</p>
+  <div id="diagram2"></div>
+  <div id="trace3"></div>
+<p>Dogma causes these traps as much as carelessness does. "Every line must be covered" and "every collaborator must be mocked" are easy rules to obey without gaining anything. Ask of each test: what mistake would make this fail? If you cannot name one, it is not earning its keep. You can check by breaking the code on purpose and watching for red.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to avoid TDD dogmatism and practice pragmatic test-first engineering.</p>
+    <p>You can spot empty tests, copied answers and mocks that accept anything</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where common tdd traps and dogmatism applies.</li>
-    <li>Author a unit test or verification script exercising common tdd traps and dogmatism.</li>
-    <li>Document team architectural conventions regarding common tdd traps and dogmatism.</li>
+    <li>Pick one test of yours, break the code it covers, and see whether it notices.</li>
+    <li>Go on to <a href="0008-when-tdd-shines.html">Lesson 08</a>: when to test first and when to explore.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Common TDD Traps and Dogmatism.
+    <a href="https://martinfowler.com/bliki/TestCoverage.html">Test Coverage</a> (Martin Fowler), on targets and empty tests. See also the <a href="https://docs.python.org/3/library/unittest.mock.html">unittest.mock docs</a> on autospec.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what coverage is enough?", "how does autospec work?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,135 +125,157 @@ def test_cannot_transfer_more_than_daily_limit():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a common trap that leads developers to abandon TDD?",
-    a: ["Writing tests for trivial getters, setters, and framework boilerplate instead of real business logic","Running tests with automated test runners","Writing tests that execute in under a second","Refactoring code when tests are green"],
-    c: 0,
-    why: "Testing trivial boilerplate creates high maintenance overhead with zero real defect-prevention value."
-  });
+  "q": "The rule says 3 late days cost 150. The code returns 100, and someone pastes 100 into the test. What happens when the code is later corrected?",
+  "a": [
+    "The test fails",
+    "The test passes",
+    "Nothing runs"
+  ],
+  "c": 0,
+  "why": "The test protects the old wrong value, so the correct code looks like a regression."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Testing Boilerplate",
-            "lines": [
-                  "Asserting getters & setters",
-                  "Zero ROI, high maintenance"
-            ]
-      },
-      {
-            "title": "Mock Obsession",
-            "lines": [
-                  "Mocking every single class",
-                  "Brittle tests coupled to internals"
-            ]
-      },
-      {
-            "title": "Dogmatic Refusal to Spike",
-            "lines": [
-                  "TDD-ing in complete ignorance",
-                  "Paralysis when problem is unknown"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "No assert",
+      "lines": [
+        "code ran",
+        "nothing checked"
+      ]
+    },
+    {
+      "title": "Copied answer",
+      "lines": [
+        "bug agrees",
+        "with itself"
+      ]
+    },
+    {
+      "title": "Loose mock",
+      "lines": [
+        "accepts any",
+        "method name"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Common TDD Traps and Dogmatism",
-      "def execute_flow():",
-      "    # Avoiding the common pitfalls of TDD dogmatism: tes...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Common TDD Traps and Dogmatism"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Exploration Spike"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Trash Prototype"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Clean TDD Cycle"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "An assert that can fail",
+  "code": [
+    "checked = []",
+    "for days, expected in [(0, 0), (3, 150)]:",
+    "    got = min(days * 50, 500)",
+    "    checked.append(got == expected)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "checked": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "got": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "checked": "[True]"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "days": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "got": "150"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "checked": "[True, True]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "When exploring unfamiliar architectures or APIs, developers should write a throwaway {1} before rebuilding cleanly with {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "spike"
-            ],
-            "why": "Exploratory prototype to gain knowledge"
-      },
-      {
-            "a": [
-                  "TDD"
-            ],
-            "why": "Disciplined test-first cycle"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Make the mock strict",
+  "lines": [
+    "mail = <0>(Mail, instance=True)"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "create_autospec"
+      ],
+      "why": "It builds the mock from the real class, so unknown names and wrong arguments fail."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Spike' in agile and TDD terminology?",
-      a: ["A temporary, throwaway prototype written strictly to explore technical feasibility and learn an API","A sudden unexpected drop in code coverage","A test that takes longer than 10 seconds","A git merge conflict on the main branch"],
-      c: 0,
-      why: "Spikes are time-boxed exploratory experiments used to understand problems before applying TDD."
-    },
-    {
-      q: "Why is testing third-party library internals (like testing that 'dict[key] = val' works) an anti-pattern?",
-      a: ["You are testing the standard library rather than your own business logic, adding maintenance overhead for zero gain","Third-party libraries cannot be tested in Python","It slows down the internet connection","It causes compiler memory leaks"],
-      c: 0,
-      why: "Trust that standard libraries and well-maintained frameworks work; test your own domain rules."
-    },
-    {
-      q: "What is the consequence of 'mock-heavy' testing on refactoring?",
-      a: ["Tests become brittle because any internal restructuring breaks mock expectations even when behavior is unchanged","Tests become completely immune to breaking","Refactoring runs 10x faster","Code coverage increases to 200%"],
-      c: 0,
-      why: "Mocks verify internal interactions; refactoring changes those interactions, breaking mock assertions."
-    },
-    {
-      q: "What should you do with exploratory spike code once you understand the solution?",
-      a: ["Discard or set it aside, and implement the real solution using disciplined TDD","Deploy the spike directly to production","Write tests after shipping the spike to users","Add comments to the spike and merge"],
-      c: 0,
-      why: "Throwing away the spike allows you to build the clean, tested production implementation without baggage."
-    }
-  ]);
+  {
+    "q": "What does full line coverage guarantee?",
+    "a": [
+      "Each line ran during tests",
+      "Each result was verified",
+      "There are no bugs left in the program",
+      "Requirements are met"
+    ],
+    "c": 0,
+    "why": "Running is all it measures. The 999999 example ran every line."
+  },
+  {
+    "q": "What is coverage most useful for?",
+    "a": [
+      "Ranking developers",
+      "Proving correctness",
+      "Finding code no test reaches",
+      "Replacing code review"
+    ],
+    "c": 2,
+    "why": "It shows gaps. A high number does not show that the checks are any good."
+  },
+  {
+    "q": "Why can a plain Mock hide a typo?",
+    "a": [
+      "It runs too fast",
+      "It creates whatever attribute you access",
+      "It disables exceptions everywhere in Python",
+      "It rewrites your code"
+    ],
+    "c": 1,
+    "why": "The misspelled method simply appears on the mock. A mock built with autospec refuses it."
+  },
+  {
+    "q": "How can you check that a test earns its place?",
+    "a": [
+      "Count its lines",
+      "Read the coverage number for the file again",
+      "Rename it",
+      "Break the code and see it go red"
+    ],
+    "c": 3,
+    "why": "A test that stays green over broken code is not protecting that behaviour."
+  }
+]);
 </script>
 </body>
 </html>
