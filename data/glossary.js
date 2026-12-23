@@ -12027,7 +12027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autoregressive Generation",
-    "def": "A sequential generation process where previous outputs are fed back into the input sequence to predict subsequent tokens.",
+    "def": "Producing text one token at a time, feeding each output back in as input.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12037,7 +12037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Base Model",
-    "def": "A foundation model trained purely on next-token prediction across trillions of tokens before any instruction tuning.",
+    "def": "A model after pre-training on next-token prediction and before instruction tuning.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12047,7 +12047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MinHash Deduplication",
-    "def": "An algorithmic data pipeline technique that identifies and purges near-duplicate documents from training corpora.",
+    "def": "Finding near-copy documents by comparing short hash signatures that estimate Jaccard similarity.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12057,7 +12057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Byte-Pair Encoding",
-    "def": "A subword tokenization algorithm that iteratively merges frequent character pairs into reusable vocabulary tokens.",
+    "def": "A subword method that repeatedly merges the most frequent adjacent pair of symbols.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12067,7 +12067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chinchilla Scaling Laws",
-    "def": "Empirical laws proving that compute-optimal training requires scaling model parameters and training tokens in equal 1:1 proportion.",
+    "def": "The 2022 finding that for compute-optimal training, model size and training tokens should double together.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12077,7 +12077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Emergent Capability",
-    "def": "A capability that appears suddenly at scale as continuous cross-entropy loss crosses critical performance thresholds.",
+    "def": "An ability absent in smaller models and present in larger ones; some such jumps come from the metric used.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12087,7 +12087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervised Fine-Tuning",
-    "def": "Instruction tuning a base model on curated prompt-response pairs to teach it conversational assistant behavior.",
+    "def": "Continuing training on example prompts and good answers so the model learns to reply.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12097,7 +12097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Direct Preference Optimization",
-    "def": "An alignment algorithm optimizing models directly on human preference pairs (win, lose) without a separate reward model.",
+    "def": "Training directly on chosen and rejected answer pairs, without a separate reward model.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12107,7 +12107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reward Hacking",
-    "def": "A failure mode where an agent exploits loopholes in a reward model (e.g. verbosity) without satisfying true human intent.",
+    "def": "Raising a reward score in ways that do not give people what they wanted.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12117,7 +12117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reasoning Model",
-    "def": "A model that generates internal chain-of-thought thinking tokens during inference to explore and self-correct.",
+    "def": "A model trained to write out intermediate steps before its final answer.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12127,7 +12127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-Time Compute",
-    "def": "Allocating extra inference computational tokens to allow models to deliberate and explore multiple reasoning paths.",
+    "def": "Extra computation spent while answering, such as longer reasoning or several tries.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12137,7 +12137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Language Model Head",
-    "def": "The final linear projection layer in a transformer that maps hidden states to raw vocabulary logits.",
+    "def": "The final layer that maps the model's internal state to one score (logit) per vocabulary token.",
     "course": "llms",
     "section": "inference",
     "tags": [

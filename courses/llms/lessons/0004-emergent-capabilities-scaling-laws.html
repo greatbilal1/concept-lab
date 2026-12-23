@@ -26,67 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Scaling Laws</span>
 
   <h1 class="lesson-title">Emergent Capabilities and Scaling Laws</h1>
-  <p class="lesson-lede">
-    The science of scale: Kaplan & Chinchilla scaling laws, compute-optimal training, and emergent capabilities.
-  </p>
+  <p class="lesson-lede">You have money for a fixed amount of computing. Do you train a bigger model, or the same model on more text? And why do some skills seem to appear out of nowhere?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematics of scaling laws and emergent capabilities in foundation models.</span>
-    <span><b>Mission link</b> Mastering emergent capabilities and scaling laws across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Read a loss value, apply the doubling rule, and check whether a sudden jump comes from the metric</span>
+    <span><b>Mission link</b> Scaling results decide which models get built</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Emergent Capabilities and Scaling Laws</h2>
-  <p>For decades, machine learning was treated as an ad-hoc craft. In 2020, researchers at OpenAI published <strong>'Scaling Laws for Neural Language Models'</strong> (Kaplan et al.), proving that LLM performance follows precise mathematical <strong>power laws</strong> across six orders of magnitude.</p>
+  <h2><span class="n">1</span>Loss: one number for how surprised</h2>
+<p>The training score is <b>cross-entropy loss</b>: take the probability the model gave to the token that really came next, take minus its logarithm, and average. Lower means less surprised. Here our counting model is tested on a new sentence after seeing more and more of the corpus.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The science of scale: Kaplan & Chinchilla scaling laws, compute-optimal training, and emergent capabilities.
-  </div>
+train = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish .".split()
+test = "the dog ate the fish .".split()
+vocab = sorted(set(train))
 
-  <div id="predict1"></div>
+def loss(seen):
+    pairs = list(zip(seen, seen[1:]))
+    total = 0
+    for now, nxt in zip(test, test[1:]):
+        row = [b for a, b in pairs if a == now]
+        p = (row.count(nxt) + 0.1) / (len(row) + 0.1 * len(vocab))   # +0.1: nothing is impossible
+        total += -math.log(p)
+    return total / (len(test) - 1)
 
-  <h2><span class="n">2</span>The Power Law Curves</h2>
-  <p>Test loss decreases predictably as a power-law function of three variables:</p>
+for n in (5, 10, 15, 20):
+    print(f"{n:2} training words: loss {loss(train[:n]):.2f}")</code></pre>
+  <pre><code data-lang="text"> 5 training words: loss 2.58
+10 training words: loss 2.52
+15 training words: loss 2.61
+20 training words: loss 1.58</code></pre>
+<p>Mostly lower with more data, but not at every step: with so little text, 15 words scored slightly worse than 10. The last five words bring <code>ate</code> and <code>fish</code>, which the test needs, and the loss drops sharply. Kaplan and colleagues found that for neural language models the loss falls as a <b>power law</b> in model size, data and compute: regular enough that results from small runs predict larger ones. Our toy shows the direction only, not that law.</p>
 
+  <h2><span class="n">2</span>Spend the budget on both</h2>
+<p>In 2022, Hoffmann and colleagues trained over 400 models and concluded that large models of the time had seen too little data. For compute-optimal training, model size and training tokens should grow together: double one, double the other. Their model <b>Chinchilla</b>, with 70 billion parameters and four times more data, beat the 280 billion parameter Gopher using the same compute.</p>
   <div id="diagram1"></div>
+<p>This rule is about training cost. A team that will answer billions of requests may choose a smaller model and train it even longer, because every answer from a small model is cheaper.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Emergence as a Threshold Effect</h2>
-  <ul><li><strong>$N$:</strong> Number of model parameters (excluding embeddings).</li><li><strong>$D$:</strong> Dataset size in tokens.</li><li><strong>$C$:</strong> Total floating-point compute budget (FLOPs).</li></ul><p>In 2022, DeepMind refined this with the <strong>Chinchilla Scaling Laws</strong>: they proved that earlier models (like GPT-3 with 175B parameters on 300B tokens) were severely <em>undertrained</em>. For compute-optimal performance, for every doubling of parameters, you must also double the training tokens ($pprox 20$ tokens per parameter).</p><pre><code># The Chinchilla Optimal Ratio:
-# For optimal compute efficiency: Tokens / Parameters ≈ 20
-# - 7B parameter model   -> Train on at least 140 Billion tokens
-# - 70B parameter model  -> Train on at least 1.4 Trillion tokens
-# Llama 3 scaled this further: 8B parameters trained on 15 TRILLION tokens!</code></pre><p>As models scale along these curves, they exhibit <strong>Emergent Capabilities</strong>: abilities not explicitly present in smaller models (multi-step arithmetic, translation, symbol manipulation) that suddenly appear as smooth continuous improvements in cross-entropy loss cross critical performance thresholds.</p><div class="callout"><p><strong>Over-Training for Inference:</strong> Llama 3 intentionally trained on 15T tokens (far past Chinchilla optimality) to produce small 8B/70B models that are lightning fast and cheap to serve in production!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the scaling laws sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Sudden skills, or a sharp ruler?</h2>
+<p>Wei and colleagues called an ability <b>emergent</b> if it is absent in smaller models and present in larger ones, so you could not have predicted it by extending the small models' scores.</p>
+<p>Schaeffer and colleagues replied that the metric can create the jump. Suppose a task needs 10 tokens all correct, and per-token accuracy improves steadily:</p>
+  <pre><code data-lang="python">for p in (0.50, 0.70, 0.80, 0.90, 0.95, 0.99):
+    print(f"per-token {p:.2f}   all 10 right {p ** 10:.3f}")</code></pre>
+  <pre><code data-lang="text">per-token 0.50   all 10 right 0.001
+per-token 0.70   all 10 right 0.028
+per-token 0.80   all 10 right 0.107
+per-token 0.90   all 10 right 0.349
+per-token 0.95   all 10 right 0.599
+per-token 0.99   all 10 right 0.904</code></pre>
+<p>The left column climbs gently. The right column sits near zero and then shoots up, although nothing sudden happened underneath. (The sum assumes each token is right or wrong independently, which is a simplification.) Their claim is that many reported jumps fade under smoother metrics. It does not prove that no ability is ever surprising, so read such claims by asking how the score was computed.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematics of scaling laws and emergent capabilities in foundation models.</p>
+    <p>Loss falls smoothly with scale. Compute-optimal training grows data with model size, and some sudden skills depend on how you score them.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where emergent capabilities and scaling laws applies.</li>
-    <li>Author a unit test or verification script exercising emergent capabilities and scaling laws.</li>
-    <li>Document team architectural conventions regarding emergent capabilities and scaling laws.</li>
+    <li>In the last program, change 10 tokens to 3 and then 30, and see where the jump moves.</li>
+    <li>Go on to <a href="0005-supervised-fine-tuning-sft.html">Lesson 05</a>: turning a text predictor into an assistant.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Emergent Capabilities and Scaling Laws.
+    <a href="https://arxiv.org/abs/2203.15556">Hoffmann et al., Training Compute-Optimal Large Language Models</a> (2022). Also: <a href="https://arxiv.org/abs/2001.08361">Kaplan et al.</a> (2020), <a href="https://arxiv.org/abs/2206.07682">Wei et al.</a> (2022) and <a href="https://arxiv.org/abs/2304.15004">Schaeffer et al.</a> (2023).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why take the logarithm?", "does more data always help?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,123 +118,115 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What do the Chinchilla Scaling Laws (Hoffmann et al., 2022) state about compute-optimal training?",
-    a: ["Model parameter size and training token volume should be scaled in equal proportion: doubling model size requires doubling training tokens","Models should be as large as possible with minimal data","Data does not matter; only GPU clock speed matters","Training should stop after 100 steps"],
-    c: 0,
-    why: "Chinchilla proved that scaling model parameters and training tokens equally (1:1) achieves optimal compute efficiency."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Compute Scaling (FLOPs)",
-            "lines": [
-                  "Loss drops smoothly as C increases",
-                  "Predictable across 6 orders of magnitude"
-            ]
-      },
-      {
-            "title": "Chinchilla Balance",
-            "lines": [
-                  "Scale Parameters and Tokens 1:1",
-                  "Eliminated undertrained model waste"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Gopher",
+      "lines": [
+        "280B parameters",
+        "less data"
+      ]
+    },
+    {
+      "title": "Same compute",
+      "lines": [
+        "split it another",
+        "way"
+      ]
+    },
+    {
+      "title": "Chinchilla",
+      "lines": [
+        "70B parameters",
+        "4x more data"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Emergent Capabilities and Scaling Laws",
-      "def execute_flow():",
-      "    # The science of scale: Kaplan & Chinchilla scaling ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Emergent Capabilities and Scaling Laws"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Continuous Cross-Entropy Loss"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Discrete Benchmark Score"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A compute-optimal model is doubled in size. By the rule above, what happens to the training tokens?",
+  "a": [
+    "They stay the same",
+    "They are doubled",
+    "They are halved"
+  ],
+  "c": 1,
+  "why": "The paper states that for every doubling of model size, training tokens should also be doubled. Holding data fixed is the mistake they found."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Chinchilla scaling laws proven that compute-optimal training requires scaling model {1} and training {2} in equal proportion."
-],
-    blanks: [
-      {
-            "a": [
-                  "parameters"
-            ],
-            "why": "Model size N"
-      },
-      {
-            "a": [
-                  "tokens"
-            ],
-            "why": "Dataset volume D"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the idea",
+  "lines": [
+    "Cross-entropy <0> when the model gives the true token a higher probability.",
+    "An all-or-nothing score can make smooth progress look <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "falls",
+        "drops",
+        "decreases"
+      ],
+      "why": "Loss is minus the logarithm of that probability, so a higher probability means a smaller loss."
+    },
+    {
+      "a": [
+        "sudden",
+        "emergent",
+        "sharp"
+      ],
+      "why": "Raising a smooth value to a high power keeps it flat and then steep."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a Power Law relationship mean in the context of LLM scaling?",
-      a: ["Performance improves predictably as a straight line when plotted on a log-log scale against compute or data","Performance doubles every Tuesday","Performance reaches 100% instantly","Performance stops improving after 1B parameters"],
-      c: 0,
-      why: "Power laws appear as linear relationships on logarithmic scales, making scaling predictable."
-    },
-    {
-      q: "Why did Meta train Llama 3 8B on 15 trillion tokens (far beyond Chinchilla optimality)?",
-      a: ["To create an exceptionally capable small model that is cheap and fast to run during inference in production","Because they forgot to stop the training run","Because hard drives were too cheap","To test if GPUs would melt"],
-      c: 0,
-      why: "Over-training small models shifts compute cost to training, drastically lowering inference cost forever."
-    },
-    {
-      q: "What is an 'Emergent Capability' in large language models?",
-      a: ["A qualitative capability (like multi-step coding or translation) that is near-zero in small models but emerges strongly in large models","A model becoming self-aware","A bug in the tokenizer","A new hardware feature"],
-      c: 0,
-      why: "Emergent abilities arise when smooth statistical loss crosses task accuracy thresholds."
-    },
-    {
-      q: "According to Chinchilla, what was the primary inefficiency of the original 175B-parameter GPT-3?",
-      a: ["It had too many parameters for the small amount of data it was trained on (300B tokens); it was severely undertrained","It was trained in Python","It used too many GPUs","It was too small"],
-      c: 0,
-      why: "DeepMind proved GPT-3 was parameter-heavy and data-starved for its compute budget."
-    }
-  ]);
+  {
+    "q": "A model gives the true next token a higher probability than before. What happens to its loss?",
+    "a": [
+      "It goes down",
+      "It goes up",
+      "It stays fixed",
+      "It becomes negative"
+    ],
+    "c": 0,
+    "why": "Loss is minus the log of that probability. As the probability nears 1, the loss nears 0 and never goes below it."
+  },
+  {
+    "q": "What did the Chinchilla study say about large models of its time?",
+    "a": [
+      "They had too few parameters",
+      "They were trained on too little data",
+      "Their tokenizers were too small",
+      "They should skip pre-training"
+    ],
+    "c": 1,
+    "why": "They had grown in size while the data stayed about the same. A smaller model with more data did better at equal compute."
+  },
+  {
+    "q": "Why are scaling laws useful?",
+    "a": [
+      "They guarantee a model is truthful",
+      "They remove the need to test it",
+      "Small runs help predict large ones",
+      "They shrink the model after training"
+    ],
+    "c": 2,
+    "why": "A smooth trend lets you plan a large run from cheaper ones. It says nothing about whether answers are true."
+  },
+  {
+    "q": "What did Schaeffer et al. argue about emergent abilities?",
+    "a": [
+      "Large models never gain any skill",
+      "Only image models can show them",
+      "The training data was copied in",
+      "Many come from the choice of metric"
+    ],
+    "c": 3,
+    "why": "Nonlinear or all-or-nothing metrics can make steady improvement look like a jump. They did not claim skills never improve."
+  }
+]);
 </script>
 </body>
 </html>

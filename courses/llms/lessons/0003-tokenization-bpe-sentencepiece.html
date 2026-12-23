@@ -26,71 +26,128 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Tokenization</span>
 
   <h1 class="lesson-title">Tokenization: Byte-Pair Encoding (BPE) and SentencePiece</h1>
-  <p class="lesson-lede">
-    How text becomes tokens: Byte-Pair Encoding (BPE), subword tokenization, vocabulary sizes, and tokenization quirks.
-  </p>
+  <p class="lesson-lede">Our bigram model has never seen the word <i>bat</i>, so it can say nothing about it. A real model meets new names and typos all day. What can it use instead of whole words?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mechanics of Byte-Pair Encoding and subword tokenization.</span>
-    <span><b>Mission link</b> Mastering tokenization: byte-pair encoding (bpe) and sentencepiece across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Learn merge rules from text and use them to split a new word</span>
+    <span><b>Mission link</b> Tokens are the units a model reads, writes and is billed in</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Tokenization: Byte-Pair Encoding (BPE) and SentencePiece</h2>
-  <p>A language model does not read English words, nor does it read individual characters. It reads <strong>Tokens</strong>. The algorithm that converts text strings into lists of integer token IDs is the <strong>Tokenizer</strong>, typically using <strong>Byte-Pair Encoding (BPE)</strong> or <strong>SentencePiece</strong>.</p>
+  <h2><span class="n">1</span>Between letters and words</h2>
+<p>A vocabulary of whole words fails on any word it has not seen. A vocabulary of single characters never fails, but makes every text very long. <b>Subword tokens</b> sit between: common strings get one token, rare words are built from several.</p>
+<p><b>Byte-Pair Encoding</b> (BPE) finds those strings by counting. Sennrich and colleagues adapted it from a compression method: start with each word as a list of characters plus an end-of-word mark, find the most frequent pair of neighbours, join it into one new symbol, and repeat.</p>
+  <pre><code data-lang="python">from collections import Counter
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    How text becomes tokens: Byte-Pair Encoding (BPE), subword tokenization, vocabulary sizes, and tokenization quirks.
-  </div>
+words = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish .".split()
+vocab = Counter(tuple(w) + ("_",) for w in words if w != ".")   # _ marks the end of a word
 
+def pair_counts(vocab):
+    pairs = Counter()
+    for symbols, n in vocab.items():
+        for pair in zip(symbols, symbols[1:]):
+            pairs[pair] += n
+    return pairs
+
+def merge(symbols, pair):
+    out, i = [], 0
+    while i &lt; len(symbols):
+        if symbols[i:i + 2] == pair:
+            out.append(pair[0] + pair[1])
+            i += 2
+        else:
+            out.append(symbols[i])
+            i += 1
+    return tuple(out)
+
+merges = []
+for step in range(6):
+    pairs = pair_counts(vocab)
+    best = max(pairs, key=pairs.get)
+    merges.append(best)
+    print(step + 1, best, "seen", pairs[best], "times")
+    vocab = Counter({merge(s, best): n for s, n in vocab.items()})</code></pre>
+  <pre><code data-lang="text">1 ('e', '_') seen 7 times
+2 ('t', 'h') seen 6 times
+3 ('th', 'e_') seen 6 times
+4 ('a', 't') seen 6 times
+5 ('at', '_') seen 5 times
+6 ('c', 'at_') seen 2 times</code></pre>
+<p>The first merges build <code>the</code> out of <code>t</code>, <code>h</code>, <code>e</code> and the end mark, because it is the most common word in our corpus. Nobody told the program that <code>the</code> is a word. The number of merges you allow sets the vocabulary size.</p>
+
+  <h2><span class="n">2</span>Use the merges on new words</h2>
+<p>To split any word, start from its characters and apply the learned merges in the order they were learned.</p>
+  <pre><code data-lang="python">from collections import Counter
+
+words = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish .".split()
+vocab = Counter(tuple(w) + ("_",) for w in words if w != ".")   # _ marks the end of a word
+
+def pair_counts(vocab):
+    pairs = Counter()
+    for symbols, n in vocab.items():
+        for pair in zip(symbols, symbols[1:]):
+            pairs[pair] += n
+    return pairs
+
+def merge(symbols, pair):
+    out, i = [], 0
+    while i &lt; len(symbols):
+        if symbols[i:i + 2] == pair:
+            out.append(pair[0] + pair[1])
+            i += 2
+        else:
+            out.append(symbols[i])
+            i += 1
+    return tuple(out)
+
+merges = []
+for step in range(6):
+    pairs = pair_counts(vocab)
+    best = max(pairs, key=pairs.get)
+    merges.append(best)
+    vocab = Counter({merge(s, best): n for s, n in vocab.items()})
+
+def encode(word):
+    symbols = tuple(word) + ("_",)
+    for pair in merges:
+        symbols = merge(symbols, pair)
+    return list(symbols)
+
+for w in ["the", "bat", "that"]:
+    print(w, encode(w))</code></pre>
+  <pre><code data-lang="text">the ['the_']
+bat ['b', 'at_']
+that ['th', 'at_']</code></pre>
+<p><code>bat</code> never appeared, yet it still splits into known pieces, reusing <code>at</code> from <i>cat</i>, <i>sat</i> and <i>mat</i>. Nothing is unknown as long as the characters are.</p>
   <div id="predict1"></div>
+<p><b>SentencePiece</b> is a library that trains subword tokenizers directly from raw sentences. It treats a space as an ordinary symbol, written <code>&#9601;</code>, so the original text can be rebuilt exactly. That helps with languages such as Japanese and Chinese, which do not put spaces between words. It offers BPE and another method, so it is not an alternative algorithm so much as a tool that runs one.</p>
 
-  <h2><span class="n">2</span>Byte-Pair Encoding (BPE) Merge Process</h2>
-  <p>The BPE algorithm works through iterative frequency merging:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tokenization Artifacts</h2>
-  <ul><li><strong>1. Base Vocabulary:</strong> Start with individual bytes (256 raw byte characters). Any Unicode character can be expressed!</li><li><strong>2. Count Pairs:</strong> Scan the corpus and find the most frequent adjacent character pair (e.g. <code>'t' + 'h'</code> $\rightarrow$ <code>'th'</code>). Merge them into a new token!</li><li><strong>3. Iterate:</strong> Repeat 50,000 to 128,000 times! Common words (<code>'the'</code>, <code>'apple'</code>) become single tokens. Rare or compound words are split into subword pieces (<code>'un' + 'break' + 'able'</code>).</li></ul><pre><code># Tokenizing with tiktoken (GPT-4 Tokenizer):
-import tiktoken
-
-enc = tiktoken.get_encoding("cl100k_base")
-text = "Tokenization is fascinating!"
-tokens = enc.encode(text)
-print(tokens)  # [48234, 1634, 374, 45247, 0]
-print([enc.decode([t]) for t in tokens])
-# Output: ['Token', 'ization', ' is', ' fascinating', '!']</code></pre><p>Notice that common words have leading spaces attached (<code>' is'</code>). Because numbers and non-English scripts are often split into smaller byte pieces, non-English languages consume 2-3x more tokens per sentence!</p><div class="callout"><p><strong>Tokenization Quirks:</strong> Models struggle to count letters in words (e.g. <em>'How many r's in strawberry?'</em>) because the model never sees individual letters; it sees the atomic token <code>'strawberry'</code>!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tokenization sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: one merge step</h2>
+  <div id="lab2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mechanics of Byte-Pair Encoding and subword tokenization.</p>
+    <p>BPE starts from characters and repeatedly merges the most frequent adjacent pair. New words split into pieces it already knows.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where tokenization: byte-pair encoding (bpe) and sentencepiece applies.</li>
-    <li>Author a unit test or verification script exercising tokenization: byte-pair encoding (bpe) and sentencepiece.</li>
-    <li>Document team architectural conventions regarding tokenization: byte-pair encoding (bpe) and sentencepiece.</li>
+    <li>Raise the merge count from 6 to 15 and encode the same three words again.</li>
+    <li>Go on to <a href="0004-emergent-capabilities-scaling-laws.html">Lesson 04</a>: what happens when you make the model and the data bigger.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Tokenization: Byte-Pair Encoding (BPE) and SentencePiece.
+    <a href="https://arxiv.org/abs/1508.07909">Sennrich, Haddow and Birch, Neural Machine Translation of Rare Words with Subword Units</a> (2016), the BPE method. SentencePiece is described by <a href="https://arxiv.org/abs/1808.06226">Kudo and Richardson</a> (2018).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why do tokenizers work on bytes?", "why are models bad at counting letters?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,129 +165,83 @@ print([enc.decode([t]) for t in tokens])
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why do Large Language Models use subword tokenization (like BPE) instead of character-level or whole-word tokenization?",
-    a: ["Whole words create infinite vocabularies with out-of-vocabulary errors, while characters create excessively long sequences; subwords offer the optimal sweet spot","Subwords run faster on Python","Characters are illegal in neural networks","Subwords use no computer memory"],
-    c: 0,
-    why: "Subwords balance compact sequence lengths with finite, reusable vocabularies that handle any word."
-  });
+  "q": "Merges learned from English are applied to a long Finnish word. What happens to the token count?",
+  "a": [
+    "One token, as for any word",
+    "Many short tokens",
+    "The encoder refuses the word"
+  ],
+  "c": 1,
+  "why": "Few of the learned merges match, so much of the word stays in small pieces. Text unlike the training data costs more tokens."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Step 1: Characters",
-            "lines": [
-                  "['l', 'o', 'w', 'e', 'r']",
-                  "Frequency scan: 'e'+'r' is most common"
-            ]
-      },
-      {
-            "title": "Step 2: First Merge",
-            "lines": [
-                  "['l', 'o', 'w', 'er']",
-                  "Adds 'er' to vocabulary"
-            ]
-      },
-      {
-            "title": "Step 3: Vocabulary Build",
-            "lines": [
-                  "Iterates 100,000 times",
-                  "Common words become single tokens"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Tokenization: Byte-Pair Encoding (BPE) and SentencePiece",
-      "def execute_flow():",
-      "    # How text becomes tokens: Byte-Pair Encoding (BPE),...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Tokenization: Byte-Pair Encoding (BPE) and SentencePiece"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Spelling Blindness"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Multilingual Tax"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Byte-Pair Encoding iteratively merges frequent character pairs into {1} tokens, balancing vocabulary size with {2} length."
-],
-    blanks: [
-      {
-            "a": [
-                  "subword"
-            ],
-            "why": "Word fragments like 'un' + 'able'"
-      },
-      {
-            "a": [
-                  "sequence"
-            ],
-            "why": "Total count of tokens in context"
-      }
-]
-  });
+  TeachWidgets.lab("#lab2", {
+  "label": "Run it, then fix it",
+  "task": "top_pair should return the most frequent adjacent pair across all words. It ignores how often each word occurs. Count every pair once per occurrence of its word.",
+  "starter": "def top_pair(vocab):\n    pairs = {}\n    for symbols, n in vocab.items():\n        for pair in zip(symbols, symbols[1:]):\n            pairs[pair] = pairs.get(pair, 0) + 1\n    return max(pairs, key=pairs.get)\n\nvocab = {(\"a\", \"b\"): 1, (\"a\", \"c\"): 1, (\"x\", \"y\"): 5}\nprint(top_pair(vocab))\n",
+  "solution": "def top_pair(vocab):\n    pairs = {}\n    for symbols, n in vocab.items():\n        for pair in zip(symbols, symbols[1:]):\n            pairs[pair] = pairs.get(pair, 0) + n\n    return max(pairs, key=pairs.get)\n\nvocab = {(\"a\", \"b\"): 1, (\"a\", \"c\"): 1, (\"x\", \"y\"): 5}\nprint(top_pair(vocab))\n",
+  "tests": [
+    {
+      "code": "assert top_pair({(\"a\",\"b\"): 1, (\"a\",\"c\"): 1, (\"x\",\"y\"): 5}) == (\"x\",\"y\")",
+      "message": "A pair in a word seen 5 times beats pairs seen once"
+    },
+    {
+      "code": "assert top_pair({(\"a\",\"b\"): 3, (\"c\",\"a\",\"b\"): 3, (\"x\",\"y\"): 4}) == (\"a\",\"b\")",
+      "message": "Counts from different words add up"
+    }
+  ],
+  "hints": [
+    "The variable n is how many times the word appears.",
+    "Add n, not 1."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does an LLM struggle to answer 'How many letters are in the word apple?' without chain of thought?",
-      a: ["The model receives the word as a single atomic token ID rather than a list of five separate letters","The model does not know the alphabet","Apple is a copyrighted word","The model cannot count to five"],
-      c: 0,
-      why: "Tokenization collapses multi-letter words into single atomic integers, hiding character details."
-    },
-    {
-      q: "What is the typical vocabulary size of modern tokenizers like cl100k_base or Llama 3?",
-      a: ["Between 100,000 and 128,000 tokens","Exactly 26 tokens (A-Z)","1 billion tokens","8 tokens"],
-      c: 0,
-      why: "100k-128k tokens provides compact encoding for diverse multilingual text and code."
-    },
-    {
-      q: "What is the 'Multilingual Token Tax'?",
-      a: ["Languages with non-Latin scripts (like Arabic, Hindi, or Japanese) require more tokens per sentence, increasing API cost and latency","A tax paid to international governments","A fee charged for translating code","A currency conversion fee"],
-      c: 0,
-      why: "Vocabularies are biased toward English; other scripts are fragmented into multiple byte tokens."
-    },
-    {
-      q: "How does SentencePiece handle spaces compared to older tokenizers?",
-      a: ["It treats whitespace as a normal character (using a special symbol like _), allowing reversible lossless detokenization","It deletes all spaces from the text","It doubles every space","It replaces spaces with numbers"],
-      c: 0,
-      why: "Treating whitespace as a standard symbol makes tokenization fully reversible without heuristics."
-    }
-  ]);
+  {
+    "q": "What does BPE merge at each step?",
+    "a": [
+      "The two longest words found in the text",
+      "The most frequent neighbouring pair",
+      "Two words that mean the same thing",
+      "The rarest letter with any vowel"
+    ],
+    "c": 1,
+    "why": "BPE only counts adjacent symbols. It has no idea what anything means."
+  },
+  {
+    "q": "Why can BPE handle a word it never saw?",
+    "a": [
+      "It looks the word up in a full dictionary",
+      "It swaps the word for one blank token",
+      "It falls back to smaller known pieces",
+      "It skips that word and carries on reading"
+    ],
+    "c": 2,
+    "why": "Any merge that does not apply leaves characters as they are, and those are in the vocabulary."
+  },
+  {
+    "q": "When encoding a new word, in which order are merges applied?",
+    "a": [
+      "The order in which they were learned",
+      "Longest token first, in any order",
+      "Alphabetical order of the pairs",
+      "Reverse order, newest merge first"
+    ],
+    "c": 0,
+    "why": "Later merges are built on the symbols made by earlier ones, so the order matters."
+  },
+  {
+    "q": "Why does SentencePiece treat a space as a symbol?",
+    "a": [
+      "Spaces are the most costly token to use",
+      "To delete every space from the output",
+      "To make every token the same size",
+      "So the text can be rebuilt exactly"
+    ],
+    "c": 3,
+    "why": "If spaces are kept as data, decoding is just joining the pieces. It does not rely on language-specific spacing rules."
+  }
+]);
 </script>
 </body>
 </html>

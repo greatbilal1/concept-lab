@@ -26,70 +26,89 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Next Token</span>
 
   <h1 class="lesson-title">Autoregressive Language Modeling: Next-Token Prediction</h1>
-  <p class="lesson-lede">
-    The universal training objective of generative AI: predicting the probability distribution over the next token.
-  </p>
+  <p class="lesson-lede">You typed <i>the dog</i> and the program answered <i>the dog sat on the cat sat</i>. It was only ever asked one thing: which word comes next?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the fundamental autoregressive next-token prediction engine of LLMs.</span>
-    <span><b>Mission link</b> Mastering autoregressive language modeling: next-token prediction across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Count next-word probabilities and run the generate-and-append loop yourself</span>
+    <span><b>Mission link</b> Every answer a language model gives is built by this loop</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Autoregressive Language Modeling: Next-Token Prediction</h2>
-  <p>Beneath the hype, Large Language Models (LLMs) perform one single mathematical task: <strong>Next-Token Prediction</strong>. Given a sequence of preceding tokens $w_1, w_2, \dots, w_{t-1}$, the model calculates a probability distribution over its entire vocabulary for what token $w_t$ should come next.</p>
+  <h2><span class="n">1</span>One question, asked over and over</h2>
+<p>A language model takes some text and gives a probability to every possible next piece. To write a sentence, the program picks one piece, adds it to the text, and asks again. A model used this way is called <b>autoregressive</b>: its own output becomes part of its next input.</p>
+<p>We will use one tiny text, called a <b>corpus</b>, through the whole course. It has three sentences about a cat and a dog. The simplest model just counts which word followed which. This is a <b>bigram</b> model, and the count divided by the total is the probability.</p>
+  <pre><code data-lang="python">corpus = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish ."
+words = corpus.split()
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The universal training objective of generative AI: predicting the probability distribution over the next token.
-  </div>
+def follow_counts(words):
+    table = {}
+    for now, nxt in zip(words, words[1:]):
+        row = table.setdefault(now, {})
+        row[nxt] = row.get(nxt, 0) + 1
+    return table
 
-  <div id="predict1"></div>
+table = follow_counts(words)
+total = sum(table["the"].values())
+for word, n in table["the"].items():
+    print(f"P({word} | the) = {n}/{total} = {n / total:.2f}")</code></pre>
+  <pre><code data-lang="text">P(cat | the) = 2/6 = 0.33
+P(mat | the) = 1/6 = 0.17
+P(dog | the) = 1/6 = 0.17
+P(rug | the) = 1/6 = 0.17
+P(fish | the) = 1/6 = 0.17</code></pre>
+<p>After <code>the</code>, <code>cat</code> appeared twice out of six times. The other four words appeared once each.</p>
 
-  <h2><span class="n">2</span>The Autoregressive Loop</h2>
-  <p>Why does such a simple task produce intelligence? Because to predict the next word across all human text, the model must learn:</p>
+  <h2><span class="n">2</span>Run the loop</h2>
+<p>Now turn prediction into writing. Start with <code>the dog</code>, look up the last word, take the most frequent follower, append it, repeat.</p>
+  <pre><code data-lang="python">corpus = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish ."
+words = corpus.split()
 
+def follow_counts(words):
+    table = {}
+    for now, nxt in zip(words, words[1:]):
+        row = table.setdefault(now, {})
+        row[nxt] = row.get(nxt, 0) + 1
+    return table
+
+table = follow_counts(words)
+
+text = ["the", "dog"]
+for _ in range(5):
+    row = table[text[-1]]              # only the last word is used
+    text.append(max(row, key=row.get))  # pick the most frequent follower
+print(" ".join(text))</code></pre>
+  <pre><code data-lang="text">the dog sat on the cat sat</code></pre>
+<p>Read the result slowly. After <code>the dog sat on the</code>, the program wrote <code>cat</code>. It saw only the word <code>the</code>, so the dog was already forgotten. A bigram model makes this cut on purpose: it assumes the last word is enough. This is the <b>Markov assumption</b>.</p>
   <div id="diagram1"></div>
+<p>A large language model keeps the same outer loop. What changes is box 2: instead of a lookup table keyed on one word, a neural network with billions of parameters reads a long stretch of earlier text and computes the probabilities. That is why it can remember the dog. GPT-3, for example, is described by its authors as an autoregressive language model with 175 billion parameters.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Compression as Intelligence</h2>
-  <ul><li><strong>Grammar & Syntax:</strong> After <em>'The cat'</em>, a verb is likely.</li><li><strong>World Facts:</strong> After <em>'The capital of France is'</em>, the token <code>'Paris'</code> is overwhelmingly probable.</li><li><strong>Logic & Code:</strong> After <code>def calculate_discount(price): if price < 0: return</code>, the token <code>'0'</code> or <code>'ValueError'</code> is expected.</li></ul><pre><code># The Autoregressive Loop in Action:
-# Input: "The rain in Spain falls mainly on the"
-# Vocabulary Probabilities output by model:
-# - "plain":   92.4%
-# - "ground":   3.1%
-# - "mountains":1.2%
-# Model samples "plain" and appends it to the prompt!
-# Next Turn: "The rain in Spain falls mainly on the plain" -> predicts next token!</code></pre><p>The model repeats this loop token-by-token. This sequential accumulation of probabilistic predictions is called <strong>autoregressive generation</strong>.</p><div class="callout"><p><strong>The Emergence Miracle:</strong> Complex reasoning, translation, and coding emerge as byproducts of learning to predict next tokens with extreme statistical accuracy across human knowledge.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the LLM foundation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: build the probabilities</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the fundamental autoregressive next-token prediction engine of LLMs.</p>
+    <p>A language model gives probabilities for the next token. To write text it picks one, appends it and asks again.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where autoregressive language modeling: next-token prediction applies.</li>
-    <li>Author a unit test or verification script exercising autoregressive language modeling: next-token prediction.</li>
-    <li>Document team architectural conventions regarding autoregressive language modeling: next-token prediction.</li>
+    <li>Change <code>range(5)</code> to <code>range(15)</code> and find the point where the text starts repeating.</li>
+    <li>Go on to <a href="0002-pretraining-at-scale.html">Lesson 02</a>: where the corpus of a real model comes from.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Autoregressive Language Modeling: Next-Token Prediction.
+    <a href="https://web.stanford.edu/~jurafsky/slp3/3.pdf">Jurafsky &amp; Martin, Speech and Language Processing, chapter 3</a> (draft of August 2026), on counting next words and the Markov assumption. The GPT-3 description is from <a href="https://arxiv.org/abs/2005.14165">Brown et al., 2020</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why not look at the last five words?", "is a chatbot really doing this loop?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,130 +125,113 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the mathematical objective of an autoregressive language model during pre-training?",
-    a: ["Maximizing the log-likelihood of predicting the actual next token given all preceding tokens: P(w_t | w_1, ..., w_{t-1})","Memorizing every sentence in the library","Converting English words to French","Calculating prime numbers"],
-    c: 0,
-    why: "Language models optimize a simple, universal objective: predicting the probability distribution of the next token."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Ingest Sequence",
-            "lines": [
-                  "Prompt: 'The sky is'",
-                  "Computed through transformer layers"
-            ]
-      },
-      {
-            "title": "2. Predict Distribution",
-            "lines": [
-                  "'blue': 88%, 'dark': 6%, 'cloudy': 4%",
-                  "Softmax over 128k vocabulary"
-            ]
-      },
-      {
-            "title": "3. Sample & Append",
-            "lines": [
-                  "Sample 'blue' -> Append to prompt",
-                  "Loop continues for next token"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Text so far",
+      "lines": [
+        "the dog sat"
+      ]
+    },
+    {
+      "title": "2. Probabilities",
+      "lines": [
+        "next: on = 1.00"
+      ]
+    },
+    {
+      "title": "3. Pick one",
+      "lines": [
+        "on"
+      ]
+    },
+    {
+      "title": "4. Append, repeat",
+      "lines": [
+        "the dog sat on"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Autoregressive Language Modeling: Next-Token Prediction",
-      "def execute_flow():",
-      "    # The universal training objective of generative AI:...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Autoregressive Language Modeling: Next-Token Prediction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Surface Syntax"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Deep Semantics"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With the same bigram table, what follows <code>sat<\/code>, and how sure is the model?",
+  "a": [
+    "<code>on<\/code>, with probability 1.00",
+    "<code>on<\/code>, with probability 0.50",
+    "<code>down<\/code>, since that is common English"
+  ],
+  "c": 0,
+  "why": "Both sentences with <code>sat<\/code> continue with <code>on<\/code>, so 2 of 2. The model knows nothing outside its corpus, so it cannot say <code>down<\/code>."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An autoregressive language model operates by predicting the probability distribution over the next {1} conditioned on all {2} tokens."
-],
-    blanks: [
-      {
-            "a": [
-                  "token"
-            ],
-            "why": "Subword text fragment"
-      },
-      {
-            "a": [
-                  "preceding"
-            ],
-            "why": "Past historical context"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "next_probs should return the probability of each word that follows the given word. It returns raw counts. Make the values add up to 1.",
+  "starter": "def next_probs(words, word):\n    counts = {}\n    for now, nxt in zip(words, words[1:]):\n        if now == word:\n            counts[nxt] = counts.get(nxt, 0) + 1\n    return counts\n\nprint(next_probs(\"a b a c a b\".split(), \"a\"))\n",
+  "solution": "def next_probs(words, word):\n    counts = {}\n    for now, nxt in zip(words, words[1:]):\n        if now == word:\n            counts[nxt] = counts.get(nxt, 0) + 1\n    total = sum(counts.values())\n    return {w: n / total for w, n in counts.items()}\n\nprint(next_probs(\"a b a c a b\".split(), \"a\"))\n",
+  "tests": [
+    {
+      "code": "p = next_probs(\"a b a c a b\".split(), \"a\")\nassert abs(sum(p.values()) - 1) < 1e-9",
+      "message": "The probabilities add up to 1"
+    },
+    {
+      "code": "p = next_probs(\"a b a c a b\".split(), \"a\")\nassert abs(p[\"b\"] - 2/3) < 1e-9",
+      "message": "b follows a two times in three"
+    }
+  ],
+  "hints": [
+    "Add up all the counts first.",
+    "Divide each count by that total."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does 'autoregressive' mean in machine learning?",
-      a: ["A process where previous generated outputs are fed back into the model as inputs for subsequent predictions","A model that drives cars automatically","A regression algorithm for audio files","A model with automatic hyperparameters"],
-      c: 0,
-      why: "Autoregressive models feed their own prior outputs back into the input sequence."
-    },
-    {
-      q: "How does next-token prediction force a model to learn common sense reasoning?",
-      a: ["To predict what happens next in stories or technical explanations, the model must understand the underlying causal physics of the world","The model is given a physical body","Humans program rules into the model","The model reads dictionary definitions only"],
-      c: 0,
-      why: "Accurately predicting realistic continuations requires modeling the underlying causal state of the world."
-    },
-    {
-      q: "How many tokens does a standard LLM generate in a single forward pass?",
-      a: ["Exactly one token at a time","An entire paragraph simultaneously","Ten sentences at once","A full web page"],
-      c: 0,
-      why: "Autoregressive generation computes one forward pass per emitted token."
-    },
-    {
-      q: "What is the training loss function used for next-token prediction in LLMs?",
-      a: ["Cross-Entropy Loss (measuring the negative log-likelihood of the true target token)","Mean Squared Error","Binary Hinge Loss","K-Means Loss"],
-      c: 0,
-      why: "Cross-entropy loss evaluates the probability assigned to the actual ground-truth next token."
-    }
-  ]);
+  {
+    "q": "What does a language model output at each step?",
+    "a": [
+      "A probability for each possible next token",
+      "The whole finished answer at once",
+      "A single fixed word from a lookup list",
+      "A grade for how true the text is"
+    ],
+    "c": 0,
+    "why": "It gives a distribution; a separate step picks from it. The answer is built one piece at a time, and nothing here checks truth."
+  },
+  {
+    "q": "What makes generation autoregressive?",
+    "a": [
+      "The model retrains after each word",
+      "Its output is fed back in as input",
+      "It reads the text from right to left",
+      "It always picks the same next word"
+    ],
+    "c": 1,
+    "why": "Each picked token joins the context for the next step. The model's weights do not change while it writes."
+  },
+  {
+    "q": "Why did our bigram model write <code>the cat<\/code> after <code>the dog sat on<\/code>?",
+    "a": [
+      "The corpus has no dog in it at all",
+      "Picking the top word is a random choice",
+      "It only looks at the last word, here <code>the<\/code>",
+      "It copies whole sentences in order"
+    ],
+    "c": 2,
+    "why": "With one word of context, <code>the<\/code> looks the same everywhere, and <code>cat<\/code> is its most frequent follower. Picking the top word is not random."
+  },
+  {
+    "q": "In our corpus, what is P(cat | the)?",
+    "a": [
+      "2 out of 3 sentences",
+      "2 out of 20 words",
+      "1 out of 5 kinds",
+      "2 out of 6 times"
+    ],
+    "c": 3,
+    "why": "Count how often <code>the<\/code> is followed by <code>cat<\/code> and divide by how often <code>the<\/code> appears with a follower: 2/6."
+  }
+]);
 </script>
 </body>
 </html>
