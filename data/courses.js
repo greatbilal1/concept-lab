@@ -1349,7 +1349,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Datasets, graders and rubrics — measuring whether a model change actually made things better.",
     chips: ["Datasets", "Graders", "Rubrics"], stageArt: "bars-nodes",
-    status: "live", draft: true, href: "courses/ai-evaluation/course.html",
+    status: "live", href: "courses/ai-evaluation/course.html",
     lessons: { href: "courses/ai-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/ai-evaluation/reference/ai-evaluation-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

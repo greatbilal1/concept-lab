@@ -26,68 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Reference Metrics</span>
 
   <h1 class="lesson-title">Reference-Based Metrics: BLEU, ROUGE, and BERTScore</h1>
-  <p class="lesson-lede">
-    Classical and modern reference metrics: n-gram precision (BLEU), recall (ROUGE), and semantic embedding similarity (BERTScore).
-  </p>
+  <p class="lesson-lede">The reference says "We do not repair e-bikes". The bot says "We do repair e-bikes". They share almost every word.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the strengths and limitations of BLEU, ROUGE, and BERTScore.</span>
-    <span><b>Mission link</b> Mastering reference-based metrics: bleu, rouge, and bertscore across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Compute a simple overlap score by hand and say what it cannot see</span>
+    <span><b>Mission link</b> Know what a number measures before you put it on a dashboard</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Reference-Based Metrics: BLEU, ROUGE, and BERTScore</h2>
-  <p>Before LLM judges existed, machine translation and summarization relied on <strong>Reference-Based String Metrics</strong>. These algorithms compare a model's generated output against a human-written 'Golden Reference' document.</p>
+  <h2><span class="n">1</span>Compare with a reference</h2>
+<p>A <b>reference-based metric</b> scores a generated text by comparing it with one or more texts written by people, called references. It needs no judge model for the classic versions, it is cheap, and it gives the same number every time. The price is that somebody has to write the references, and the score measures resemblance, not truth.</p>
+<p><b>BLEU</b> comes from machine translation. It counts how many of the candidate's short word sequences, called n-grams, also appear in the reference. A repeated word is only credited as often as the reference has it, so writing "the the the" earns little. It combines several n-gram lengths with a geometric mean and adds a penalty for candidates that are too short.</p>
+<p><b>ROUGE</b> stands for Recall-Oriented Understudy for Gisting Evaluation and was designed for summaries. Its ROUGE-N family is n-gram <b>recall</b>: of the reference's n-grams, how many did the candidate include? ROUGE-L uses the longest common subsequence, the longest run of words appearing in both in the same order, gaps allowed.</p>
+<p>The difference in direction matters. Precision asks how much of what you wrote is supported by the reference. Recall asks how much of the reference you covered. A one word reply can have perfect precision and terrible recall. A rambling reply that includes everything has perfect recall and poor precision.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Classical and modern reference metrics: n-gram precision (BLEU), recall (ROUGE), and semantic embedding similarity (BERTScore).
-  </div>
+  <h2><span class="n">2</span>Count the words yourself</h2>
+<p>Here is single word precision and recall, the idea underneath both metrics. It is a teaching version, not the official BLEU or ROUGE: real packages differ in how they split words and combine scores.</p>
+  <pre><code data-lang="python">from collections import Counter
 
-  <div id="predict1"></div>
+def overlap(candidate, reference):
+    c = Counter(candidate.lower().split())
+    r = Counter(reference.lower().split())
+    hits = sum((c &amp; r).values())  # each word counted at most as often as in both
+    return round(hits / sum(c.values()), 2), round(hits / sum(r.values()), 2)
 
-  <h2><span class="n">2</span>Reference Metrics Compared</h2>
-  <p>The three classic reference metrics:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Synonym Paraphrasing Challenge</h2>
-  <ul><li><strong>1. BLEU (Bilingual Evaluation Understudy):</strong> Measures <strong>n-gram precision</strong>. What percentage of 1-gram, 2-gram, 3-gram word combinations in the generated text appear in the reference? Standard for machine translation.</li><li><strong>2. ROUGE (Recall-Oriented Understudy for Gifting Evaluation):</strong> Measures <strong>n-gram recall</strong>. What percentage of the reference words appeared in the model's output? Standard for summarization (ROUGE-1, ROUGE-2, ROUGE-L).</li><li><strong>3. BERTScore (Semantic Similarity Breakthrough):</strong> Computes cosine similarity between contextual token embeddings of the generated text and reference text. <strong>Captures synonyms and paraphrasing!</strong></li></ul><pre><code># The Synonym Blindness of ROUGE/BLEU:
-Reference: "The physician administered the medication."
-Generated: "The doctor gave the medicine."
-
-# BLEU / ROUGE: Scores near 0.0! (Zero matching words except 'the'!).
-# BERTScore:   Scores 0.96! (Recognizes doctor==physician, medicine==medication!)</code></pre><div class="callout"><p><strong>Metric Evolution:</strong> Use ROUGE/BLEU for strict translation and extraction where exact wording matters. Use <strong>BERTScore</strong> or LLM judges for creative summaries and open-ended text.</p></div>
-
+ref = "we do not repair e-bikes"
+for reply in ["we do repair e-bikes", "electric bicycles are not something we service", ref]:
+    print(overlap(reply, ref), reply)</code></pre>
+  <pre><code data-lang="text">(1.0, 0.8) we do repair e-bikes
+(0.29, 0.4) electric bicycles are not something we service
+(1.0, 1.0) we do not repair e-bikes</code></pre>
   <div id="trace1"></div>
+<p>The wrong answer scores 1.0 precision and 0.8 recall. The correct paraphrase scores far lower, because it uses different words. Word overlap rewarded the reply that reverses the policy.</p>
+<p><b>BERTScore</b> attacks the paraphrase problem. It represents each token with a contextual embedding, a list of numbers that depends on the surrounding words, and matches tokens by how close those vectors are instead of by exact spelling. Its authors tested it on the outputs of 363 translation and image captioning systems and reported better agreement with human judgements than existing metrics. It still compares with a reference; it does not check facts, so keep an explicit check for things like a missing "not".</p>
+  <pre><code data-lang="python"># Needs: pip install bert-score (downloads a model on first use)
+from bert_score import score
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the reference metrics sentence</p>
-
-  <div id="fill1"></div>
+P, R, F1 = score(["electric bicycles are not something we service"],
+                 ["we do not repair e-bikes"], lang="en")
+print(F1.mean().item())</code></pre>
+<p>Use these metrics to spot drift on tasks where a good answer looks much like the reference, such as translation or summaries, and compare versions on the same references. A score from one language, tokeniser or dataset is not comparable with another.</p>
+  <div id="predict2"></div>
+  <div id="lab3"></div>
+<p>References take work, and one reference is rarely enough. A question can have several good answers that share few words, and BLEU was designed to accept more than one reference translation for that reason. If you only have one, expect correct replies to be marked down and read the low scoring ones before you act on them.</p>
+<p>Averages also hide the case that matters. A set of fifty replies can gain a little on average while one reply now states the opposite of the policy. Sort by score and read both ends, and pair any overlap metric with exact checks for numbers, names and negations. A metric that moved is a reason to look, not a verdict that the new version is better.</p>
+<p>Report the version and settings of any metric package with the number, because a change of tokeniser alone can move a score while the replies stay exactly the same.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the strengths and limitations of BLEU, ROUGE, and BERTScore.</p>
+    <p>You can explain BLEU, ROUGE and BERTScore and use overlap scores only where they fit.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where reference-based metrics: bleu, rouge, and bertscore applies.</li>
-    <li>Author a unit test or verification script exercising reference-based metrics: bleu, rouge, and bertscore.</li>
-    <li>Document team architectural conventions regarding reference-based metrics: bleu, rouge, and bertscore.</li>
+    <li>Write a correct paraphrase of your expected answer and run <code>overlap</code> on it.</li>
+    <li>Go on to <a href="0006-continuous-eval-ci-cd.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Reference-Based Metrics: BLEU, ROUGE, and BERTScore.
+    <a href="https://aclanthology.org/P02-1040/">BLEU</a> (Papineni et al., 2002). See also <a href="https://aclanthology.org/W04-1013/">ROUGE</a> (Lin, 2004) and <a href="https://arxiv.org/abs/1904.09675">BERTScore</a> (Zhang et al.).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is ROUGE-L exactly?", "should I use BLEU for a chatbot?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,133 +111,163 @@ Generated: "The doctor gave the medicine."
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the key limitation of n-gram string overlap metrics like BLEU and ROUGE when evaluating generative AI?",
-    a: ["They measure exact word overlap; if the model writes a brilliant answer using different synonyms, BLEU/ROUGE will score it as a 0% failure","They are too expensive to compute","They only run on Linux","They require an LLM API call"],
-    c: 0,
-    why: "String overlap metrics penalize valid synonyms and paraphrases that do not share exact surface tokens."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "BLEU (Precision)",
-            "lines": [
-                  "Measures matching n-gram precision",
-                  "Heavily penalizes hallucinated words",
-                  "Best for: Machine translation"
-            ]
-      },
-      {
-            "title": "ROUGE (Recall)",
-            "lines": [
-                  "Measures captured reference n-grams",
-                  "Heavily penalizes omitted points",
-                  "Best for: Summarization (ROUGE-L)"
-            ]
-      },
-      {
-            "title": "BERTScore (Semantic)",
-            "lines": [
-                  "Matches token embedding vectors",
-                  "Celebrates valid synonyms & paraphrasing",
-                  "Immune to surface string variations"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Reference-Based Metrics: BLEU, ROUGE, and BERTScore",
-      "def execute_flow():",
-      "    # Classical and modern reference metrics: n-gram pre...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Reference-Based Metrics: BLEU, ROUGE, and BERTScore"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Gold: 'Automobile halted'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "BERTScore Resolution"
-            }
+  "label": "Follow one comparison",
+  "code": [
+    "reference = [\"we\", \"do\", \"not\", \"repair\", \"e-bikes\"]",
+    "candidate = [\"we\", \"do\", \"repair\", \"e-bikes\"]",
+    "hits = 0",
+    "for word in candidate:",
+    "    if word in reference:",
+    "        hits += 1",
+    "recall = hits / len(reference)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "hits": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'we'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'do'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'repair'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "word": "'e-bikes'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hits": "4"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "recall": "0.8"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While BLEU and ROUGE evaluate surface n-gram overlap, {1} calculates token embedding cosine similarity to recognize valid {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "BERTScore"
-            ],
-            "why": "Embedding-based evaluation metric"
-      },
-      {
-            "a": [
-                  "synonyms"
-            ],
-            "why": "Different words with identical meaning"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A reply repeats the whole reference and then adds three sentences of nonsense. What happens to recall?",
+  "a": [
+    "It drops a lot",
+    "It stays at 1.0",
+    "It becomes zero"
+  ],
+  "c": 1,
+  "why": "Recall only asks whether reference words were covered. Precision is what falls."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Write <code>recall<\/code> so that it returns the share of reference words found in the candidate. A repeated word counts only as often as it appears in both.",
+  "starter": "from collections import Counter\n\ndef recall(candidate, reference):\n    return 1.0\n\nprint(recall(\"we repair bikes\", \"we do not repair e-bikes\"))\n",
+  "solution": "from collections import Counter\n\ndef recall(candidate, reference):\n    c = Counter(candidate.lower().split())\n    r = Counter(reference.lower().split())\n    return sum((c & r).values()) / sum(r.values())\n\nprint(recall(\"we repair bikes\", \"we do not repair e-bikes\"))\n",
+  "tests": [
+    {
+      "code": "assert recall(\"a b\", \"a b c d\") == 0.5",
+      "message": "Half the reference covered gives 0.5"
+    },
+    {
+      "code": "assert recall(\"A B\", \"a b\") == 1",
+      "message": "Capitals do not matter"
+    },
+    {
+      "code": "assert recall(\"a a a\", \"a b\") == 0.5",
+      "message": "Repeating a word earns nothing extra"
+    }
+  ],
+  "hints": [
+    "Count words in both texts with Counter.",
+    "<code>c &amp; r<\/code> keeps the smaller count of each word."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does ROUGE-L measure in text summarization evaluation?",
-      a: ["The Longest Common Subsequence (LCS) of words shared between the generated summary and the reference text","The length of the paragraph in characters","The size of the language model","The speed of the printer"],
-      c: 0,
-      why: "ROUGE-L evaluates the longest common sub-sequence, capturing sentence-level structure."
-    },
-    {
-      q: "Why is BERTScore considered vastly more aligned with human judgment than BLEU?",
-      a: ["It understands semantic equivalences and does not penalize models for choosing natural synonyms or rephrasing sentences","It runs on paper","It is an official government metric","It costs no compute"],
-      c: 0,
-      why: "Contextual token vector similarity rewards semantic meaning rather than literal spelling."
-    },
-    {
-      q: "When is BLEU still a valuable evaluation metric in modern AI pipelines?",
-      a: ["When evaluating formal machine translation or exact code symbol extraction where specific terminology is mandatory","When evaluating poetry","When testing creative brainstorming","When checking GPU clock speed"],
-      c: 0,
-      why: "Exact translation benchmarks benefit from precision-focused n-gram matching."
-    },
-    {
-      q: "What is the computational advantage of running ROUGE and BERTScore over LLM-as-a-Judge?",
-      a: ["They run locally on CPUs/GPUs in milliseconds without incurring third-party LLM API token costs","They use no electricity","They delete the test data","They compile code to C"],
-      c: 0,
-      why: "Reference metrics run locally and deterministically with zero API bills."
-    }
-  ]);
+  {
+    "q": "What question does recall ask?",
+    "a": [
+      "How much of the reference did the reply cover?",
+      "How much of the reply is in the reference?",
+      "Is everything in the reply factually true and current?",
+      "Is the reply fluent?"
+    ],
+    "c": 0,
+    "why": "The second option is precision. Neither one checks truth."
+  },
+  {
+    "q": "Why did the reply that dropped \"not\" score high?",
+    "a": [
+      "The metric reads meaning",
+      "It shares almost all words with the reference",
+      "The reference sentence was written the wrong way round",
+      "Short replies always win"
+    ],
+    "c": 1,
+    "why": "Overlap counts matching words and one missing word barely moves it, though it reverses the meaning."
+  },
+  {
+    "q": "What does BERTScore compare?",
+    "a": [
+      "Exact characters only",
+      "Sentence lengths",
+      "Contextual token embeddings",
+      "The verdicts of two human graders"
+    ],
+    "c": 2,
+    "why": "It matches tokens by vector similarity, so related words can count."
+  },
+  {
+    "q": "Where are reference metrics most sensible?",
+    "a": [
+      "Open ended advice where many different answers are good",
+      "Checking that JSON parses",
+      "Judging whether a refusal was polite",
+      "Tasks where good output resembles a reference"
+    ],
+    "c": 3,
+    "why": "Translation and summaries have references worth resembling. JSON needs a parser."
+  }
+]);
 </script>
 </body>
 </html>

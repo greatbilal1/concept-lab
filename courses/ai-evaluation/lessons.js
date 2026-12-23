@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "vibes-datasets", title: "Vibes & Golden Datasets",
     terms: [
-      { term: "Vibe-Based Testing", def: "The unscientific anti-pattern of manually checking 2-3 casual examples in a playground and guessing at quality.", lesson: 1, tags: ["evals","pitfalls"] },
-      { term: "Golden Dataset", def: "A curated, representative, and human-verified benchmark set of inputs and expected ground truths.", lesson: 2, tags: ["evals","datasets"] },
-      { term: "Regression", def: "A performance or accuracy drop on previously passing test cases caused by a prompt or model change.", lesson: 1, tags: ["testing","quality"] }
+      { term: "Vibe-Based Testing", def: "Judging a change by trying a few questions by hand and seeing whether the answers look right.", lesson: 1, tags: ["evals","pitfalls"] },
+      { term: "Golden Dataset", def: "A set of inputs with expected answers or rules that a person has checked.", lesson: 2, tags: ["evals","datasets"] },
+      { term: "Regression", def: "A test case that passed before a change and fails after it.", lesson: 1, tags: ["testing","quality"] }
     ]
   },
   {
     id: "graders", title: "Graders & Judges",
     terms: [
-      { term: "Deterministic Grader", def: "A code assertion (JSON schema, regex, exit code) that evaluates objective criteria at zero cost.", lesson: 3, tags: ["evals","code"] },
-      { term: "LLM-as-a-Judge", def: "Using a frontier model to score qualitative outputs against a structured grading rubric.", lesson: 4, tags: ["evals","judges"] },
-      { term: "Verbosity Bias", def: "The systemic tendency of model judges to award higher scores to longer, wordier responses.", lesson: 4, tags: ["evals","biases"] }
+      { term: "Deterministic Grader", def: "Ordinary code that checks a reply, such as a match, a pattern or a JSON parse. The same input gives the same verdict.", lesson: 3, tags: ["evals","code"] },
+      { term: "LLM-as-a-Judge", def: "Using a model to grade another model's output against written instructions.", lesson: 4, tags: ["evals","judges"] },
+      { term: "Verbosity Bias", def: "A judge favouring a longer reply even when the extra words add nothing.", lesson: 4, tags: ["evals","biases"] }
     ]
   },
   {
     id: "reference-metrics", title: "Reference & CI Metrics",
     terms: [
-      { term: "BERTScore", def: "An evaluation metric computing token embedding cosine similarity to recognize valid synonyms and paraphrasing.", lesson: 5, tags: ["metrics","embeddings"] },
-      { term: "ROUGE", def: "Recall-Oriented Understudy for Gifting Evaluation — an n-gram overlap metric standard in summarization.", lesson: 5, tags: ["metrics","nlp"] },
-      { term: "Continuous Evaluation", def: "Embedding automated benchmark test suites into CI/CD pipelines to gate and block regressive PRs.", lesson: 6, tags: ["ci","devops"] }
+      { term: "BERTScore", def: "A metric that matches tokens of a text and a reference by the similarity of their contextual embeddings.", lesson: 5, tags: ["metrics","embeddings"] },
+      { term: "ROUGE", def: "Recall-Oriented Understudy for Gisting Evaluation: overlap measures for comparing summaries with references.", lesson: 5, tags: ["metrics","nlp"] },
+      { term: "Continuous Evaluation", def: "Running the eval suite automatically on changes, so a failure can block a merge.", lesson: 6, tags: ["ci","devops"] }
     ]
   },
   {
     id: "production-flywheels", title: "Production & Flywheels",
     terms: [
-      { term: "Quality Flywheel", def: "The continuous loop of capturing production user failure signals and promoting them into golden eval datasets.", lesson: 7, tags: ["mlops","flywheels"] },
-      { term: "Implicit Feedback", def: "Behavioral user signals (copying text, accepting code, regenerating) that reveal satisfaction without surveys.", lesson: 7, tags: ["telemetry","ux"] },
-      { term: "Eval Harness", def: "An automated testing software platform that loads datasets, runs models concurrently, grades outputs, and reports metrics.", lesson: 8, tags: ["tooling","evals"] }
+      { term: "Quality Flywheel", def: "Turning confirmed failures from real use into test cases, so fixed mistakes stay fixed.", lesson: 7, tags: ["mlops","flywheels"] },
+      { term: "Implicit Feedback", def: "Clues from what users do, such as asking again, rather than what they rate or write.", lesson: 7, tags: ["telemetry","ux"] },
+      { term: "Eval Harness", def: "A program that loads cases, runs the system, grades the replies and reports.", lesson: 8, tags: ["tooling","evals"] }
     ]
   }
 ];

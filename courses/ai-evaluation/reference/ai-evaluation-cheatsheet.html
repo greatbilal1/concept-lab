@@ -33,62 +33,78 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Minimal Golden Eval Record (JSONL)</a>
-    <a href="#sec-2">Deterministic Pydantic Code Grader</a>
-    <a href="#sec-3">LLM Judge Rubric Prompt Template</a>
-    <a href="#sec-4">Automated Eval CI Runner Script</a>
+    <a href="#sec-1">Test case</a>
+    <a href="#sec-2">Code grader</a>
+    <a href="#sec-3">Judge rubric</a>
+    <a href="#sec-4">Word overlap</a>
+    <a href="#sec-5">CI gate</a>
+    <a href="#sec-6">A/B assignment</a>
+    <a href="#sec-7">Harness loop</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Minimal Golden Eval Record (JSONL)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Test case</h2>
   <div class="snippet">
-    <div class="lbl">Benchmark dataset schema</div>
-    <pre><code>{
-  "eval_id": "tc_102",
-  "input": "Refund order ORD-412: damaged goods",
-  "expected_intent": "REFUND",
-  "expected_entities": {"order_id": "ORD-412"},
-  "criteria": "Must parse exact order ID and trigger refund flow"
-}</code></pre>
+    <pre><code>{"id": "r1", "category": "returns",
+ "input": "Can I return a helmet?", "must": "30 days"}</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-golden-evaluation-datasets.html">Lesson 02 — Golden Evaluation Datasets: Curation and Diversity</a>.</p>
+  <p class="see">See <a href="../lessons/0002-golden-evaluation-datasets.html">Lesson 02 — Golden Evaluation Datasets</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Deterministic Pydantic Code Grader</h2>
+  <h2 id="sec-2"><span class="n">2</span>Code grader</h2>
   <div class="snippet">
-    <div class="lbl">Zero-cost objective assertion</div>
-    <pre><code>def grade_output(raw_text):
-    try:
-        ExtractedData.model_validate_json(raw_text)
-        return 1.0 # 100% objective PASS
-    except ValidationError:
-        return 0.0 # FAIL</code></pre>
+    <pre><code>def states_window(reply):
+    return bool(re.search(r"\b(30[ -]days?|thirty days)\b", reply.lower()))</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-deterministic-vs-model-graders.html">Lesson 03 — Deterministic vs Model-Based Graders</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>LLM Judge Rubric Prompt Template</h2>
+  <h2 id="sec-3"><span class="n">3</span>Judge rubric</h2>
   <div class="snippet">
-    <div class="lbl">Calibrated qualitative grading</div>
-    <pre><code>judge_prompt = f"""Evaluate the candidate response against the criteria below.
-Rubric (1 to 5):
-- 1: Factually incorrect or hallucinated.
-- 3: Correct facts, but verbose or disorganised.
-- 5: Flawless precision, concise, and actionable.
+    <pre><code>Pass only if both are true:
+1. It states the 30 day return window.
+2. It promises nothing the policy does not say.
+Explain briefly, then end with VERDICT: PASS or VERDICT: FAIL.
 
-First, write out your reasoning steps. Then output JSON: {{"reasoning": "...", "score": 5}}
-"""</code></pre>
+# compare two replies in both orders; disagreement = tie</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-llm-as-a-judge-rubrics-biases.html">Lesson 04 — LLM-as-a-Judge: Rubrics, Calibration, and Bias Mitigation</a>.</p>
+  <p class="see">See <a href="../lessons/0004-llm-as-a-judge-rubrics-biases.html">Lesson 04 — LLM-as-a-Judge</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Automated Eval CI Runner Script</h2>
+  <h2 id="sec-4"><span class="n">4</span>Word overlap</h2>
   <div class="snippet">
-    <div class="lbl">Gating GitHub Actions</div>
-    <pre><code>async def main():
-    results = await run_suite(golden_dataset, candidate_prompt)
-    if results.accuracy &lt; 0.95:
-        print('CI BLOCKED: Accuracy regression detected!')
-        sys.exit(1)
-    sys.exit(0)</code></pre>
+    <pre><code>hits = sum((Counter(cand) &amp; Counter(ref)).values())
+precision = hits / len(cand)   # how much of the reply is in the reference
+recall    = hits / len(ref)    # how much of the reference was covered
+# neither one checks truth</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-building-automated-eval-harness.html">Lesson 08 — Building an Automated AI Evaluation Harness</a>.</p>
+  <p class="see">See <a href="../lessons/0005-reference-based-metrics-bleu-rouge-bertscore.html">Lesson 05 — Reference-Based Metrics</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>CI gate</h2>
+  <div class="snippet">
+    <pre><code>critical = any(r["critical"] and not r["passed"] for r in results)
+rate = sum(r["passed"] for r in results) / len(results)
+sys.exit(1 if critical or rate &lt; THRESHOLD else 0)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-continuous-eval-ci-cd.html">Lesson 06 — Continuous Evaluation in CI/CD</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>A/B assignment</h2>
+  <div class="snippet">
+    <pre><code>digest = hashlib.sha256(f"{experiment}:{user_id}".encode()).hexdigest()
+variant = "B" if int(digest, 16) % 2 else "A"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-ab-testing-user-feedback-ground-truth.html">Lesson 07 — A/B Testing and User Feedback</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Harness loop</h2>
+  <div class="snippet">
+    <pre><code>def run_case(case):
+    try:
+        reply = bot(case["input"])
+    except Exception as error:
+        return {**case, "status": "error", "detail": str(error)}
+    status = "pass" if case["must"] in reply else "fail"
+    return {**case, "status": status, "detail": reply}
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    results = list(pool.map(run_case, CASES))</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-building-automated-eval-harness.html">Lesson 08 — Building an Automated Eval Harness</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
