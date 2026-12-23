@@ -1104,7 +1104,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Turning meaning into vectors — how similar things end up near each other in a high-dimensional space.",
     chips: ["Vectors", "Similarity", "Space"], colors: { c1: "#14b8a6", c2: "#8b5cf6" }, stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/embeddings/course.html",
+    status: "live", href: "courses/embeddings/course.html",
     lessons: { href: "courses/embeddings/course.html", label: "Guided lessons" },
     glossary: "courses/embeddings/reference/embeddings-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
