@@ -24,6 +24,7 @@ addUrl("index.html", "1.0", "daily");
 addUrl("courses.html", "0.9", "daily");
 addUrl("glossary.html", "0.9", "weekly");
 addUrl("news.html", "0.7", "weekly");
+addUrl("progress.html", "0.4", "monthly");
 addUrl("oop_interactive_course.html", "0.8", "monthly");
 
 // 100 Courses
