@@ -33,62 +33,98 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Minimal FastMCP Server (Python)</a>
-    <a href="#sec-2">Claude Desktop Client Configuration</a>
-    <a href="#sec-3">Testing with MCP Inspector</a>
-    <a href="#sec-4">Filesystem Root Scoping Check</a>
+    <a href="#sec-1">Python server</a>
+    <a href="#sec-2">Who controls what</a>
+    <a href="#sec-3">Every request (2026-07-28)</a>
+    <a href="#sec-4">Client config</a>
+    <a href="#sec-5">Streamable HTTP headers</a>
+    <a href="#sec-6">Keep file access inside a folder</a>
+    <a href="#sec-7">Test a server</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Minimal FastMCP Server (Python)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Python server</h2>
   <div class="snippet">
-    <div class="lbl">Instant local tool server</div>
-    <pre><code>from mcp.server.fastmcp import FastMCP
+    <div class="lbl">pip install "mcp[cli]" (SDK 2.x)</div>
+    <pre><code>from mcp.server import MCPServer
 
-mcp = FastMCP("MyTools")
+mcp = MCPServer("shop")
 
 @mcp.tool()
-def fetch_weather(city: str) -&gt; str:
-    """Get current weather conditions for a city."""
-    return f"Weather in {city}: 22C, Sunny"
+def check_stock(item: str) -&gt; str:
+    """Report how many of an item the shop has."""
+    return f"{item}: 4 in stock"
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")</code></pre>
+    mcp.run(transport="stdio")   # never print() to stdout</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-building-your-first-mcp-server.html">Lesson 04 — Building Your First MCP Server (FastMCP / Node.js)</a>.</p>
+  <p class="see">See <a href="../lessons/0004-building-your-first-mcp-server.html">Lesson 04</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Claude Desktop Client Configuration</h2>
+  <h2 id="sec-2"><span class="n">2</span>Who controls what</h2>
   <div class="snippet">
-    <div class="lbl">claude_desktop_config.json setup</div>
+    <div class="lbl">Server primitives</div>
+    <pre><code>Tool      model-controlled     tools/list      tools/call
+Resource  application-driven   resources/list  resources/read
+Prompt    user-controlled      prompts/list    prompts/get
+
+Bad arguments, API failure  -&gt; result with isError: true
+Unknown tool, bad request   -&gt; JSON-RPC error</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-mcp-core-primitives-resources-prompts-tools.html">Lesson 03</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Every request (2026-07-28)</h2>
+  <div class="snippet">
+    <div class="lbl">Stateless: no handshake</div>
+    <pre><code>"_meta": {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientCapabilities": {},
+  "io.modelcontextprotocol/clientInfo": {"name": "app", "version": "1.0"}
+}
+-32022 unsupported version    server/discover lists versions</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-mcp-client-server-architecture.html">Lesson 02</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Client config</h2>
+  <div class="snippet">
+    <div class="lbl">claude_desktop_config.json</div>
     <pre><code>{
   "mcpServers": {
-    "my-tools": {
-      "command": "/Users/alice/.venv/bin/python",
-      "args": ["/Users/alice/projects/server.py"],
-      "env": {"API_KEY": "secret_value"}
+    "shop": {
+      "command": "/Users/sam/shop/.venv/bin/python",
+      "args": ["/Users/sam/shop/server.py"]
     }
   }
 }</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-connecting-mcp-clients-configuration.html">Lesson 05 — Connecting MCP Clients (Claude Desktop, Cursor, Copilot)</a>.</p>
+  <p class="see">See <a href="../lessons/0005-connecting-mcp-clients-configuration.html">Lesson 05</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Testing with MCP Inspector</h2>
+  <h2 id="sec-5"><span class="n">5</span>Streamable HTTP headers</h2>
   <div class="snippet">
-    <div class="lbl">Local browser testing harness</div>
-    <pre><code># Run official inspector to debug your server over stdio:
-npx @modelcontextprotocol/inspector python /path/to/server.py
-# Opens interactive UI on http://localhost:5173</code></pre>
+    <div class="lbl">One POST per message</div>
+    <pre><code>Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: check_stock          # tools/call, prompts/get, resources/read</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-building-your-first-mcp-server.html">Lesson 04 — Building Your First MCP Server (FastMCP / Node.js)</a>.</p>
+  <p class="see">See <a href="../lessons/0006-transport-layers-stdio-vs-sse.html">Lesson 06</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Filesystem Root Scoping Check</h2>
+  <h2 id="sec-6"><span class="n">6</span>Keep file access inside a folder</h2>
   <div class="snippet">
-    <div class="lbl">Path traversal defense</div>
-    <pre><code>def check_root_security(requested_path, allowed_root):
-    real_path = os.path.realpath(requested_path)
-    if not real_path.startswith(os.path.realpath(allowed_root)):
-        raise PermissionError('Access denied: Outside allowed root!')</code></pre>
+    <div class="lbl">Path traversal defence</div>
+    <pre><code>def resolve(root, name):
+    root = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(root, name))
+    if os.path.commonpath([root, path]) != root:
+        raise PermissionError("outside the allowed folder")
+    return path</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-mcp-security-authentication-permissions.html">Lesson 07 — Security, Authentication, and Permission Scoping in MCP</a>.</p>
+  <p class="see">See <a href="../lessons/0007-mcp-security-authentication-permissions.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Test a server</h2>
+  <div class="snippet">
+    <div class="lbl">MCP Inspector, from the Python SDK</div>
+    <pre><code>uv run mcp dev server.py</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-building-your-first-mcp-server.html">Lesson 04</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
