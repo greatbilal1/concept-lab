@@ -15266,8 +15266,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Secret Crisis",
-    "def": "The widespread security epidemic of committing plaintext API keys and credentials to version control repositories.",
+    "term": "Hardcoded Secret",
+    "def": "A password, key or token written into source code, so it is copied wherever the code goes.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15277,7 +15277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Secret Manager",
-    "def": "A centralized, encrypted service (HashiCorp Vault, AWS Secrets Manager) for storing and rotating credentials.",
+    "def": "A service that stores secrets, controls who may read each one and records the reads.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15286,8 +15286,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "In-Memory Injection",
-    "def": "Mounting secrets into ephemeral RAM buffers at runtime, ensuring no credentials touch persistent server disks.",
+    "term": "Environment Variable",
+    "def": "A named value given to a process at start. Child processes inherit it by default.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15297,7 +15297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ephemeral Credentials",
-    "def": "Temporary access tokens with automated short-term expiration (e.g. 1 hour) that bound risk windows.",
+    "def": "Credentials with an end time, after which the accepting system refuses them.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15307,7 +15307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Least Privilege",
-    "def": "The security principle dictating that identities must be granted only the minimum permissions necessary for their tasks.",
+    "def": "Granting an identity only the permissions its task needs.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15317,7 +15317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AWS STS",
-    "def": "Security Token Service: an AWS service that generates temporary, scoped security credentials for assumed roles.",
+    "def": "AWS Security Token Service, which issues temporary credentials, for example when a role is assumed.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15327,7 +15327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutual TLS (mTLS)",
-    "def": "Bidirectional cryptographic authentication using X.509 certificates to secure machine-to-machine traffic.",
+    "def": "TLS in which the client also presents a certificate and proves it holds the private key.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15337,7 +15337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OAuth2 Client Credentials",
-    "def": "An automated M2M authentication grant type where services authenticate directly with identity providers.",
+    "def": "A grant in which a confidential client gets an access token using only its own credentials.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15347,7 +15347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Workload Identity Federation",
-    "def": "A keyless mechanism allowing workloads to exchange OIDC identity tokens for temporary cloud credentials.",
+    "def": "Swapping a platform-signed identity token for temporary cloud credentials, with no stored key.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15357,7 +15357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "TruffleHog",
-    "def": "An open-source secret scanner that analyzes deep git history and verifies discovered keys against live provider APIs.",
+    "def": "A secret scanner that can check whether a found credential works by calling its provider.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15367,7 +15367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Gitleaks",
-    "def": "A fast, lightweight tool designed to scan git repositories and staged diffs in local pre-commit hooks.",
+    "def": "A rule-based scanner for Git history, files and input, also usable as a pre-commit hook.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15377,7 +15377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Zero-Trust Secret Architecture",
-    "def": "A security paradigm eliminating static keys in favor of keyless OIDC federation, vaults, and least privilege.",
+    "def": "A design where network location earns no trust and each access is checked, limited and recorded.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [

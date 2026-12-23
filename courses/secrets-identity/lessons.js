@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "secrets-leaks", title: "Leaks & Storage",
     terms: [
-      { term: "Secret Crisis", def: "The widespread security epidemic of committing plaintext API keys and credentials to version control repositories.", lesson: 1, tags: ["secrets","git"] },
-      { term: "Secret Manager", def: "A centralized, encrypted service (HashiCorp Vault, AWS Secrets Manager) for storing and rotating credentials.", lesson: 2, tags: ["vault","storage"] },
-      { term: "In-Memory Injection", def: "Mounting secrets into ephemeral RAM buffers at runtime, ensuring no credentials touch persistent server disks.", lesson: 2, tags: ["containers","security"] }
+      { term: "Hardcoded Secret", def: "A password, key or token written into source code, so it is copied wherever the code goes.", lesson: 1, tags: ["secrets","git"] },
+      { term: "Secret Manager", def: "A service that stores secrets, controls who may read each one and records the reads.", lesson: 2, tags: ["vault","storage"] },
+      { term: "Environment Variable", def: "A named value given to a process at start. Child processes inherit it by default.", lesson: 2, tags: ["containers","security"] }
     ]
   },
   {
     id: "ephemeral-access", title: "Ephemeral Identity & IAM",
     terms: [
-      { term: "Ephemeral Credentials", def: "Temporary access tokens with automated short-term expiration (e.g. 1 hour) that bound risk windows.", lesson: 3, tags: ["tokens","ephemeral"] },
-      { term: "Least Privilege", def: "The security principle dictating that identities must be granted only the minimum permissions necessary for their tasks.", lesson: 4, tags: ["iam","governance"] },
-      { term: "AWS STS", def: "Security Token Service: an AWS service that generates temporary, scoped security credentials for assumed roles.", lesson: 3, tags: ["aws","sts"] }
+      { term: "Ephemeral Credentials", def: "Credentials with an end time, after which the accepting system refuses them.", lesson: 3, tags: ["tokens","ephemeral"] },
+      { term: "Least Privilege", def: "Granting an identity only the permissions its task needs.", lesson: 4, tags: ["iam","governance"] },
+      { term: "AWS STS", def: "AWS Security Token Service, which issues temporary credentials, for example when a role is assumed.", lesson: 3, tags: ["aws","sts"] }
     ]
   },
   {
     id: "service-federation", title: "Service Auth & Federation",
     terms: [
-      { term: "Mutual TLS (mTLS)", def: "Bidirectional cryptographic authentication using X.509 certificates to secure machine-to-machine traffic.", lesson: 5, tags: ["network","mtls"] },
-      { term: "OAuth2 Client Credentials", def: "An automated M2M authentication grant type where services authenticate directly with identity providers.", lesson: 5, tags: ["oauth2","m2m"] },
-      { term: "Workload Identity Federation", def: "A keyless mechanism allowing workloads to exchange OIDC identity tokens for temporary cloud credentials.", lesson: 6, tags: ["oidc","federation"] }
+      { term: "Mutual TLS (mTLS)", def: "TLS in which the client also presents a certificate and proves it holds the private key.", lesson: 5, tags: ["network","mtls"] },
+      { term: "OAuth2 Client Credentials", def: "A grant in which a confidential client gets an access token using only its own credentials.", lesson: 5, tags: ["oauth2","m2m"] },
+      { term: "Workload Identity Federation", def: "Swapping a platform-signed identity token for temporary cloud credentials, with no stored key.", lesson: 6, tags: ["oidc","federation"] }
     ]
   },
   {
     id: "scanning", title: "Scanning & Architecture",
     terms: [
-      { term: "TruffleHog", def: "An open-source secret scanner that analyzes deep git history and verifies discovered keys against live provider APIs.", lesson: 7, tags: ["tools","scanning"] },
-      { term: "Gitleaks", def: "A fast, lightweight tool designed to scan git repositories and staged diffs in local pre-commit hooks.", lesson: 7, tags: ["tools","hooks"] },
-      { term: "Zero-Trust Secret Architecture", def: "A security paradigm eliminating static keys in favor of keyless OIDC federation, vaults, and least privilege.", lesson: 8, tags: ["architecture","zerotrust"] }
+      { term: "TruffleHog", def: "A secret scanner that can check whether a found credential works by calling its provider.", lesson: 7, tags: ["tools","scanning"] },
+      { term: "Gitleaks", def: "A rule-based scanner for Git history, files and input, also usable as a pre-commit hook.", lesson: 7, tags: ["tools","hooks"] },
+      { term: "Zero-Trust Secret Architecture", def: "A design where network location earns no trust and each access is checked, limited and recorded.", lesson: 8, tags: ["architecture","zerotrust"] }
     ]
   }
 ];
