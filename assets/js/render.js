@@ -103,6 +103,29 @@
     return html;
   }
 
+  /* ---------- course icons ----------
+     One line icon per course; its colour shows the subject. */
+  var SUBJECT_COLOR = {};
+  [
+    ["#67e8f9", "foundations cs"],
+    ["#fbbf24", "python craft tooling design testing"],
+    ["#60a5fa", "web frontend apis"],
+    ["#4ade80", "databases backend architecture systems devops cloud data"],
+    ["#a78bfa", "ai ai-apps ai-ops ai-workflow"],
+    ["#fb7185", "security ai-security"]
+  ].forEach(function (s) {
+    s[1].split(" ").forEach(function (category) { SUBJECT_COLOR[category] = s[0]; });
+  });
+
+  function subjectColor(c) {
+    return c.draft ? "#aeb9d6" : SUBJECT_COLOR[c.category];
+  }
+
+  /* Small icon for lists (learning paths, related courses). */
+  function courseIcon(c) {
+    return '<span class="em" style="color:' + subjectColor(c) + '">' + Icons.tabler(c.icon) + "</span>";
+  }
+
   /* ---------- hub: course cards ---------- */
 
   /* A draft is live (it opens and works) but its content still needs a rewrite. */
@@ -125,7 +148,7 @@
       ' data-level="' + esc(c.level || "") + '"' +
       ' data-tier="' + esc(c.tier || "") + '"' +
       ' data-status="' + esc(shownStatus(c)) + '"' +
-      ' style="--c1:' + esc(c.colors.c1) + ';--c2:' + esc(c.colors.c2) + '"' +
+      ' style="--c1:' + subjectColor(c) + ';--c2:' + subjectColor(c) + '"' +
       (live ? "" : ' aria-disabled="true"');
 
     var chips = (c.chips || []).map(function (t) {
@@ -149,7 +172,7 @@
       hit +
       '<div class="thumb">' +
         '<div class="blob"></div><div class="blob two"></div>' +
-        '<div class="glyph">' + esc(c.emoji) + "</div>" +
+        '<div class="glyph"><span>' + Icons.tabler(c.icon) + "</span></div>" +
         '<div class="tag">' + esc(c.tag) + "</div>" +
         (c.level ? '<div class="lvl lvl-' + esc(c.level) + '">' + esc(c.level) + "</div>" : "") +
         '<div class="stage-art">' + stageArt(c.stage || c.stageArt) + "</div>" +
@@ -305,7 +328,7 @@
         var label = c ? c.title : id;
         var live = c && c.status === "live";
         var inner = '<span class="n">' + (i + 1) + "</span>" +
-          (c ? '<span class="em">' + esc(c.emoji) + "</span>" : "") +
+          (c ? courseIcon(c) : "") +
           "<span>" + esc(label) + "</span>" +
           (live && c.draft ? '<span class="draft-tag">Draft</span>' : "");
         return live
@@ -417,7 +440,7 @@
       var c = byId(id);
       if (!c) return "";
       var live = c.status === "live";
-      var inner = '<span class="em">' + esc(c.emoji) + "</span><span>" + esc(c.title) + "</span>";
+      var inner = courseIcon(c) + "<span>" + esc(c.title) + "</span>";
       return live
         ? '<li><a href="' + esc(hrefOf(c)) + '">' + inner + "</a></li>"
         : '<li class="soon">' + inner + '<span class="pill">soon</span></li>';

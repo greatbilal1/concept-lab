@@ -34,7 +34,7 @@ is to let them generate the skeleton and then fill in content.
 ### `new-course.js` — create a whole course skeleton
 
 ```bash
-node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--emoji <glyph>]
+node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--icon <tabler-name>]
 ```
 
 Creates `courses/<id>/` with the full COURSE_CONTRACT.md layout:
