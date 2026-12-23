@@ -13107,7 +13107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RAG",
-    "def": "Retrieval-Augmented Generation — augmenting LLM prompts with relevant external documents retrieved from a database.",
+    "def": "Retrieval-augmented generation: find text that is relevant to a question, put it in the prompt, and let the model answer from it.",
     "course": "rag",
     "section": "fundamentals",
     "tags": [
@@ -13117,7 +13117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parametric Memory",
-    "def": "Factual knowledge encoded directly into the neural network weights during pre-training.",
+    "def": "Facts a model absorbed into its internal numbers (parameters) during training, as opposed to text it is shown.",
     "course": "rag",
     "section": "fundamentals",
     "tags": [
@@ -13127,7 +13127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Knowledge Cutoff",
-    "def": "The chronological date when a model's pre-training dataset ended, after which it has zero knowledge.",
+    "def": "The date a model's training data ends. Later facts must be supplied in the prompt.",
     "course": "rag",
     "section": "fundamentals",
     "tags": [
@@ -13137,7 +13137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ingestion Pipeline",
-    "def": "The offline workflow that parses, chunks, embeds, and indexes documents into a vector database.",
+    "def": "The work done before any question arrives: parse documents, cut them into chunks, embed the chunks and index them.",
     "course": "rag",
     "section": "pipeline",
     "tags": [
@@ -13147,7 +13147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Recursive Splitting",
-    "def": "A chunking algorithm that splits on a prioritized hierarchy of natural boundaries (\n\n, \n, period).",
+    "def": "Cutting at the largest natural break first (blank lines), then line breaks, then spaces, only while a piece is still too long.",
     "course": "rag",
     "section": "pipeline",
     "tags": [
@@ -13157,7 +13157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chunk Overlap",
-    "def": "Repeating a small percentage (10-20%) of text across adjacent chunks to preserve boundary context.",
+    "def": "Repeating the end of one chunk at the start of the next, so a fact on the boundary appears whole at least once.",
     "course": "rag",
     "section": "pipeline",
     "tags": [
@@ -13167,7 +13167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Top-K Retrieval",
-    "def": "Retrieving the K nearest neighbor document chunks with the highest vector similarity scores.",
+    "def": "Returning the k chunks that score best against the question. It returns k chunks even if none are relevant.",
     "course": "rag",
     "section": "retrieval",
     "tags": [
@@ -13177,7 +13177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Grounding Directive",
-    "def": "A strict system prompt instruction requiring the model to answer using only provided context documents.",
+    "def": "A prompt instruction to answer only from the supplied documents, usually with a fallback for when they lack the answer.",
     "course": "rag",
     "section": "retrieval",
     "tags": [
@@ -13187,7 +13187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Source Attribution",
-    "def": "Inline citations linking generated statements directly to verifiable source document IDs and pages.",
+    "def": "Marking each statement in an answer with the document that supports it, so a reader can check it.",
     "course": "rag",
     "section": "retrieval",
     "tags": [
@@ -13197,7 +13197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hybrid Search",
-    "def": "Combining sparse lexical keyword search (BM25) with dense semantic vector search for balanced retrieval.",
+    "def": "Running keyword search and search by meaning together and combining the results. Keywords catch exact codes and names.",
     "course": "rag",
     "section": "triage",
     "tags": [
@@ -13207,7 +13207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Retrieval Failure",
-    "def": "A RAG defect where the vector database fails to include the correct supporting documents in Top-K.",
+    "def": "A failure where the answer is in the documents but its chunk was not retrieved.",
     "course": "rag",
     "section": "triage",
     "tags": [
@@ -13217,7 +13217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Generation Failure",
-    "def": "A RAG defect where the model receives the correct chunks but misinterprets or ignores them.",
+    "def": "A failure where the right chunk was in the prompt but the model ignored or misread it.",
     "course": "rag",
     "section": "triage",
     "tags": [
