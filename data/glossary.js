@@ -15507,7 +15507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Blast Radius",
-    "def": "The maximum potential real-world harm, data loss, or financial cost that can occur if an agent malfunctions.",
+    "def": "Everything that could happen if every tool an agent holds were used in the worst way.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15517,7 +15517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Sandboxing",
-    "def": "Isolating tool and code execution inside disposable, unprivileged containers with read-only filesystems.",
+    "def": "Running a tool inside a boundary the operating system enforces, limiting files, network, privileges and resources.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15527,7 +15527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "gVisor",
-    "def": "Google's open-source application kernel virtualizing Linux system calls in user space for container isolation.",
+    "def": "An open-source application kernel that serves a sandboxed program's system calls, adding a layer between it and the host kernel.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15537,7 +15537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Read-Only Database Role",
-    "def": "A database account restricted strictly to SELECT operations, preventing write or delete mutations.",
+    "def": "A database account granted only read access, so the database itself refuses writes.",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15547,7 +15547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Server-Side Request Forgery",
-    "def": "An attack tricking an agent's web tool into fetching internal private IP addresses or cloud metadata (SSRF).",
+    "def": "Getting a server to send a request to a place the requester could not reach directly (SSRF).",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15557,7 +15557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cloud Metadata IP",
-    "def": "The link-local address 169.254.169.254 used by cloud instances to retrieve temporary IAM credentials.",
+    "def": "The link-local address 169.254.169.254, where some cloud servers expose details about themselves, including temporary credentials.",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15567,7 +15567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A security checkpoint pausing autonomous agent execution on high-risk actions until approved by a human.",
+    "def": "A pause before a high-impact action until a person approves that exact call.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15577,7 +15577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Approval Fatigue",
-    "def": "The phenomenon where excessive low-value confirmation prompts cause users to approve requests mindlessly.",
+    "def": "Approving without reading because too many prompts ask about harmless actions.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15587,7 +15587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trajectory Hijacking",
-    "def": "Corrupting an agent's ReAct loop via malicious instructions embedded in tool observations.",
+    "def": "Text read during a task, such as a web page, steering the agent's later tool calls.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15597,7 +15597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Goal Invariance Anchor",
-    "def": "Re-injecting the immutable root user objective at the top of every turn prompt to resist hijacking.",
+    "def": "Repeating the original task in the prompt. It may help the model stay on task but enforces nothing; code must restrict the tools.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15607,7 +15607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "WORM Storage",
-    "def": "Write Once, Read Many storage ensuring audit logs cannot be altered, overwritten, or deleted.",
+    "def": "Write once, read many: storage where saved records cannot be changed.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15617,7 +15617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Secure Agent Environment",
-    "def": "A multi-layered architecture unifying sandboxes, read-only tools, egress proxies, and human gates.",
+    "def": "A setup where every tool call passes one gate, with sandbox, permissions, approval and logging around it.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [

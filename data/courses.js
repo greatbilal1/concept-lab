@@ -1549,7 +1549,7 @@ window.COURSES = [
     tag: "AI SECURITY", category: "ai-security", level: "advanced", tier: 10,
     desc: "Sandboxing tools, scoping permissions and limiting blast radius when an agent can actually act.",
     chips: ["Sandboxing", "Permissions", "Blast radius"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/ai-agent-security/course.html",
+    status: "live", href: "courses/ai-agent-security/course.html",
     lessons: { href: "courses/ai-agent-security/course.html", label: "Guided lessons" },
     glossary: "courses/ai-agent-security/reference/ai-agent-security-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

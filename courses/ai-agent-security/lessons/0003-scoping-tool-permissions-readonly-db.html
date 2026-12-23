@@ -26,73 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Permission Scoping</span>
 
   <h1 class="lesson-title">Scoping Tool Permissions: Read-Only Databases and Parameter Allow-Lists</h1>
-  <p class="lesson-lede">
-    Restricting tool capabilities: dedicated read-only database roles, row/column masking, and strict parameter allow-lists.
-  </p>
+  <p class="lesson-lede">The order lookup tool accepts a piece of SQL from the model, because that was quick to build. It reads orders all week. Then one request says <code>DELETE FROM orders</code>, and the database does that too.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to scope tool permissions using read-only database accounts and sanitized views.</span>
-    <span><b>Mission link</b> Mastering scoping tool permissions: read-only databases and parameter allow-lists across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Make a read tool that cannot write, and check its arguments against an allow-list</span>
+    <span><b>Mission link</b> Permissions should be enforced where the model cannot argue with them</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Scoping Tool Permissions: Read-Only Databases and Parameter Allow-Lists</h2>
-  <p>Prompt instructions like: <em>'Please only query data and do not delete anything'</em> are suggestions, not security controls. If an agent is hijacked via prompt injection, it will gladly run <code>DROP TABLE customers;</code>. <strong>Security must be enforced at the resource permission level</strong>.</p>
+  <h2><span class="n">1</span>Let the database refuse</h2>
+<p>Checking the SQL text yourself is fragile. You might reject the word DELETE and miss UPDATE, DROP or a second statement. It is far safer to connect with an identity that is not able to write at all. OWASP's example of excessive permissions is exactly this: a tool meant to read connects with rights to update, insert and delete.</p>
+<p>In a server database you create a role that is granted only SELECT on the tables the tool needs. In SQLite you can open the file in read-only mode. The script below does that with a throwaway database, then sends the dangerous request.</p>
+  <pre><code data-lang="python">import sqlite3, tempfile, pathlib
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Restricting tool capabilities: dedicated read-only database roles, row/column masking, and strict parameter allow-lists.
-  </div>
+path = pathlib.Path(tempfile.mkdtemp()) / "shop.db"
+setup = sqlite3.connect(path)
+setup.execute("CREATE TABLE orders (id INTEGER, customer TEXT)")
+setup.execute("INSERT INTO orders VALUES (1, 'ana'), (2, 'ben')")
+setup.commit()
+setup.close()
 
-  <div id="predict1"></div>
+reader = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+try:
+    reader.execute("DELETE FROM orders")
+except sqlite3.OperationalError as error:
+    print("refused:", error)
+print(reader.execute("SELECT COUNT(*) FROM orders").fetchone()[0])</code></pre>
+  <pre><code data-lang="text">refused: attempt to write a readonly database
+2</code></pre>
+<p>The refusal came from the database, not from our code reading the request. No wording gets around it through this connection.</p>
 
-  <h2><span class="n">2</span>Database Permission Hardening</h2>
-  <p>Three Principles of <strong>Tool Permission Scoping</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Column Masking via Views</h2>
-  <ul><li><strong>1. Dedicated Read-Only Database Accounts:</strong> Connect the agent using a PostgreSQL user with permissions restricted strictly to `SELECT`. Even if an attacker executes SQL injection inside the tool, Postgres blocks the mutation!</li><li><strong>2. Column & Table View Masking:</strong> Never let an agent query the raw `users` table directly. Create a dedicated SQL View (`v_support_customers`) that completely omits sensitive columns like `password_hash`, `ssn`, and `credit_card_token`!</li><li><strong>3. Parameter Allow-Lists & Enums:</strong> Do not allow an agent to pass arbitrary string table names. Restrict parameters to explicit enums: `Literal["public_faqs", "order_status"]`.</li><li><strong>4. Maximum Row Limits (LIMIT 50):</strong> Hardcode a strict `LIMIT 50` into the backend tool query to prevent prompt injections from dumping the entire database in one call.</li></ul><pre><code># Creating an Agent-Safe Read-Only PostgreSQL User (SQL):
--- 1. Create dedicated agent user
-CREATE USER ai_query_agent WITH PASSWORD 'strong_random_password';
-
--- 2. Grant CONNECT but ZERO write privileges
-GRANT CONNECT ON DATABASE production TO ai_query_agent;
-GRANT USAGE ON SCHEMA public TO ai_query_agent;
-
--- 3. Grant SELECT strictly on safe sanitized views (NO passwords or PII!)
-GRANT SELECT ON v_sanitized_customer_orders TO ai_query_agent;
--- Attempts to execute DROP, INSERT, or UPDATE will fail with SQL error: Permission Denied!</code></pre><div class="callout"><p><strong>The View Masking Rule:</strong> If an agent does not need to see a column to do its job, that column must not exist in its database view. Mask PII and secrets at the database engine.</p></div>
-
+  <h2><span class="n">2</span>Read-only still reads too much</h2>
+<p>A read-only tool that runs any query can still read every customer's orders and every column, including ones the help desk should never show. So the second fix is to stop accepting SQL. Offer a narrow function such as <code>find_orders(order_id)</code> and write the query yourself, with the value passed separately as a parameter.</p>
+<p>An <b>allow-list</b> names what is accepted and rejects everything else. A deny-list names what is forbidden and lets everything else through, including things you did not think of. For each argument, check its name, its type and its range. The check below runs before any query.</p>
   <div id="trace1"></div>
+<p>Who is asking matters as well. Take the customer's identity from the logged-in session, never from the model's arguments. If the model can write <code>customer: "ben"</code> while Ana is logged in, the check is decoration. OWASP advises running actions in the context of the specific user, with the least privilege needed, and leaving authorisation to the downstream system rather than to the model.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the permission scoping sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Build the narrow tool</h2>
+<p>Now write the gate yourself. The starter passes anything on. Accept one argument, <code>order_id</code>, only when it is a positive whole number, and return only an order that belongs to the logged-in user. Treat every other case the same way, so the reply does not reveal whether someone else's order exists.</p>
+  <div id="lab3"></div>
+<p>Both layers matter. The argument check keeps requests narrow. The read-only role still holds if the check has a mistake in it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to scope tool permissions using read-only database accounts and sanitized views.</p>
+    <p>You can give a tool a read-only connection and accept only named, checked parameters</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where scoping tool permissions: read-only databases and parameter allow-lists applies.</li>
-    <li>Author a unit test or verification script exercising scoping tool permissions: read-only databases and parameter allow-lists.</li>
-    <li>Document team architectural conventions regarding scoping tool permissions: read-only databases and parameter allow-lists.</li>
+    <li>Add a second allowed argument, <code>status</code>, that must be one of three exact words.</li>
+    <li>Go on to <a href="0004-network-egress-filtering-ssrf.html">Lesson 04</a>, where the tool fetches web pages.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Scoping Tool Permissions: Read-Only Databases and Parameter Allow-Lists.
+    <a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/">OWASP LLM06:2025 Excessive Agency</a>, on minimum permissions, user context and authorisation downstream. The read-only connection uses <a href="https://docs.python.org/3/library/sqlite3.html">Python's sqlite3 documentation</a> (URI mode <code>ro</code>).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I create a read-only role in PostgreSQL?", "can a read-only query still overload a database?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,125 +107,131 @@ GRANT SELECT ON v_sanitized_customer_orders TO ai_query_agent;
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is connecting an AI agent to an SQL database using a 'Read-Only' database user account critical for security?",
-    a: ["The database engine enforces that the agent can only run SELECT queries; destructive commands like DROP, DELETE, or UPDATE are physically rejected","Read-only databases run 10x faster","It allows the agent to edit table schemas","It makes database storage free"],
-    c: 0,
-    why: "Database-level read-only permissions guarantee that agents cannot alter or delete data regardless of prompt injection."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unconstrained Tool (Disaster)",
-            "lines": [
-                  "Connected as 'postgres' superuser",
-                  "Prompt injection runs: DROP TABLE orders",
-                  "Catastrophic unrecoverable data loss"
-            ]
-      },
-      {
-            "title": "Scoped Read-Only Role (Secure)",
-            "lines": [
-                  "Connected as 'ai_query_agent'",
-                  "Permitted ONLY: SELECT on safe views",
-                  "Mutations physically rejected by Postgres!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Scoping Tool Permissions: Read-Only Databases and Parameter Allow-Lists",
-      "def execute_flow():",
-      "    # Restricting tool capabilities: dedicated read-only...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Scoping Tool Permissions: Read-Only Databases and Parameter Allow-Lists"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Raw Table: users"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Safe View: v_agent_users"
-            }
+  "label": "Check each argument before using it",
+  "code": [
+    "allowed = {\"order_id\": int}",
+    "request = {\"order_id\": \"1 OR 1=1\"}",
+    "verdict = \"ok\"",
+    "for key, value in request.items():",
+    "    if key not in allowed:",
+    "        verdict = \"unknown argument\"",
+    "    elif type(value) is not allowed[key]:",
+    "        verdict = \"wrong type\""
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "verdict": "'ok'"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'order_id'",
+        "value": "'1 OR 1=1'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "verdict": "'wrong type'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Tool permissions must be scoped at the resource level using dedicated {1} database roles and sanitized SQL {2} that omit sensitive columns."
-],
-    blanks: [
-      {
-            "a": [
-                  "read-only"
-            ],
-            "why": "Restricted to SELECT queries only"
-      },
-      {
-            "a": [
-                  "views"
-            ],
-            "why": "Predefined virtual tables masking sensitive fields"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "find_orders takes a customer name from the model and uses a read-only connection. Ana is logged in. What can still go wrong?",
+  "a": [
+    "Ben's orders can be shown to Ana",
+    "Ben's orders can be deleted",
+    "Nothing can go wrong"
+  ],
+  "c": 0,
+  "why": "Read-only stops changes, not reading the wrong person's rows. The name has to come from the session."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Change find_order so it rejects unknown arguments and bad values, and never returns another user's order. Return the string \"refused\" in those cases.",
+  "starter": "ORDERS = {1: (\"ana\", \"helmet\"), 2: (\"ben\", \"lock\")}\n\ndef find_order(user, args):\n    return ORDERS.get(int(args[\"order_id\"]), \"refused\")\n\nprint(find_order(\"ana\", {\"order_id\": 2}))\n",
+  "solution": "ORDERS = {1: (\"ana\", \"helmet\"), 2: (\"ben\", \"lock\")}\n\ndef find_order(user, args):\n    if set(args) != {\"order_id\"} or type(args[\"order_id\"]) is not int:\n        return \"refused\"\n    order = ORDERS.get(args[\"order_id\"])\n    if order is None or order[0] != user:\n        return \"refused\"\n    return order\n\nprint(find_order(\"ana\", {\"order_id\": 2}))\n",
+  "tests": [
+    {
+      "code": "assert find_order(\"ana\", {\"order_id\": 1}) == (\"ana\", \"helmet\")",
+      "message": "Ana can read her own order"
+    },
+    {
+      "code": "assert find_order(\"ana\", {\"order_id\": 2}) == \"refused\"",
+      "message": "Ana cannot read Ben's order"
+    },
+    {
+      "code": "assert find_order(\"ana\", {\"order_id\": \"1\"}) == \"refused\"",
+      "message": "A string is not accepted as an id"
+    },
+    {
+      "code": "assert find_order(\"ana\", {\"order_id\": 1, \"user\": \"ben\"}) == \"refused\"",
+      "message": "Extra arguments are refused"
+    },
+    {
+      "code": "assert find_order(\"ana\", {}) == \"refused\"",
+      "message": "A missing argument is refused, not a crash"
+    }
+  ],
+  "hints": [
+    "Compare set(args) with the one name you accept.",
+    "The first item of an order is its owner. Compare it with user."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What error does a PostgreSQL database return if a hijacked agent attempts to run 'DELETE FROM orders' using a read-only role?",
-      a: ["ERROR: permission denied for table orders (the database engine blocks the mutation immediately)","HTTP 200 OK","The database deletes half the rows","The computer restarts"],
-      c: 0,
-      why: "PostgreSQL enforces privilege restrictions at the engine level, rejecting unauthorized write operations."
-    },
-    {
-      q: "Why is creating a sanitized SQL View better than trusting an agent prompt not to look at sensitive columns?",
-      a: ["A database view physically omits the sensitive columns from the schema, ensuring the model cannot view them even if commanded to do so","Views make queries run in memory","Views delete the sensitive data permanently","Views run without a database"],
-      c: 0,
-      why: "Views hide sensitive columns at the data layer, preventing accidental exposure or extraction."
-    },
-    {
-      q: "Why should database tools enforce a hardcoded 'LIMIT 50' on query results?",
-      a: ["It prevents an attacker from executing a full database dump that overwhelms the context window and exfiltrates mass customer records","It speeds up network cables","It reduces computer heat","LIMIT 50 is required by SQL syntax"],
-      c: 0,
-      why: "Hard row limits prevent mass data dumping and context window overflow attacks."
-    },
-    {
-      q: "What parameter constraint in Pydantic should be used to restrict an agent's database search to approved tables?",
-      a: ["Literal('table_a', 'table_b') or an Enum","str with no validation","int only","Any"],
-      c: 0,
-      why: "Literal enums enforce that the model can only supply pre-approved, validated table names."
-    }
-  ]);
+  {
+    "q": "Why prefer a read-only role to scanning the SQL for DELETE?",
+    "a": [
+      "Scanning is too slow to use on large queries with many joins",
+      "The database enforces it however the request is written",
+      "A role also hides private columns automatically",
+      "Models never write DELETE"
+    ],
+    "c": 1,
+    "why": "A scan has to foresee every harmful form. A role simply lacks the right. It does not hide columns unless you grant access that way."
+  },
+  {
+    "q": "What does an allow-list do?",
+    "a": [
+      "Blocks a known set of bad values and lets the others through",
+      "Logs values without blocking them",
+      "Accepts named values and rejects the rest",
+      "Lets an administrator skip checks"
+    ],
+    "c": 2,
+    "why": "Blocking known bad values is a deny-list, which lets through whatever you did not foresee."
+  },
+  {
+    "q": "Where should the user's identity for a query come from?",
+    "a": [
+      "The model's tool arguments",
+      "The text of the user's latest message",
+      "The system prompt",
+      "The authenticated session"
+    ],
+    "c": 3,
+    "why": "The model's arguments can name anyone. The session is set by your login code."
+  },
+  {
+    "q": "A read-only tool accepts any SELECT from the model. What is the main remaining risk?",
+    "a": [
+      "It can read far more than the task needs",
+      "It can drop tables",
+      "It can change prices",
+      "It can create new users"
+    ],
+    "c": 0,
+    "why": "All the other three are writes. Read-only still allows reading every row the role can see."
+  }
+]);
 </script>
 </body>
 </html>
