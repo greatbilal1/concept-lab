@@ -10,6 +10,7 @@
      <course>:progress       finished lesson numbers, e.g. [1,2]
      <course>:quiz:<lesson>  best quiz score
      last                    the lesson opened most recently
+     start-here              the starting questions were skipped (not progress)
    Labby's settings use other keys and are never read here.
    ============================================================ */
 (function (global) {
@@ -186,6 +187,13 @@
     });
   }
 
+  /** Has this browser saved anything from a lesson? */
+  function hasSaved() {
+    try {
+      return Object.keys(localStorage).some(function (k) { return k.indexOf("teachlab:") === 0 && k !== "teachlab:start-here"; });
+    } catch (e) { return false; }
+  }
+
   function boot() {
     var card = document.getElementById("continueCard");
     var page = document.getElementById("progressPage");
@@ -198,7 +206,7 @@
     if (global.LESSONS) {
       refresh();
       wireBackup(refresh);
-    } else if (card && Object.keys(localStorage).some(function (k) { return k.indexOf("teachlab:") === 0; })) {
+    } else if (card && hasSaved()) {
       /* the home page loads the lesson list only for returning learners */
       var s = document.createElement("script");
       s.src = "data/lessons.js";
@@ -207,6 +215,6 @@
     }
   }
 
-  global.Progress = { exportData: exportData, importData: importData, nextLesson: nextLesson };
+  global.Progress = { exportData: exportData, importData: importData, nextLesson: nextLesson, hasSaved: hasSaved };
   boot();
 })(window);

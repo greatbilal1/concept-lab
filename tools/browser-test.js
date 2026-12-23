@@ -148,6 +148,34 @@ const TESTS = {
     await tab.until("!!document.querySelector('#searchResults a[href*=\"0003-stacks\"]')");
   },
 
+  "a new learner is led to a finished course, and can skip": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("localStorage.clear()");
+    await tab.open("index.html");
+    assert.strictEqual(await tab.run("!!window.LESSONS"), false, "the lesson list loads before it is needed");
+    const values = (name) => tab.run("[...document.querySelectorAll('#startForm [name=" + name + "]')].map(i => i.value)");
+    const goals = await values("goal");
+    assert(goals.length > 1, "no goals to pick from");
+    for (const goal of goals) for (const level of await values("level")) {
+      await tab.run("for (const v of ['" + goal + "', '" + level + "']) document.querySelector('#startForm [value=\"' + v + '\"]').click();" +
+        "document.querySelector('#startForm [type=submit]').click()");
+      await tab.until("!document.getElementById('startResult').hidden");
+      const href = await tab.run("document.querySelector('#startResult a').getAttribute('href')");
+      assert.match(href, /^courses\/[^/]+\/lessons\/0001-/, goal + ", " + level);
+      assert(fs.existsSync(path.join(ROOT, href)), href + " does not exist");
+      assert.strictEqual(await tab.run("COURSES.some(c => c.id === '" + href.split("/")[1] + "' && c.status === 'live' && !c.draft)"), true, href + " is a draft");
+      await tab.run("document.querySelector('#startResult button').click()");
+    }
+    await tab.run("document.getElementById('startSkip').click()");
+    await tab.open("index.html");
+    assert.deepStrictEqual(await tab.run("[document.getElementById('startForm').hidden, Progress.hasSaved(), !!window.LESSONS]"), [true, false, false]);
+
+    await tab.open(LESSON);
+    await tab.open("index.html");
+    await tab.until("!document.getElementById('continueCard').hidden");
+    assert.strictEqual(await tab.run("document.getElementById('startHere').hidden"), true, "both cards are shown");
+  },
+
   "code is highlighted in its own language": async (tab) => {
     await tab.open("courses/vector-databases/lessons/0004-metadata-filtering-pre-vs-post.html");
     await tab.until("[...document.querySelectorAll('pre code .tok-kw')].some(e => e.textContent === 'SELECT')");
