@@ -1188,7 +1188,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Privacy, cost, latency and control — the real trade-offs between running models yourself and renting them.",
     chips: ["Privacy", "Cost", "Control"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "globe-nodes",
-    status: "live", draft: true, href: "courses/local-vs-cloud-models/course.html",
+    status: "live", href: "courses/local-vs-cloud-models/course.html",
     lessons: { href: "courses/local-vs-cloud-models/course.html", label: "Guided lessons" },
     glossary: "courses/local-vs-cloud-models/reference/local-vs-cloud-models-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

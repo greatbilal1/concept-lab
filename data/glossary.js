@@ -12507,7 +12507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "llama.cpp",
-    "def": "A pure C/C++ inference engine supporting state-of-the-art quantization across Apple Silicon and NVIDIA hardware.",
+    "def": "An inference engine written in C/C++ that loads GGUF model files and can serve them over an OpenAI-style API.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12517,7 +12517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ollama",
-    "def": "A developer-friendly CLI and local REST server packaging llama.cpp into a simple Docker-like interface.",
+    "def": "A command line and local server for pulling and running models; it listens on 127.0.0.1:11434 by default.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12527,7 +12527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "vLLM",
-    "def": "A high-throughput LLM serving engine utilizing PagedAttention to eliminate KV-cache memory fragmentation.",
+    "def": "A serving engine for many simultaneous requests; PagedAttention manages KV cache memory in blocks to waste less of it.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12537,7 +12537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unified Memory",
-    "def": "An architecture (Apple Silicon) where CPU and GPU dynamically share a single high-bandwidth memory pool.",
+    "def": "One memory pool shared by CPU and GPU, as on Apple silicon; the operating system uses it too.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12547,7 +12547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GGUF",
-    "def": "A universal single-file container format used by llama.cpp to bundle weights, metadata, and tokenizers.",
+    "def": "A single-file binary model format for GGML-based runtimes, holding weights and the information needed to load them.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12557,7 +12557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AWQ",
-    "def": "Activation-aware Weight Quantization — protecting the salient 1% of weights from quantization to preserve accuracy.",
+    "def": "Activation-aware Weight Quantization: a low-bit method that uses activations to find and protect important weights.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12567,7 +12567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Air-Gapping",
-    "def": "Physical network isolation of computing hardware from the public internet for absolute data security.",
+    "def": "Keeping a machine with no network connection to the outside.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12577,7 +12577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Total Cost of Ownership",
-    "def": "A comprehensive financial model incorporating hardware CapEx, power, cooling, and DevOps engineering payroll.",
+    "def": "All costs of running something: hardware, power, staff time and replacement.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12587,7 +12587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Sovereignty",
-    "def": "Legal requirements dictating that digital data remains stored and processed within specific national borders.",
+    "def": "Rules about where data is kept and processed and which country's law covers it.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12597,7 +12597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hybrid Architecture",
-    "def": "A system routing queries dynamically between fast, private local models and powerful cloud frontier models.",
+    "def": "A setup where code routes each request to a local or a cloud model.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [
@@ -12607,7 +12607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scale-to-Zero",
-    "def": "Serverless cloud infrastructure that dynamically terminates GPU containers when idle to eliminate wasted costs.",
+    "def": "Running no workers when there are no requests; the next request waits for a cold start.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [
@@ -12617,7 +12617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tensor Parallelism",
-    "def": "Sharding individual weight matrices across multiple GPUs in a node to execute forward passes in parallel.",
+    "def": "Splitting the work of each model layer across several GPUs.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [

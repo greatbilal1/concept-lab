@@ -26,66 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Local Runtimes</span>
 
   <h1 class="lesson-title">Running Models Locally: Ollama, vLLM, and llama.cpp</h1>
-  <p class="lesson-lede">
-    The modern local AI ecosystem: running open-weights models on laptops and servers with Ollama, llama.cpp, and vLLM.
-  </p>
+  <p class="lesson-lede">A clinic's front desk gets 400 patient messages a day and wants each one summarised. Can a computer under the desk do it, without sending a word to anyone else?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the local AI runtime ecosystem and how to serve open models locally.</span>
-    <span><b>Mission link</b> Mastering running models locally: ollama, vllm, and llama.cpp across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Point the same request at a local runtime or a cloud service, and say which runtime fits which job</span>
+    <span><b>Mission link</b> Where the model runs decides cost, privacy and speed</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Running Models Locally: Ollama, vLLM, and llama.cpp</h2>
-  <p>A few years ago, running a large language model locally required compiling C++ drivers, manually managing CUDA versions, and allocating raw GPU memory pointers. Today, running a 70-billion parameter model on a developer laptop or local server is as simple as running a single terminal command.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The modern local AI ecosystem: running open-weights models on laptops and servers with Ollama, llama.cpp, and vLLM.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Local AI Ecosystem</h2>
-  <p>The local inference ecosystem is powered by three foundational runtimes:</p>
-
+  <h2><span class="n">1</span>Three parts, wherever it runs</h2>
+<p>Throughout this course we follow one job: a message such as "I need to move Thursday's appointment, my knee is worse" should come back as a one-line summary for the receptionist.</p>
+<p>Whether the model is local or in the cloud, the same three parts are involved. A <b>model file</b> holds the weights, the billions of numbers learned in training. A <b>runtime</b> is the program that loads those numbers into memory and does the arithmetic. An <b>API</b> is the door your own code knocks on. With a cloud service you only see the door. When you run locally, you pick and look after all three.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Drop-In API Replacement</h2>
-  <ul><li><strong>1. llama.cpp (The C++ Engine):</strong> Georgi Gerganov's revolutionary pure C/C++ inference engine. Runs with zero dependencies, features state-of-the-art quantization, and leverages Apple Silicon Metal and NVIDIA CUDA with extreme efficiency.</li><li><strong>2. Ollama (The Developer Wrapper):</strong> Wraps `llama.cpp` in an intuitive Docker-like CLI. Manages model downloads (`ollama pull mistral`), local storage, and serves an OpenAI-compatible REST API on `http://localhost:11434`.</li><li><strong>3. vLLM (The High-Throughput Server):</strong> The gold standard for multi-user production servers. Uses <strong>PagedAttention</strong> to manage KV-cache memory with zero fragmentation, serving 10x higher throughput than naive runtimes.</li></ul><pre><code># Running a Local Model in 2 Seconds with Ollama:
-$ ollama run llama3:8b
->>> Write a Python quicksort function.
-# Streams the answer locally with ZERO network traffic, 100% private!</code></pre><div class="callout"><p><strong>Drop-In Compatibility:</strong> Local tools (Ollama, vLLM, LM Studio) provide endpoints matching the OpenAI API format (`/v1/chat/completions`). You can switch an entire application from cloud to local by changing just one `base_url` variable!</p></div>
+  <h2><span class="n">2</span>Ollama, llama.cpp and vLLM</h2>
+<p><b>llama.cpp</b> is an inference engine written in C/C++. It reads model files in the GGUF format and can start a server that speaks an OpenAI-style API. Choose it when you want direct control over how a model is loaded.</p>
+<p><b>Ollama</b> wraps the job in a friendly command line and a local server. You pull a model by name and it is ready. By default the server listens on 127.0.0.1 port 11434, an address only your own machine can reach. It can run on Apple GPUs through the Metal API.</p>
+<p><b>vLLM</b> is built for serving many requests at once on server GPUs. Its method, PagedAttention, manages the memory each conversation needs in small blocks, so less is wasted and more requests fit in a batch.</p>
+  <div id="cards2"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>One request, two destinations</h2>
+<p>Ollama offers an OpenAI-compatible endpoint, and so do llama.cpp's server and vLLM. That means the body of a request can stay the same while only the base address changes. This script builds the request without sending it:</p>
+  <pre><code data-lang="python">def build_request(base_url, model, message):
+    return {
+        "url": base_url + "/chat/completions",
+        "body": {"model": model, "messages": [
+            {"role": "user", "content": "Summarise in one line: " + message}]},
+    }
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the local runtimes sentence</p>
+msg = "Please move Thursday's appointment, my knee is worse."
+local = build_request("http://localhost:11434/v1", "your-local-model", msg)
+cloud = build_request("https://api.example.com/v1", "your-cloud-model", msg)
+print(local["url"])
+print(cloud["url"])
+print(local["body"]["messages"] == cloud["body"]["messages"])</code></pre>
+  <pre><code data-lang="text">http://localhost:11434/v1/chat/completions
+https://api.example.com/v1/chat/completions
+True</code></pre>
+<p>To really send it to Ollama, pull a model first and then post the body:</p>
+  <pre><code data-lang="python"># Needs: Ollama running, and a model you have pulled
+import json, urllib.request
 
-  <div id="fill1"></div>
+request = build_request("http://localhost:11434/v1", "your-local-model", msg)
+reply = urllib.request.urlopen(urllib.request.Request(
+    request["url"], data=json.dumps(request["body"]).encode(),
+    headers={"Content-Type": "application/json"}))
+print(json.load(reply)["choices"][0]["message"]["content"])</code></pre>
+<p>A matching request shape does not mean matching answers. A small local model and a large cloud model can read the same message and summarise it very differently. Before switching, run twenty real (or invented but realistic) messages through both and compare. That small test tells you more than any benchmark table, because it uses your wording and your idea of a good summary.</p>
+  <div id="predict3"></div>
+
+  <h2><span class="n">4</span>Local does not mean offline by itself</h2>
+<p>Ollama's FAQ says it does not see your prompts when you run locally. It also offers cloud-hosted models, and those do send prompts to Ollama's service. For the clinic, check which kind of model you picked. You can switch the cloud features off with the <code>OLLAMA_NO_CLOUD=1</code> environment variable, then restart. Downloading a model still needs a connection once.</p>
+<p>Start with the simplest thing that could work. For one receptionist on one computer, that is usually Ollama. Move to llama.cpp or vLLM when you meet a limit you can name, such as a setting you cannot control or too many people waiting.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the local AI runtime ecosystem and how to serve open models locally.</p>
+    <p>You can choose between Ollama, llama.cpp and vLLM, and you know that switching between them can be as small as changing one address.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where running models locally: ollama, vllm, and llama.cpp applies.</li>
-    <li>Author a unit test or verification script exercising running models locally: ollama, vllm, and llama.cpp.</li>
-    <li>Document team architectural conventions regarding running models locally: ollama, vllm, and llama.cpp.</li>
+    <li>Write down the five messages you would use to compare two models.</li>
+    <li>Go on to <a href="0002-hardware-requirements-vram-unified-memory.html">Lesson 02</a> to see whether a model fits on your machine.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Running Models Locally: Ollama, vLLM, and llama.cpp.
+    <a href="https://docs.ollama.com/faq">Ollama FAQ</a>, on the default address, local privacy and disabling cloud features. See also the <a href="https://github.com/ggml-org/llama.cpp">llama.cpp README</a> and the <a href="https://arxiv.org/abs/2309.06180">PagedAttention paper</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "do I need a graphics card to try Ollama?", "what is the difference between a model and a runtime?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,133 +118,113 @@ $ ollama run llama3:8b
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What lightweight CLI tool allows developers to download and run open-weights LLMs locally with a single command like 'ollama run llama3'?",
-    a: ["Ollama","Photoshop","Apache Kafka","Kubernetes"],
-    c: 0,
-    why: "Ollama wraps llama.cpp into a simple CLI and REST API for downloading and running local models instantly."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "llama.cpp (Core Engine)",
-            "lines": [
-                  "Pure C/C++ execution",
-                  "Quantization & Metal/CUDA acceleration",
-                  "Zero external dependencies"
-            ]
-      },
-      {
-            "title": "Ollama (Developer Friendly)",
-            "lines": [
-                  "Simple CLI ('ollama run llama3')",
-                  "OpenAI-compatible REST API",
-                  "Perfect for local developer workstations"
-            ]
-      },
-      {
-            "title": "vLLM (Enterprise Serving)",
-            "lines": [
-                  "PagedAttention memory engine",
-                  "Massive multi-user concurrent throughput",
-                  "Standard for private GPU clusters"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Your code",
+      "lines": [
+        "sends the",
+        "patient message"
+      ]
+    },
+    {
+      "title": "2. API",
+      "lines": [
+        "HTTP request",
+        "to an address"
+      ]
+    },
+    {
+      "title": "3. Runtime",
+      "lines": [
+        "loads weights,",
+        "does the maths"
+      ]
+    },
+    {
+      "title": "4. Model file",
+      "lines": [
+        "weights on",
+        "a disk"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Running Models Locally: Ollama, vLLM, and llama.cpp",
-      "def execute_flow():",
-      "    # The modern local AI ecosystem: running open-weight...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Running Models Locally: Ollama, vLLM, and llama.cpp"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cloud API Call (OpenAI)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Local API Call (Ollama)"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "One person, one laptop",
+      "body": "Ollama: the least setup."
+    },
+    {
+      "title": "Fine control of one model file",
+      "body": "llama.cpp: you choose the file and the flags."
+    },
+    {
+      "title": "A whole team hitting one GPU server",
+      "body": "vLLM: designed for batching many requests."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Developers run models locally on workstations using {1} for simple CLI execution, and deploy to production servers using {2} for high throughput."
-],
-    blanks: [
-      {
-            "a": [
-                  "Ollama"
-            ],
-            "why": "Docker-like local model runner"
-      },
-      {
-            "a": [
-                  "vLLM"
-            ],
-            "why": "High-throughput serving engine"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "You change only the base address from the cloud service to http://localhost:11434/v1 and keep the cloud model name. What is the likely result?",
+  "a": [
+    "The same answer, only slower",
+    "An error, as that model is not installed",
+    "Ollama silently copies the cloud model to disk"
+  ],
+  "c": 1,
+  "why": "The address chooses who receives the request. The model name must be one that receiver actually has."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What port does Ollama serve its OpenAI-compatible local REST API on by default?",
-      a: ["Port 11434 (http://localhost:11434)","Port 80","Port 443","Port 22"],
-      c: 0,
-      why: "Ollama defaults to binding on port 11434 for local HTTP API calls."
-    },
-    {
-      q: "Why is llama.cpp capable of running on ordinary MacBooks without discrete NVIDIA GPUs?",
-      a: ["It compiles natively with Apple Silicon Metal acceleration, utilizing high-bandwidth unified RAM shared between CPU and GPU","It turns off the neural network","It uses the internet in the background","MacBooks do not have RAM"],
-      c: 0,
-      why: "Apple Silicon's unified memory architecture allows integrated GPUs to access large RAM models directly."
-    },
-    {
-      q: "What is 'PagedAttention' in the vLLM serving engine?",
-      a: ["A memory management algorithm inspired by virtual memory paging in operating systems that eliminates KV-cache fragmentation","A tool for reading paper books","A web browser pagination feature","A database index"],
-      c: 0,
-      why: "PagedAttention treats KV-cache memory as non-contiguous pages, preventing wasted VRAM allocation."
-    },
-    {
-      q: "How does using an OpenAI-compatible local API endpoint benefit existing codebases?",
-      a: ["You can switch between cloud providers and local models by simply changing the base_url parameter without modifying code logic","It makes the internet faster","It compiles Python into C++","It deletes all unit tests"],
-      c: 0,
-      why: "API interface parity ensures seamless portability between local and hosted models."
-    }
-  ]);
+  {
+    "q": "What does a runtime do?",
+    "a": [
+      "Trains the weights again on each request from your app",
+      "Loads the weights and runs the calculations",
+      "Stores your chats",
+      "Sells tokens"
+    ],
+    "c": 1,
+    "why": "A runtime runs an already trained model. It does not retrain it when you send a message."
+  },
+  {
+    "q": "Several staff will send requests to one GPU server at once. Which was designed for that?",
+    "a": [
+      "vLLM",
+      "A plain text editor",
+      "The GGUF file format on its own",
+      "A spreadsheet"
+    ],
+    "c": 0,
+    "why": "vLLM focuses on batching many requests and managing their memory. GGUF is only a file format, so it serves nothing."
+  },
+  {
+    "q": "Why can the same code often talk to Ollama and to a cloud service?",
+    "a": [
+      "Both use the same model",
+      "Ollama forwards every request to the cloud",
+      "Both can accept an OpenAI-style request",
+      "The network hides the difference"
+    ],
+    "c": 2,
+    "why": "The request shape is shared. The models and their answers are not, and local models are not forwarded."
+  },
+  {
+    "q": "The clinic must keep messages on the machine. What should you check?",
+    "a": [
+      "The colour of the terminal",
+      "That the port number is below 20000",
+      "Whether the file is large",
+      "That the chosen model runs locally, not as a cloud model"
+    ],
+    "c": 3,
+    "why": "A tool that runs local models can also offer hosted ones. Port numbers and file size say nothing about where the prompt goes."
+  }
+]);
 </script>
 </body>
 </html>
