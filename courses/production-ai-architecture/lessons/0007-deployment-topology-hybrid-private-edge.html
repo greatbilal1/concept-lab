@@ -26,66 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Deployment Topology</span>
 
   <h1 class="lesson-title">Deployment Topology: Hybrid Cloud, Private Endpoints, and Edge</h1>
-  <p class="lesson-lede">
-    Architecting deployment footprints: public cloud APIs, AWS PrivateLink, on-premise private VPCs, and edge on-device inference.
-  </p>
+  <p class="lesson-lede">Acme's security team asks one question before signing: "Does our data cross the public internet, and can it stay on our own machines?" DeskBot's code does not change. Its placement does.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect hybrid, private endpoint, and on-device deployment topologies.</span>
-    <span><b>Mission link</b> Mastering deployment topology: hybrid cloud, private endpoints, and edge across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Match a data rule to a place to run: public API, private endpoint or the user's device</span>
+    <span><b>Mission link</b> Where code runs decides who can see the data</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Deployment Topology: Hybrid Cloud, Private Endpoints, and Edge</h2>
-  <p>Where your models physically execute dictates your data sovereignty, latency, and compliance. An entertainment mobile app can call public cloud APIs, but a sovereign defense contractor or European bank requires <strong>Zero-Egress Private Deployments</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Architecting deployment footprints: public cloud APIs, AWS PrivateLink, on-premise private VPCs, and edge on-device inference.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Deployment Topologies</h2>
-  <p>The Three Enterprise Deployment Topologies:</p>
-
+  <h2><span class="n">1</span>Follow the data, not the servers</h2>
+<p>A deployment topology is the map of which parts run where and which connections cross which boundaries. Start by listing what travels in one DeskBot request: the question, retrieved documents, the chat history, the answer and the logs. Then ask of each hop who operates it. The model call often carries the most sensitive text, because it includes the documents.</p>
   <div id="diagram1"></div>
+<p>These are not ranked from bad to good. A public API over HTTPS is encrypted in transit and is the least work. Each step away from it buys control at the price of more to run.</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">3</span>Hybrid Deployment Architecture</h2>
-  <ul><li><strong>1. Public Cloud with Private Endpoints (AWS PrivateLink / Azure Private Endpoint):</strong> The application calls managed frontier models (Anthropic on AWS Bedrock, OpenAI on Azure), but traffic never crosses the public internet. Endpoints reside on private VPC IPs (`10.0.4.15`).</li><li><strong>2. Sovereign Private Cloud / On-Premise (vLLM on Kubernetes):</strong> Open-weights models (Llama 3.1, Qwen 2.5) deployed on private GPU clusters (DGX / A100s) inside your corporate data center. 100% offline, zero data egress.</li><li><strong>3. Edge & On-Device Inference (WebLLM / Apple Silicon / Mobile):</strong> Small quantized models (1B-3B) running directly in the user's browser via WebGPU or on mobile NPU chips. Zero server costs, zero latency transit, and absolute client-side privacy!</li></ul><pre><code># The Hybrid Enterprise Topology:
-# ├── Tier 1: Client Edge (WebGPU 1B model) -> Instant autocomplete & syntax checks in browser
-# ├── Tier 2: Private VPC (vLLM Llama-3-8B)  -> 80% of internal enterprise data & search
-# └── Tier 3: AWS Bedrock via PrivateLink   -> 20% high-stakes legal & strategic analysis</code></pre><div class="callout"><p><strong>The Topology Rule:</strong> Match data sensitivity to the deployment tier. Process confidential PII strictly inside private VPCs or on-device, reserving public cloud APIs for sanitised tasks.</p></div>
+  <h2><span class="n">2</span>Private endpoints</h2>
+<p>On AWS, <b>PrivateLink</b> connects a private network (a VPC) to a service as if the service were inside it. AWS says you then need no internet gateway, NAT device, public IP address or VPN for that traffic from private subnets, and you control which endpoints are reachable. Other clouds offer similar features under other names.</p>
+<p>Be precise about what this buys. It changes the route the traffic takes. It does not change what the service on the other end does with your data, how long it keeps it, or who in your own company can read your logs. Those are contract and configuration questions. It also does not check which tenant is asking; your code from Lesson 6 still has to do that.</p>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Running on the user's device</h2>
+<p>A small model can run in the browser. <b>WebGPU</b> is a browser API that lets a web page use the device's graphics processor for computation, including machine learning. The text need not leave the machine for that step. It works only in secure contexts (HTTPS), and MDN says it is not Baseline: some widely used browsers do not support it. So check for it and have a fallback.</p>
+  <pre><code data-lang="javascript">// run in the browser
+if (!navigator.gpu) {
+  console.log("No WebGPU: use the server");
+}</code></pre>
+<p>The cost moves too. The user downloads the model, and their hardware decides the speed. Smaller models are usually weaker, so test them on your own questions before relying on them.</p>
+  <pre><code data-lang="python">def place(sensitive, has_webgpu, small_task):
+    if sensitive and has_webgpu and small_task:
+        return "on device"
+    if sensitive:
+        return "private endpoint"
+    return "public API"
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the deployment topology sentence</p>
+print(place(True, True, True))
+print(place(True, False, True))
+print(place(False, True, True))</code></pre>
+  <pre><code data-lang="text">on device
+private endpoint
+public API</code></pre>
+<p>This routing rule is deliberately small and you would adjust it. The useful part is that the decision is written down and testable, instead of living in someone's head. A mix like this is often called hybrid: different requests take different paths under one set of rules.</p>
+  <div id="fill4"></div>
+<p>Some customers also ask to control encryption keys themselves, often called bring your own key. Microsoft's guide lists this as a reason to isolate a tenant's storage from others, so raise it early, because it affects the database design.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Write the decision down</h2>
+<p>For each kind of request, record which path it takes, what data goes with it and why. When a customer asks where their text goes, you can answer from that page instead of guessing, and a reviewer can spot a hop that nobody meant to add. Check the logging and monitoring tools on the same page, since they receive copies of data too.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect hybrid, private endpoint, and on-device deployment topologies.</p>
+    <p>You can explain what a private endpoint and in-browser inference each do and do not protect</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where deployment topology: hybrid cloud, private endpoints, and edge applies.</li>
-    <li>Author a unit test or verification script exercising deployment topology: hybrid cloud, private endpoints, and edge.</li>
-    <li>Document team architectural conventions regarding deployment topology: hybrid cloud, private endpoints, and edge.</li>
+    <li>Draw the hops of one request in an app you use, and mark which ones leave your network.</li>
+    <li>Go on to <a href="0008-architecting-enterprise-ai-service.html">Lesson 08</a> to put the whole platform together.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Deployment Topology: Hybrid Cloud, Private Endpoints, and Edge.
+    <a href="https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html">AWS: What is AWS PrivateLink?</a>. Browser GPU support is described on <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API">MDN: WebGPU API</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is hosting my own model worth it?", "what should never be logged?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,139 +111,171 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'AWS PrivateLink' and why is it used when connecting enterprise backends to cloud AI providers?",
-    a: ["It routes traffic privately across the AWS cloud backbone without traversing the public internet, satisfying strict financial and healthcare compliance","A cheap consumer internet cable","A Wi-Fi router for offices","A link on a website"],
-    c: 0,
-    why: "PrivateLink keeps API traffic inside private cloud networks, preventing data exposure to the public internet."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Private Cloud Endpoints",
-            "lines": [
-                  "AWS Bedrock via PrivateLink",
-                  "Azure OpenAI Private Endpoint",
-                  "Zero public internet traversal"
-            ]
-      },
-      {
-            "title": "2. Sovereign On-Premise",
-            "lines": [
-                  "Self-hosted vLLM on private GPUs",
-                  "100% offline air-gapped security",
-                  "Full data sovereignty"
-            ]
-      },
-      {
-            "title": "3. Edge & On-Device",
-            "lines": [
-                  "WebGPU in browser / Apple NPU",
-                  "Zero server cost, instant local response",
-                  "Maximum client privacy"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Public API",
+      "lines": [
+        "over internet,",
+        "encrypted"
+      ]
+    },
+    {
+      "title": "Private endpoint",
+      "lines": [
+        "stays off the",
+        "public internet"
+      ]
+    },
+    {
+      "title": "Own hosting",
+      "lines": [
+        "you run the",
+        "model"
+      ]
+    },
+    {
+      "title": "On device",
+      "lines": [
+        "text stays on",
+        "user's machine"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Deployment Topology: Hybrid Cloud, Private Endpoints, and Edge",
-      "def execute_flow():",
-      "    # Architecting deployment footprints: public cloud A...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Deployment Topology: Hybrid Cloud, Private Endpoints, and Edge"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Edge Browser"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Private Kubernetes"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Managed Frontier"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Which hop leaves your network?",
+  "code": [
+    "hops = [(\"browser to app\", \"public\"), (\"app to database\", \"private\"), (\"app to model\", \"public\")]",
+    "exposed = []",
+    "for name, network in hops:",
+    "    if network == \"public\":",
+    "        exposed.append(name)",
+    "print(exposed)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "exposed": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'browser to app'",
+        "network": "'public'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "exposed": "['browser to app']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'app to database'",
+        "network": "'private'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'app to model'",
+        "network": "'public'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "exposed": "['browser to app', 'app to model']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Enterprise deployment topologies range from private cloud endpoints like AWS {1} to sovereign self-hosted clusters and client-side {2} inference."
-],
-    blanks: [
-      {
-            "a": [
-                  "PrivateLink"
-            ],
-            "why": "Private network cloud connectivity"
-      },
-      {
-            "a": [
-                  "edge"
-            ],
-            "why": "On-device local computing"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Acme moves its model traffic to a private endpoint. Which risk does that NOT reduce?",
+  "a": [
+    "Traffic using the public internet",
+    "A bug that shows Acme's data to Globex",
+    "Hosts in the subnet needing public IP addresses"
+  ],
+  "c": 1,
+  "why": "A network route cannot fix a missing tenant filter in your own code."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the facts",
+  "lines": [
+    "PrivateLink avoids the public <0> for that traffic.",
+    "In-browser GPU compute uses the <1> API."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "internet"
+      ],
+      "why": "The connection stays private from your subnet."
+    },
+    {
+      "a": [
+        "webgpu"
+      ],
+      "why": "It exposes the device GPU to web pages, where supported."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary compliance advantage of using AWS PrivateLink for AI API calls?",
-      a: ["API requests and responses travel strictly over private cloud network interfaces without ever being exposed to the public internet","It makes API calls 100% free","It eliminates the need for software engineering","It makes models run without electricity"],
-      c: 0,
-      why: "PrivateLink keeps traffic within private enterprise networks, meeting SOC2, HIPAA, and banking standards."
-    },
-    {
-      q: "What is 'WebGPU' in modern browser-based AI edge deployment?",
-      a: ["A web standard that allows JavaScript/WASM in the browser to execute machine learning models directly on the user's local GPU hardware","A website for buying graphics cards","A plugin for viewing images","A tool for mining cryptocurrency"],
-      c: 0,
-      why: "WebGPU enables high-performance local AI inference directly inside standard web browsers."
-    },
-    {
-      q: "When is an on-premise air-gapped deployment required for an enterprise?",
-      a: ["When national security, strict defense regulations, or IP secrecy forbid any network connection to external third-party cloud servers","When the company wants to play games","When the company has no computers","When software is written in Python"],
-      c: 0,
-      why: "Air-gapped on-premise deployments provide complete isolation from external networks."
-    },
-    {
-      q: "What is a major operational trade-off of self-hosting models on private GPU clusters versus using managed APIs?",
-      a: ["Self-hosting requires managing GPU hardware, cluster autoscaling, high-availability serving infrastructure, and upfront capital expenses","Self-hosted models cannot read English","Self-hosted models have no parameters","There are no trade-offs"],
-      c: 0,
-      why: "Self-hosting gives sovereignty and cost control but demands dedicated infrastructure and engineering overhead."
-    }
-  ]);
+  {
+    "q": "What does a private endpoint mainly change?",
+    "a": [
+      "The model's accuracy on your questions",
+      "The route network traffic takes",
+      "Which tenant is signed in",
+      "How long the provider keeps data"
+    ],
+    "c": 1,
+    "why": "It is a networking feature. Retention and identity are settled elsewhere."
+  },
+  {
+    "q": "Why keep a fallback for WebGPU?",
+    "a": [
+      "It only works on pages served without HTTPS",
+      "It cannot run computations",
+      "Browser support is patchy",
+      "It requires a private endpoint"
+    ],
+    "c": 2,
+    "why": "MDN marks it as not Baseline. It requires HTTPS, not the lack of it."
+  },
+  {
+    "q": "Which is true of running a model on the user's device?",
+    "a": [
+      "Their hardware sets speed",
+      "It is always more accurate",
+      "Tenant rules no longer matter anywhere",
+      "No code is needed"
+    ],
+    "c": 0,
+    "why": "You trade server cost for user-side download and variable speed."
+  },
+  {
+    "q": "Which question should you ask first about a new topology?",
+    "a": [
+      "Which company logo is printed on each server",
+      "How many boxes the diagram has",
+      "Whether it sounds modern",
+      "What data goes where"
+    ],
+    "c": 3,
+    "why": "Data flow decides the risk; the number of boxes does not."
+  }
+]);
 </script>
 </body>
 </html>

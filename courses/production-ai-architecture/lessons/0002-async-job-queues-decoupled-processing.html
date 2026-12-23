@@ -26,69 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Job Queues</span>
 
   <h1 class="lesson-title">Async Job Queues and Decoupled Processing (Celery, BullMQ)</h1>
-  <p class="lesson-lede">
-    Handling heavy AI workloads: task queues (Celery, BullMQ, Temporal), polling vs webhooks, worker autoscaling, and idempotency.
-  </p>
+  <p class="lesson-lede">Acme asks DeskBot for a long report. The browser gives up waiting, the user clicks again, and now two reports are being written and billed. How do you accept slow work without making anyone hold the line?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to decouple heavy AI workflows using asynchronous job queues and worker pools.</span>
-    <span><b>Mission link</b> Mastering async job queues and decoupled processing (celery, bullmq) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Accept a job with a 202 and a ticket, and survive a worker that dies halfway</span>
+    <span><b>Mission link</b> Slow model work must not block or be lost</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Async Job Queues and Decoupled Processing (Celery, BullMQ)</h2>
-  <p>When an autonomous agent runs a 12-step refactoring workflow or indexes a 200-page financial PDF, execution can easily take <strong>2 to 5 minutes</strong>. If you run this inside a standard HTTP POST request, client browsers, load balancers, and Cloudflare will aggressively terminate the connection with a <code>524 Gateway Timeout</code>.</p>
+  <h2><span class="n">1</span>Take a ticket, not a seat</h2>
+<p>A queue works like the ticket counter at a repair shop. You hand over the item, get a number and leave. Someone works on it when they are free, and you come back to ask. In a web service the counter is your front end, the shelf is the queue and the repairer is a worker. Tools such as Celery for Python and BullMQ for Node provide the shelf and the workers.</p>
+<p>HTTP has a status code for this: <b>202 Accepted</b>. It means the request was accepted for processing, but processing has not finished and may not have started. It is not a promise of success. So the reply must include something the client can use to find out what happened, normally a job ID and a place to check it.</p>
+  <pre><code data-lang="python">from collections import deque
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Handling heavy AI workloads: task queues (Celery, BullMQ, Temporal), polling vs webhooks, worker autoscaling, and idempotency.
-  </div>
+queue, status = deque(), {}
 
-  <div id="predict1"></div>
+def submit(job_id, tenant):
+    status[job_id] = "queued"
+    queue.append((job_id, tenant))
+    return 202, {"job": job_id}
 
-  <h2><span class="n">2</span>The Async Job Queue Lifecycle</h2>
-  <p>The <strong>Asynchronous Job Queue Pattern</strong> solves this cleanly:</p>
+def work_one():
+    job_id, tenant = queue.popleft()
+    status[job_id] = "done"
 
+print(submit("r1", "acme"))
+print(status["r1"])
+work_one()
+print(status["r1"])</code></pre>
+  <pre><code data-lang="text">(202, {'job': 'r1'})
+queued
+done</code></pre>
+<p>The front end answered before any model was called. The client can now poll the status, or you can push the result to it as Lesson 3 shows. Either way, an impatient double click is easier to handle, because you can give the same job ID back.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Worker Autoscaling</h2>
-  <ul><li><strong>1. Immediate Job Submission:</strong> The client sends `POST /api/v1/agent/run`. The API gateway enqueues the job into Redis/BullMQ and immediately returns HTTP 202 Accepted: <code>{"job_id": "job_8492", "status": "QUEUED"}</code> in <strong>under 20ms</strong>!</li><li><strong>2. Distributed Worker Pool:</strong> An autoscale pool of Celery or BullMQ worker containers pops jobs from the queue and executes the agent steps independently.</li><li><strong>3. Progress Tracking & Webhooks:</strong> Workers update job progress in Redis (e.g. `progress: 45%`). The client receives live updates via WebSockets, polling, or an automated webhook callback on completion.</li><li><strong>4. Worker Autoscaling:</strong> Scale worker containers up or down dynamically based on queue depth!</li></ul><pre><code># The Asynchronous Job Queue Pattern in FastAPI + Celery:
-@app.post("/api/v1/documents/index", status_code=202)
-async def submit_indexing_job(payload: IndexRequest):
-    # Enqueue task in Celery background queue
-    task = process_large_pdf.delay(payload.document_url, payload.tenant_id)
-    # Return 202 immediately to release the HTTP connection!
-    return {"task_id": task.id, "status": "ACCEPTED", "check_url": f"/api/v1/tasks/{task.id}"}</code></pre><div class="callout"><p><strong>The 202 Pattern:</strong> Any AI operation expected to take more than 5 seconds should immediately return HTTP 202 Accepted with a job handle.</p></div>
+  <h2><span class="n">2</span>When the worker dies</h2>
+<p>A worker takes a job from the queue. When should the queue forget it? Forgetting is called <b>acknowledging</b> the message. Celery's documentation says that by default the worker acknowledges just before running the task, so a task that already started is not run again. If the machine loses power halfway, that report is simply gone.</p>
+<p>The other choice is <code>acks_late</code>: acknowledge after the task returns. Now a crash leaves the message unacknowledged, and it can be delivered again. The job survives, but it may run twice. Celery's docs note one catch: if the task's child process is killed by a signal or calls exit, the message is still acknowledged unless you also set <code>task_reject_on_worker_lost</code>.</p>
+  <pre><code data-lang="python"># Needs: pip install celery, and a running message broker
+from celery import Celery
 
-  <div id="trace1"></div>
+app = Celery("deskbot", broker="redis://localhost:6379/0")
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the job queue sentence</p>
+@app.task(acks_late=True)
+def write_report(job_id):
+    ...</code></pre>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make twice the same as once</h2>
+<p>If a job can run twice, its effects must not add up. Such a task is called <b>idempotent</b>: calling it again with the same arguments causes no extra effect. A worker cannot detect this for you. You have to build it, usually by recording which job IDs are already done and checking before doing anything that costs money or sends something.</p>
+  <div id="trace3"></div>
+<p>In a real service <code>done</code> lives in a database, not in memory, so every worker sees it. A unique constraint on the job ID column is a simple way to make the second write fail. Note the gap that remains: if a worker crashes after calling the model but before recording it, the model is called again. You can accept that cost, or store the model's answer first and send it afterwards.</p>
+  <div id="lab4"></div>
+
+  <h2><span class="n">4</span>What the user sees</h2>
+<p>Plan the screen too. Show that the job is waiting or running, and show a clear message if it fails, because a 202 promised nothing about success. Let the person leave the page and find the report later by its job ID.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to decouple heavy AI workflows using asynchronous job queues and worker pools.</p>
+    <p>You can enqueue a job, let a client check on it, and make running it twice harmless</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where async job queues and decoupled processing (celery, bullmq) applies.</li>
-    <li>Author a unit test or verification script exercising async job queues and decoupled processing (celery, bullmq).</li>
-    <li>Document team architectural conventions regarding async job queues and decoupled processing (celery, bullmq).</li>
+    <li>Think of one action in your app that would be bad to do twice, and give it an ID you can check.</li>
+    <li>Go on to <a href="0003-real-time-stateful-streaming-sse-websockets.html">Lesson 03</a> to send results to the screen as they are written.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Async Job Queues and Decoupled Processing (Celery, BullMQ).
+    <a href="https://docs.celeryq.dev/en/stable/userguide/tasks.html">Celery documentation: Tasks</a>, on acknowledgement, acks_late and idempotence. The status code is described on <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/202">MDN: 202 Accepted</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should chat replies go through a queue?", "how many times should a failed job retry?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,132 +121,166 @@ async def submit_indexing_job(payload: IndexRequest):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must multi-step agent tasks and large PDF document indexing be dispatched to an asynchronous job queue?",
-    a: ["Multi-step agent tasks can take several minutes to complete, far exceeding standard HTTP request timeout limits (30-60s)","Web browsers refuse to read PDFs","Job queues make models run for free","Python cannot run without a queue"],
-    c: 0,
-    why: "Asynchronous job queues manage long-running tasks safely beyond the boundary of HTTP request timeouts."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Client Submits Task",
-            "lines": [
-                  "POST /api/agent/run",
-                  "Gateway enqueues task in Redis",
-                  "Returns HTTP 202 + job_id in 20ms!"
-            ]
-      },
-      {
-            "title": "2. Worker Pool Executes",
-            "lines": [
-                  "Background worker claims job",
-                  "Runs 10-step agent loop safely",
-                  "Updates progress: 20%, 50%, 80%..."
-            ]
-      },
-      {
-            "title": "3. Completion Notification",
-            "lines": [
-                  "Worker saves result in PostgreSQL",
-                  "Emits WebSocket event or webhook callback"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Submit",
+      "lines": [
+        "front end saves",
+        "a job"
+      ]
+    },
+    {
+      "title": "2. 202 reply",
+      "lines": [
+        "client gets",
+        "the job ID"
+      ]
+    },
+    {
+      "title": "3. Worker",
+      "lines": [
+        "takes the job",
+        "calls model"
+      ]
+    },
+    {
+      "title": "4. Check",
+      "lines": [
+        "client asks",
+        "for status"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Async Job Queues and Decoupled Processing (Celery, BullMQ)",
-      "def execute_flow():",
-      "    # Handling heavy AI workloads: task queues (Celery, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Async Job Queues and Decoupled Processing (Celery, BullMQ)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Queue Depth: 5 jobs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Queue Surge: 500 jobs"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With the default (early) acknowledgement, a worker is unplugged halfway through Acme's report. What happens to the report?",
+  "a": [
+    "It is run again by another worker",
+    "It is lost unless something else notices",
+    "It finishes on its own"
+  ],
+  "c": 1,
+  "why": "The message was acknowledged before the task ran, so the queue no longer holds it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Long-running AI workloads use asynchronous job queues to return HTTP {1} Accepted immediately while distributed {2} execute multi-step workflows."
-],
-    blanks: [
-      {
-            "a": [
-                  "202"
-            ],
-            "why": "HTTP status code for accepted async tasks"
-      },
-      {
-            "a": [
-                  "workers"
-            ],
-            "why": "Background compute task processors"
+  TeachWidgets.trace("#trace3", {
+  "label": "The same job delivered twice",
+  "code": [
+    "done = set()",
+    "bills = []",
+    "for job_id in [\"r1\", \"r1\"]:",
+    "    if job_id not in done:",
+    "        bills.append(job_id)",
+    "        done.add(job_id)",
+    "print(bills)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "done": "set()"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "bills": "[]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "job_id": "'r1'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "bills": "['r1']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "done": "{'r1'}"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Bill once",
+  "task": "The queue delivers some jobs twice. Change process so each job ID is billed only once, and keep the order.",
+  "starter": "def process(deliveries):\n    bills = []\n    for job_id in deliveries:\n        bills.append(job_id)\n    return bills\n\nprint(process([\"r1\", \"r2\", \"r1\"]))\n",
+  "solution": "def process(deliveries):\n    bills = []\n    done = set()\n    for job_id in deliveries:\n        if job_id not in done:\n            bills.append(job_id)\n            done.add(job_id)\n    return bills\n\nprint(process([\"r1\", \"r2\", \"r1\"]))\n",
+  "tests": [
+    {
+      "code": "assert process([\"r1\", \"r2\", \"r1\"]) == [\"r1\", \"r2\"]",
+      "message": "A repeated job is billed once"
+    },
+    {
+      "code": "assert process([\"a\", \"a\", \"a\"]) == [\"a\"]",
+      "message": "Three deliveries still give one bill"
+    },
+    {
+      "code": "assert process([]) == []",
+      "message": "No deliveries, no bills"
+    }
+  ],
+  "hints": [
+    "Remember which IDs you have seen in a set.",
+    "Only append when the ID is not already in it."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What HTTP status code is standardly returned when an asynchronous task is successfully enqueued for background processing?",
-      a: ["HTTP 202 Accepted","HTTP 200 OK","HTTP 404 Not Found","HTTP 301 Moved Permanently"],
-      c: 0,
-      why: "HTTP 202 Accepted explicitly communicates that the request has been received and queued but not yet completed."
-    },
-    {
-      q: "How does decoupling agent execution into background workers protect web servers from crashing?",
-      a: ["Web servers handle lightweight HTTP routing in milliseconds, while heavy CPU and memory-intensive agent loops run on isolated worker instances","It deletes all error logs","It makes servers run without electricity","It turns off the internet"],
-      c: 0,
-      why: "Process isolation prevents resource-intensive agent tasks from depleting web server memory and connections."
-    },
-    {
-      q: "What is 'KEDA' (Kubernetes Event-driven Autoscaling) in AI worker architectures?",
-      a: ["A Kubernetes autoscaler that scales background worker pods up or down dynamically based on the number of pending jobs in the queue","A new computer programming language","A brand of graphics card","A database query language"],
-      c: 0,
-      why: "KEDA scales Kubernetes worker pods proportionally to queue depth, ensuring capacity matches demand."
-    },
-    {
-      q: "How does a webhook notify the client when a long background AI job completes?",
-      a: ["The worker makes an automated HTTP POST request to a client-specified callback URL containing the completed payload","The worker sends a physical letter","The worker calls the user on the telephone","The worker restarts the client's laptop"],
-      c: 0,
-      why: "Webhooks provide asynchronous push notifications to client systems upon task completion."
-    }
-  ]);
+  {
+    "q": "What does a 202 reply tell the client?",
+    "a": [
+      "The request was accepted, and the work may not be done or even started",
+      "The work succeeded",
+      "The server is too busy, try later",
+      "The result is in the body"
+    ],
+    "c": 0,
+    "why": "Acceptance is not success. The job can still fail, so the client needs a way to check."
+  },
+  {
+    "q": "With acks_late, what new risk do you take on?",
+    "a": [
+      "Jobs are lost on a crash",
+      "A job may run more than once",
+      "Jobs run in reverse order",
+      "The client never receives the job ID it was promised"
+    ],
+    "c": 1,
+    "why": "A crash before acknowledgement leads to redelivery. Loss on crash is the risk of the early default."
+  },
+  {
+    "q": "What makes a task idempotent?",
+    "a": [
+      "It runs very fast",
+      "It is never retried by the queue or by the client",
+      "Repeating it adds no further effect",
+      "It returns a value"
+    ],
+    "c": 2,
+    "why": "Retries happen; idempotence makes them harmless. Speed and return values do not."
+  },
+  {
+    "q": "Where should the set of finished job IDs live?",
+    "a": [
+      "In each worker's memory",
+      "In the browser",
+      "In the model's context",
+      "In a shared store"
+    ],
+    "c": 3,
+    "why": "A redelivered job may land on a different worker, which cannot see another worker's memory."
+  }
+]);
 </script>
 </body>
 </html>

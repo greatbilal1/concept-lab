@@ -26,76 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Tenant Isolation</span>
 
   <h1 class="lesson-title">Multi-Tenant Isolation and Data Partitioning</h1>
-  <p class="lesson-lede">
-    Enterprise compliance: row-level security, metadata filtering in vector databases, tenant-isolated encryption keys, and preventing cross-tenant leakage.
-  </p>
+  <p class="lesson-lede">A developer writes one query without <code>WHERE tenant = ...</code>. DeskBot then answers a Globex employee using Acme's salary policy. How do you make a forgotten line harmless?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce multi-tenant isolation across vector indices and persistent databases.</span>
-    <span><b>Mission link</b> Mastering multi-tenant isolation and data partitioning across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Scope every read by tenant, and have the database enforce it too</span>
+    <span><b>Mission link</b> Leaking one tenant's data to another ends trust in the whole product</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Multi-Tenant Isolation and Data Partitioning</h2>
-  <p>In B2B SaaS, customer trust is non-negotiable. If a healthcare provider or law firm uses your AI platform, their patient records or legal briefs must be <strong>100% physically and logically isolated</strong> from all other organizations. A single cross-tenant data leak can destroy a company.</p>
+  <h2><span class="n">1</span>Choose how much to share</h2>
+<p>There are two broad ways to keep tenants' data. In a <b>shared database</b>, everyone's rows sit in the same tables with a tenant column. In <b>dedicated databases</b>, each tenant gets its own. Microsoft's multitenant guide describes the first as the cheapest and often the simplest to run, with the drawbacks of noisy neighbours, shared limits and harder per-tenant restore. Dedicated databases isolate more and cost more. The guide also advises against a separate table per tenant, because a single database cannot support large numbers that way.</p>
+  <div id="cards1"></div>
+<p>Mixing is allowed: most tenants in the shared database, and a dedicated one for a customer with strict rules.</p>
+<p>Isolation also covers more than the database. Search indexes, caches, file storage and logs all hold tenant data. A cache keyed only by the question would give Globex the answer computed for Acme.</p>
+  <pre><code data-lang="python">cache = {}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Enterprise compliance: row-level security, metadata filtering in vector databases, tenant-isolated encryption keys, and preventing cross-tenant leakage.
-  </div>
+def answer(tenant, question):
+    if question not in cache:
+        cache[question] = f"answer from {tenant}'s documents"
+    return cache[question]
 
-  <div id="predict1"></div>
+print(answer("acme", "holiday policy?"))
+print(answer("globex", "holiday policy?"))</code></pre>
+  <pre><code data-lang="text">answer from acme's documents
+answer from acme's documents</code></pre>
+<p>Globex received Acme's answer. The key must include the tenant.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">2</span>Multi-Tenant Isolation Pillars</h2>
-  <p>Three Pillars of <strong>Multi-Tenant AI Isolation</strong>:</p>
+  <h2><span class="n">2</span>Let the database refuse</h2>
+<p>Filtering in application code works until someone forgets. PostgreSQL offers <b>row-level security</b>: rules on a table that the database applies to every normal read and write. Once you enable it, a table with no policy shows no rows at all, which is a safe default.</p>
+  <pre><code data-lang="sql">-- run in PostgreSQL
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE documents FORCE ROW LEVEL SECURITY;
 
-  <div id="diagram1"></div>
+CREATE POLICY tenant_only ON documents
+  USING (tenant = current_setting('app.tenant'))
+  WITH CHECK (tenant = current_setting('app.tenant'));</code></pre>
+<p><code>USING</code> decides which existing rows a command can see. <code>WITH CHECK</code> decides which new or changed rows are allowed. Your application sets <code>app.tenant</code> from the signed-in user at the start of each transaction. With pooled connections, set it inside the transaction so it cannot carry over to the next request.</p>
+<p>Read the exceptions carefully, because they are where leaks hide. Superusers and roles with <code>BYPASSRLS</code> always skip these rules. A table's owner normally skips them too, unless you add <code>FORCE ROW LEVEL SECURITY</code>. So the application should connect as an ordinary role that owns nothing.</p>
+  <div id="fill3"></div>
+  <div id="trace4"></div>
 
-  <h2><span class="n">3</span>Cross-Tenant Leakage Prevention</h2>
-  <ul><li><strong>1. Hard Vector Metadata Partitioning:</strong> Every single document chunk in your vector database MUST contain `tenant_id`. Every single vector search query MUST enforce a hard filter: <code>filter={"tenant_id": current_user.tenant_id}</code>. If `tenant_id` is missing, the query must fail by default!</li><li><strong>2. Database Row-Level Security (PostgreSQL RLS):</strong> Enforce PostgreSQL Row-Level Security policies on conversation tables. Even if a developer writes a buggy `SELECT * FROM chats`, Postgres physically blocks rows that don't match the active tenant session!</li><li><strong>3. Tenant-Isolated Encryption Keys (BYOK):</strong> For enterprise clients, encrypt sensitive documents and embeddings using customer-managed encryption keys (AWS KMS / Vault). If the customer revokes the key, their data becomes unreadable cryptographically.</li></ul><pre><code># Enforcing Hard Multi-Tenant Filtering in Vector Search:
-def search_company_knowledge(query: str, user: AuthenticatedUser):
-    if not user.tenant_id:
-        raise SecurityException("CRITICAL: Unauthenticated tenant access attempt!")
-        
-    query_vector = embed(query)
-    
-    # The vector database CANNOT search outside this tenant's namespace:
-    results = vector_db.query(
-        vector=query_vector,
-        top_k=5,
-        filter={"tenant_id": {"$eq": user.tenant_id}} # Hard isolation guarantee!
-    )
-    return results</code></pre><div class="callout"><p><strong>The Default-Deny Rule:</strong> In vector and session databases, query filters must default to DENY if a tenant identifier is absent. Never permit an unbounded search across the whole index.</p></div>
+  <h2><span class="n">3</span>Practise the same idea</h2>
+<p>Row-level security is a second net. Keep the filter in your code as well, and test with two tenants that each one sees only its own data.</p>
+  <div id="lab5"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the tenant isolation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Test it with two tenants</h2>
+<p>Do not trust a rule you have not seen refuse something. Create two test tenants with clearly different documents. Sign in as one and ask for the other's records in every way your app offers: the search box, a direct record ID, the export button, a cached question and a background job. Each attempt should return nothing or an error.</p>
+<p>Background jobs deserve special care. A worker has no signed-in user, so the job itself must carry the tenant, set by the server when the job was created, and the worker must apply the same scope before it reads anything. A worker that connects with a powerful database role, for convenience, quietly skips the policy you just wrote. Run one of your leak tests through the queue to catch that.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce multi-tenant isolation across vector indices and persistent databases.</p>
+    <p>You can choose an isolation model and add a row-level security policy that defaults to showing nothing</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where multi-tenant isolation and data partitioning applies.</li>
-    <li>Author a unit test or verification script exercising multi-tenant isolation and data partitioning.</li>
-    <li>Document team architectural conventions regarding multi-tenant isolation and data partitioning.</li>
+    <li>List every place your app keeps user data, and check each one includes the tenant or user.</li>
+    <li>Go on to <a href="0007-deployment-topology-hybrid-private-edge.html">Lesson 07</a> on where all of this runs.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Multi-Tenant Isolation and Data Partitioning.
+    <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">PostgreSQL documentation: Row Security Policies</a>. The isolation models come from <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/approaches/storage-data">Azure Architecture Center: storage and data in multitenant solutions</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I test for cross-tenant leaks?", "do vector databases need the same care?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,131 +114,166 @@ def search_company_knowledge(query: str, user: AuthenticatedUser):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What catastrophic security failure occurs if a vector database is queried without strict 'tenant_id' metadata filtering?",
-    a: ["Cross-tenant data leakage: User A's search query retrieves confidential internal documents belonging to Customer B","The vector database deletes all vectors","The server loses power","The database changes its name"],
-    c: 0,
-    why: "Without tenant metadata filtering, vector searches search the entire corpus, leaking private documents across customers."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Shared tables",
+      "body": "Lowest cost. One schema to update. Every query must filter by tenant."
+    },
+    {
+      "title": "Database per tenant",
+      "body": "Stronger separation and separate restore. Higher cost and more to automate."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Vector Metadata Filtering",
-            "lines": [
-                  "Every chunk tagged with tenant_id",
-                  "Queries physically restricted to tenant namespace",
-                  "Zero cross-tenant search matches"
-            ]
-      },
-      {
-            "title": "2. PostgreSQL Row-Level Security",
-            "lines": [
-                  "Database engine enforces tenant boundaries",
-                  "Bugs in app code cannot leak rows across tenants"
-            ]
-      },
-      {
-            "title": "3. Bring-Your-Own-Key (BYOK)",
-            "lines": [
-                  "Customer-managed encryption keys in KMS",
-                  "Instant cryptographic revocation"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which key is safe for that cache?",
+  "a": [
+    "(question,)",
+    "(tenant, question)",
+    "(len(question),)"
+  ],
+  "c": 1,
+  "why": "Including the tenant keeps each company's answers separate, even for identical questions."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Multi-Tenant Isolation and Data Partitioning",
-      "def execute_flow():",
-      "    # Enterprise compliance: row-level security, metadat...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Multi-Tenant Isolation and Data Partitioning"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unfiltered Query (BREACH)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Partitioned Query (SECURE)"
-            }
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the rules",
+  "lines": [
+    "With security enabled and no policy, you see <0> rows.",
+    "A table owner is bound only if you <1> row level security."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "no",
+        "zero",
+        "0"
+      ],
+      "why": "The default is deny."
+    },
+    {
+      "a": [
+        "force"
+      ],
+      "why": "Owners normally bypass the policy."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Multi-tenant AI systems prevent cross-tenant data leakage by enforcing hard {1} metadata filters in vector databases and Row-Level Security in {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "tenant_id"
-            ],
-            "why": "Unique customer organization identifier"
-      },
-      {
-            "a": [
-                  "PostgreSQL"
-            ],
-            "why": "Relational database system with RLS"
+  TeachWidgets.trace("#trace4", {
+  "label": "A policy as a filter",
+  "code": [
+    "rows = [(\"acme\", \"salaries\"), (\"globex\", \"laptops\")]",
+    "current = \"globex\"",
+    "visible = []",
+    "for tenant, title in rows:",
+    "    if tenant == current:",
+    "        visible.append(title)",
+    "print(visible)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "visible": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "tenant": "'acme'",
+        "title": "'salaries'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "tenant": "'globex'",
+        "title": "'laptops'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "visible": "['laptops']"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab5", {
+  "label": "Fix the leak",
+  "task": "search returns matching documents from every tenant. Make it return only the current tenant's titles, and raise ValueError when no tenant is given.",
+  "starter": "DOCS = [(\"acme\", \"salary policy\"), (\"globex\", \"laptop policy\")]\n\ndef search(tenant, word):\n    return [title for owner, title in DOCS if word in title]\n\nprint(search(\"globex\", \"policy\"))\n",
+  "solution": "DOCS = [(\"acme\", \"salary policy\"), (\"globex\", \"laptop policy\")]\n\ndef search(tenant, word):\n    if not tenant:\n        raise ValueError(\"no tenant\")\n    return [title for owner, title in DOCS if owner == tenant and word in title]\n\nprint(search(\"globex\", \"policy\"))\n",
+  "tests": [
+    {
+      "code": "assert search(\"globex\", \"policy\") == [\"laptop policy\"]",
+      "message": "Globex sees only its own document"
+    },
+    {
+      "code": "assert search(\"acme\", \"laptop\") == []",
+      "message": "Acme cannot find Globex's text"
+    },
+    {
+      "code": "try:\n    search(None, \"policy\")\n    raise AssertionError(\"no error\")\nexcept ValueError:\n    pass",
+      "message": "A missing tenant is an error, not everything"
+    }
+  ],
+  "hints": [
+    "Compare owner with tenant in the filter.",
+    "Check for a missing tenant before searching."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is PostgreSQL Row-Level Security (RLS)?",
-      a: ["A database engine feature where security policies are evaluated per query to restrict which rows a user can see based on session variables","Encrypting the hard drive","Putting passwords on tables","Backing up rows to tape"],
-      c: 0,
-      why: "RLS enforces authorization policies at the database engine level, preventing application-level data leaks."
-    },
-    {
-      q: "Why must vector databases enforce metadata filtering at the search engine level rather than filtering after retrieval?",
-      a: ["Filtering after retrieval drops Top-K matches and can return zero results; filtering inside the search query guarantees Top-K within the tenant","Post-filtering is illegal","Vector databases cannot do post-filtering","Post-filtering corrupts vectors"],
-      c: 0,
-      why: "In-query filtering evaluates vector distance strictly within the tenant's candidate pool, preserving Top-K quality."
-    },
-    {
-      q: "What does 'Bring Your Own Key' (BYOK) encryption provide to enterprise customers?",
-      a: ["The customer controls the master cryptographic encryption key in their cloud KMS; revoking the key instantly renders all stored data unreadable","Customers bring their own keyboards","Customers buy their own servers","Customers write their own code"],
-      c: 0,
-      why: "BYOK grants customers ultimate cryptographic control over their data at rest."
-    },
-    {
-      q: "What architectural pattern guarantees that an engineer cannot accidentally forget a tenant filter in code?",
-      a: ["Using a repository wrapper or dependency injection layer that automatically injects tenant_id filters into every database query","Writing code without filters","Hoping engineers remember","Banning database queries"],
-      c: 0,
-      why: "Automated repository abstraction ensures that tenant scoping is enforced systematically on every query."
-    }
-  ]);
+  {
+    "q": "Which is a drawback of shared tables that the guide names?",
+    "a": [
+      "Restoring one tenant's data is harder",
+      "Schema changes must run once per tenant",
+      "Cost is the highest of all the options",
+      "Tenants cannot be told apart"
+    ],
+    "c": 0,
+    "why": "The tenants share one database, so restoring one means selective recovery. It is normally the cheapest option."
+  },
+  {
+    "q": "RLS is enabled but no policy exists. What can an ordinary role read?",
+    "a": [
+      "All rows",
+      "Nothing",
+      "Only rows that it inserted itself earlier",
+      "The first row"
+    ],
+    "c": 1,
+    "why": "PostgreSQL denies by default once row security is on."
+  },
+  {
+    "q": "Why should the app not connect as a superuser?",
+    "a": [
+      "Superusers are slower",
+      "They cannot run SELECT",
+      "Superusers always bypass row security",
+      "Policies would be deleted when they log in"
+    ],
+    "c": 2,
+    "why": "The policy would silently do nothing for them."
+  },
+  {
+    "q": "Your answer cache is keyed by question only. What can happen?",
+    "a": [
+      "The cache grows without limit",
+      "The database ignores its policies",
+      "Answers are slower",
+      "One tenant receives another's answer"
+    ],
+    "c": 3,
+    "why": "A cache sits outside the database, so database policies cannot protect it."
+  }
+]);
 </script>
 </body>
 </html>

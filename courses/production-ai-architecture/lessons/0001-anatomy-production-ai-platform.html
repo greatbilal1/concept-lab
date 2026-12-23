@@ -26,79 +26,64 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Platform Anatomy</span>
 
   <h1 class="lesson-title">The Anatomy of a Production AI Platform</h1>
-  <p class="lesson-lede">
-    Deconstructing the enterprise AI stack: API gateways, job queues, vector retrieval, streaming servers, and telemetry stores.
-  </p>
+  <p class="lesson-lede">Your help-desk bot works on your laptop. Then two companies, Acme and Globex, start using it at once, and Globex complains that a one-line question takes half a minute. Nothing crashed. So where did the time go?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the decoupled subsystems of a production enterprise AI platform.</span>
-    <span><b>Mission link</b> Mastering the anatomy of a production ai platform across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Trace one request through a platform and say which part is making people wait</span>
+    <span><b>Mission link</b> Every later lesson fixes one part of this picture</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Anatomy of a Production AI Platform</h2>
-  <p>A tutorial script looks like this: an HTTP request hits a web server, the web server calls `openai.ChatCompletion.create()` in a blocking loop for 10 seconds, and returns JSON. In production with 10,000 concurrent users, this naive design collapses in minutes: web worker threads starve, connection pools exhaust, and users encounter HTTP 504 Gateway Timeouts.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Deconstructing the enterprise AI stack: API gateways, job queues, vector retrieval, streaming servers, and telemetry stores.
-  </div>
-
+  <h2><span class="n">1</span>A model call is not a normal request</h2>
+<p>We will follow one small service through this whole course. <b>DeskBot</b> answers staff questions for two customer companies, which we call <b>tenants</b>: Acme and Globex. A tenant is one customer whose users and data share your system with other customers. Most web requests read a row from a database and finish almost at once. A request that calls a language model is different: the model writes its answer piece by piece, so a long answer can take many seconds. A report built from fifty documents can take minutes.</p>
+<p>That difference matters because your web server can only work on so many requests at the same time. Say it has one worker, which is a single loop that handles one request from start to end. While that worker waits for a model, everyone else waits too. The code below makes this visible with made-up durations in seconds. Acme asks for a long report first, then Globex asks a short question one second later.</p>
+  <pre><code data-lang="python">jobs = [("acme", "quarterly report", 30), ("globex", "reset password?", 2)]
+clock = 0
+for arrival, (tenant, task, seconds) in enumerate(jobs):
+    start = max(clock, arrival)
+    clock = start + seconds
+    print(f"{tenant}: waited {start - arrival}s, done at t={clock}s")</code></pre>
+  <pre><code data-lang="text">acme: waited 0s, done at t=30s
+globex: waited 29s, done at t=32s</code></pre>
+<p>Globex needed two seconds of work and waited twenty-nine. The server was not broken and no error appeared in any log. The problem is the shape of the system: slow work and fast work share the same line.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Prototype vs Production Architecture</h2>
-  <p>A <strong>Production Enterprise AI Platform</strong> decouples generation across specialized tiers:</p>
+  <h2><span class="n">2</span>The parts of the platform</h2>
+<p>The usual answer is to split the service into parts with one job each. Microsoft's architecture guide calls a common version of this <b>Web-Queue-Worker</b>. A web front end accepts requests. A worker does the long-running or resource-heavy work. A message queue sits between them, so the front end can hand work over and return at once. A database keeps what must last, and a cache keeps what is read often.</p>
+  <div id="diagram2"></div>
+<p>Not every request should go through the queue. The same guide says the front end can handle simple reads and writes directly, and that workers are for heavy or long tasks. For DeskBot, listing past chats is a direct read. Writing the quarterly report goes to the queue. A short chat reply sits in between: the person is watching the screen, so you stream it back as it is written, which Lesson 3 covers.</p>
+<p>The front end and workers should also be <b>stateless</b>, meaning they keep nothing in their own memory that a later request needs. Then you can run three copies or thirty, and any copy can serve any request. Conversation history lives in a shared store instead, which Lesson 4 covers.</p>
+<p>Each part fails in its own way, which is why it helps to name them. If the gateway is wrong, a stranger gets in or one tenant spends everyone's budget. If the queue is missing, short questions wait behind long ones. If workers keep state in memory, a restart loses conversations. If the database does not separate tenants, one company can read another's documents.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Core Subsystems</h2>
-  <ul><li><strong>1. Ingress & Rate-Limiting Gateway (Kong / Envoy / FastAPI):</strong> Terminates SSL, verifies JWT user identity, scrubs PII, and enforces token bucket rate limits in Redis.</li><li><strong>2. Decoupled Asynchronous Job Queues (Celery / BullMQ / Redis):</strong> Long-running agent tasks and batch document embeddings are queued as async background jobs with progress webhooks.</li><li><strong>3. Stateful Real-Time Streaming Gateway:</strong> Handles WebSockets and Server-Sent Events (SSE) connections efficiently without blocking core application threads.</li><li><strong>4. Distributed State & Memory Store (PostgreSQL & Redis):</strong> Stores conversation histories, vector index caches, and tenant usage quotas.</li><li><strong>5. Telemetry & Governance Layer:</strong> Ingests OpenTelemetry traces, audits costs, and monitors safety via Langfuse.</li></ul><pre><code># The Enterprise AI System Architecture:
-[Web / Mobile Clients] 
-        │ (HTTPS / WSS)
-        ▼
-[API & Guardrail Gateway] <──> [Redis: Rate Limits & Quotas]
-        │
-   ┌────┴──────────────────────────┐
-   │ Fast Interactive Streaming    │ Long-Running Background Tasks
-   ▼                               ▼
-[Streaming Proxy (SSE)]      [Async Queue: BullMQ / Celery]
-   │                               │
-   ▼                               ▼
-[Model Router & LLM APIs]    [Agent Workers & Document Pipelines]
-   │                               │
-   └───────────────┬───────────────┘
-                   ▼
-   [PostgreSQL & Redis Session Memory] + [Langfuse Tracing]</code></pre><div class="callout"><p><strong>The Core Law of Production AI:</strong> Never perform long-running model inference inside synchronous web request threads. Decouple fast streaming from async batch execution.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the platform anatomy sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Find the slow step</h2>
+<p>Before you add any of these parts, measure. Write down, for one request, each step and how long it takes. The trace below does that for a single DeskBot question. The numbers are invented for practice; yours come from your own logs.</p>
+  <div id="trace3"></div>
+<p>One step dwarfs the rest. Making authentication twice as fast would change nothing a person could notice. Moving the model call off the request line, or streaming its output, changes what they feel. That is the habit this course builds: find the step that is slow or risky, then change only that part.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the decoupled subsystems of a production enterprise AI platform.</p>
+    <p>You can draw the path of a request and find the step that makes others queue behind it</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the anatomy of a production ai platform applies.</li>
-    <li>Author a unit test or verification script exercising the anatomy of a production ai platform.</li>
-    <li>Document team architectural conventions regarding the anatomy of a production ai platform.</li>
+    <li>List the steps of one request in something you have built, and time the slowest.</li>
+    <li>Go on to <a href="0002-async-job-queues-decoupled-processing.html">Lesson 02</a>, where the queue gets built.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Anatomy of a Production AI Platform.
+    <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/web-queue-worker">Azure Architecture Center: Web-Queue-Worker architecture style</a>, for the parts, their jobs and when to use a worker.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a small app need a queue at all?", "what goes in a gateway?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,130 +101,187 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What distinguishes a production-grade enterprise AI architecture from a simple prototype script?",
-    a: ["Decoupled async job queues, stateful streaming proxies, multi-tenant isolation, rate-limiting gateways, and distributed telemetry","It is written in Python rather than JavaScript","It uses more expensive monitors","It runs without a database"],
-    c: 0,
-    why: "Production platforms decouple slow AI generation from web backends using job queues, streaming proxies, and rate limiters."
-  });
+  "q": "If Globex's question had arrived first, how long would Acme wait before its report started?",
+  "a": [
+    "About 1 second",
+    "About 30 seconds",
+    "Not at all, they run together"
+  ],
+  "c": 0,
+  "why": "Globex's job runs from t=0 to t=2, and Acme's arrives at t=1, so it waits one second. One worker never runs both together."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Naive Prototype (Collapses at Scale)",
-            "lines": [
-                  "Web request blocks on 10s LLM call",
-                  "Worker threads starve immediately",
-                  "Single timeout crashes entire backend"
-            ]
-      },
-      {
-            "title": "Decoupled Production Architecture",
-            "lines": [
-                  "Gateway manages rate limits & auth",
-                  "Streaming proxy handles SSE cleanly",
-                  "Async queues process long agent workflows"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Gateway",
+      "lines": [
+        "who is asking?",
+        "over the limit?"
+      ]
+    },
+    {
+      "title": "2. Web front end",
+      "lines": [
+        "validate, reply",
+        "stream tokens"
+      ]
+    },
+    {
+      "title": "3. Queue",
+      "lines": [
+        "holds slow jobs",
+        "until a worker"
+      ]
+    },
+    {
+      "title": "4. Workers",
+      "lines": [
+        "call the model",
+        "save the result"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Anatomy of a Production AI Platform",
-      "def execute_flow():",
-      "    # Deconstructing the enterprise AI stack: API gatewa...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Anatomy of a Production AI Platform"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Ingress Tier"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Execution Tier"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "State & Telemetry"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Where the time goes",
+  "code": [
+    "steps = [(\"auth\", 1), (\"load history\", 1), (\"call model\", 20), (\"save\", 1)]",
+    "total = 0",
+    "for name, seconds in steps:",
+    "    total += seconds",
+    "print(total)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "total": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'auth'",
+        "seconds": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'load history'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'call model'",
+        "seconds": "20"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "22"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'save'",
+        "seconds": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "23"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production AI platforms achieve high scalability by decoupling synchronous web requests from model generation using async {1} queues and stateful {2} proxies."
-],
-    blanks: [
-      {
-            "a": [
-                  "job"
-            ],
-            "why": "Background worker task queues"
-      },
-      {
-            "a": [
-                  "streaming"
-            ],
-            "why": "SSE and WebSocket connections"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Route each DeskBot task",
+  "lines": [
+    "A 4-minute report goes through the <0>.",
+    "A front end with no memory of its own is <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "queue"
+      ],
+      "why": "The queue lets the front end answer straight away while a worker does the slow part."
+    },
+    {
+      "a": [
+        "stateless"
+      ],
+      "why": "Any copy can then serve the next request."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a web server executes a 15-second LLM call inside a synchronous HTTP request thread under high concurrency?",
-      a: ["Web server worker threads are quickly exhausted, causing subsequent incoming user requests to queue and time out with HTTP 504 errors","The computer hard drive fills up","The model weights update automatically","The internet speed doubles"],
-      c: 0,
-      why: "Synchronous blocking on slow external API calls starves web server thread pools."
-    },
-    {
-      q: "What component in a production AI architecture is responsible for tracking user token budgets and rate limits?",
-      a: ["An in-memory store like Redis integrated into the API gateway","The browser cookies","A text file in Git","The computer monitor"],
-      c: 0,
-      why: "Redis provides atomic, high-speed incrementing for rate limits and tenant token budgets."
-    },
-    {
-      q: "Why is separating long-running background tasks (like document indexing) from interactive chat essential?",
-      a: ["Heavy indexing jobs can run for minutes without blocking the low-latency streaming infrastructure required by interactive chat users","Document indexing is illegal on chat servers","Chat users do not use databases","Indexing requires no compute"],
-      c: 0,
-      why: "Workload isolation prevents heavy batch processes from degrading interactive user latency."
-    },
-    {
-      q: "What standard protocol is preferred for real-time one-way token streaming to web clients?",
-      a: ["Server-Sent Events (SSE)","FTP file transfer","SMTP email protocol","Raw TCP packets"],
-      c: 0,
-      why: "SSE provides lightweight, persistent HTTP streaming with automatic reconnection."
-    }
-  ]);
+  {
+    "q": "Why did Globex wait in the first example?",
+    "a": [
+      "The model was returning errors to Globex's question",
+      "Slow and fast work shared one worker",
+      "Globex had used up its quota",
+      "The database was slow"
+    ],
+    "c": 1,
+    "why": "The single worker was busy with Acme's report. No error or quota was involved, which is why logs would look clean."
+  },
+  {
+    "q": "In Web-Queue-Worker, what does the worker do?",
+    "a": [
+      "Long or resource-heavy work",
+      "Show the web page",
+      "Check passwords before anything else in the system runs",
+      "Hold the queue"
+    ],
+    "c": 0,
+    "why": "Workers take the slow jobs from the queue. The front end handles requests, and the queue is a separate part."
+  },
+  {
+    "q": "Which DeskBot task should stay a direct read?",
+    "a": [
+      "Summarising 500 tickets",
+      "Generating a long quarterly report",
+      "Listing a user's past chats",
+      "Re-indexing all documents"
+    ],
+    "c": 2,
+    "why": "It is quick and simple. The others are long jobs that would block the request line."
+  },
+  {
+    "q": "What does a stateless front end make possible?",
+    "a": [
+      "Faster model output",
+      "No need for a database",
+      "Free retries",
+      "Any copy can serve any request, so you can add more copies"
+    ],
+    "c": 3,
+    "why": "State moves to a shared store, so copies are interchangeable. It does not speed up the model or remove the database."
+  }
+]);
 </script>
 </body>
 </html>

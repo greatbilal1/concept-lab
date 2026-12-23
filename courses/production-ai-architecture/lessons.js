@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "platform-queues", title: "Platform & Queues",
     terms: [
-      { term: "Decoupled Architecture", def: "Separating slow model inference from web request threads using asynchronous queues and streaming proxies.", lesson: 1, tags: ["architecture","systems"] },
-      { term: "Async Job Queue", def: "A distributed background worker pool (Celery, BullMQ) executing long-running tasks beyond HTTP timeouts.", lesson: 2, tags: ["queues","scaling"] },
-      { term: "HTTP 202 Accepted", def: "The standard HTTP status returned when a task has been successfully enqueued for background execution.", lesson: 2, tags: ["http","standards"] }
+      { term: "Decoupled Architecture", def: "Splitting slow work from request handling, usually with a queue and workers, so one does not block the other.", lesson: 1, tags: ["architecture","systems"] },
+      { term: "Async Job Queue", def: "A queue of jobs that workers take and run in the background, outside the request that created them.", lesson: 2, tags: ["queues","scaling"] },
+      { term: "HTTP 202 Accepted", def: "The status meaning a request was accepted for processing that has not finished and may still fail.", lesson: 2, tags: ["http","standards"] }
     ]
   },
   {
     id: "streaming-sessions", title: "Streaming & Sessions",
     terms: [
-      { term: "Ghost Stream", def: "An orphaned server generation loop that continues wasting tokens after a client closes their browser tab.", lesson: 3, tags: ["streaming","pitfalls"] },
-      { term: "Stateless Session Hydration", def: "Fetching recent conversation turns from Redis at the start of a request so any pod can serve any turn.", lesson: 4, tags: ["sessions","stateless"] },
-      { term: "Context Pruning", def: "Summarizing older conversation turns into compact paragraphs to bound prompt token volume.", lesson: 4, tags: ["context","memory"] }
+      { term: "Ghost Stream", def: "Generation that keeps running after the person reading it has disconnected, spending tokens for nobody.", lesson: 3, tags: ["streaming","pitfalls"] },
+      { term: "Stateless Session Hydration", def: "Loading a conversation from a shared store at the start of a request, so any server can continue it.", lesson: 4, tags: ["sessions","stateless"] },
+      { term: "Context Pruning", def: "Leaving out or summarising older turns so the history sent to the model fits a budget.", lesson: 4, tags: ["context","memory"] }
     ]
   },
   {
     id: "limits-isolation", title: "Limits & Multi-Tenancy",
     terms: [
-      { term: "Tokens-Per-Minute", def: "A rate-limiting metric tracking cumulative input and output token consumption per tenant.", lesson: 5, tags: ["rate-limiting","quotas"] },
-      { term: "Noisy Neighbor Problem", def: "When an unconstrained tenant monopolizes shared GPU compute or databases, degrading performance for others.", lesson: 5, tags: ["scaling","tenancy"] },
-      { term: "Row-Level Security", def: "A PostgreSQL engine feature evaluating security policies per query to restrict row access by tenant.", lesson: 6, tags: ["security","databases"] }
+      { term: "Tokens-Per-Minute", def: "A rate limit on how many tokens may be used in a minute; providers may count input and output separately.", lesson: 5, tags: ["rate-limiting","quotas"] },
+      { term: "Noisy Neighbor Problem", def: "One busy tenant using so much of a shared resource that others are slowed or refused.", lesson: 5, tags: ["scaling","tenancy"] },
+      { term: "Row-Level Security", def: "PostgreSQL table policies that limit which rows a role can read or change; superusers bypass them.", lesson: 6, tags: ["security","databases"] }
     ]
   },
   {
     id: "topologies", title: "Topologies & Cloud",
     terms: [
-      { term: "AWS PrivateLink", def: "Private cloud connectivity routing API traffic across cloud backbones without public internet exposure.", lesson: 7, tags: ["cloud","security"] },
-      { term: "WebGPU", def: "A modern web standard enabling direct browser execution of machine learning models on client GPU hardware.", lesson: 7, tags: ["edge","browsers"] },
-      { term: "Bring Your Own Key", def: "An enterprise security model where customers control the master cryptographic keys in their own KMS.", lesson: 6, tags: ["security","encryption"] }
+      { term: "AWS PrivateLink", def: "An AWS feature for reaching a service from a VPC without an internet gateway or public IP address.", lesson: 7, tags: ["cloud","security"] },
+      { term: "WebGPU", def: "A browser API for using the device's GPU, including for machine learning; not supported in every browser.", lesson: 7, tags: ["edge","browsers"] },
+      { term: "Bring Your Own Key", def: "An arrangement where the customer supplies or controls the encryption keys protecting their data.", lesson: 6, tags: ["security","encryption"] }
     ]
   }
 ];

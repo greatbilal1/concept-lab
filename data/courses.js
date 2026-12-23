@@ -1461,7 +1461,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Putting the pieces together: services, queues, storage, evaluation and deployment for AI features.",
     chips: ["Services", "Queues", "Deployment"], stageArt: "layers-orbit",
-    status: "live", draft: true, href: "courses/production-ai-architecture/course.html",
+    status: "live", href: "courses/production-ai-architecture/course.html",
     lessons: { href: "courses/production-ai-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/production-ai-architecture/reference/production-ai-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
