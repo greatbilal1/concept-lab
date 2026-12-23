@@ -26,74 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Loss Functions</span>
 
   <h1 class="lesson-title">Loss Functions: Measuring Error Mathematically</h1>
-  <p class="lesson-lede">
-    Quantifying mistakes: Mean Squared Error (MSE) for regression and Cross-Entropy Loss for classification.
-  </p>
+  <p class="lesson-lede">Model A misses five flats by 60 euros each. Model B is perfect on four and misses one by 250. Which is better? The answer depends on how you count a miss.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how loss functions quantify prediction errors mathematically.</span>
-    <span><b>Mission link</b> Mastering loss functions: measuring error mathematically across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Compute MAE, MSE and log loss by hand and choose between them</span>
+    <span><b>Mission link</b> Training chases whatever the loss rewards, so choose it on purpose</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Loss Functions: Measuring Error Mathematically</h2>
-  <p>A machine learning model cannot improve unless it knows how badly it performed. The <strong>Loss Function</strong> $L(\hat{y}, y)$ (also called the Cost or Objective Function) provides this mathematical scorecard: it takes predictions $\hat{y}$ and true targets $y$, returning a single scalar number. A loss of $0.0$ means perfect prediction.</p>
+  <h2><span class="n">1</span>One number for how wrong</h2>
+<p>A <b>loss</b> is a number that says how far the predictions are from the labels. Zero means a perfect fit on those rows, and training tries to bring the number down. The sign of a miss is thrown away, because predicting 50 euros too high and 50 too low should not cancel out to a perfect score.</p>
+<p>Two common choices for numbers like rent are <b>mean absolute error</b> (MAE), the average size of the misses, and <b>mean squared error</b> (MSE), the average of the squared misses. Squaring changes what matters. A miss of 10 counts as 100, and a miss of 100 counts as 10000, so one large miss can outweigh many small ones.</p>
+  <pre><code data-lang="python">a = [60, 60, 60, 60, 60]
+b = [0, 0, 0, 0, 250]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Quantifying mistakes: Mean Squared Error (MSE) for regression and Cross-Entropy Loss for classification.
-  </div>
+def mae(misses):
+    return sum(abs(m) for m in misses) / len(misses)
 
+def mse(misses):
+    return sum(m * m for m in misses) / len(misses)
+
+for name, misses in [("A", a), ("B", b)]:
+    print(name, "MAE", mae(misses), "MSE", mse(misses), "RMSE", round(mse(misses) ** 0.5, 1))</code></pre>
+  <pre><code data-lang="text">A MAE 60.0 MSE 3600.0 RMSE 60.0
+B MAE 50.0 MSE 12500.0 RMSE 111.8</code></pre>
+<p>The two losses disagree. By MAE, B is better. By MSE, A is far better, because B's single miss of 250 is squared. Neither is wrong. They answer different questions: the typical miss, or how much to fear the worst one. The square root of MSE, called RMSE, brings the number back to euros so it is easier to read.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Common Loss Functions</h2>
-  <p>Different problem types demand different loss functions:</p>
+  <h2><span class="n">2</span>Scoring a yes or no</h2>
+<p>Now suppose the model says how likely a listing is to be a scam, as a probability between 0 and 1. The label is 1 for a scam and 0 for a real listing. The usual loss is <b>log loss</b>, also called binary cross-entropy. For one example it is minus the logarithm of the probability the model gave to what actually happened.</p>
+<p>The shape matters more than the formula. Being confident and right costs almost nothing. Being unsure costs a moderate amount. Being confident and wrong costs a lot, and the cost grows without limit as the probability given to the truth approaches zero.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="diagram1"></div>
+def log_loss_one(p_scam, label):
+    p_truth = p_scam if label == 1 else 1 - p_scam
+    return -math.log(p_truth)
 
-  <h2><span class="n">3</span>The Optimization Compass</h2>
-  <ul><li><strong>Mean Squared Error (MSE) (for Regression):</strong> Calculates the average of the squared differences: $L = \frac{1}{N} \sum (\hat{y}_i - y_i)^2$. Squaring heavily penalizes large errors, forcing the model to prioritize eliminating outliers.</li><li><strong>Mean Absolute Error (MAE) (Robust Regression):</strong> Calculates average absolute differences: $L = \frac{1}{N} \sum |\hat{y}_i - y_i|$. More robust against extreme outlier noise.</li><li><strong>Cross-Entropy Loss (for Classification):</strong> Measures the distance between predicted probability distributions and true categorical labels: $L = -\sum y_i \log(\hat{y}_i)$. Heavily penalizes confident wrong predictions!</li></ul><pre><code># Computing Mean Squared Error (MSE) in Python:
-import numpy as np
+for p in [0.99, 0.5, 0.01]:
+    print("said", p, "was a scam -&gt; loss", round(log_loss_one(p, 1), 2))</code></pre>
+  <pre><code data-lang="text">said 0.99 was a scam -&gt; loss 0.01
+said 0.5 was a scam -&gt; loss 0.69
+said 0.01 was a scam -&gt; loss 4.61</code></pre>
+<p>This is also why a model is not trained on the plain count of wrong answers: moving a probability from 0.01 to 0.3 is real progress, yet the count would not move at all. Log loss sees it.</p>
+  <div id="lab2"></div>
 
-def mean_squared_error(y_true, y_pred):
-    # Difference -> Squared -> Mean
-    return np.mean((y_true - y_pred) ** 2)
-
-# Cross-Entropy Loss for Binary Classification:
-def binary_cross_entropy(y_true, y_pred_prob):
-    eps = 1e-15 # Avoid log(0)
-    p = np.clip(y_pred_prob, eps, 1 - eps)
-    return -np.mean(y_true * np.log(p) + (1 - y_true) * np.log(1 - p))</code></pre><div class="callout"><p><strong>The Foundation of Training:</strong> Training a model is nothing more and nothing less than using calculus to find parameter weights that drive the loss function to its lowest possible value.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the loss function sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Loss is not the goal itself</h2>
+<p>The landlord does not care about squared euros. Pick the loss that pushes the model the way you want, then report something people understand beside it, such as the typical miss in euros. If large errors are costly, for example because an overpriced flat stays empty for months, MSE is a reasonable choice. If your data has odd rows you cannot clean, MAE is less easily dragged around by them.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how loss functions quantify prediction errors mathematically.</p>
+    <p>MAE treats misses in proportion, MSE punishes big ones, and log loss scores probabilities.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where loss functions: measuring error mathematically applies.</li>
-    <li>Author a unit test or verification script exercising loss functions: measuring error mathematically.</li>
-    <li>Document team architectural conventions regarding loss functions: measuring error mathematically.</li>
+    <li>Change model B's big miss to 100 and see which model each loss prefers.</li>
+    <li>Go on to <a href="0004-optimization-gradient-descent.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Loss Functions: Measuring Error Mathematically.
+    <a href="https://developers.google.com/machine-learning/crash-course/linear-regression/loss">Google: Linear regression, Loss</a>, on MAE, MSE, RMSE and outliers; log loss is in its <a href="https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization">logistic regression module</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is there a loss between MAE and MSE?", "why the logarithm in log loss?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,124 +113,83 @@ def binary_cross_entropy(y_true, y_pred_prob):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the mathematical purpose of a 'Loss Function' (or Cost Function) in machine learning?",
-    a: ["It outputs a single scalar number representing how far the model's predictions are from the true targets","It deletes loss-making companies from the database","It calculates the financial cost of electricity","It counts the number of lines of Python code"],
-    c: 0,
-    why: "The loss function translates prediction errors into a single scalar value that the optimizer seeks to minimize."
-  });
+  "q": "One flat in the data was typed as 15500 euros instead of 1550. Which loss is pulled more by it?",
+  "a": [
+    "MAE",
+    "MSE",
+    "Both exactly equally"
+  ],
+  "c": 1,
+  "why": "The huge miss is squared under MSE, so training bends much harder towards the typo. Check outliers before blaming the model."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Mean Squared Error (MSE)",
-            "lines": [
-                  "Formula: (y - y_hat)^2",
-                  "Best for: Continuous price & temperature regression",
-                  "Penalizes large errors heavily"
-            ]
-      },
-      {
-            "title": "Cross-Entropy Loss",
-            "lines": [
-                  "Formula: -y * log(p)",
-                  "Best for: Categorical spam & vision classification",
-                  "Penalizes confident wrong guesses"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Loss Functions: Measuring Error Mathematically",
-      "def execute_flow():",
-      "    # Quantifying mistakes: Mean Squared Error (MSE) for...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Loss Functions: Measuring Error Mathematically"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "High Loss (3.45)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Low Loss (0.12)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While Mean Squared Error is used for continuous regression, {1} loss is used to measure prediction error in {2} tasks."
-],
-    blanks: [
-      {
-            "a": [
-                  "cross-entropy"
-            ],
-            "why": "Logarithmic distribution loss"
-      },
-      {
-            "a": [
-                  "classification"
-            ],
-            "why": "Predicting discrete categories"
-      }
-]
-  });
+  TeachWidgets.lab("#lab2", {
+  "label": "Write the loss yourself",
+  "task": "Finish mse so it returns the average squared difference between predictions and labels.",
+  "starter": "def mse(preds, labels):\n    return sum(p - y for p, y in zip(preds, labels)) / len(labels)\n\nprint(mse([900, 1100], [1000, 1000]))\n",
+  "solution": "def mse(preds, labels):\n    return sum((p - y) ** 2 for p, y in zip(preds, labels)) / len(labels)\n\nprint(mse([900, 1100], [1000, 1000]))\n",
+  "tests": [
+    {
+      "code": "assert mse([900, 1100], [1000, 1000]) == 10000",
+      "message": "A miss of -100 and one of +100 must not cancel"
+    },
+    {
+      "code": "assert mse([3, 1], [1, 1]) == 2",
+      "message": "Square each miss before averaging"
+    }
+  ],
+  "hints": [
+    "Run it: why is the result 0?",
+    "Square (p - y)."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does Mean Squared Error (MSE) square the difference between prediction and target?",
-      a: ["Squaring ensures all errors are positive and heavily penalizes large errors compared to small errors","Squaring makes the code run 10x faster","Squaring is required by Python syntax","Squaring eliminates the need for data"],
-      c: 0,
-      why: "Squaring converts negative deviations into positive values and magnifies large errors."
-    },
-    {
-      q: "What happens in Cross-Entropy Loss when a model predicts a 99.9% probability of 'Spam' but the email is actually 'Not Spam'?",
-      a: ["The loss approaches infinity (-log(0.001) = 6.9), creating a massive error penalty that forces dramatic weight adjustments","The loss drops to zero","The computer reboots","The email is deleted"],
-      c: 0,
-      why: "Cross-entropy aggressively penalizes confident wrong predictions."
-    },
-    {
-      q: "What is the relationship between the Loss Function and the parameters theta?",
-      a: ["The loss function defines a high-dimensional surface over parameter space; training seeks the global minimum of this surface","The loss function has no connection to parameters","The loss function multiplies the parameters by zero","The parameters are independent of loss"],
-      c: 0,
-      why: "The parameters dictate predictions, which dictate loss; changing parameters navigates the loss surface."
-    },
-    {
-      q: "Can the loss on a real-world dataset ever reach exactly 0.0 without severe overfitting?",
-      a: ["Almost never; real-world data contains inherent noise and irreducible error, so zero training loss indicates overfitting","Yes, all well-trained models reach 0.0 loss","Zero loss is required to deploy","Loss is always 100"],
-      c: 0,
-      why: "Irreducible data noise means a genuine zero loss reflects memorizing noise rather than general patterns."
-    }
-  ]);
+  {
+    "q": "Misses are 3 and -3. What is the MAE?",
+    "a": [
+      "0",
+      "9",
+      "3",
+      "6"
+    ],
+    "c": 2,
+    "why": "Absolute values are averaged: (3 + 3) / 2. You get 0 only if you forget to drop the sign, and 9 is the MSE."
+  },
+  {
+    "q": "Why does MSE react strongly to one outlier?",
+    "a": [
+      "It squares each miss before averaging",
+      "It looks only at the largest miss",
+      "It divides by fewer rows",
+      "It ignores all small misses completely"
+    ],
+    "c": 0,
+    "why": "Squaring magnifies large values. Small misses still count, they are just outweighed."
+  },
+  {
+    "q": "The label is 1. Which prediction has the highest log loss?",
+    "a": [
+      "0.99",
+      "0.01",
+      "0.5",
+      "0.8"
+    ],
+    "c": 1,
+    "why": "It was confident in the wrong answer. 0.5 is unsure and costs much less."
+  },
+  {
+    "q": "Why not train on the number of wrong yes-or-no answers?",
+    "a": [
+      "It is too slow to compute on any dataset",
+      "It cannot be used on test data",
+      "It is always equal to zero",
+      "Small improvements do not change it"
+    ],
+    "c": 3,
+    "why": "The count is flat until a prediction crosses the threshold, so training gets no direction. It is still fine as a report."
+  }
+]);
 </script>
 </body>
 </html>

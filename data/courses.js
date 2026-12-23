@@ -1076,7 +1076,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Features, training, evaluation and overfitting — the core loop behind every ML model.",
     chips: ["Training", "Metrics", "Overfitting"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/machine-learning/course.html",
+    status: "live", href: "courses/machine-learning/course.html",
     lessons: { href: "courses/machine-learning/course.html", label: "Guided lessons" },
     glossary: "courses/machine-learning/reference/machine-learning-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
