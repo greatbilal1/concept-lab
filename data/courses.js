@@ -1174,7 +1174,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Capability, cost, latency, context and licence — choosing a model for the job instead of the hype.",
     chips: ["Capability", "Cost", "Licence"], colors: { c1: "#3b82f6", c2: "#14b8a6" }, stageArt: "bars-nodes",
-    status: "live", draft: true, href: "courses/model-selection/course.html",
+    status: "live", href: "courses/model-selection/course.html",
     lessons: { href: "courses/model-selection/course.html", label: "Guided lessons" },
     glossary: "courses/model-selection/reference/model-selection-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

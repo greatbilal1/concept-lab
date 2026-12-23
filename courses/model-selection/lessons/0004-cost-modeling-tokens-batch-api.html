@@ -26,72 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Cost Modeling</span>
 
   <h1 class="lesson-title">Cost Modeling: Input Tokens, Output Tokens, and Batch API</h1>
-  <p class="lesson-lede">
-    Financial engineering for AI: building cost models, calculating blended unit costs, and leveraging Batch API discounts.
-  </p>
+  <p class="lesson-lede">Your ticket sorter will handle 10,000 tickets a day. Someone asks what it costs per month. “Cheap” is not an answer. Can you produce a number in five minutes?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build quantitative financial cost models for AI features.</span>
-    <span><b>Mission link</b> Mastering cost modeling: input tokens, output tokens, and batch api across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Estimate a monthly bill from token counts and prices, with and without batching</span>
+    <span><b>Mission link</b> Cost is one of the three things you trade</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Cost Modeling: Input Tokens, Output Tokens, and Batch API</h2>
-  <p>Building an AI prototype is cheap; scaling it to 100,000 daily active users can bankrupt a startup if token economics are not modeled accurately. A naive calculation based on headline prices will miss the fact that <strong>output tokens are 3x to 5x more expensive</strong> and conversation history accumulates quadratically.</p>
+  <h2><span class="n">1</span>Two meters</h2>
+<p>API models charge by the <b>token</b>, a piece of text often shorter than a word. There are two meters: <b>input</b> tokens, which is everything you send, and <b>output</b> tokens, which is what the model writes. They have different prices, quoted per million tokens, shortened to MTok. The sum for one request is input tokens times the input price, plus output tokens times the output price, each divided by a million.</p>
+<p>Input is more than the ticket. It includes your instructions, any examples, retrieved documents and, in a chat, the earlier turns that are sent again. That is why a short question can be an expensive request. Use the token counts your provider returns with each response rather than guessing from word counts.</p>
+<p>As an example, these are Anthropic's list prices per MTok on <b>23 December 2026</b>, from its <a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing page</a>. They will change, so look them up before you rely on them. Haiku 5.5 here means prompts up to 100,000 tokens; longer prompts cost more.</p>
+  <pre><code data-lang="python">PRICES = {"haiku-5-5": (0.10, 0.50),     # input, output, dollars per MTok
+          "sonnet-5-6": (2.00, 10.00),
+          "opus-5-6": (4.00, 20.00)}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Financial engineering for AI: building cost models, calculating blended unit costs, and leveraging Batch API discounts.
-  </div>
+def cost(model, input_tokens, output_tokens):
+    price_in, price_out = PRICES[model]
+    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
 
+requests = 10_000 * 30          # a month
+for model in PRICES:
+    month = requests * cost(model, 1500, 100)
+    print(f"{model:11} ${month:9,.2f} a month")</code></pre>
+  <pre><code data-lang="text">haiku-5-5   $    60.00 a month
+sonnet-5-6  $ 1,200.00 a month
+opus-5-6    $ 2,400.00 a month</code></pre>
+<p>The token counts, 1,500 in and 100 out, are assumptions. Change them to yours. Notice that the spread between rows is far larger than anything prompt trimming would give you, and that the cheapest row is only a bargain if it labels tickets correctly, which lesson 2 showed you how to test.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Unit Cost Modeling Framework</h2>
-  <p>To construct a professional <strong>Unit Cost Model</strong>:</p>
+  <h2><span class="n">2</span>Waiting for a discount</h2>
+<p>Not every request is urgent. Relabelling last year's tickets can take until tomorrow. Anthropic's <b>Message Batches API</b> takes many requests at once, processes them in the background and charges 50 percent less for both input and output. Its documentation says most batches finish within an hour, but a batch that does not finish within 24 hours expires, so do not promise a user a fast reply from it. Each request carries a <code>custom_id</code> that you use to match results to tickets. Other providers have their own batch terms; read them.</p>
+  <div id="diagram2"></div>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
 
-  <div id="diagram1"></div>
+client = anthropic.Anthropic()
+batch = client.messages.batches.create(requests=[
+    {"custom_id": "ticket-1",
+     "params": {"model": "claude-haiku-5-5", "max_tokens": 1024,
+                "messages": [{"role": "user", "content": "Label: I was charged twice"}]}},
+])
+print(batch.id)</code></pre>
+<p>Besides tokens, count the retries, the escalations from lesson 1 and any tool charges. A cascade costs the small call on every ticket plus the large call on the escalated share.</p>
 
-  <h2><span class="n">3</span>Batch API Economics</h2>
-  <ul><li><strong>1. Measure Input-to-Output Ratio ($R_{I/O}$):</strong> For search/RAG, inputs dominate ($10:1$ ratio: 2,000 input tokens, 200 output tokens). For code generation, outputs are heavier ($2:1$ ratio).</li><li><strong>2. Incorporate Prompt Caching:</strong> If your architecture uses static system prefixes, discount cached input tokens by 50-90%!</li><li><strong>3. Leverage Batch APIs for Asynchronous Workloads:</strong> If tasks do not require real-time responses (e.g. nightly code audits, bulk scraping summaries), use Batch APIs to get an immediate <strong>50% discount</strong> across the board.</li></ul><pre><code># Quantitative Cost Modeling in Python:
-def calculate_monthly_cost(daily_queries, input_toks, output_toks, in_price_m, out_price_m, cache_hit_rate=0.0):
-    # Apply 90% discount on cached inputs:
-    effective_in_price = (in_price_m * (1 - cache_hit_rate)) + (in_price_m * 0.10 * cache_hit_rate)
-    cost_per_query = (input_toks / 1e6 * effective_in_price) + (output_toks / 1e6 * out_price_m)
-    monthly_cost = daily_queries * cost_per_query * 30
-    return round(monthly_cost, 2)
-
-# Example: 50k queries/day, 4k input, 300 output with GPT-4o-mini (80% cache hit):
-# Monthly total: only $81.00! Scalable and sustainable!</code></pre><div class="callout"><p><strong>The Business Rule:</strong> Calculate unit cost per customer transaction before writing code. If an AI call costs $0.05 and your customer pays $0.02 per action, your business model is upside-down!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the cost modeling sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: price a cascade</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build quantitative financial cost models for AI features.</p>
+    <p>You can compute input, output and batch cost for any price list</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cost modeling: input tokens, output tokens, and batch api applies.</li>
-    <li>Author a unit test or verification script exercising cost modeling: input tokens, output tokens, and batch api.</li>
-    <li>Document team architectural conventions regarding cost modeling: input tokens, output tokens, and batch api.</li>
+    <li>Put your own volume and token counts into cost().</li>
+    <li>Go on to <a href="0005-open-weights-vs-proprietary-apis.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Cost Modeling: Input Tokens, Output Tokens, and Batch API.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">Anthropic: Batch processing</a> and <a href="https://platform.claude.com/docs/en/about-claude/pricing">Pricing</a>, both read on 23 December 2026.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does prompt caching change this?", "how do I count tokens before sending?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,130 +114,116 @@ def calculate_monthly_cost(daily_queries, input_toks, output_toks, in_price_m, o
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Blended Token Cost' when modeling the operating expenses of an AI feature?",
-    a: ["The weighted average cost per query incorporating both input tokens and higher-priced output tokens across real usage patterns","The price of electricity in blended energy grids","The cost of combining Python and JavaScript","The salary of software engineers"],
-    c: 0,
-    why: "Blended cost models calculate real-world unit expenses based on input-to-output ratios."
-  });
+  "q": "For sonnet-5-6, which costs more in one request: 1,500 input tokens or 400 output tokens?",
+  "a": [
+    "The input, because it has more tokens",
+    "The output, because its price is five times higher",
+    "They cost the same"
+  ],
+  "c": 1,
+  "why": "1,500 x 2 is 3,000 while 400 x 10 is 4,000, per million."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Measure Usage Profile",
-            "lines": [
-                  "Average input tokens per call",
-                  "Average output tokens per call",
-                  "Daily query volume"
-            ]
-      },
-      {
-            "title": "2. Apply Cost Reductions",
-            "lines": [
-                  "Prompt caching: up to 90% off input",
-                  "Batch API: 50% off total"
-            ]
-      },
-      {
-            "title": "3. Unit Economics Check",
-            "lines": [
-                  "Cost per transaction < Customer price",
-                  "Guarantees sustainable gross margins"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Collect",
+      "lines": [
+        "many requests"
+      ]
+    },
+    {
+      "title": "2. Submit",
+      "lines": [
+        "one batch"
+      ]
+    },
+    {
+      "title": "3. Wait",
+      "lines": [
+        "up to 24 hours"
+      ]
+    },
+    {
+      "title": "4. Match",
+      "lines": [
+        "by custom_id"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Cost Modeling: Input Tokens, Output Tokens, and Batch API",
-      "def execute_flow():",
-      "    # Financial engineering for AI: building cost models...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Cost Modeling: Input Tokens, Output Tokens, and Batch API"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Real-Time API (Standard)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Batch API (Asynchronous)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Financial cost models calculate blended unit costs per query and leverage prompt {1} and {2} APIs to slash operating expenses."
-],
-    blanks: [
-      {
-            "a": [
-                  "caching"
-            ],
-            "why": "Discounts on repeated prompt prefixes"
-      },
-      {
-            "a": [
-                  "Batch"
-            ],
-            "why": "Asynchronous 50% discounted processing"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "cascade_cost should add the small call for every ticket and the large call only for the escalated share (a number from 0 to 1).",
+  "starter": "def cascade_cost(tickets, small, large, share):\n    return tickets * share * large\n",
+  "solution": "def cascade_cost(tickets, small, large, share):\n    return tickets * (small + share * large)\n",
+  "tests": [
+    {
+      "code": "assert cascade_cost(100, 1, 10, 0) == 100",
+      "message": "With no escalations you still pay the small calls"
+    },
+    {
+      "code": "assert cascade_cost(100, 1, 10, 0.5) == 600",
+      "message": "Half escalate"
+    },
+    {
+      "code": "assert cascade_cost(100, 1, 10, 1) == 1100",
+      "message": "All escalating costs more than large alone"
+    }
+  ],
+  "hints": [
+    "Every ticket pays small.",
+    "Add share times large inside the brackets."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is the Batch API an ideal choice for nightly code quality audits or PR summaries?",
-      a: ["Nightly tasks do not require sub-second latency and benefit from an automatic 50% cost discount","Batch APIs are only available at night","Batch APIs run on faster GPUs","Batch APIs write better code"],
-      c: 0,
-      why: "Asynchronous jobs tolerate 24-hour turnaround in exchange for substantial financial savings."
-    },
-    {
-      q: "What happens to the gross margins of a SaaS company if token usage grows faster than subscription revenue?",
-      a: ["Margins compress, and the company can lose money on every active customer (negative unit economics)","The company stock automatically increases","Cloud providers refund the difference","The software becomes free"],
-      c: 0,
-      why: "Uncapped AI usage without cost modeling leads to unsustainable negative gross margins."
-    },
-    {
-      q: "How does implementing semantic caching (caching previous prompt answers) reduce API bills?",
-      a: ["If a user asks a query semantically identical to a recent question, the cached answer is returned with zero API calls","It deletes the database cache","It makes models run without electricity","It compresses text into zip files"],
-      c: 0,
-      why: "Returning cached responses for frequent queries completely bypasses LLM inference costs."
-    },
-    {
-      q: "What is the primary driver of escalating costs in multi-turn chat applications?",
-      a: ["Re-sending the entire accumulated conversation history as input tokens on every subsequent turn","The cost of mouse clicks","The font used in the chat window","Internet service provider bandwidth"],
-      c: 0,
-      why: "Stateless APIs bill for all historical tokens retransmitted on every single message turn."
-    }
-  ]);
+  {
+    "q": "Which counts as input tokens?",
+    "a": [
+      "Only the user's question",
+      "Instructions, documents and the question you send",
+      "The model's reply",
+      "Nothing until the reply is finished"
+    ],
+    "c": 1,
+    "why": "Everything sent is input, so long instructions are paid for on every call."
+  },
+  {
+    "q": "A request has 1,000 input tokens at $2 per MTok. What do they cost?",
+    "a": [
+      "$2",
+      "$0.20",
+      "$0.002",
+      "$0.000002"
+    ],
+    "c": 2,
+    "why": "1,000 is a thousandth of a million, so a thousandth of $2."
+  },
+  {
+    "q": "Which job suits a batch API?",
+    "a": [
+      "A live chat reply a customer is waiting for",
+      "Relabelling an archive overnight",
+      "Autocomplete as someone types",
+      "A fraud check before approving a payment"
+    ],
+    "c": 1,
+    "why": "Only the archive can wait hours. The others block a person or a transaction."
+  },
+  {
+    "q": "In a cascade where every ticket escalates, how does cost compare with using only the large model?",
+    "a": [
+      "Higher",
+      "Exactly the same",
+      "Lower, because the small model has already done part of the work for it",
+      "Zero"
+    ],
+    "c": 0,
+    "why": "You pay the small call and then the full large call."
+  }
+]);
 </script>
 </body>
 </html>

@@ -12387,7 +12387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Frontier Model",
-    "def": "A flagship foundation model (GPT-4o, Claude 3.5 Sonnet) delivering state-of-the-art reasoning and coding capabilities.",
+    "def": "A vendor's most capable tier at a given time. A loose label, not a standard.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12397,7 +12397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mid-Tier Workhorse",
-    "def": "A high-speed, cost-efficient model (GPT-4o-mini, Haiku) delivering 90% intelligence at 10% cost.",
+    "def": "A model between the largest and smallest, used for everyday work where it passes your tests.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12407,7 +12407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Cascading",
-    "def": "An architectural pattern routing requests to small models first and escalating to frontier models only on failure.",
+    "def": "Sending a request to a cheaper model first and to a stronger one only when a check rejects the first answer.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12417,7 +12417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SWE-bench",
-    "def": "An authoritative software engineering benchmark evaluating models on resolving real-world GitHub repository bug issues.",
+    "def": "A benchmark of real GitHub issues from Python repositories that a model must resolve by editing the code.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12427,7 +12427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Benchmark Contamination",
-    "def": "The inadvertent inclusion of benchmark test problems in pre-training data, causing false memorization.",
+    "def": "Test problems, or close rephrasings, appearing in training data and inflating scores.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12437,7 +12437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MMLU",
-    "def": "Massive Multitask Language Understanding — a multi-subject multiple-choice benchmark evaluating general knowledge.",
+    "def": "Massive Multitask Language Understanding: multiple-choice questions across 57 subjects.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12447,7 +12447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blended Token Cost",
-    "def": "The effective unit price of an AI operation combining input and higher-priced output token volumes.",
+    "def": "The combined price of one request from its input and output tokens, which are priced separately.",
     "course": "model-selection",
     "section": "economics",
     "tags": [
@@ -12457,7 +12457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Batch API",
-    "def": "An asynchronous processing tier offering a 50% discount for non-realtime workloads completed within 24 hours.",
+    "def": "Asynchronous processing of many requests. Anthropic's charges 50% less and expires batches not finished in 24 hours (December 2026).",
     "course": "model-selection",
     "section": "economics",
     "tags": [
@@ -12477,7 +12477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Open Weights",
-    "def": "Models whose trained parameters are publicly downloadable for private self-hosting (Llama, Mistral).",
+    "def": "Published model parameters you can run yourself. Usually without the training data or code.",
     "course": "model-selection",
     "section": "governance",
     "tags": [
@@ -12487,7 +12487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Llama Community License",
-    "def": "A commercial license permitting free usage below a 700 million monthly active user threshold.",
+    "def": "Meta's licence for Llama models, with duties such as attribution and a separate licence above 700 million monthly users (Llama 4).",
     "course": "model-selection",
     "section": "governance",
     "tags": [
@@ -12497,7 +12497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Matrix",
-    "def": "An enterprise decision framework mapping features to designated models, fallbacks, SLAs, and cost budgets.",
+    "def": "A table giving each feature a model, a tested fallback, pass conditions and an owner.",
     "course": "model-selection",
     "section": "governance",
     "tags": [

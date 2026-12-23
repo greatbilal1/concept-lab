@@ -1,3 +1,5 @@
 # Notes — Model Selection & Trade-offs
 
-No single model fits every job. Route routine work to fast mid-tier workhorses and reserve expensive frontier models for deep architectural reasoning.
+Running example: labelling support tickets (billing, bug, other). Models in code are stand-in
+functions; scores and server prices are invented and said to be so. Vendor prices are dated
+23 December 2026: recheck them.
