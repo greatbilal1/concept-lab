@@ -1405,7 +1405,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Scoring multi-step behaviour: task success, tool correctness, cost per task and failure recovery.",
     chips: ["Task success", "Tools", "Cost"], stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/agent-evaluation/course.html",
+    status: "live", href: "courses/agent-evaluation/course.html",
     lessons: { href: "courses/agent-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/agent-evaluation/reference/agent-evaluation-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

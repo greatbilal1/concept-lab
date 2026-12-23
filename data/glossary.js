@@ -14307,7 +14307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Evaluation",
-    "def": "The discipline of quantitatively measuring multi-step autonomous behavior, tool correctness, and end-state task success.",
+    "def": "Measuring how well an agent completes tasks, by running trials and grading their outcomes and transcripts.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14317,7 +14317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "End-State Principle",
-    "def": "Evaluating agents based on the final physical and digital state of the environment rather than intermediate thoughts.",
+    "def": "Grade the state of the environment when a trial ends, not the agent's account of what it did.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14327,7 +14327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trajectory Analysis",
-    "def": "Evaluating the sequence of tool calls and actions an agent takes to measure efficiency, redundancy, and cost.",
+    "def": "Looking at the sequence of tool calls in a trial: how many, which repeated, and in what order.",
     "course": "agent-evaluation",
     "section": "agency-eval",
     "tags": [
@@ -14337,7 +14337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pass@1",
-    "def": "The percentage of benchmark problems an agent successfully resolves on its first single autonomous attempt.",
+    "def": "The chance that a single attempt at a task succeeds, averaged over tasks.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14347,7 +14347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pass@K",
-    "def": "A metric measuring whether at least one correct solution is found across K independent candidate attempts.",
+    "def": "The chance that at least one of K attempts succeeds. Its strict counterpart, pass^K, requires all K to succeed.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14357,7 +14357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Selection Accuracy",
-    "def": "The proportion of agent turns where the model selects the optimal tool for the active problem state.",
+    "def": "The share of tool calls where the agent chose an acceptable tool, scored separately from the arguments.",
     "course": "agent-evaluation",
     "section": "metrics-pass",
     "tags": [
@@ -14367,7 +14367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fault Injection",
-    "def": "Deliberately introducing broken syntax, timeouts, or permission errors to test agent self-healing resilience.",
+    "def": "Deliberately making a tool fail, for example with a timeout or a permission error, to see how the agent reacts.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14377,7 +14377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SWE-bench",
-    "def": "The gold-standard benchmark testing agents on resolving 2,294 real-world GitHub issues from open-source Python repos.",
+    "def": "A benchmark of 2,294 problems built from real GitHub issues in 12 Python repositories.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14387,7 +14387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hermetic Sandbox",
-    "def": "An isolated, disposable container environment providing deterministic starting state for reproducible testing.",
+    "def": "A disposable, isolated environment that starts in the same state for every trial.",
     "course": "agent-evaluation",
     "section": "resilience-bench",
     "tags": [
@@ -14397,7 +14397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Internal Task Card",
-    "def": "A structured benchmark specification drawn from real company tickets containing starting commits and verification commands.",
+    "def": "A task written from your own work: a starting state, a request and a check on the result.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [
@@ -14407,7 +14407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cost-to-Solution",
-    "def": "The total financial dollar cost of API tokens consumed by an agent across an entire multi-turn trajectory.",
+    "def": "Total spend on a task, failed trials included, divided by the number of trials that passed.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [
@@ -14417,7 +14417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Session Replay",
-    "def": "Recording and stepping through an agent's historical thoughts and tool calls in a visual debugger.",
+    "def": "Feeding recorded tool results back to an agent to study a run without calling live services.",
     "course": "agent-evaluation",
     "section": "internal-harness",
     "tags": [

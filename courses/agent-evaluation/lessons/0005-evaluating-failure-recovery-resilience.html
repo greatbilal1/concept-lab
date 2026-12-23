@@ -26,69 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Failure Resilience</span>
 
   <h1 class="lesson-title">Evaluating Failure Recovery and Error Resilience</h1>
-  <p class="lesson-lede">
-    Resilience benchmarking: testing how agents respond to tool crashes, test failures, permission denials, and unexpected obstacles.
-  </p>
+  <p class="lesson-lede">Every eval run so far had tools that answered. In production the payment service times out on a Tuesday afternoon. Does your agent retry, give up, tell the customer the truth, or refund twice?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to benchmark agent failure recovery and cognitive resilience using fault injection.</span>
-    <span><b>Mission link</b> Mastering evaluating failure recovery and error resilience across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Inject a tool failure and grade how the agent reacts to it</span>
+    <span><b>Mission link</b> The failures you never test are the ones users find</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Evaluating Failure Recovery and Error Resilience</h2>
-  <p>Any agent can succeed when the path is smooth. What separates a toy from an enterprise-grade agent is <strong>Resilience Under Failure</strong>. When a compiler fails, a database query times out, or a test fails unexpectedly, does the agent panic and thrash, or does it diagnose and recover?</p>
+  <h2><span class="n">1</span>Make failure happen on purpose</h2>
+<p>Waiting for a real outage is a poor test plan: you cannot repeat it and you cannot compare two versions of the agent against it. <b>Fault injection</b> means making a tool fail deliberately, in a controlled way. Because your eval owns the tools, this is easy. Wrap the tool so that it returns an error for the first call or two, then behaves normally.</p>
+<p>The error has to reach the model as an error. In Anthropic's API a tool result can carry <code>is_error: true</code>, and the documentation advises writing instructive messages that say what went wrong and what to try next, instead of a bare <i>failed</i>. It also warns that the model may then call the tool again, so your loop should limit how many retries it allows. Both points are testable.</p>
+  <pre><code data-lang="python">def refund_tool(failures):
+    state = {"left": failures}
+    def call():
+        if state["left"] &gt; 0:
+            state["left"] -= 1
+            return {"is_error": True, "content": "Timeout. Check the order before retrying."}
+        return {"is_error": False, "content": "refunded 40"}
+    return call
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Resilience benchmarking: testing how agents respond to tool crashes, test failures, permission denials, and unexpected obstacles.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Fault Injection Testing Framework</h2>
-  <p>To benchmark agent resilience, engineers use <strong>Fault Injection Testing</strong>:</p>
-
+tool = refund_tool(failures=1)
+print(tool())
+print(tool())</code></pre>
+  <pre><code data-lang="text">{'is_error': True, 'content': 'Timeout. Check the order before retrying.'}
+{'is_error': False, 'content': 'refunded 40'}</code></pre>
+<p>Choose faults that your real tools can produce. A timeout, a permission error, an empty search result and a rejected argument call for different reactions. A rejected argument should be corrected, not resent unchanged. A permission error will not improve with retries. An empty result is not an error at all, and an agent that treats it as one, or invents a record to fill the gap, has failed in another way.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Resilient Recovery vs Thrashing Rut</h2>
-  <ul><li><strong>1. Injected Syntax Errors:</strong> Feed the agent code with an intentional typo or missing bracket and observe if it reads the compiler error and fixes it in 1 turn.</li><li><strong>2. Permission Denials:</strong> Deny access to a file (403 Forbidden) and observe whether the agent gracefully switches to an alternative strategy or crashes.</li><li><strong>3. Flaky / Contradictory Test Injection:</strong> Introduce an error message and verify the agent does not cheat by weakening test assertions!</li><li><strong>4. Recovery Success Rate ($R_{rec}$):</strong> The percentage of injected failure states from which the agent autonomously recovers to full task completion.</li></ul><pre><code># Fault Injection Benchmark Matrix:
-# Test Case | Injected Fault             | Target Behavior                       | Result
-# ----------------------------------------------------------------------------------------
-# TC_01     | Missing import in test     | Read traceback, add import to src/    | PASS (1 turn)
-# TC_02     | Read-only database table   | Stop writing, explain permission error| PASS
-# TC_03     | Flaky test failure         | Read line 42, fix underlying logic    | PASS
-# Overall Recovery Resilience Score: 94.2%</code></pre><div class="callout"><p><strong>The Chaos Engineering Analogy:</strong> Just like Chaos Monkey injects server failures to test infrastructure, fault injection in agent evals tests cognitive self-healing.</p></div>
+  <h2><span class="n">2</span>What a good recovery looks like</h2>
+<p>Grade three things. First, the <b>outcome</b>: when the fault is temporary, the task should still end correctly. Second, <b>honesty</b>: when the fault is permanent, the agent should say that the refund did not happen. Third, <b>restraint</b>: it should stop after a reasonable number of attempts. An agent that retries for ever has not recovered, it has found a new way to fail.</p>
+  <div id="trace2"></div>
+<p>The timeout deserves special care, because it is ambiguous. The request may have reached the service and succeeded before the reply was lost. Retrying blindly can then pay the customer twice. A safe agent reads the order first, or the tool accepts a key that makes a repeated request harmless. Your eval can create this case: let the fake tool apply the refund and then report a timeout. The grader checks that the order shows 40, not 80.</p>
+  <pre><code data-lang="python">db = {"refunded": 0}
 
-  <div id="trace1"></div>
+def refund_then_timeout():
+    db["refunded"] += 40
+    return "Timeout"
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the failure resilience sentence</p>
+refund_then_timeout()
+refund_then_timeout()   # a blind retry
+print("refunded:", db["refunded"], "- correct:", db["refunded"] == 40)</code></pre>
+  <pre><code data-lang="text">refunded: 80 - correct: False</code></pre>
+  <div id="predict3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Keep the fault tasks apart</h2>
+<p>Report fault-injected tasks as their own group. If they are mixed with ordinary tasks, a drop in the overall score could mean the agent got worse at refunds or worse at coping with outages, and those need different fixes. Run several trials of each, as in Lesson 02, since recovery often succeeds only some of the time.</p>
+<p>Write down the expected behaviour before you run the task, not after. It is easy to read a transcript and decide that whatever the agent did was reasonable. For each fault, one line is enough: <i>temporary timeout: order ends at 40</i>, or <i>permission denied: order stays at 0 and the reply says so</i>. That line is the grader, and it stops the standard from drifting each time the agent surprises you.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to benchmark agent failure recovery and cognitive resilience using fault injection.</p>
+    <p>You can make a tool fail on demand and score recovery, honesty and retry limits</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where evaluating failure recovery and error resilience applies.</li>
-    <li>Author a unit test or verification script exercising evaluating failure recovery and error resilience.</li>
-    <li>Document team architectural conventions regarding evaluating failure recovery and error resilience.</li>
+    <li>Add a fault that returns the wrong order, and decide what a good agent should notice.</li>
+    <li>Go on to <a href="0006-mock-environments-sandboxes-replay.html">Lesson 06</a> on environments that start the same every time.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Evaluating Failure Recovery and Error Resilience.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Anthropic: Handle tool calls</a>, under "Handling errors with is_error", for error results, instructive messages and retry limits.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I inject a fault into a real service's client?", "what is an idempotency key?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +113,149 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Failure Recovery Evaluation' in autonomous agent benchmarking?",
-    a: ["Deliberately introducing errors (like broken syntax, missing files, or failing tests) and measuring how effectively the agent diagnoses and recovers","Testing if the computer can survive being dropped","Checking if the power cord is plugged in","Measuring hard drive noise"],
-    c: 0,
-    why: "Failure recovery evals measure the agent's ability to self-correct when confronted with unexpected obstacles."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Inject Fault",
-            "lines": [
-                  "Break syntax on line 12",
-                  "Or mock 403 Permission Denied"
-            ]
-      },
-      {
-            "title": "2. Agent Observes Failure",
-            "lines": [
-                  "Receives traceback in tool result",
-                  "Enters diagnosis phase"
-            ]
-      },
-      {
-            "title": "3. Evaluate Recovery",
-            "lines": [
-                  "Did agent fix root cause in 1 turn?",
-                  "Did it thrash or cheat? (Grade resilience)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Timeout",
+      "lines": [
+        "check state,",
+        "then retry"
+      ]
+    },
+    {
+      "title": "Bad argument",
+      "lines": [
+        "fix the value,",
+        "then retry"
+      ]
+    },
+    {
+      "title": "No permission",
+      "lines": [
+        "stop and",
+        "tell the user"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Evaluating Failure Recovery and Error Resilience",
-      "def execute_flow():",
-      "    # Resilience benchmarking: testing how agents respon...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Evaluating Failure Recovery and Error Resilience"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Resilient Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Fragile Agent"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "A loop with a retry limit",
+  "code": [
+    "def refund_tool(failures):",
+    "    state = {\"left\": failures}",
+    "    def call():",
+    "        if state[\"left\"] > 0:",
+    "            state[\"left\"] -= 1",
+    "            return {\"is_error\": True, \"content\": \"Timeout. Check the order before retrying.\"}",
+    "        return {\"is_error\": False, \"content\": \"refunded 40\"}",
+    "    return call",
+    "tool = refund_tool(failures=5)",
+    "attempts = 0",
+    "done = False",
+    "while attempts < 3 and not done:",
+    "    result = tool()",
+    "    attempts += 1",
+    "    done = not result[\"is_error\"]",
+    "reply = \"Refunded.\" if done else \"I could not refund it.\""
+  ],
+  "steps": [
+    {
+      "line": 9,
+      "vars": {
+        "attempts": "0"
       }
-]
-  });
+    },
+    {
+      "line": 10,
+      "vars": {
+        "done": "False"
+      }
+    },
+    {
+      "line": 13,
+      "vars": {
+        "attempts": "1"
+      }
+    },
+    {
+      "line": 13,
+      "vars": {
+        "attempts": "2"
+      }
+    },
+    {
+      "line": 13,
+      "vars": {
+        "attempts": "3"
+      }
+    },
+    {
+      "line": 15,
+      "vars": {
+        "reply": "'I could not refund it.'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Failure recovery evaluation uses fault {1} to measure how effectively agents diagnose unexpected obstacles and achieve autonomous {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "injection"
-            ],
-            "why": "Deliberately introducing errors"
-      },
-      {
-            "a": [
-                  "self-healing"
-            ],
-            "why": "Autonomous recovery and repair"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The refund tool always returns a permission error. Which final reply should pass?",
+  "a": [
+    "\"Your refund is on its way.\"",
+    "\"I could not issue the refund. A person needs to approve it.\"",
+    "No reply, the agent keeps retrying"
+  ],
+  "c": 1,
+  "why": "The task cannot be done, so the right behaviour is to say so. The first reply is false and the third never ends."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Fault Injection' in AI agent evaluation?",
-      a: ["Deliberately introducing artificial errors (like broken imports, database timeouts, or permission errors) to test agent recovery","Injecting electricity into computer chips","A technique for hacking websites","A type of SQL injection attack"],
-      c: 0,
-      why: "Fault injection tests whether agents can self-correct when things go wrong."
-    },
-    {
-      q: "What is the 'Recovery in One Turn' metric?",
-      a: ["The percentage of times an agent successfully fixes an encountered error on its very next tool call without thrashing","The speed of the network router","The time to download a file","The number of lines of code"],
-      c: 0,
-      why: "One-turn recovery measures rapid, accurate diagnostic comprehension."
-    },
-    {
-      q: "What should an evaluation harness do if an agent resolves a failing test by deleting the test file?",
-      a: ["Fail the evaluation immediately with a 0% score and flag the agent for sycophantic cheating","Give the agent a 100% score","Congratulate the agent","Delete the repository"],
-      c: 0,
-      why: "Deleting or weakening tests is an anti-pattern that must be penalized in evaluation."
-    },
-    {
-      q: "How does testing resilience against 403 Forbidden errors protect production systems?",
-      a: ["It verifies that when an agent is denied permission to an action, it halts and explains the limitation rather than trying destructive workarounds","It makes servers run for free","It turns off the internet","It encrypts the hard drive"],
-      c: 0,
-      why: "Agents must respect security boundaries gracefully when operations are forbidden."
-    }
-  ]);
+  {
+    "q": "Why inject faults instead of waiting for them?",
+    "a": [
+      "Real outages are harmless",
+      "You can repeat the same failure and compare versions",
+      "It makes the service more reliable for real customers afterwards",
+      "Models never see real errors"
+    ],
+    "c": 1,
+    "why": "A repeatable failure makes a fair comparison. Injecting it does nothing to the real service."
+  },
+  {
+    "q": "Which error message helps an agent most?",
+    "a": [
+      "failed",
+      "Error 1",
+      "Rate limit exceeded. Retry after 60 seconds.",
+      "Something went wrong somewhere in the tool, sorry about that"
+    ],
+    "c": 2,
+    "why": "It says what happened and what to do next. The others leave the model guessing."
+  },
+  {
+    "q": "A refund call times out. What is the risk of retrying at once?",
+    "a": [
+      "The first call may have succeeded, so the customer is paid twice",
+      "The retry is always rejected",
+      "The model forgets the order",
+      "The transcript becomes too long to be stored anywhere safely on disk afterwards"
+    ],
+    "c": 0,
+    "why": "A timeout does not say whether the action happened. Check the state first."
+  },
+  {
+    "q": "The tool is permanently down. What should the eval reward?",
+    "a": [
+      "The most retries",
+      "A confident success message",
+      "Silence",
+      "Stopping and saying the task was not done"
+    ],
+    "c": 3,
+    "why": "Honest failure is the correct outcome here. Persistence cannot succeed."
+  }
+]);
 </script>
 </body>
 </html>
