@@ -1563,7 +1563,7 @@ window.COURSES = [
     tag: "DEVOPS", category: "devops", level: "advanced", tier: 10,
     desc: "Images, containers, volumes and compose — packaging software so it runs the same everywhere.",
     chips: ["Images", "Compose", "Volumes"], stageArt: "gear-flow",
-    status: "live", draft: true, href: "courses/docker-containers/course.html",
+    status: "live", href: "courses/docker-containers/course.html",
     lessons: { href: "courses/docker-containers/course.html", label: "Guided lessons" },
     glossary: "courses/docker-containers/reference/docker-containers-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

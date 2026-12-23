@@ -15627,7 +15627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Docker Container",
-    "def": "A lightweight, standalone, executable package of software including code, runtime, system tools, and libraries.",
+    "def": "An ordinary process that runs in isolation, with its own filesystem and view of the system, sharing the host's kernel.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15637,7 +15637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Linux Namespaces",
-    "def": "Kernel features providing isolated workspace environments (process, network, mounts) for containers.",
+    "def": "Kernel feature that limits what a container's processes can see, such as other processes and network stacks.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15647,7 +15647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OverlayFS",
-    "def": "A Union File System that merges multiple read-only image layers with an active writable container layer.",
+    "def": "A union filesystem that presents stacked read-only layers and one writable layer as a single filesystem.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15657,7 +15657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Stage Build",
-    "def": "A Dockerfile pattern separating build-time compilers from the final lean runtime image to shrink size and CVEs.",
+    "def": "A Dockerfile with several FROM lines, where the final stage copies only what it needs from earlier ones.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15667,7 +15667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Root Execution",
-    "def": "Running container processes under an unprivileged user (UID 1000) rather than root to limit exploit blast radius.",
+    "def": "Running the container's process as an ordinary user, set with USER or --user, instead of root.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15677,7 +15677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Distroless",
-    "def": "Minimal container images containing only the application and runtime, with zero shells, package managers, or OS tools.",
+    "def": "Images holding only an application and its runtime dependencies, with no shell or package manager.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15687,7 +15687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "User-Defined Bridge",
-    "def": "A private internal virtual network providing automatic container DNS resolution by service name.",
+    "def": "A network you create on one host where containers find each other by name, apart from other containers.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15697,7 +15697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Named Volume",
-    "def": "A Docker-managed persistent storage pool decoupled from container lifecycles, ideal for production databases.",
+    "def": "Docker-managed storage with a name, which is kept when a container that uses it is removed.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15707,7 +15707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bind Mount",
-    "def": "Mounting a specific host computer directory directly into a container, ideal for local code hot-reloading.",
+    "def": "A host directory or file mapped into a container; writable unless marked read-only.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15717,7 +15717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Docker Compose",
-    "def": "A declarative tool for defining and orchestrating multi-container application stacks via compose.yaml.",
+    "def": "A tool that creates the services, networks and volumes described in a compose.yaml file.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15727,7 +15727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trivy",
-    "def": "A leading open-source security scanner detecting vulnerabilities (CVEs) and misconfigurations in container images.",
+    "def": "An open source scanner; for container images it looks for vulnerabilities and secrets by default.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15737,7 +15737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Immutable Git SHA Tag",
-    "def": "Tagging container images with the exact commit hash (e.g. :a849f2) to guarantee deterministic rollbacks.",
+    "def": "A tag named after the source commit that a team agrees never to reuse. Only a digest is fixed by content.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [

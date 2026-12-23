@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 03 — Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users</title>
+<title>Lesson 03 — Writing Production Dockerfiles: Multi-Stage Builds &amp; Non-Root Users</title>
 <link rel="icon" type="image/svg+xml" href="../../../assets/icons/favicon.svg">
 <link rel="stylesheet" href="../../../assets/css/tokens.css">
 <link rel="stylesheet" href="../../../assets/css/components.css">
@@ -25,83 +25,81 @@
 
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Production Dockerfiles</span>
 
-  <h1 class="lesson-title">Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users</h1>
-  <p class="lesson-lede">
-    Container hardening: Multi-stage builds (compiler vs runtime), non-root users (`USER appuser`), and shrinking image sizes from 1.5GB to 80MB.
-  </p>
+  <h1 class="lesson-title">Writing Production Dockerfiles: Multi-Stage Builds &amp; Non-Root Users</h1>
+  <p class="lesson-lede">shelf works, but its image contains compilers you needed once, and the program runs as <code>root</code>. Nobody asked for either. Both are defaults you have to turn off.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to author production Dockerfiles using multi-stage builds and non-root users.</span>
-    <span><b>Mission link</b> Mastering writing production dockerfiles: multi-stage builds & non-root users across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Split a build into stages and run the result as an ordinary user</span>
+    <span><b>Mission link</b> A production image holds only what runs, with only the rights it needs</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users</h2>
-  <p>A naive Docker image for a Python or Go application is often <strong>1.5 Gigabytes</strong> in size. Why? Because it includes compilers (`gcc`, `g++`), build SDKs, header files, package managers, and shell utilities that are needed to build the app, but completely useless at runtime. Heavy images are slow to pull and full of vulnerable CVEs.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Container hardening: Multi-stage builds (compiler vs runtime), non-root users (`USER appuser`), and shrinking image sizes from 1.5GB to 80MB.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Multi-Stage Build Pattern</h2>
-  <p>The Two Pillars of <strong>Production Dockerfiles</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Root vs Non-Root Execution</h2>
-  <ul><li><strong>1. Multi-Stage Builds (Shrink Image by 90%):</strong><ul><li><em>Stage 1 (The Builder):</em> Uses a full build image (`python:3.12`) to compile C-extensions, build wheels, and run linters.</li><li><em>Stage 2 (The Final Runtime):</em> Uses a minimal, stripped-down base (`python:3.12-slim` or `distroless`). It copies <strong>only the compiled wheels and app code</strong> from Stage 1! Compilers and package managers are left behind.</li></ul></li><li><strong>2. Non-Root Execution (`USER nonroot`):</strong> By default, containers run as `root` (UID 0). If an attacker achieves Remote Code Execution (RCE) in your app, they have root privileges! Always create and switch to an unprivileged user: <code>USER appuser</code>.</li></ul><pre><code># PRODUCTION-GRADE MULTI-STAGE DOCKERFILE:
-# Stage 1: Build & Compile
-FROM python:3.12-slim AS builder
-WORKDIR /build
-RUN apt-get update && apt-get install -y --no-install-recommends gcc build-essential
+  <h2><span class="n">1</span>Build in one place, run in another</h2>
+<p>Some packages must be compiled during installation. That needs compilers and header files, which the running program never uses. If you install them in your only image, they ship to production, where they take up space and give an attacker more tools and more software that can have flaws.</p>
+<p>A <b>multi-stage build</b> uses several <code>FROM</code> lines in one Dockerfile. Each starts a new stage. The last stage is the image you keep, and it can copy selected files out of earlier stages with <code>COPY --from</code>. Everything else in those stages stays behind.</p>
+  <pre><code data-lang="dockerfile">FROM python:3.12 AS build
+WORKDIR /app
 COPY requirements.txt .
-RUN pip wheel --no-cache-dir --wheel-dir=/build/wheels -r requirements.txt
+RUN python -m venv /venv &amp;&amp; /venv/bin/pip install -r requirements.txt
 
-# Stage 2: Final Secure Runtime (85MB! Zero Compilers!)
 FROM python:3.12-slim
 WORKDIR /app
-# Create unprivileged non-root user
-RUN groupadd -r appgroup && useradd -r -g appgroup -u 1000 appuser
-# Copy only compiled wheels from builder stage
-COPY --from=builder /build/wheels /wheels
-RUN pip install --no-cache /wheels/* && rm -rf /wheels
-COPY --chown=appuser:appgroup . .
-# Switch away from root!
-USER appuser
-CMD ["python", "main.py"]</code></pre><div class="callout"><p><strong>The Non-Root Rule:</strong> Never run a production container as root. A simple <code>USER 1000</code> directive neuters 80% of container escape and filesystem takeover exploits.</p></div>
+RUN useradd --uid 10001 shelf
+COPY --from=build /venv /venv
+COPY . .
+USER shelf
+CMD ["/venv/bin/python", "shelf.py"]</code></pre>
+<p>The first stage uses the full Python image, which has build tools. The second starts from the slim one and receives only the installed virtual environment and the code. Docker's advice is to choose a small base from a trusted source, since a smaller base means fewer dependencies and fewer vulnerabilities.</p>
+  <pre><code data-lang="python">build_stage = {"python": 50, "compiler": 200, "headers": 60, "venv": 40}
 
-  <div id="trace1"></div>
+def final_stage(copied):
+    image = {"python-slim": 45, "shelf.py": 1}
+    for name in copied:
+        image[name] = build_stage[name]
+    return image
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the production Dockerfile sentence</p>
+image = final_stage(["venv"])
+print("shipped:", sorted(image))
+print("size:", sum(image.values()), "units, instead of", sum(build_stage.values()) + 1)</code></pre>
+  <pre><code data-lang="text">shipped: ['python-slim', 'shelf.py', 'venv']
+size: 86 units, instead of 351</code></pre>
+<p>The sizes here are invented units, not measurements. What matters is the rule they show: a file reaches the final image only if the final stage copies it or creates it.</p>
+<p>There is a cost to watch for. Compiled packages must match the system they run on, so build and runtime stages should come from the same distribution and the same Python version. Here both come from Python 3.12 images. If you change one tag, change the other, then start the result and import your packages before trusting it. A smaller image that fails at start-up is no improvement.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Stop running as root</h2>
+<p>Unless told otherwise, a container's process runs as <b>root</b>, user number 0. Namespaces limit what that root can reach, but if an attacker takes over shelf, or finds a weakness in the isolation, you would rather they held an ordinary account. Docker's advice is that a service which can run without privileges should use <code>USER</code> to change to a non-root user.</p>
+<p><code>USER</code> applies to the <code>RUN</code> instructions after it and to the program at start time. Order therefore matters: create the user and copy files while still root, then switch at the end. A numeric ID that you choose yourself, as above, stays the same across rebuilds and is easy to check from outside.</p>
+<p>Switching users has one common side effect. Files copied into the image belong to root unless you say otherwise, and an ordinary user can read them but not change them. For source code that is what you want: a program that cannot rewrite itself is harder to abuse. Where shelf does need to write, such as an upload folder, create that directory and give it to the user, or add <code>--chown</code> to the <code>COPY</code> that needs it, instead of going back to root.</p>
+  <div id="predict1"></div>
+
+  <h2><span class="n">3</span>Start the program directly</h2>
+<p><code>CMD</code> and <code>ENTRYPOINT</code> can be written two ways. The <b>exec form</b> is a JSON list, as above, and runs your program directly. The <b>shell form</b>, a plain line of text, wraps it in <code>/bin/sh -c</code>. The difference matters when the container is stopped. <code>docker stop</code> sends the signal <code>SIGTERM</code> to the main process, waits, 10 seconds by default on Linux, then sends <code>SIGKILL</code>.</p>
+<p>For <code>ENTRYPOINT</code> in shell form, the Dockerfile reference says your program is not process number 1 and does not receive that <code>SIGTERM</code>, so it is killed after the timeout with no chance to finish requests or close files. Prefer the exec form.</p>
+  <div id="fill2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to author production Dockerfiles using multi-stage builds and non-root users.</p>
+    <p>You can write a two-stage Dockerfile that ends with a non-root USER.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where writing production dockerfiles: multi-stage builds & non-root users applies.</li>
-    <li>Author a unit test or verification script exercising writing production dockerfiles: multi-stage builds & non-root users.</li>
-    <li>Document team architectural conventions regarding writing production dockerfiles: multi-stage builds & non-root users.</li>
+    <li>Name one tool in your current image that the running program never uses.</li>
+    <li>Go on to <a href="0004-container-networking-bridge-dns-ports.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users.
+    <a href="https://docs.docker.com/build/building/best-practices/">Docker Docs: Building best practices</a>, on stages, base images and USER. Exec and shell forms are in the <a href="https://docs.docker.com/reference/dockerfile/">Dockerfile reference</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is my file owned by root inside the image?", "should every project use two stages?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -119,124 +117,84 @@ CMD ["python", "main.py"]</code></pre><div class="callout"><p><strong>The Non-Ro
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'Multi-Stage Build' in Docker, and why is it essential for production containers?",
-    a: ["A pattern using multiple FROM statements to separate build-time compilers and SDKs from the final runtime image, resulting in tiny, secure production artifacts","Building an image on multiple computers","A Dockerfile written in two languages","Running multiple containers at once"],
-    c: 0,
-    why: "Multi-stage builds compile artifacts in a heavy builder stage, copying only binary outputs into a lean, secure runtime image."
-  });
+  "q": "A Dockerfile ends with USER shelf, but someone starts the container with docker run --user 0. Which user runs the program?",
+  "a": [
+    "shelf, the image decides",
+    "Root, user 0",
+    "The build fails"
+  ],
+  "c": 1,
+  "why": "The --user option overrides the image's USER. The image sets a default, not a lock."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Stage 1: Builder (Heavy: 1.2GB)",
-            "lines": [
-                  "gcc, make, dev headers, pip wheels",
-                  "Compiles code and builds dependencies",
-                  "Completely discarded after build!"
-            ]
-      },
-      {
-            "title": "Stage 2: Final Runtime (Lean: 75MB)",
-            "lines": [
-                  "Copies ONLY compiled wheel binaries & code",
-                  "Zero compilers, zero build tools",
-                  "Tiny attack surface, blazingly fast pulls!"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users",
-      "def execute_flow():",
-      "    # Container hardening: Multi-stage builds (compiler ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Default: USER root (UID 0)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Hardened: USER appuser (UID 1000)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Multi-stage Docker builds leave compilers behind in the builder stage to create tiny runtime images, while switching to an unprivileged {1} user prevents {2} escalation."
-],
-    blanks: [
-      {
-            "a": [
-                  "non-root"
-            ],
-            "why": "User with UID 1000 rather than root"
-      },
-      {
-            "a": [
-                  "privilege"
-            ],
-            "why": "Unauthorized administrative takeover"
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Complete the end of the Dockerfile",
+  "lines": [
+    "COPY --<0>=build /venv /venv",
+    "<1> shelf"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "from"
+      ],
+      "why": "COPY --from takes files out of an earlier stage."
+    },
+    {
+      "a": [
+        "USER"
+      ],
+      "why": "USER switches the account for what follows and for the running program."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary security benefit of multi-stage Docker builds?",
-      a: ["Build tools, compilers (like gcc), and dev dependencies are omitted from the final image, radically shrinking the attack surface and reducing vulnerable CVEs","Multi-stage builds make images encrypted","Compilers are illegal in production","It speeds up Python code"],
-      c: 0,
-      why: "Excluding compilers removes tools attackers could use to compile exploits inside the container."
-    },
-    {
-      q: "Why is running a container as UID 0 (root) a major security hazard?",
-      a: ["If an attacker compromises the application process, they possess root privileges inside the container, increasing the risk of kernel escape to the host","Root containers use double the RAM","Root containers cannot connect to databases","Root containers run in debug mode"],
-      c: 0,
-      why: "Root processes have elevated authority, maximizing damage if the application is compromised."
-    },
-    {
-      q: "What Dockerfile instruction switches execution to an unprivileged user?",
-      a: ["USER <username_or_uid>","RUN sudo user","SWITCH user","ENV USER=app"],
-      c: 0,
-      why: "The USER directive sets the UID/GID for all subsequent RUN, CMD, and ENTRYPOINT instructions."
-    },
-    {
-      q: "What is the '--chown' flag used for in COPY instructions (e.g. COPY --chown=appuser:appgroup . .)?",
-      a: ["It sets the file ownership to the unprivileged user at copy time, preventing permission denied errors when the non-root user runs","It compresses the files","It encrypts the copied files","It verifies file checksums"],
-      c: 0,
-      why: "Setting ownership during COPY ensures the non-root user can read and execute application files."
-    }
-  ]);
+  {
+    "q": "Which files from the first stage end up in the final image?",
+    "a": [
+      "Only those the final stage copies",
+      "Only the compiler and the header files",
+      "Only files larger than a megabyte",
+      "All of them"
+    ],
+    "c": 0,
+    "why": "A new FROM starts from its own base. Nothing crosses over without COPY --from."
+  },
+  {
+    "q": "Why switch to a non-root user near the end of the Dockerfile?",
+    "a": [
+      "USER only works on the last line",
+      "It makes the image smaller",
+      "Root cannot run Python at all",
+      "Setup steps before it may need root"
+    ],
+    "c": 3,
+    "why": "USER also affects later RUN steps. USER is valid anywhere, but installing and creating accounts needs rights."
+  },
+  {
+    "q": "What does docker stop send first to a Linux container's main process by default?",
+    "a": [
+      "Nothing",
+      "SIGTERM",
+      "A request to the process to restart itself",
+      "SIGKILL"
+    ],
+    "c": 1,
+    "why": "SIGTERM asks politely. SIGKILL follows only if the grace period ends."
+  },
+  {
+    "q": "What is the risk of shell form for ENTRYPOINT?",
+    "a": [
+      "The image gets no layers",
+      "It only works on Windows",
+      "It runs the program twice each start",
+      "The program misses the stop signal"
+    ],
+    "c": 3,
+    "why": "A shell sits in front of the program and it does not receive SIGTERM from docker stop."
+  }
+]);
 </script>
 </body>
 </html>

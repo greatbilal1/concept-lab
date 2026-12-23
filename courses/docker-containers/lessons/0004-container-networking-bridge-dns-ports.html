@@ -26,73 +26,60 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Container Networking</span>
 
   <h1 class="lesson-title">Container Networking: Port Mapping, Bridge Networks, and DNS</h1>
-  <p class="lesson-lede">
-    Inter-container communication: port publishing (`-p host:container`), user-defined bridge networks, container DNS resolution, and network isolation.
-  </p>
+  <p class="lesson-lede">shelf now runs in one container and its database in another. shelf connects to <code>localhost:5432</code> and is refused. The database is running. It is just not where shelf is looking.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to configure Docker bridge networks, port publishing, and internal DNS resolution.</span>
-    <span><b>Mission link</b> Mastering container networking: port mapping, bridge networks, and dns across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose the address one container uses for another, and the address your browser uses</span>
+    <span><b>Mission link</b> Containers are only useful once they can talk, and only safe if not everyone can</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Container Networking: Port Mapping, Bridge Networks, and DNS</h2>
-  <p>Containers operate with their own isolated network namespaces, virtual network interfaces (`eth0`), and private IP routing tables. Understanding how packets travel between your host, external clients, and sibling containers is foundational to distributed systems.</p>
+  <h2><span class="n">1</span>Each container has its own localhost</h2>
+<p>Every container gets its own network stack. So <code>localhost</code> inside shelf means shelf itself, not your laptop and not the database container. There is nothing listening on port 5432 inside shelf, and the connection is refused.</p>
+<p>Containers reach each other over a Docker network. The usual kind on one machine is a <b>bridge</b> network: a private network that the containers attached to it share. Docker has a default one, called <code>bridge</code>, which every container joins if you say nothing. You can also create your own, and Docker's documentation says user-defined bridge networks are superior to the default.</p>
+<p>The main reasons are names and separation. On a user-defined network, containers resolve each other by name or alias. On the default network they can only use IP addresses, short of a legacy linking option. And only containers attached to a user-defined network can talk on it, while the default network mixes together unrelated containers.</p>
+  <pre><code data-lang="bash">docker network create shelfnet
+docker run -d --name db --network shelfnet -e POSTGRES_PASSWORD=change-me postgres:17
+docker run -d --name shelf --network shelfnet -p 127.0.0.1:8000:8000 shelf:dev</code></pre>
+<p>shelf now connects to <code>db:5432</code>. Use the name rather than an IP address: addresses are handed out when containers start, so a recreated container can get a different one.</p>
+<p>When a connection fails, ask two questions in order. Are both containers attached to the same network? And am I using the other container's name and the port its program listens on? Most cases are one of these. A third is a program that listens only on its own <code>127.0.0.1</code>: it then refuses connections from other containers even though the network is right. Make the server listen on <code>0.0.0.0</code> inside the container, and control exposure with what you publish.</p>
+<p>Writing down which service calls which, and on what port, takes a minute and prevents most of this guessing.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Inter-container communication: port publishing (`-p host:container`), user-defined bridge networks, container DNS resolution, and network isolation.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Container DNS Resolution Flow</h2>
-  <p>The Core Mechanics of <strong>Container Networking</strong>:</p>
-
+  <h2><span class="n">2</span>Publishing opens a door from outside</h2>
+<p>Containers on the same user-defined network can reach all of each other's ports. From outside that network, a port is reachable only if you <b>publish</b> it with <code>-p host:container</code>. So <code>-p 8000:8000</code> connects a port on your machine to a port in the container. The <code>EXPOSE</code> instruction in a Dockerfile only documents which port the program listens on; it publishes nothing.</p>
+<p>Be careful with the short form. With no host address, Docker publishes on all of the host's addresses, so other machines may be able to reach it. Writing <code>127.0.0.1:8000:8000</code> limits it to your own machine. Docker notes that releases older than 28.0.0 could still be reached this way from hosts on the same local network segment.</p>
+<p>Notice that the database above publishes nothing. shelf can reach it over the shared network, and your browser has no business talking to it.</p>
+<p>Think of publishing as a decision about who your users are. shelf serves people, so its port is published, but only locally while you develop. On a server you would usually put a web proxy in front, publish only the proxy, and let it reach shelf by name over the shared network. The database never needs to be published for the application to use it. If you want to inspect it with a tool on your machine, publish it to <code>127.0.0.1</code> for that session and remove it afterwards.</p>
   <div id="diagram1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Public Ingress vs Private Backend</h2>
-  <ul><li><strong>1. Port Mapping (`-p 8080:80`):</strong> Connects the host to the container. The host listens on port `8080` and uses iptables/NAT to forward packets into port `80` inside the container. <em>Never expose internal databases to the host!</em></li><li><strong>2. User-Defined Bridge Networks:</strong> When you create a custom bridge (`docker network create app-net`), Docker isolates all attached containers from external traffic.</li><li><strong>3. Embedded Container DNS:</strong> On a user-defined network, Docker runs an internal DNS server (`127.0.0.11`). Your Python app connects to PostgreSQL simply using the hostname: <code>db = connect("postgres://user:pass@postgres_db:5432/app")</code>! Zero hardcoded IPs!</li><li><strong>4. Complete Network Isolation:</strong> Containers on `network-frontend` cannot physically route packets to containers on `network-backend` unless a container is explicitly attached to both!</li></ul><pre><code># Container Networking in Action (CLI):
-# 1. Create isolated internal bridge network
-docker network create internal-tier
-
-# 2. Launch database (Notice: NO -p port mapping! NOT exposed to internet!)
-docker run -d --name db_service --network internal-tier postgres:16-alpine
-
-# 3. Launch backend API on same network (Resolves db_service via internal DNS!)
-docker run -d -p 8000:8000 --name api_service --network internal-tier \
-    -e DATABASE_URL="postgres://db_service:5432/prod" my-api:latest
-# API is reachable from host on port 8000, but database is 100% private!</code></pre><div class="callout"><p><strong>The Exposure Rule:</strong> Only publish ports (`-p`) on internet-facing ingress containers. Internal microservices, caches, and databases should communicate exclusively over internal Docker bridge networks without host port exposure.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the container networking sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: resolve an address</h2>
+<p>The lab models the rules. A request comes from the host or from a container, and you decide whether it arrives.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to configure Docker bridge networks, port publishing, and internal DNS resolution.</p>
+    <p>You can connect containers by name and publish only the port you mean to.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where container networking: port mapping, bridge networks, and dns applies.</li>
-    <li>Author a unit test or verification script exercising container networking: port mapping, bridge networks, and dns.</li>
-    <li>Document team architectural conventions regarding container networking: port mapping, bridge networks, and dns.</li>
+    <li>For a project of yours, write down which ports really need to be published.</li>
+    <li>Go on to <a href="0005-persistent-storage-bind-mounts-named-volumes.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Container Networking: Port Mapping, Bridge Networks, and DNS.
+    <a href="https://docs.docker.com/engine/network/drivers/bridge/">Docker Docs: Bridge network driver</a>, on names and isolation. Binding addresses are in <a href="https://docs.docker.com/engine/network/port-publishing/">Port publishing</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how does a container reach a service on my laptop?", "why is my published port not reachable?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,130 +96,113 @@ docker run -d -p 8000:8000 --name api_service --network internal-tier \
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How do containers on the same user-defined Docker bridge network discover and communicate with each other?",
-    a: ["Docker provides an automatic internal DNS resolver that maps container names (e.g. 'postgres' or 'backend') directly to their internal IP addresses","Containers send physical radio signals","Containers must hardcode each other's MAC addresses","Containers communicate through browser cookies"],
-    c: 0,
-    why: "Docker's embedded DNS server enables automatic service discovery by container name on user-defined bridge networks."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Backend API Container",
-            "lines": [
-                  "Connects to host: 'db_service:5432'",
-                  "Queries embedded DNS (127.0.0.11)"
-            ]
-      },
-      {
-            "title": "Docker Embedded DNS",
-            "lines": [
-                  "Resolves 'db_service' -> 172.18.0.3",
-                  "Routes packet across internal bridge"
-            ]
-      },
-      {
-            "title": "PostgreSQL Container",
-            "lines": [
-                  "Receives query safely on private IP",
-                  "Zero ports exposed to public host!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Browser",
+      "lines": [
+        "127.0.0.1:8000"
+      ]
+    },
+    {
+      "title": "shelf",
+      "lines": [
+        "published port",
+        "8000"
+      ]
+    },
+    {
+      "title": "db",
+      "lines": [
+        "shelf uses",
+        "db:5432"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Container Networking: Port Mapping, Bridge Networks, and DNS",
-      "def execute_flow():",
-      "    # Inter-container communication: port publishing (`-...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Container Networking: Port Mapping, Bridge Networks, and DNS"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Internet -> Host:8000 -> API Container"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "API Container -> Database Container"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "shelf is published with -p 127.0.0.1:9000:8000. Another container on shelfnet wants to call it. Which address does it use?",
+  "a": [
+    "127.0.0.1:9000",
+    "shelf:9000",
+    "shelf:8000"
+  ],
+  "c": 2,
+  "why": "Traffic on the shared network goes straight to the container's port. The host port only matters from outside."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Docker user-defined bridge networks provide automatic service discovery by container name using embedded {1}, allowing private communication without host {2} mapping."
-],
-    blanks: [
-      {
-            "a": [
-                  "DNS"
-            ],
-            "why": "Domain Name System resolution"
-      },
-      {
-            "a": [
-                  "port"
-            ],
-            "why": "Host-to-container port publishing (-p)"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "reach(src, name, port) is true when src can reach the container. A container needs a shared network and the container port; the host needs a published port. The starter forgets the network check.",
+  "starter": "nets = {\"shelf\": {\"shelfnet\"}, \"db\": {\"shelfnet\"}, \"other\": {\"othernet\"}}\nlistens = {\"shelf\": 8000, \"db\": 5432}\npublished = {9000: \"shelf\"}\n\ndef reach(src, name, port):\n    if src == \"host\":\n        return published.get(port) == name\n    return listens.get(name) == port\n\nprint(reach(\"other\", \"db\", 5432))\n",
+  "solution": "nets = {\"shelf\": {\"shelfnet\"}, \"db\": {\"shelfnet\"}, \"other\": {\"othernet\"}}\nlistens = {\"shelf\": 8000, \"db\": 5432}\npublished = {9000: \"shelf\"}\n\ndef reach(src, name, port):\n    if src == \"host\":\n        return published.get(port) == name\n    return bool(nets[src] & nets[name]) and listens.get(name) == port\n\nprint(reach(\"other\", \"db\", 5432))\n",
+  "tests": [
+    {
+      "code": "assert reach(\"shelf\", \"db\", 5432)",
+      "message": "shelf reaches db on their shared network"
+    },
+    {
+      "code": "assert not reach(\"other\", \"db\", 5432)",
+      "message": "A container on another network cannot"
+    },
+    {
+      "code": "assert reach(\"host\", \"shelf\", 9000) and not reach(\"host\", \"db\", 5432)",
+      "message": "The host sees only published ports"
+    }
+  ],
+  "hints": [
+    "Two sets share something when their intersection, a & b, is not empty.",
+    "Combine that check with the port check using and."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the difference between '-p 8080:80' and '--expose 80' in Docker?",
-      a: ["-p 8080:80 binds host port 8080 and forwards external traffic into container port 80; --expose 80 is purely documentation and opens no host ports","-p is for Python; expose is for Java","--expose publishes to the entire internet","They are identical flags"],
-      c: 0,
-      why: "-p creates active iptables port forwarding on the host; EXPOSE is advisory metadata."
-    },
-    {
-      q: "Why is automatic DNS resolution by container name NOT supported on Docker's default 'bridge' network?",
-      a: ["Docker legacy design only enables embedded DNS resolution on custom 'user-defined' bridge networks for security and isolation","Default bridges cannot use IP addresses","Default bridges run without memory","DNS is illegal on default bridges"],
-      c: 0,
-      why: "Automatic DNS resolution requires creating a user-defined bridge network (or using Docker Compose)."
-    },
-    {
-      q: "Why should database containers in production environments avoid using '-p 5432:5432' host port publishing?",
-      a: ["Publishing the port binds the database to host network interfaces, potentially exposing it to the public internet or local network attackers","It slows down database queries","Postgres refuses to run with -p","It consumes too much bandwidth"],
-      c: 0,
-      why: "Databases should communicate over internal container networks, keeping host ports closed."
-    },
-    {
-      q: "What special IP address does Docker assign to its embedded internal DNS resolver inside containers?",
-      a: ["127.0.0.11","8.8.8.8","1.1.1.1","192.168.1.1"],
-      c: 0,
-      why: "Docker's embedded DNS server listens on loopback address 127.0.0.11 inside container namespaces."
-    }
-  ]);
+  {
+    "q": "Inside the shelf container, what does localhost refer to?",
+    "a": [
+      "The shelf container itself",
+      "The host machine",
+      "The database container",
+      "Every container on the network"
+    ],
+    "c": 0,
+    "why": "Each container has its own network stack. To reach the database, use its name."
+  },
+  {
+    "q": "What does EXPOSE 8000 in a Dockerfile do?",
+    "a": [
+      "Publishes it only to 127.0.0.1",
+      "Opens port 8000 on the host",
+      "Documents the port, publishes nothing",
+      "Blocks all other ports"
+    ],
+    "c": 2,
+    "why": "Publishing happens at run time with -p. EXPOSE is information for readers and tools."
+  },
+  {
+    "q": "What does -p 8000:8000 bind to by default?",
+    "a": [
+      "All host addresses",
+      "Nothing until EXPOSE is also set",
+      "Only 127.0.0.1",
+      "Only the Docker network"
+    ],
+    "c": 0,
+    "why": "Without a host address the port is published on every one. Add 127.0.0.1 to keep it local."
+  },
+  {
+    "q": "Why prefer a user-defined bridge over the default one?",
+    "a": [
+      "It gives each container its own kernel",
+      "Name lookup and separation",
+      "It needs no Docker daemon",
+      "It publishes every port for you"
+    ],
+    "c": 1,
+    "why": "Containers find each other by name, and unrelated containers are kept apart."
+  }
+]);
 </script>
 </body>
 </html>
