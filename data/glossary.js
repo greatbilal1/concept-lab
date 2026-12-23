@@ -11787,7 +11787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Embedding Vector",
-    "def": "A high-dimensional list of floating-point numbers mapping a concept to coordinates in semantic space.",
+    "def": "A list of numbers standing for one item, placed so that alike items are close together.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11797,7 +11797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dense Representation",
-    "def": "A compact coordinate representation where every dimension carries continuous values, unlike sparse one-hot vectors.",
+    "def": "A short vector with a value in most positions, learned from data, unlike a long mostly-zero one-hot vector.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11807,7 +11807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Vector Space",
-    "def": "A continuous geometric space where distance and angle correspond to conceptual similarity.",
+    "def": "The space embeddings live in, where closeness stands for similarity as the model learned it.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11817,7 +11817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cosine Similarity",
-    "def": "A metric measuring the cosine of the angle between two vectors, bounded between -1.0 and +1.0.",
+    "def": "The dot product divided by both lengths, so only direction counts. Ranges from -1 to 1.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11827,7 +11827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dot Product",
-    "def": "The sum of the products of corresponding elements in two vectors, reflecting orientation and magnitude.",
+    "def": "Multiply two vectors position by position and add. Affected by direction and length.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11837,7 +11837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vector Analogy",
-    "def": "Linear semantic relationships in vector space (e.g. King - Man + Woman = Queen).",
+    "def": "Solving a is to b as c is to ? with b - a + c; implementations usually exclude the three input words.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11847,7 +11847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sentence-BERT",
-    "def": "A bi-encoder transformer architecture that embeds full sentences and paragraphs into semantic vectors.",
+    "def": "BERT with pooling, fine-tuned so each sentence gets one vector that can be compared by cosine similarity.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11857,7 +11857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CLIP",
-    "def": "Contrastive Language-Image Pretraining — dual encoders mapping images and text into a shared vector space.",
+    "def": "A model with an image encoder and a text encoder trained on pairs into one shared space.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11867,7 +11867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Contrastive Loss",
-    "def": "A training loss pulling paired representations together while pushing non-paired representations apart.",
+    "def": "A training loss that raises the similarity of matching pairs and lowers that of mismatched ones.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11877,7 +11877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "UMAP",
-    "def": "Uniform Manifold Approximation and Projection — a non-linear algorithm projecting high-dimensional vectors to 2D/3D.",
+    "def": "A method that reduces vectors to fewer dimensions, often 2 for plotting. It can distort density and split clusters.",
     "course": "embeddings",
     "section": "production",
     "tags": [
@@ -11887,7 +11887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matryoshka Embeddings",
-    "def": "Embeddings trained so early dimensions capture the core signal, enabling truncation to save 80% RAM.",
+    "def": "Embeddings trained so that the first part of each vector is useful on its own.",
     "course": "embeddings",
     "section": "production",
     "tags": [
@@ -11897,7 +11897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MTEB",
-    "def": "Massive Text Embedding Benchmark — an authoritative leaderboard evaluating embedding model performance.",
+    "def": "Massive Text Embedding Benchmark: tests text embedding models across many tasks and languages.",
     "course": "embeddings",
     "section": "production",
     "tags": [
