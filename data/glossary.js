@@ -13707,7 +13707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Context Protocol",
-    "def": "An open standard protocol enabling AI applications to securely connect to external tools and data sources.",
+    "def": "An open protocol for connecting LLM applications to external data and tools, using JSON-RPC 2.0 messages.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13717,7 +13717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "M*N Problem",
-    "def": "The exponential integration explosion occurring when M distinct clients must connect to N distinct tools with custom glue code.",
+    "def": "Connecting M applications to N systems pair by pair needs M times N adapters. A shared protocol needs about M plus N.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13727,7 +13727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "JSON-RPC 2.0",
-    "def": "A remote procedure call protocol encoding requests, responses, and errors in lightweight JSON envelopes.",
+    "def": "A message format with requests (method, params, id), responses (result or error) and notifications that get no reply.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13737,7 +13737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Resource",
-    "def": "A passive, read-only data entity (file, database row) addressed by a URI and exposed by an MCP server.",
+    "def": "Data identified by a URI that a server exposes. The host application decides how to use it.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13747,7 +13747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool",
-    "def": "An executable function with JSON Schema parameters that can perform computation or cause real-world side effects.",
+    "def": "A function a model can call, described by a name, a description and a JSON Schema for its arguments.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13757,7 +13757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Primitive",
-    "def": "A pre-engineered slash-command template exposed by an MCP server to guide common user workflows.",
+    "def": "A message template a server offers for the user to pick, for example as a slash command.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13767,7 +13767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "stdio Transport",
-    "def": "An inter-process transport communicating over standard input and output pipes between client and child process.",
+    "def": "The client starts the server as a subprocess and they exchange one JSON-RPC message per line on stdin and stdout.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13777,7 +13777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SSE Transport",
-    "def": "A networked transport using Server-Sent Events over HTTP for remote, distributed MCP server deployments.",
+    "def": "The old HTTP+SSE transport, deprecated. Streamable HTTP replaced it and may still use Server-Sent Events to stream one request's reply.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13787,7 +13787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "FastMCP",
-    "def": "A high-level Python library that compiles standard functions and docstrings into an MCP server automatically.",
+    "def": "The name of the high-level server class in version 1 of the Python SDK, now MCPServer. A separate FastMCP project also exists.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13797,7 +13797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Root Scoping",
-    "def": "Constraining an MCP filesystem server strictly to declared directory boundaries to prevent path traversal attacks.",
+    "def": "Limiting file access to chosen folders. The protocol's Roots feature is deprecated; the server must still enforce the limit itself.",
     "course": "mcp",
     "section": "governance",
     "tags": [
@@ -13807,7 +13807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Client Confirmation",
-    "def": "A security dialog prompting human authorization before an MCP client executes a server tool action.",
+    "def": "Asking the person to approve a sensitive tool call. The specification says applications should keep a human able to refuse.",
     "course": "mcp",
     "section": "governance",
     "tags": [
@@ -13817,7 +13817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MCP Host",
-    "def": "The user-facing AI application (Claude Desktop, Cursor, Copilot) that orchestrates models and connects to MCP servers.",
+    "def": "The AI application that runs the model, creates one client per server and handles consent.",
     "course": "mcp",
     "section": "governance",
     "tags": [

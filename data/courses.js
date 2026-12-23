@@ -1332,7 +1332,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "A standard protocol for exposing tools and data to models — servers, clients, resources and prompts.",
     chips: ["Protocol", "Servers", "Resources"], colors: { c1: "#0ea5e9", c2: "#6366f1" }, stageArt: "flow",
-    status: "live", draft: true, href: "courses/mcp/course.html",
+    status: "live", href: "courses/mcp/course.html",
     lessons: { href: "courses/mcp/course.html", label: "Guided lessons" },
     glossary: "courses/mcp/reference/mcp-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

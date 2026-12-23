@@ -26,82 +26,102 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Server Development</span>
 
   <h1 class="lesson-title">Building Your First MCP Server (FastMCP / Node.js)</h1>
-  <p class="lesson-lede">
-    Authoring an MCP server from scratch: using FastMCP in Python, defining tools, handling arguments, and stdio execution.
-  </p>
+  <p class="lesson-lede">Your new server works when you test its functions. Connected to a client it fails, and the cause is one <code>print</code>.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to author and run a functional MCP server using FastMCP.</span>
-    <span><b>Mission link</b> Mastering building your first mcp server (fastmcp / node.js) across modern software engineering</span>
+    <span><b>Time</b> ~18 min</span>
+    <span><b>Win</b> Explain how a stdio server reads and writes, and write one with the Python SDK</span>
+    <span><b>Mission link</b> From protocol messages to a program an app can use</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building Your First MCP Server (FastMCP / Node.js)</h2>
-  <p>Writing raw JSON-RPC string parsers by hand is tedious. The developer ecosystem created <strong>FastMCP</strong> (in Python) and the official <strong>@modelcontextprotocol/sdk</strong> (in TypeScript), making server development feel like writing a standard web API.</p>
+  <h2><span class="n">1</span>A server is a loop</h2>
+<p>Over <b>stdio</b>, the client starts your server as a subprocess. It writes one JSON-RPC message per line to the server's <code>stdin</code> and reads replies from <code>stdout</code>. This teaching sketch shows the loop. It skips <code>server/discover</code>, <code>tools/list</code> and <code>_meta</code> checks, so it is not a complete server.</p>
+  <pre><code data-lang="python">import json, subprocess, sys
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Authoring an MCP server from scratch: using FastMCP in Python, defining tools, handling arguments, and stdio execution.
-  </div>
+SERVER = "import json, sys\n\ndef reply(req):\n    if req[\"method\"] == \"tools/call\":\n        item = req[\"params\"][\"arguments\"][\"item\"]\n        result = {\"resultType\": \"complete\",\n                  \"content\": [{\"type\": \"text\", \"text\": f\"{item}: 4 in stock\"}]}\n        return {\"jsonrpc\": \"2.0\", \"id\": req[\"id\"], \"result\": result}\n    return {\"jsonrpc\": \"2.0\", \"id\": req[\"id\"],\n            \"error\": {\"code\": -32601, \"message\": \"Method not found\"}}\n\nfor line in sys.stdin:\n    if DEBUG:\n        print(\"got a request\")        # goes to stdout\n    print(\"log: handled\", file=sys.stderr)\n    print(json.dumps(reply(json.loads(line))), flush=True)\n"
 
-  <div id="predict1"></div>
+request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+           "params": {"name": "check_stock", "arguments": {"item": "inner tube"}}}
 
-  <h2><span class="n">2</span>FastMCP Server Pipeline</h2>
-  <p>A Complete FastMCP Server in 15 Lines of Python:</p>
-
+for debug in (False, True):
+    out = subprocess.run([sys.executable, "-c", f"DEBUG = {debug}\n" + SERVER],
+                         input=json.dumps(request) + "\n",
+                         capture_output=True, text=True).stdout
+    print(f"DEBUG={debug}")
+    for line in out.splitlines():
+        try:
+            json.loads(line)
+            print("  ok     ", line[:40])
+        except ValueError:
+            print("  BROKEN ", line)</code></pre>
+  <pre><code data-lang="text">DEBUG=False
+  ok      {"jsonrpc": "2.0", "id": 1, "result": {"
+DEBUG=True
+  BROKEN  got a request
+  ok      {"jsonrpc": "2.0", "id": 1, "result": {"</code></pre>
+<p>With <code>DEBUG</code> on, a line that is not JSON reaches the client. A server must write nothing to <code>stdout</code> except MCP messages. Send logs to <code>stderr</code>, which the server may use freely.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Testing with the MCP Inspector</h2>
-  <pre><code># server.py — An MCP Server for System Diagnostics
-from mcp.server.fastmcp import FastMCP
-import psutil
+  <h2><span class="n">2</span>Let an SDK do it</h2>
+<p>An SDK handles the messages for you. In version 2 of the official Python SDK the high-level class is <code>MCPServer</code>; version 1 called it <code>FastMCP</code>, so older tutorials import that. It builds each tool's schema from type hints and its description from the docstring.</p>
+  <pre><code data-lang="python"># Needs: pip install "mcp[cli]"  (version 2.x, Python 3.11 or later)
+from mcp.server import MCPServer
 
-# 1. Initialize FastMCP Server instance
-mcp = FastMCP("SystemMonitor")
+mcp = MCPServer("shop")
 
-# 2. Expose a Tool using @mcp.tool()
 @mcp.tool()
-def get_system_metrics() -> dict:
-    """Retrieve current CPU usage percentage and memory utilization."""
-    return {
-        "cpu_percent": psutil.cpu_percent(interval=1),
-        "memory_used_gb": round(psutil.virtual_memory().used / (1024**3), 2),
-        "memory_percent": psutil.virtual_memory().percent
-    }
+def check_stock(item: str) -&gt; str:
+    """Report how many of an item the shop has."""
+    return f"{item}: 4 in stock"
 
-# 3. Run with stdio transport
 if __name__ == "__main__":
-    mcp.run(transport="stdio")</code></pre><p>That is the entire server! FastMCP inspects the function signature, generates the JSON Schema for parameters and returns, handles the JSON-RPC initialization handshake, and serves requests over standard input/output (`stdio`).</p><div class="callout"><p><strong>The stdio Transport:</strong> When running locally, the client launches your script as a subprocess (`python server.py`) and communicates by sending JSON lines over stdin and reading responses from stdout.</p></div>
+    mcp.run(transport="stdio")</code></pre>
+<p>To try it in the MCP Inspector: <code>uv run mcp dev server.py</code>.</p>
+<p>In Node.js, the official TypeScript SDK follows the same pattern. The same rule applies: use <code>console.error</code>, never <code>console.log</code>, in a stdio server.</p>
+  <pre><code data-lang="typescript">// Needs: npm install @modelcontextprotocol/server zod
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import * as z from "zod";
 
-  <div id="trace1"></div>
+function createServer() {
+  const server = new McpServer({ name: "shop", version: "1.0.0" });
+  server.registerTool(
+    "check_stock",
+    { description: "Report stock for an item", inputSchema: z.object({ item: z.string() }) },
+    async ({ item }) =&gt; ({ content: [{ type: "text", text: `${item}: 4 in stock` }] }),
+  );
+  return server;
+}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the MCP server development sentence</p>
+serveStdio(createServer);</code></pre>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to author and run a functional MCP server using FastMCP.</p>
+    <p>You can follow a stdio server line by line and keep stdout clean.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building your first mcp server (fastmcp / node.js) applies.</li>
-    <li>Author a unit test or verification script exercising building your first mcp server (fastmcp / node.js).</li>
-    <li>Document team architectural conventions regarding building your first mcp server (fastmcp / node.js).</li>
+    <li>Add a second tool, reserve_bike, and list the tools in the Inspector.</li>
+    <li>Go on to <a href="0005-connecting-mcp-clients-configuration.html">Lesson 05</a>: connect a client.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building Your First MCP Server (FastMCP / Node.js).
+    <a href="https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server">MCP docs: Build an MCP server</a>, for both SDKs and the logging rule; <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio">stdio transport</a> for the framing.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I test a server without an AI app?", "what is the difference between MCPServer and FastMCP?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -118,118 +138,117 @@ if __name__ == "__main__":
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does FastMCP (in Python) turn a standard Python function into an MCP-compliant tool?",
-    a: ["Using the @mcp.tool() decorator, which automatically extracts docstrings and parameter type hints into an MCP tool schema","By converting Python into C++","By registering the function with Google","By compiling the script into a binary executable"],
-    c: 0,
-    why: "FastMCP uses function decorators and type hints to generate MCP schemas automatically."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "@mcp.tool() Decorator",
-            "lines": [
-                  "Extracts docstring as tool description",
-                  "Compiles Pydantic type hints to JSON Schema"
-            ]
-      },
-      {
-            "title": "stdio Transport Loop",
-            "lines": [
-                  "Reads JSON-RPC request from stdin",
-                  "Executes get_system_metrics()",
-                  "Writes JSON-RPC response to stdout"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Client",
+      "lines": [
+        "starts server",
+        "writes a line",
+        "to stdin"
+      ]
+    },
+    {
+      "title": "Server",
+      "lines": [
+        "reads the line",
+        "runs the tool",
+        "logs to stderr"
+      ]
+    },
+    {
+      "title": "Reply",
+      "lines": [
+        "one JSON line",
+        "on stdout",
+        "same id"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building Your First MCP Server (FastMCP / Node.js)",
-      "def execute_flow():",
-      "    # Authoring an MCP server from scratch: using FastMC...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building Your First MCP Server (FastMCP / Node.js)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "npx @modelcontextprotocol/inspector"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A stdio server runs logging.basicConfig(stream=sys.stdout) and logs one line per call. What happens?",
+  "a": [
+    "The client shows the log in a side panel",
+    "Non-protocol text is mixed into the message stream",
+    "The log goes to stderr anyway"
+  ],
+  "c": 1,
+  "why": "The stream was set to stdout, which belongs to the protocol. Python's default for basicConfig is stderr, but this code overrides it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "FastMCP authoring uses the @mcp.tool() decorator to compile Python functions and docstrings into an MCP tool served over {1} transport."
-],
-    blanks: [
-      {
-            "a": [
-                  "stdio"
-            ],
-            "why": "Standard input and output communication"
-      },
-      {
-            "a": [
-                  "Python"
-            ],
-            "why": "The programming language used by FastMCP"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "handle(line) crashes on a line that is not JSON. Make it return error -32700 (parse error) with id None for bad JSON, -32601 for a method other than ping_stock, and the result 4 otherwise.",
+  "starter": "import json\n\ndef handle(line):\n    req = json.loads(line)\n    return {\"jsonrpc\": \"2.0\", \"id\": req[\"id\"], \"result\": 4}\n\nprint(handle('{\"id\": 1, \"method\": \"ping_stock\"}'))\n",
+  "solution": "import json\n\ndef error(rid, code, message):\n    return {\"jsonrpc\": \"2.0\", \"id\": rid, \"error\": {\"code\": code, \"message\": message}}\n\ndef handle(line):\n    try:\n        req = json.loads(line)\n    except ValueError:\n        return error(None, -32700, \"Parse error\")\n    if req[\"method\"] != \"ping_stock\":\n        return error(req[\"id\"], -32601, \"Method not found\")\n    return {\"jsonrpc\": \"2.0\", \"id\": req[\"id\"], \"result\": 4}\n\nprint(handle('{\"id\": 1, \"method\": \"ping_stock\"}'))\n",
+  "tests": [
+    {
+      "code": "assert handle(\"oops\")[\"error\"][\"code\"] == -32700",
+      "message": "Bad JSON gives -32700"
+    },
+    {
+      "code": "r = handle('{\"id\": 2, \"method\": \"nope\"}')\nassert r[\"error\"][\"code\"] == -32601 and r[\"id\"] == 2",
+      "message": "An unknown method gives -32601 with the same id"
+    },
+    {
+      "code": "assert handle('{\"id\": 3, \"method\": \"ping_stock\"}')[\"result\"] == 4",
+      "message": "A good request still works"
+    }
+  ],
+  "hints": [
+    "Wrap json.loads in try and catch ValueError.",
+    "Check req[\"method\"] before building the result."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What transport mechanism is most commonly used for local desktop MCP servers (like Claude Desktop)?",
-      a: ["stdio (standard input and standard output pipes between processes)","HTTP/3 over public internet","Email attachments","USB serial cables"],
-      c: 0,
-      why: "stdio provides fast, secure local inter-process communication without opening network ports."
-    },
-    {
-      q: "What official developer tool allows engineers to test and debug MCP servers in a web browser interface?",
-      a: ["The MCP Inspector (npx @modelcontextprotocol/inspector)","Photoshop","Git bash","Chrome DevTools only"],
-      c: 0,
-      why: "The MCP Inspector is the official browser-based test harness for inspecting MCP servers."
-    },
-    {
-      q: "Why must an MCP server communicating over stdio NEVER print stray debug messages using plain print()?",
-      a: ["Stray text on stdout corrupts the JSON-RPC message stream; all logging must be written to stderr or via protocol log events","print() is illegal in Python","stdout is encrypted","It causes hard drives to overheat"],
-      c: 0,
-      why: "stdout is reserved strictly for JSON-RPC messages; stray prints break the client's JSON parser."
-    },
-    {
-      q: "What programming languages have official or prominent community MCP SDKs?",
-      a: ["TypeScript/Node.js, Python, Kotlin, and Go","Only assembly language","Only PHP 4","Only Fortran"],
-      c: 0,
-      why: "Official SDKs exist in TypeScript and Python, with community implementations across Go, Kotlin, and Rust."
-    }
-  ]);
+  {
+    "q": "Where may a stdio server write its logs?",
+    "a": [
+      "stdout",
+      "stderr",
+      "stdin",
+      "Between two replies"
+    ],
+    "c": 1,
+    "why": "stdout carries only MCP messages. stderr is free for logging, and the client should not treat it as proof of an error."
+  },
+  {
+    "q": "Who starts a stdio server?",
+    "a": [
+      "The user, as a web service",
+      "The client, as a subprocess",
+      "The model",
+      "The operating system at boot"
+    ],
+    "c": 1,
+    "why": "The client launches it and talks over its standard streams. A separately running service is the HTTP case."
+  },
+  {
+    "q": "How are stdio messages separated?",
+    "a": [
+      "By newlines",
+      "By blank pages",
+      "By HTTP headers",
+      "By a fixed length of 1 KB"
+    ],
+    "c": 0,
+    "why": "One message per line, with no newlines inside a message. There are no headers on stdio."
+  },
+  {
+    "q": "In the Python SDK, where does a tool's argument schema come from?",
+    "a": [
+      "A separate YAML file",
+      "The model guesses it",
+      "The function's type hints",
+      "The client writes it"
+    ],
+    "c": 2,
+    "why": "The SDK derives it from the signature. The docstring supplies the description, not the types."
+  }
+]);
 </script>
 </body>
 </html>

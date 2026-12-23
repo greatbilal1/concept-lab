@@ -26,69 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · MCP Security</span>
 
   <h1 class="lesson-title">Security, Authentication, and Permission Scoping in MCP</h1>
-  <p class="lesson-lede">
-    Securing tool-connected systems: OAuth2 authentication, permission scoping, read-only roots, and human-in-the-loop approval.
-  </p>
+  <p class="lesson-lede">The shop server has a tool that reads handbook files by name. Someone asks for <code>../secrets.txt</code>. Does your code hand it over?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce permissions, root scoping, and security boundaries in MCP architectures.</span>
-    <span><b>Mission link</b> Mastering security, authentication, and permission scoping in mcp across modern software engineering</span>
+    <span><b>Time</b> ~18 min</span>
+    <span><b>Win</b> Block a path escape and name who checks what in an MCP setup</span>
+    <span><b>Mission link</b> A tool runs with real permissions on real data</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Security, Authentication, and Permission Scoping in MCP</h2>
-  <p>Connecting an AI model to an MCP server gives that model <strong>real-world power</strong> over your files, databases, and APIs. If you connect an MCP server with a tool <code>delete_database_table()</code>, you must ensure that malicious prompt injections cannot trick the model into executing catastrophic commands.</p>
+  <h2><span class="n">1</span>Treat arguments as hostile</h2>
+<p>Tool arguments are chosen by a model, which may have just read a web page or ticket containing instructions from a stranger. The specification says servers must validate all tool inputs. Here are two checks on the same request:</p>
+  <pre><code data-lang="python">import os
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Securing tool-connected systems: OAuth2 authentication, permission scoping, read-only roots, and human-in-the-loop approval.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three MCP Security Tiers</h2>
-  <p>The three security boundaries in the Model Context Protocol:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Directory Traversal Protection</h2>
-  <ul><li><strong>1. Client-Side Confirmation Prompts:</strong> The MCP client (e.g. Claude Desktop or Cursor) acts as the security guardian. When a tool is invoked, the client displays an explicit prompt: <em>'The agent wants to execute `edit_file` on `src/auth.py`. Allow once or Always allow?'</em></li><li><strong>2. Roots and File Scoping:</strong> In file servers, clients declare explicit <code>roots</code>: <em>'You are permitted to access ONLY `/Users/alice/projects/billing/`; all other directories are strictly forbidden.'</em></li><li><strong>3. Remote Authentication (OAuth2 / Bearer Tokens):</strong> When using remote SSE servers, secure the endpoints using industry-standard Bearer tokens or OAuth2 workflows to verify client identity.</li></ul><pre><code># Secure Root Scoping in MCP Filesystem Server:
-# The server enforces that all paths must reside within approved roots:
-def validate_path(requested_path: str, approved_roots: list[str]):
-    resolved = os.path.realpath(requested_path)
-    if not any(resolved.startswith(root) for root in approved_roots):
-        raise PermissionError(f"Access denied: Path '{resolved}' is outside approved project roots!")
-    return resolved</code></pre><div class="callout"><p><strong>The Golden Security Rule:</strong> Never run an unvetted third-party MCP server with root privileges on your machine. Inspect what tools a server exposes before adding it to your configuration!</p></div>
-
+root = "/srv/shop/handbook"
+for name in ["returns.md", "../secrets.txt", "../handbook-private/pay.md"]:
+    path = os.path.realpath(os.path.join(root, name))
+    naive = path.startswith(os.path.realpath(root))
+    safe = os.path.commonpath([path, os.path.realpath(root)]) == os.path.realpath(root)
+    print(f"{name:28} startswith={naive!s:5} commonpath={safe}")</code></pre>
+  <pre><code data-lang="text">returns.md                   startswith=True  commonpath=True
+../secrets.txt               startswith=False commonpath=False
+../handbook-private/pay.md   startswith=True  commonpath=False</code></pre>
+<p>The text test lets <code>handbook-private</code> through, because it starts with the same characters. Comparing whole path parts does not.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the MCP security sentence</p>
+  <h2><span class="n">2</span>Who guards what</h2>
+  <div id="cards2"></div>
+<p>A description such as "read-only" is a claim by the server, not a guarantee. Give a server only the files and accounts it needs, and consider running it in a sandbox.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Logging in</h2>
+<p>Authorization is optional in MCP. An HTTP server that uses it should follow the specification's OAuth 2.1 based flow: the client sends <code>Authorization: Bearer &lt;token&gt;</code>, and the server must check that the token was issued for it. A stdio server should not use that flow; it takes credentials from its environment.</p>
+<p>A server must not accept a token meant for something else and pass it on to another API. This is called <b>token passthrough</b>, and it defeats that API's checks and audit trail. Also, a server must not ask for a password or API key through an elicitation form.</p>
+  <div id="predict3"></div>
+
+  <h2><span class="n">4</span>Practice</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce permissions, root scoping, and security boundaries in MCP architectures.</p>
+    <p>You can confine file access to a folder and place each safety duty on the right party.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where security, authentication, and permission scoping in mcp applies.</li>
-    <li>Author a unit test or verification script exercising security, authentication, and permission scoping in mcp.</li>
-    <li>Document team architectural conventions regarding security, authentication, and permission scoping in mcp.</li>
+    <li>Add a symlink inside the folder that points outside, and confirm your resolve refuses it.</li>
+    <li>Go on to <a href="0008-composing-modular-ai-infrastructure.html">Lesson 08</a>: several servers at once.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Security, Authentication, and Permission Scoping in MCP.
+    <a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices">MCP Security Best Practices</a>, with the security sections of <a href="https://modelcontextprotocol.io/specification/2026-07-28/server/tools">Tools</a> and <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization">Authorization</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can confirmation dialogs stop prompt injection?", "how do scopes limit what a token can do?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +101,125 @@ def validate_path(requested_path: str, approved_roots: list[str]):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is human-in-the-loop confirmation particularly critical in MCP client applications?",
-    a: ["MCP servers can expose powerful local tools (like editing files or deleting database rows); clients must prompt users before executing destructive actions","Models refuse to run tools without human applause","Computers run out of RAM during tool calls","It is required by the US Constitution"],
-    c: 0,
-    why: "Clients act as the security boundary, prompting humans for explicit authorization before executing destructive server tools."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Client Confirmation Gate",
-            "lines": [
-                  "Prompts user: 'Allow tool call?'",
-                  "Human must authorize sensitive actions"
-            ]
-      },
-      {
-            "title": "2. Filesystem Root Scoping",
-            "lines": [
-                  "Constrained strictly to project folder",
-                  "Blocks directory traversal (../etc/passwd)"
-            ]
-      },
-      {
-            "title": "3. Remote Network Auth",
-            "lines": [
-                  "OAuth2 / Bearer token on SSE",
-                  "Guarantees tenant isolation in cloud"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Security, Authentication, and Permission Scoping in MCP",
-      "def execute_flow():",
-      "    # Securing tool-connected systems: OAuth2 authentica...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Security, Authentication, and Permission Scoping in MCP"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Malicious Tool Call"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Root Validation Defense"
-            }
+  "label": "Follow the escape",
+  "code": [
+    "root = \"/srv/shop/handbook\"",
+    "path = \"/srv/shop/handbook-private/pay.md\"",
+    "naive = path.startswith(root)",
+    "safe = path.startswith(root + \"/\")"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "naive": "True"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "safe": "False"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "MCP clients enforce security through human {1} dialogs, while servers protect filesystems by scoping access to approved {2} directories."
-],
-    blanks: [
-      {
-            "a": [
-                  "confirmation"
-            ],
-            "why": "Manual approval prompts"
-      },
-      {
-            "a": [
-                  "root"
-            ],
-            "why": "Top-level authorized folders"
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Server",
+      "body": "Validate inputs, apply access control, rate limit calls, sanitize outputs."
+    },
+    {
+      "title": "Host and client",
+      "body": "Should show which tools are used and ask the person before sensitive operations. Treat tool annotations as untrusted unless the server is trusted."
+    },
+    {
+      "title": "Installing a local server",
+      "body": "It runs with your privileges. Before one-click setup, a client must show the exact command and get explicit approval."
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "A tool is annotated as read-only by a server you downloaded an hour ago. What should the client do with that?",
+  "a": [
+    "Run it without asking",
+    "Treat the label as untrusted",
+    "Delete the server"
+  ],
+  "c": 1,
+  "why": "Annotations are written by the server itself. They deserve trust only when the server does."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "resolve(root, name) accepts anything. Return the real path if it is inside root, and raise PermissionError otherwise.",
+  "starter": "import os\n\ndef resolve(root, name):\n    return os.path.join(root, name)\n\nprint(resolve(\"/srv/shop/handbook\", \"../secrets.txt\"))\n",
+  "solution": "import os\n\ndef resolve(root, name):\n    root = os.path.realpath(root)\n    path = os.path.realpath(os.path.join(root, name))\n    if os.path.commonpath([root, path]) != root:\n        raise PermissionError(\"outside the allowed folder\")\n    return path\n\nprint(resolve(\"/srv/shop/handbook\", \"returns.md\"))\n",
+  "tests": [
+    {
+      "code": "assert resolve(\"/srv/h\", \"a.md\").endswith(\"/srv/h/a.md\")",
+      "message": "A normal file is allowed"
+    },
+    {
+      "code": "for bad in [\"../x\", \"../h-private/x\", \"/etc/passwd\"]:\n    try:\n        resolve(\"/srv/h\", bad)\n    except PermissionError:\n        continue\n    raise AssertionError(bad + \" was allowed\")",
+      "message": "Parent folders, look-alike folders and absolute paths are refused"
+    }
+  ],
+  "hints": [
+    "os.path.realpath removes .. and follows symlinks.",
+    "os.path.commonpath([root, path]) must equal root."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Path Traversal' attack and how does an MCP filesystem server prevent it?",
-      a: ["An attacker uses '../' sequences to escape the project directory; servers resolve canonical real paths to ensure files stay inside approved roots","An attack that renames folders","A bug in the keyboard","A compiler error"],
-      c: 0,
-      why: "Resolving canonical paths ensures requests cannot break out of designated directory roots."
-    },
-    {
-      q: "Why does Claude Desktop ask 'Allow this action?' before executing certain MCP tools?",
-      a: ["It enforces human-in-the-loop authorization to ensure users are aware of and approve actions that access external data or modify files","It has forgotten the user's name","It is testing the user's patience","To reduce battery usage"],
-      c: 0,
-      why: "Confirmation dialogs provide user agency and prevent unintended automated side effects."
-    },
-    {
-      q: "What authentication header is standard when connecting an MCP client to a remote SSE server across the web?",
-      a: ["Authorization: Bearer <token>","Content-Type: text/plain","User-Agent: Mozilla","Host: localhost"],
-      c: 0,
-      why: "Standard Bearer token authorization validates client identity over HTTP."
-    },
-    {
-      q: "Why should you never add an untrusted, unvetted MCP server to your desktop configuration?",
-      a: ["Local MCP servers execute code as child processes on your laptop with your user permissions, creating severe security risks if malicious","It makes your screen black","It turns off the internet","It deletes your browser history"],
-      c: 0,
-      why: "Local servers run with the user's permissions and must be audited for safety before installation."
-    }
-  ]);
+  {
+    "q": "Why is path.startswith(root) not enough?",
+    "a": [
+      "It is too slow",
+      "A sibling such as root-private also matches",
+      "It fails on every Mac",
+      "It ignores file size"
+    ],
+    "c": 1,
+    "why": "It compares characters, not folders. commonpath compares path parts."
+  },
+  {
+    "q": "What is token passthrough?",
+    "a": [
+      "Refreshing an expired token",
+      "Forwarding a token that was not issued to the server",
+      "Sending a token over HTTPS",
+      "Storing tokens in the keychain"
+    ],
+    "c": 1,
+    "why": "The server must accept only tokens issued for it. Passing others through skips controls."
+  },
+  {
+    "q": "Where should a stdio server get an API key?",
+    "a": [
+      "From an elicitation form",
+      "From the model",
+      "From its environment",
+      "From a tool argument"
+    ],
+    "c": 2,
+    "why": "The specification says stdio implementations take credentials from the environment. Secrets must not be requested in forms."
+  },
+  {
+    "q": "Who must validate tool inputs?",
+    "a": [
+      "The server",
+      "Only the model",
+      "The user, by reading JSON",
+      "Nobody if the client asks first"
+    ],
+    "c": 0,
+    "why": "Confirmation helps, but a person can miss a path. The server is the last check before the data."
+  }
+]);
 </script>
 </body>
 </html>
