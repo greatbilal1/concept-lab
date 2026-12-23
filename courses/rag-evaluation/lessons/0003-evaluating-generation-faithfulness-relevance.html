@@ -26,73 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Generation Metrics</span>
 
   <h1 class="lesson-title">Evaluating Generation: Faithfulness and Answer Relevance</h1>
-  <p class="lesson-lede">
-    Measuring generation quality: Faithfulness (checking hallucinations against context) and Answer Relevance (query alignment).
-  </p>
+  <p class="lesson-lede">The retrieved text says: rentals cost 12 euros per day, helmets are free. The assistant replies: "It is 12 euros per day, helmets cost 3 euros." Half of that is right. A yes or no grade throws the other half of the story away.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate RAG generation using Faithfulness and Answer Relevance metrics.</span>
-    <span><b>Mission link</b> Mastering evaluating generation: faithfulness and answer relevance across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Score faithfulness claim by claim, and say what answer relevance does not measure</span>
+    <span><b>Mission link</b> Catch invented facts before a customer does</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Evaluating Generation: Faithfulness and Answer Relevance</h2>
-  <p>Once your retriever delivers high-quality chunks, the generation stage begins. The LLM must read the context and compose a helpful answer. To ensure the model did not hallucinate or wander off-topic, we evaluate two core generation metrics:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Measuring generation quality: Faithfulness (checking hallucinations against context) and Answer Relevance (query alignment).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Faithfulness Calculation Flow</h2>
-  <ul><li><strong>1. Faithfulness (Groundedness Score):</strong> Measures whether the answer is strictly derived from the context. Formula: $\text{Faithfulness} = \frac{\text{Number of Claims Supported by Context}}{\text{Total Number of Claims in Answer}}$. A faithfulness score of $1.0$ guarantees zero hallucination!</li><li><strong>2. Answer Relevance:</strong> Measures whether the response actually answers the user's question. A model could recite random faithful facts from the document that have zero relevance to the user's prompt. We generate reverse synthetic questions from the answer and compute embedding cosine similarity with the original query!</li></ul>
-
+  <h2><span class="n">1</span>Faithfulness: count the claims</h2>
+<p>Ragas defines <b>faithfulness</b> as the number of claims in the response that the retrieved context supports, divided by the total number of claims. It works in three steps: split the answer into single claims, check whether each one can be inferred from the context, then divide.</p>
+<p>For the helmet reply there are two claims. "Rentals cost 12 euros per day" is supported. "Helmets cost 3 euros" is contradicted. The score is 1 out of 2, or 0.5. The claim list is more useful than the number: it tells you exactly which sentence was invented.</p>
   <div id="diagram1"></div>
+<p>Faithfulness says nothing about truth. It compares the answer with the context, so a wrong context repeated exactly scores 1.0. It also says nothing about completeness: an answer with one safe claim scores 1.0 while leaving out the deposit.</p>
+<p>When you hand check the judge, include the hard cases on purpose: negations, changed numbers, claims that are partly supported, and claims that combine two sentences of the context. Note where you and the judge disagree, and decide whether the judge's instructions were unclear or the claim really was ambiguous. Repeat this whenever you change the judge model, because agreement measured for one model says nothing about another.</p>
 
-  <h2><span class="n">3</span>Answer Relevance Mechanism</h2>
-  <pre><code># The Faithfulness Evaluation Algorithm in Ragas:
-# Step 1: LLM extracts atomic claims from generated answer:
-#   Answer: "The warranty covers 2 years. Accidental drops are not included."
-#   Claims: ["Warranty is 2 years", "Accidental drops are not included"]
-#
-# Step 2: Evaluator verifies each claim against retrieved context:
-#   Context: "Products have a 2-year warranty covering manufacturer defects."
-#   - Claim 1: SUPPORTED by context (True)
-#   - Claim 2: NOT MENTIONED in context (False - Hallucination!)
-#
-# Faithfulness Score = 1 / 2 = 0.50 (Failed threshold!)</code></pre><div class="callout"><p><strong>The Target Threshold:</strong> In enterprise production RAG systems, set a minimum <strong>Faithfulness threshold of 0.95</strong>. Responses falling below 0.95 should be flagged or blocked before reaching users.</p></div>
+  <h2><span class="n">2</span>Who decides if a claim is supported?</h2>
+<p>In Ragas a language model does the splitting and the judging. It is tempting to write a cheap word matching check instead. Try it and see where it breaks.</p>
+  <pre><code data-lang="python">context = "Rentals cost 12 euros per day. Helmets are free with any rental."
 
-  <div id="trace1"></div>
+def words(text):
+    return set(text.lower().replace(".", "").split())
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the generation evaluation sentence</p>
+for claim in ["Rentals cost 12 euros per day", "Helmets cost 3 euros", "Helmets are not free"]:
+    share = len(words(claim) &amp; words(context)) / len(words(claim))
+    print(f"{share:.2f}  {claim}")</code></pre>
+  <pre><code data-lang="text">1.00  Rentals cost 12 euros per day
+0.75  Helmets cost 3 euros
+0.75  Helmets are not free</code></pre>
+<p>The last claim is the opposite of the text, yet it scores 0.75 because it shares almost every word. Word overlap measures topic, not support. A single "not" or a changed number barely moves it. That is why judging is done by a model, and why the judge itself needs checking: take thirty claims, label them by hand, and see how often the judge agrees with you. A judge you never checked is an opinion, not a measurement.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Answer relevance is a different question</h2>
+<p>Now suppose the customer asks about the deposit and the assistant replies "Helmets are free with any rental." Every claim is supported, so faithfulness is 1.0, and the reply is useless. <b>Answer relevance</b> catches this. Ragas computes it in a surprising way: a model writes questions that the answer would answer (three by default), each is embedded, and the score is the average cosine similarity to the real question. A reply about helmets leads to questions about helmets, which sit far from a question about deposits.</p>
+<p>Ragas states two limits plainly. The score does not check factual accuracy, and because it rests on cosine similarity it is not guaranteed to stay between 0 and 1. So read the two scores together. High relevance with low faithfulness is a confident invention. High faithfulness with low relevance is a true reply to some other question.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate RAG generation using Faithfulness and Answer Relevance metrics.</p>
+    <p>You can break an answer into claims, count the supported ones, and judge relevance as a separate question.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where evaluating generation: faithfulness and answer relevance applies.</li>
-    <li>Author a unit test or verification script exercising evaluating generation: faithfulness and answer relevance.</li>
-    <li>Document team architectural conventions regarding evaluating generation: faithfulness and answer relevance.</li>
+    <li>Split one long model answer into claims by hand and mark each one.</li>
+    <li>Go on to <a href="0004-ragas-and-trulens-frameworks.html">Lesson 04</a>: let a library do the judging.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Evaluating Generation: Faithfulness and Answer Relevance.
+    <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/">Ragas: Faithfulness</a>, the claim ratio. Relevance is on its <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/answer_relevance/">answer relevance</a> page.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can the same model write and judge the answer?", "how do I check my judge?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,136 +101,121 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does the 'Faithfulness' metric mathematically evaluate an LLM response in a RAG pipeline?",
-    a: ["It breaks the response into atomic claims and calculates the ratio of claims that can be logically inferred from the retrieved context","It checks if the model used polite language","It counts the number of words in the answer","It measures the speed of the GPU"],
-    c: 0,
-    why: "Faithfulness measures the proportion of generated claims directly supported by the retrieved context."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Extract Claims",
-            "lines": [
-                  "Break response into atomic propositions",
-                  "Isolates individual factual assertions"
-            ]
-      },
-      {
-            "title": "2. Verify Against Context",
-            "lines": [
-                  "Check each claim against source chunks",
-                  "Marks claims: Supported or Unsupported"
-            ]
-      },
-      {
-            "title": "3. Compute Ratio",
-            "lines": [
-                  "Supported Claims / Total Claims",
-                  "Score: 1.0 = Pure Grounding, 0.5 = 50% Hallucination"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Answer",
+      "lines": [
+        "12 a day,",
+        "helmets cost 3"
+      ]
+    },
+    {
+      "title": "2. Claims",
+      "lines": [
+        "A: 12 per day",
+        "B: helmet costs 3"
+      ]
+    },
+    {
+      "title": "3. Verdicts",
+      "lines": [
+        "A supported",
+        "B not supported"
+      ]
+    },
+    {
+      "title": "4. Score",
+      "lines": [
+        "1 of 2",
+        "= 0.5"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Evaluating Generation: Faithfulness and Answer Relevance",
-      "def execute_flow():",
-      "    # Measuring generation quality: Faithfulness (checki...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Evaluating Generation: Faithfulness and Answer Relevance"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User Query"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Generated Answer"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Relevance Score"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "An answer has 4 claims. The context supports 3 and says nothing about the fourth. Faithfulness is:",
+  "a": [
+    "1.0, nothing is contradicted",
+    "0.75",
+    "0.0, one claim failed"
+  ],
+  "c": 1,
+  "why": "A claim counts only if the context supports it. Silence is not support."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Faithfulness measures the proportion of generated claims supported by {1}, while answer relevance measures alignment with user {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "context"
-            ],
-            "why": "Retrieved source document chunks"
-      },
-      {
-            "a": [
-                  "intent"
-            ],
-            "why": "The user's original question and goal"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Write faithfulness(verdicts) for a list of True or False verdicts, one per claim. An answer with no claims has nothing to check, so return None rather than a perfect score.",
+  "starter": "def faithfulness(verdicts):\n    return 1.0 if all(verdicts) else 0.0\n\nprint(faithfulness([True, False]))\n",
+  "solution": "def faithfulness(verdicts):\n    if not verdicts:\n        return None\n    return sum(verdicts) / len(verdicts)\n\nprint(faithfulness([True, False]))\n",
+  "tests": [
+    {
+      "code": "assert faithfulness([True, False]) == 0.5",
+      "message": "One supported claim of two is 0.5"
+    },
+    {
+      "code": "assert faithfulness([True, True, True, False]) == 0.75",
+      "message": "Partial credit, not all or nothing"
+    },
+    {
+      "code": "assert faithfulness([]) is None",
+      "message": "No claims gives None"
+    }
+  ],
+  "hints": [
+    "True counts as 1 when you sum a list.",
+    "Handle the empty list before dividing."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a RAG answer contains 4 claims, and 3 are supported by context while 1 is an ungrounded hallucination?",
-      a: ["The Faithfulness score is 3/4 = 0.75, which fails standard enterprise quality thresholds","The score is 1.0","The score is 0.0","The system crashes"],
-      c: 0,
-      why: "Faithfulness calculates the exact proportion of supported claims (3/4 = 0.75)."
-    },
-    {
-      q: "How does Ragas measure Answer Relevance without relying on human subjective scoring?",
-      a: ["It instructs an LLM to generate candidate questions from the answer, then computes cosine similarity between those questions and the original query","By counting exclamation points","By measuring response length","By checking word spellings"],
-      c: 0,
-      why: "Semantic similarity between reverse-generated questions and the original query quantifies relevance."
-    },
-    {
-      q: "What is the recommended target threshold for Faithfulness in customer-facing production RAG systems?",
-      a: ["At least 0.95 (95%+ of claims directly grounded in retrieved context)","0.10","0.50","Zero"],
-      c: 0,
-      why: "Enterprise customer trust requires near-perfect (95%+) factual grounding."
-    },
-    {
-      q: "If Faithfulness is 1.0 but Answer Relevance is low, what is the most likely root cause?",
-      a: ["The model is reciting facts from the context that fail to answer the user's specific question, or the prompt template is unhelpful","The database is deleted","The model has no parameters","The internet is disconnected"],
-      c: 0,
-      why: "The model is grounded in the text, but off-topic relative to the user's intent."
-    }
-  ]);
+  {
+    "q": "The context is wrong and the answer repeats it exactly. Faithfulness is:",
+    "a": [
+      "Low, since the statement is false",
+      "High, since the context supports it",
+      "Undefined",
+      "0.5"
+    ],
+    "c": 1,
+    "why": "The metric compares answer with context only. Checking truth needs a reference you trust."
+  },
+  {
+    "q": "Why is word overlap a poor support check?",
+    "a": [
+      "It misses a negation or a changed number",
+      "It is too slow",
+      "It needs an API key",
+      "It cannot handle more than one sentence at a time without a model"
+    ],
+    "c": 0,
+    "why": "Contradicting claims share most words with the source. Overlap is fast and free, which is the tempting part."
+  },
+  {
+    "q": "Which reply has high faithfulness and low relevance to \"How much is the deposit?\"",
+    "a": [
+      "The deposit is 20 euros",
+      "It depends",
+      "Helmets are free with any rental",
+      "The deposit is 50 euros"
+    ],
+    "c": 2,
+    "why": "It is supported by the handbook but answers another question. The 20 euro reply is on topic and unsupported."
+  },
+  {
+    "q": "How does Ragas estimate answer relevance?",
+    "a": [
+      "By counting words",
+      "By asking a user to rate it",
+      "By comparing generated questions with the real one",
+      "By checking the answer against every retrieved chunk for support"
+    ],
+    "c": 2,
+    "why": "It works backwards from the answer to likely questions. Checking against chunks is faithfulness."
+  }
+]);
 </script>
 </body>
 </html>

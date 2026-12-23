@@ -33,57 +33,83 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Automated Ragas Evaluation Run</a>
-    <a href="#sec-2">Continuous RAG CI Verification Gate</a>
-    <a href="#sec-3">Synthetic Testset Generation Script</a>
-    <a href="#sec-4">RAG Failure Triage Decision Rule</a>
+    <a href="#sec-1">Triage: which half failed</a>
+    <a href="#sec-2">Retrieval metrics</a>
+    <a href="#sec-3">Generation metrics</a>
+    <a href="#sec-4">Evaluation record (Ragas names)</a>
+    <a href="#sec-5">Synthetic test filters</a>
+    <a href="#sec-6">Failure points, in order</a>
+    <a href="#sec-7">Benchmark grid</a>
+    <a href="#sec-8">Release gate</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Automated Ragas Evaluation Run</h2>
+  <h2 id="sec-1"><span class="n">1</span>Triage: which half failed</h2>
   <div class="snippet">
-    <div class="lbl">Computing RAG Triad metrics</div>
-    <pre><code>from ragas import evaluate
-from ragas.metrics import faithfulness, answer_relevancy, context_recall
-from datasets import Dataset
-
-dataset = Dataset.from_dict(eval_records)
-results = evaluate(dataset, metrics=[faithfulness, answer_relevancy, context_recall])
-df = results.to_pandas()
-print(f"Faithfulness: {df['faithfulness'].mean():.2f}")</code></pre>
+    <pre><code>Right chunk missing: fix retrieval.
+Chunk present, claim unsupported: fix generation.
+All supported, question not answered: answer relevance.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-ragas-and-trulens-frameworks.html">Lesson 04 — The Ragas and TruLens Frameworks</a>.</p>
+  <p class="see">See <a href="../lessons/0001-deconstructing-rag-evaluation.html">Lesson 01 — Retrieval vs Generation</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Continuous RAG CI Verification Gate</h2>
+  <h2 id="sec-2"><span class="n">2</span>Retrieval metrics</h2>
   <div class="snippet">
-    <div class="lbl">Gating deployments in GitHub Actions</div>
-    <pre><code>results = evaluate(golden_dataset, metrics=[context_recall, faithfulness])
-if results['context_recall'] &lt; 0.90 or results['faithfulness'] &lt; 0.95:
-    print('CI GATE FAILED: RAG quality threshold breached!')
-    sys.exit(1)
-sys.exit(0)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0008-building-automated-rag-eval-pipeline.html">Lesson 08 — Building an Automated RAG Evaluation Pipeline</a>.</p>
+    <pre><code>def recall(got, need):
+    return len(set(got) &amp; set(need)) / len(need)
 
-  <h2 id="sec-3"><span class="n">3</span>Synthetic Testset Generation Script</h2>
-  <div class="snippet">
-    <div class="lbl">Bootstrapping 50 test cases in 2 minutes</div>
-    <pre><code>from ragas.testset.generator import TestsetGenerator
-generator = TestsetGenerator.with_openai()
-testset = generator.generate_with_langchain_docs(documents, test_size=50)
-testset.to_pandas().to_json('evals/golden.jsonl', orient='records')</code></pre>
+def context_precision(got, need):
+    hits, total = 0, 0.0
+    for k, chunk in enumerate(got, start=1):
+        if chunk in need:
+            hits += 1
+            total += hits / k
+    return total / hits if hits else 0.0</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-synthetic-test-generation-rag.html">Lesson 05 — Synthetic Test Generation for RAG</a>.</p>
+  <p class="see">See <a href="../lessons/0002-evaluating-retrieval-recall-precision.html">Lesson 02 — Recall and Precision</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>RAG Failure Triage Decision Rule</h2>
+  <h2 id="sec-3"><span class="n">3</span>Generation metrics</h2>
   <div class="snippet">
-    <div class="lbl">Separating search from synthesis</div>
-    <pre><code># 1. Inspect retrieved chunks:
-if not any(ground_truth_fact in chunk for chunk in retrieved_chunks):
-    print('RETRIEVAL FAILURE: Tune chunking, add BM25, upgrade embeddings!')
-else:
-    print('GENERATION FAILURE: Set temp=0.0, use quotes-first prompt, reduce K!')</code></pre>
+    <pre><code>faithfulness     = supported claims / all claims in the answer
+answer relevance = how close questions generated from the answer
+                   are to the real question (no truth check)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-failure-mode-diagnosis-triaging.html">Lesson 06 — Failure Mode Diagnosis: Triaging Broken Answers</a>.</p>
+  <p class="see">See <a href="../lessons/0003-evaluating-generation-faithfulness-relevance.html">Lesson 03 — Faithfulness and Relevance</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Evaluation record (Ragas names)</h2>
+  <div class="snippet">
+    <pre><code>{"user_input": ..., "retrieved_contexts": [...],
+ "response": ..., "reference": ...}   # reference: test data only</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-ragas-and-trulens-frameworks.html">Lesson 04 — Ragas and TruLens</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Synthetic test filters</h2>
+  <div class="snippet">
+    <pre><code>Keep a case only if its quote is in the source and the question is new.
+Then read what is left.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-synthetic-test-generation-rag.html">Lesson 05 — Synthetic Tests</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Failure points, in order</h2>
+  <div class="snippet">
+    <pre><code>in corpus?  -&gt; no: missing content
+in top k?   -&gt; no: ranked too low
+in prompt?  -&gt; no: dropped before prompt
+in answer?  -&gt; no: not extracted</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-failure-mode-diagnosis-triaging.html">Lesson 06 — Failure Diagnosis</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Benchmark grid</h2>
+  <div class="snippet">
+    <pre><code>Fix documents, questions, k and scoring. Vary chunking and embedding model.
+Label evidence text, not chunk IDs. Confirm on held-out questions.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-benchmarking-embeddings-chunking-matrix.html">Lesson 07 — Benchmarking</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Release gate</h2>
+  <div class="snippet">
+    <pre><code>Floors from your own baseline. Critical cases pass one by one.
+sys.exit(1 if failures else 0)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-building-automated-rag-eval-pipeline.html">Lesson 08 — Eval Pipeline</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
