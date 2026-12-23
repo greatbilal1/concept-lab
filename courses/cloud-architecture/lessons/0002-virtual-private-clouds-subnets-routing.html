@@ -26,73 +26,54 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · VPC Networking</span>
 
   <h1 class="lesson-title">Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables</h1>
-  <p class="lesson-lede">
-    Virtual network architecture: CIDR blocks (`10.0.0.0/16`), public vs private subnets, Internet Gateways (IGW), NAT Gateways, and Security Groups.
-  </p>
+  <p class="lesson-lede">RunShots' database answers only the web application. Or so the team thinks, until a scan shows its port open to the whole internet. No password was guessed. One line in a table decided it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design isolated multi-tier Virtual Private Clouds with public and private subnets.</span>
-    <span><b>Mission link</b> Mastering virtual private clouds (vpc): subnets, gateways, and route tables across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Read a route table and say which subnet is public</span>
+    <span><b>Mission link</b> The network is your first wall</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables</h2>
-  <p>When you spin up resources in the cloud, you must never throw them onto a shared public network. You must construct a <strong>Virtual Private Cloud (VPC)</strong>: a logically isolated virtual network dedicated exclusively to your cloud account.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Virtual network architecture: CIDR blocks (`10.0.0.0/16`), public vs private subnets, Internet Gateways (IGW), NAT Gateways, and Security Groups.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Three-Tier VPC Subnet Topology</h2>
-  <p>The Anatomy of a <strong>Production Three-Tier VPC</strong>:</p>
-
+  <h2><span class="n">1</span>A network of your own</h2>
+<p>A <b>virtual private cloud</b> (VPC) is an isolated network for your account, with an address range you choose, such as 10.0.0.0/16. You cut it into <b>subnets</b>, smaller ranges. In AWS, each subnet lives entirely inside one <b>availability zone</b>, a separate location within a region, so a system that must survive losing one zone needs subnets in at least two.</p>
+<p>Each subnet follows a <b>route table</b>: a list of destinations and where to send traffic for them. RunShots has a web server subnet and a database subnet. What makes one public and the other private is not a label or its name. AWS defines a public subnet as one with a direct route to an <b>internet gateway</b>, and a private subnet as one without it.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Security Groups vs Network ACLs</h2>
-  <ul><li><strong>1. CIDR Block:</strong> The IP address range assigned to your VPC (e.g. `10.0.0.0/16` provides 65,536 private IP addresses).</li><li><strong>2. Public Subnets (DMZ):</strong> Subnets with a route table entry pointing to an <strong>Internet Gateway (IGW)</strong>: `0.0.0.0/0 -> igw-xxxx`. Resources have public IPs. Only load balancers (ALB) and ingress proxies reside here!</li><li><strong>3. Private Subnets (Application Tier):</strong> Subnets hosting backend microservices and Kubernetes nodes. <strong>Zero public IPs!</strong> To download updates from the internet, traffic routes outbound through a <strong>NAT Gateway</strong> located in the public subnet. Inbound connections from the internet are impossible!</li><li><strong>4. Isolated Data Subnets (Database Tier):</strong> Private subnets containing PostgreSQL and Redis. <strong>Zero internet access!</strong> Accessible exclusively from the Application Tier security group.</li></ul><pre><code># The Three-Tier VPC Architecture:
-[Public Internet] 
-       │ (Port 443)
-       ▼
-[Public Subnet: Internet Gateway (IGW)] ──> [Application Load Balancer (ALB)]
-                                                     │ (Private IP 10.0.1.15)
-                                                     ▼
-[Private App Subnet: NAT Gateway]       ──> [Backend API Containers]
-                                                     │ (Private IP 10.0.2.40)
-                                                     ▼
-[Isolated Data Subnet (NO INTERNET ROUTE)]──> [PostgreSQL RDS & Redis]</code></pre><div class="callout"><p><strong>The NAT Gateway Directionality:</strong> A NAT Gateway allows private instances to make <em>outbound</em> connections to the internet (e.g. downloading patches) while blocking the outside world from initiating <em>inbound</em> connections.</p></div>
+  <h2><span class="n">2</span>The most specific route wins</h2>
+<p>Two routes can match one address. The destination 0.0.0.0/0 matches everything, and 10.0.0.0/16 matches addresses inside the VPC. The rule is the <b>longest prefix match</b>: the route with the more specific range is used. The number after the slash is the prefix length, the count of leading bits that must agree, so /16 beats /0. A VPC also has a <b>local</b> route for its own range, which is how the web server reaches the database without leaving the network.</p>
+  <div id="trace2"></div>
+<p>Both routes match 10.0.2.15, yet the packet stays local. Now imagine the address belongs to a payment service on the internet. Only 0.0.0.0/0 matches, so it goes out through the gateway.</p>
+<p>Here is the RunShots mistake. Someone gave the database subnet the same route table as the web subnet, because it was quicker. From that moment the database subnet was public by definition. Routes are only one layer: firewall rules on the server also have to allow a connection. But a database with no route to the gateway cannot be exposed by one careless firewall rule.</p>
+<p>When a connection fails, walk the path in order and do not guess. Is there a route from the source to the destination? Is there a route back? Do the firewall rules allow the port in that direction? Is the program on the other end actually listening? For RunShots, a web server that cannot reach the database is usually a rule or listener problem, because the local route already covers the whole VPC. A database that cannot download an update is more likely a missing default route to the NAT gateway. Write the two route tables down beside the diagram, so the next volunteer can check intention against reality.</p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the VPC sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Going out without letting anyone in</h2>
+<p>The database still needs to download updates. A <b>NAT gateway</b> sits in a public subnet and lets instances in private subnets start connections outward, while outside services cannot start a connection with them. The private route table sends 0.0.0.0/0 to the NAT gateway instead of the internet gateway.</p>
+<p>A NAT gateway costs money while it exists and also for the data it processes; see <a href="https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html">AWS NAT gateway pricing guidance</a> (checked 24 December 2026). In AWS each NAT gateway lives in one zone. If two zones share it and that zone fails, the other loses outbound internet access too, so AWS advises one per zone for resilience. That is a typical trade: more money for one less shared failure.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design isolated multi-tier Virtual Private Clouds with public and private subnets.</p>
+    <p>You can pick the matching route for any address and tell public from private subnets by their routes.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where virtual private clouds (vpc): subnets, gateways, and route tables applies.</li>
-    <li>Author a unit test or verification script exercising virtual private clouds (vpc): subnets, gateways, and route tables.</li>
-    <li>Document team architectural conventions regarding virtual private clouds (vpc): subnets, gateways, and route tables.</li>
+    <li>Draw the RunShots route tables for two zones, one table per subnet.</li>
+    <li>Go on to <a href="0003-compute-paradigms-vms-serverless-k8s.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables.
+    <a href="https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html">Amazon VPC: Subnets</a>, for public and private subnets. Route choice is in <a href="https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html">Route priority</a>, and NAT zones in <a href="https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html">NAT gateway basics</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is a CIDR block?", "How do firewall rules differ from routes?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,133 +90,144 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the architectural purpose of a 'Private Subnet' inside a Virtual Private Cloud (VPC)?",
-    a: ["To isolate internal backends, databases, and microservices so they have NO public IP addresses and are physically unreachable from the public internet","To hide the website from search engines","To make network cables faster","To save internet bandwidth"],
-    c: 0,
-    why: "Private subnets lack public route tables and public IPs, protecting sensitive databases from direct internet exposure."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Public Subnet (10.0.1.0/24)",
-            "lines": [
-                  "Route: 0.0.0.0/0 -> Internet Gateway (IGW)",
-                  "Hosts: Application Load Balancer & NAT Gateway",
-                  "Exposed to public internet (Ports 80/443)"
-            ]
-      },
-      {
-            "title": "Private App Subnet (10.0.2.0/24)",
-            "lines": [
-                  "Route: 0.0.0.0/0 -> NAT Gateway (Outbound only)",
-                  "Hosts: Backend API pods & workers",
-                  "Zero public IP addresses!"
-            ]
-      },
-      {
-            "title": "Isolated Data Subnet (10.0.3.0/24)",
-            "lines": [
-                  "Route: Local VPC ONLY (Zero internet routes!)",
-                  "Hosts: PostgreSQL RDS, Redis, Vector Databases",
-                  "Accessible strictly from App Subnet Security Group"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Internet gateway",
+      "lines": [
+        "door to internet"
+      ]
+    },
+    {
+      "title": "Public subnet",
+      "lines": [
+        "web servers",
+        "NAT gateway"
+      ]
+    },
+    {
+      "title": "Private subnet",
+      "lines": [
+        "database",
+        "no direct route"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables",
-      "def execute_flow():",
-      "    # Virtual network architecture: CIDR blocks (`10.0.0...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Security Groups (Instance Level)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Network ACLs (Subnet Level)"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow one packet",
+  "code": [
+    "import ipaddress",
+    "routes = {\"10.0.0.0/16\": \"local\", \"0.0.0.0/0\": \"internet-gateway\"}",
+    "dest = ipaddress.ip_address(\"10.0.2.15\")",
+    "best = -1",
+    "for cidr, target in routes.items():",
+    "    net = ipaddress.ip_network(cidr)",
+    "    if dest in net and net.prefixlen > best:",
+    "        best, chosen = net.prefixlen, target",
+    "print(chosen)"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "best": "-1"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "cidr": "'10.0.0.0/16'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "best": "16",
+        "chosen": "'local'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "cidr": "'0.0.0.0/0'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A three-tier VPC isolates databases in subnets with zero internet routing, while backend application instances communicate outbound using a {1} Gateway and receive inbound traffic via an Application Load {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "NAT"
-            ],
-            "why": "Network Address Translation gateway"
-      },
-      {
-            "a": [
-                  "Balancer"
-            ],
-            "why": "Traffic distribution ingress proxy (ALB)"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "choose_route returns the first matching route, so the order of the table decides. Make it pick the longest prefix instead.",
+  "starter": "import ipaddress\n\ndef choose_route(routes, address):\n    ip = ipaddress.ip_address(address)\n    for cidr, target in routes:\n        if ip in ipaddress.ip_network(cidr):\n            return target\n\nroutes = [(\"0.0.0.0/0\", \"internet\"), (\"10.0.0.0/16\", \"local\")]\nprint(choose_route(routes, \"10.0.2.15\"))\n",
+  "solution": "import ipaddress\n\ndef choose_route(routes, address):\n    ip = ipaddress.ip_address(address)\n    matches = [(ipaddress.ip_network(c), t) for c, t in routes if ip in ipaddress.ip_network(c)]\n    if not matches:\n        return None\n    return max(matches, key=lambda m: m[0].prefixlen)[1]\n\nroutes = [(\"0.0.0.0/0\", \"internet\"), (\"10.0.0.0/16\", \"local\")]\nprint(choose_route(routes, \"10.0.2.15\"))\n",
+  "tests": [
+    {
+      "code": "assert choose_route([(\"0.0.0.0/0\",\"internet\"),(\"10.0.0.0/16\",\"local\")], \"10.0.2.15\") == \"local\"",
+      "message": "An address inside the VPC stays local"
+    },
+    {
+      "code": "assert choose_route([(\"10.0.0.0/16\",\"local\"),(\"0.0.0.0/0\",\"internet\")], \"8.8.8.8\") == \"internet\"",
+      "message": "Other addresses use the default route"
+    },
+    {
+      "code": "assert choose_route([(\"10.0.0.0/16\",\"local\")], \"8.8.8.8\") is None",
+      "message": "No matching route gives None"
+    }
+  ],
+  "hints": [
+    "Collect every route that matches before choosing.",
+    "max() with key=prefixlen picks the most specific."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What component allows instances in a private subnet to make outbound HTTP requests (like downloading security patches) without having public IP addresses?",
-      a: ["A NAT Gateway (Network Address Translation) placed in a public subnet","An Internet Gateway directly attached to the private subnet","A physical USB drive","A Wi-Fi router"],
-      c: 0,
-      why: "NAT Gateways translate private instance IPs to public IPs for outbound traffic while preventing unsolicited inbound connections."
-    },
-    {
-      q: "What is the difference between a Security Group and a Network ACL (NACL) in AWS networking?",
-      a: ["Security Groups are stateful virtual firewalls attached to individual instances/interfaces; NACLs are stateless firewall rules applied at the subnet boundary","Security groups are paid; NACLs are free","Security groups only work on Windows","They are identical tools"],
-      c: 0,
-      why: "Security groups operate statefully at the instance/ENI level; NACLs evaluate traffic statelessly at the subnet boundary."
-    },
-    {
-      q: "Why is a Security Group considered 'Stateful'?",
-      a: ["If an inbound packet is allowed in, the corresponding outbound response is automatically permitted regardless of outbound rules","It saves state to a hard drive","It remembers user passwords","It runs on stateful computers"],
-      c: 0,
-      why: "Stateful firewalls automatically track connection state, allowing reciprocal response traffic automatically."
-    },
-    {
-      q: "What does a CIDR block of '10.0.0.0/16' indicate about the network IP capacity?",
-      a: ["The network has a 16-bit subnet mask, providing 65,536 available internal private IPv4 addresses","The network can only have 16 computers","The network runs at 16 Mbps","The network cost is $16 per month"],
-      c: 0,
-      why: "A /16 prefix leaves 16 bits for host addresses ($2^{16} = 65,536$ total IP addresses)."
-    }
-  ]);
+  {
+    "q": "What makes a subnet public in AWS?",
+    "a": [
+      "Its name contains public",
+      "A route to an internet gateway",
+      "It has the larger address range of the two",
+      "It holds web servers"
+    ],
+    "c": 1,
+    "why": "The route table decides. A name or the kind of server changes nothing about where packets go."
+  },
+  {
+    "q": "Routes exist for 0.0.0.0/0 and 10.0.0.0/16. Where does traffic to 10.0.9.9 go?",
+    "a": [
+      "Out to the internet, because the default route is listed first",
+      "Both",
+      "The local route",
+      "Nowhere"
+    ],
+    "c": 2,
+    "why": "/16 is more specific than /0. Listing order does not decide."
+  },
+  {
+    "q": "What can a server behind a NAT gateway do?",
+    "a": [
+      "Start connections outward",
+      "Accept new connections from any internet address",
+      "Change its subnet's zone",
+      "Skip firewall rules"
+    ],
+    "c": 0,
+    "why": "NAT allows outbound connections and their replies, not unsolicited inbound ones."
+  },
+  {
+    "q": "Two zones share one NAT gateway and its zone fails. What happens to the other zone?",
+    "a": [
+      "Nothing at all",
+      "Its database is deleted",
+      "Its servers move",
+      "It loses outbound internet"
+    ],
+    "c": 3,
+    "why": "The shared gateway lived in the failed zone. One per zone removes that dependency."
+  }
+]);
 </script>
 </body>
 </html>

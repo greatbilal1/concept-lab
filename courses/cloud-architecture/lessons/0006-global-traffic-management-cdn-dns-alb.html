@@ -26,75 +26,67 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Global Traffic</span>
 
   <h1 class="lesson-title">Global Traffic Management: CDN, Anycast DNS, and Load Balancers</h1>
-  <p class="lesson-lede">
-    Routing traffic globally: Anycast DNS (Route 53), Content Delivery Networks (CloudFront/Cloudflare), and Application Load Balancers (ALB).
-  </p>
+  <p class="lesson-lede">A runner in Sydney waits for a photo stored in Europe. Meanwhile one of the two web servers in Europe has crashed, and every other click fails. Distance and dead servers are different problems.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect global traffic distribution using Anycast DNS, CDNs, and load balancers.</span>
-    <span><b>Mission link</b> Mastering global traffic management: cdn, anycast dns, and load balancers across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Say what a CDN, DNS and a load balancer each do for one request</span>
+    <span><b>Mission link</b> Fast and reachable are what visitors see</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Global Traffic Management: CDN, Anycast DNS, and Load Balancers</h2>
-  <p>The speed of light in fiber optic cables is a physical limit: a round trip packet from Sydney to Virginia takes <strong>200 milliseconds</strong>. If a user in Australia must wait 200ms for every TLS handshake, CSS file, and API call, your application feels broken.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Routing traffic globally: Anycast DNS (Route 53), Content Delivery Networks (CloudFront/Cloudflare), and Application Load Balancers (ALB).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Global Traffic Routing Hierarchy</h2>
-  <p><strong>Global Traffic Architecture</strong> solves the speed-of-light problem:</p>
-
+  <h2><span class="n">1</span>Three jobs on the way in</h2>
+<p><b>DNS</b> turns a name into an address. A DNS service can also choose the answer: AWS Route 53 offers routing policies, including failover, which answers with a standby when the primary is unhealthy, and latency routing, which picks the region that gives the visitor lower delay. Resolvers cache DNS answers for a time, so a change does not reach everyone at once.</p>
+<p>A <b>content delivery network</b> (CDN) keeps copies in edge locations near visitors. In CloudFront, DNS sends a request to a suitable edge. If the object is cached there, it is returned. If not, the edge asks the <b>origin</b>, your server or bucket, passes the object on and keeps it for next time. Some networks use <b>anycast</b>: one address is made available in several places and packets are routed to one of them.</p>
+<p>A <b>load balancer</b> spreads requests over several servers. An application load balancer works at the HTTP level, so it can route by path as well as check health.</p>
   <div id="diagram1"></div>
+<p>For RunShots, follow one click. The runner in Sydney types the site's name, the resolver returns an address, and the request for a photo reaches a nearby edge. The first runner to ask for that picture pays the long trip to Europe. The next one near the same edge does not. The order page is different: it must go through the load balancer to a healthy web server every time. A CDN therefore does nothing for a crashed server's private pages, and a load balancer does nothing for distance. You need to know which problem you are solving.</p>
 
-  <h2><span class="n">3</span>Layer 7 (ALB) vs Layer 4 (NLB)</h2>
-  <ul><li><strong>1. Anycast DNS Routing (Amazon Route 53):</strong> Anycast uses BGP routing to broadcast a single IP address from dozens of data centers worldwide. DNS queries are resolved by the closest physical DNS server in <strong>under 10ms</strong>! Supports latency-based routing and automatic failover!</li><li><strong>2. Content Delivery Networks (CloudFront / Cloudflare):</strong> Terminates the TLS handshake at the local edge Point of Presence (PoP). Static HTML, CSS, images, and cached API responses are served directly from edge RAM.</li><li><strong>3. Application Load Balancers (ALB - Layer 7):</strong> Sits behind the CDN. Inspects HTTP path headers (`/api` $\rightarrow$ API target group, `/images` $\rightarrow$ S3) and distributes traffic across healthy container instances using round-robin or least-outstanding-requests.</li><li><strong>4. Network Load Balancers (NLB - Layer 4):</strong> Operates at the raw TCP/UDP layer. Handles millions of requests per second with ultra-low sub-millisecond latency.</li></ul><pre><code># The Global Traffic Journey:
-[User in Tokyo]
-      │ (Resolves DNS in 8ms via Route 53 Anycast)
-      ▼
-[CloudFront Edge PoP (Tokyo)] ──(Cached Asset? Return in 12ms!)
-      │ (Cache Miss? Fast AWS Private Fiber Backbone transit)
-      ▼
-[AWS Region: us-east-1]
-      │ (Ingress)
-      ▼
-[Application Load Balancer (ALB)] ──(Distributes across healthy pods)
-      ├── Container Pod 1 (AZ-A: Healthy)
-      └── Container Pod 2 (AZ-B: Healthy)</code></pre><div class="callout"><p><strong>The Edge Termination Edge:</strong> Terminating TLS at the CDN edge saves 2 full round trips to the origin server, cutting page load times by half a second globally.</p></div>
+  <h2><span class="n">2</span>How long a copy lives</h2>
+<p>The <code>Cache-Control</code> header tells caches how long a response stays fresh: <code>max-age</code> is in seconds, and <code>s-maxage</code> is the value for shared caches such as a CDN. CloudFront's default time to live is 24 hours when you use no cache policy and the origin sends no instruction (<a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html">expiration docs</a>, checked 24 December 2026).</p>
+  <pre><code data-lang="python">def serve(now, cached_at, max_age):
+    if cached_at is not None and now - cached_at &lt; max_age:
+        return "edge copy", cached_at
+    return "ask origin", now
 
-  <div id="trace1"></div>
+cached_at = None
+for now in [0, 10, 59, 61]:
+    source, cached_at = serve(now, cached_at, 60)
+    print(now, source)</code></pre>
+  <pre><code data-lang="text">0 ask origin
+10 edge copy
+59 edge copy
+61 ask origin</code></pre>
+<p>A long life is safe when the content never changes under the same name. RunShots gives an edited photo a new file name, so visitors get the new one at once and old copies simply go unused. You can also ask the CDN to invalidate a file, which removes it before it expires. Never let a shared cache keep a page that shows one runner's private order.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the global traffic sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Health checks</h2>
+<p>A load balancer probes each server at an interval. After a set number of failures in a row it stops sending traffic there; after a number of successes in a row it sends traffic again. Requiring several in a row stops one slow reply from removing a server.</p>
+<p>A surprise worth knowing: an AWS application load balancer <b>fails open</b>. If a group contains only unhealthy targets, it routes to all of them. So a health check that depends on the database can mark every server unhealthy at once without taking any out of use. Decide what the check should prove.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect global traffic distribution using Anycast DNS, CDNs, and load balancers.</p>
+    <p>You can trace a request from name lookup to a healthy server, and predict when a cache answers.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where global traffic management: cdn, anycast dns, and load balancers applies.</li>
-    <li>Author a unit test or verification script exercising global traffic management: cdn, anycast dns, and load balancers.</li>
-    <li>Document team architectural conventions regarding global traffic management: cdn, anycast dns, and load balancers.</li>
+    <li>Open your browser's network tab and read one Cache-Control header.</li>
+    <li>Go on to <a href="0007-disaster-recovery-rpo-rto-multi-region.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Global Traffic Management: CDN, Anycast DNS, and Load Balancers.
+    <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html">Application Load Balancer health checks</a>. Also <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html">How CloudFront delivers content</a>, <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html">Route 53 routing policies</a>, <a href="https://www.rfc-editor.org/rfc/rfc9111.html">RFC 9111</a> (max-age) and <a href="https://www.rfc-editor.org/rfc/rfc4786.html">RFC 4786</a> (anycast).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What should a health check test?", "How is anycast different from DNS routing?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,130 +103,117 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does a Content Delivery Network (CDN like Cloudflare or AWS CloudFront) slash latency for global users?",
-    a: ["By caching static web assets and API responses on hundreds of Edge Point-of-Presence (PoP) servers located geographically close to the user","By running faster fiber optic cables under oceans","By speeding up the user's Wi-Fi router","By compressing the user's hard drive"],
-    c: 0,
-    why: "CDNs terminate TLS and serve cached assets from edge servers located within milliseconds of global users."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Anycast DNS (Route 53)",
-            "lines": [
-                  "Resolves domain at nearest physical PoP in 10ms",
-                  "Latency-based routing & healthcheck failover"
-            ]
-      },
-      {
-            "title": "2. CDN Edge Cache (CloudFront)",
-            "lines": [
-                  "Terminates TLS handshake locally",
-                  "Serves cached static & API content in 15ms"
-            ]
-      },
-      {
-            "title": "3. Application Load Balancer (ALB)",
-            "lines": [
-                  "Layer 7 HTTP path routing (/api -> pods)",
-                  "Healthchecks ensure traffic goes to healthy nodes"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. DNS",
+      "lines": [
+        "name to address"
+      ]
+    },
+    {
+      "title": "2. CDN edge",
+      "lines": [
+        "cached? reply"
+      ]
+    },
+    {
+      "title": "3. Balancer",
+      "lines": [
+        "pick healthy"
+      ]
+    },
+    {
+      "title": "4. Server",
+      "lines": [
+        "do the work"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Global Traffic Management: CDN, Anycast DNS, and Load Balancers",
-      "def execute_flow():",
-      "    # Routing traffic globally: Anycast DNS (Route 53), ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Global Traffic Management: CDN, Anycast DNS, and Load Balancers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Application Load Balancer (L7)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Network Load Balancer (L4)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A photo is replaced under the same name while the CDN copy has 23 hours left. What do visitors near that edge see?",
+  "a": [
+    "The new photo",
+    "The old photo",
+    "An error"
+  ],
+  "c": 1,
+  "why": "The edge copy is still fresh, so it does not ask the origin. A new name or an invalidation changes that."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Global traffic architecture uses Anycast DNS for fast resolution, Content Delivery Networks to terminate TLS and cache assets at the {1}, and {2} load balancers to distribute traffic across healthy compute nodes."
-],
-    blanks: [
-      {
-            "a": [
-                  "edge"
-            ],
-            "why": "Geographic point-of-presence servers"
-      },
-      {
-            "a": [
-                  "application"
-            ],
-            "why": "Layer 7 HTTP load balancer (ALB)"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This marks a server unhealthy after a single failed probe. Make it require `limit` failures in a row. Recovery may take one success.",
+  "starter": "def status(probes, limit):\n    healthy = True\n    for ok in probes:\n        healthy = ok\n    return healthy\n\nprint(status([True, False], 3))\n",
+  "solution": "def status(probes, limit):\n    healthy = True\n    fails = 0\n    for ok in probes:\n        if ok:\n            fails = 0\n            healthy = True\n        else:\n            fails += 1\n            if fails >= limit:\n                healthy = False\n    return healthy\n\nprint(status([True, False], 3))\n",
+  "tests": [
+    {
+      "code": "assert status([True, False], 3) is True",
+      "message": "One failure is not enough"
+    },
+    {
+      "code": "assert status([False, False, False], 3) is False",
+      "message": "Three in a row removes the server"
+    },
+    {
+      "code": "assert status([False, False, True, False], 3) is True",
+      "message": "A success resets the count"
+    }
+  ],
+  "hints": [
+    "Keep a counter of consecutive failures.",
+    "Set the counter back to zero on success."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Anycast' routing in global DNS networks like AWS Route 53?",
-      a: ["A network addressing technique where the same single IP address is announced from multiple physical data centers worldwide, automatically routing users to the nearest location","Broadcasting video over television","A method for sending emails to everyone","A satellite internet system"],
-      c: 0,
-      why: "Anycast routes DNS traffic to the topologically closest data center via BGP routing."
-    },
-    {
-      q: "What is the primary difference between a Layer 7 Application Load Balancer (ALB) and a Layer 4 Network Load Balancer (NLB)?",
-      a: ["An ALB inspects HTTP/HTTPS headers and URL paths to make intelligent routing decisions; an NLB operates at the raw TCP/UDP layer for ultra-high throughput and sub-ms latency","An ALB is free; an NLB is paid","An NLB only works on Windows","They are identical load balancers"],
-      c: 0,
-      why: "ALBs parse application-level HTTP protocols; NLBs route raw transport-level packets at extreme speed."
-    },
-    {
-      q: "How does an Application Load Balancer know when to stop sending traffic to a crashed container pod?",
-      a: ["It continuously executes automated HTTP healthchecks against the pod; if consecutive healthchecks fail, it removes the pod from the target pool","The pod sends an email to the load balancer","The load balancer checks the clock","The developer must manually remove the pod"],
-      c: 0,
-      why: "Healthchecks continuously monitor backend responsiveness, taking degraded instances out of service."
-    },
-    {
-      q: "Why is caching static assets at CDN edge servers beneficial for origin server capacity?",
-      a: ["Offloading 90% of static asset requests to CDN edge caches drastically reduces load on origin servers, allowing smaller, cheaper origin infrastructure","It makes origin servers free","It turns off origin databases","It deletes old files"],
-      c: 0,
-      why: "Edge caching filters out high-volume static requests before they ever reach origin compute clusters."
-    }
-  ]);
+  {
+    "q": "What does a CDN edge do when it has no copy?",
+    "a": [
+      "Returns an error",
+      "Fetches from the origin and keeps it",
+      "Waits for the file to be uploaded again",
+      "Changes DNS"
+    ],
+    "c": 1,
+    "why": "A miss goes to the origin; later requests can use the stored copy."
+  },
+  {
+    "q": "Why might a DNS failover reach some visitors late?",
+    "a": [
+      "Cached answers",
+      "DNS only works once per visitor and never asks again",
+      "Load balancers block it",
+      "Anycast disables it"
+    ],
+    "c": 0,
+    "why": "Resolvers keep an answer for its time to live before asking again."
+  },
+  {
+    "q": "Every target behind an AWS application load balancer is unhealthy. What happens?",
+    "a": [
+      "All requests are refused",
+      "Servers are deleted",
+      "It sends traffic to all of them",
+      "DNS is switched off"
+    ],
+    "c": 2,
+    "why": "It fails open, so a shared dependency in the check does not block everything, and does not protect you either."
+  },
+  {
+    "q": "Which response is riskiest in a shared cache?",
+    "a": [
+      "A versioned image",
+      "A public logo",
+      "A stylesheet with a new file name on every release",
+      "One runner's order"
+    ],
+    "c": 3,
+    "why": "A cached private page could be served to someone else. The others are the same for everyone."
+  }
+]);
 </script>
 </body>
 </html>

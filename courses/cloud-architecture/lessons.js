@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "cloud-foundations", title: "Foundations & VPC",
     terms: [
-      { term: "Shared Responsibility Model", def: "A security model where the cloud provider secures the infrastructure, while the customer secures data and access.", lesson: 1, tags: ["cloud","security"] },
-      { term: "Virtual Private Cloud", def: "A logically isolated virtual network dedicated to a cloud account (VPC) with custom IP addressing.", lesson: 2, tags: ["networking","vpc"] },
-      { term: "NAT Gateway", def: "A managed service allowing private subnet instances to make outbound internet connections while blocking inbound access.", lesson: 2, tags: ["networking","nat"] }
+      { term: "Shared Responsibility Model", def: "The split in which the provider secures the cloud itself and the customer secures what they put in it, such as data and access.", lesson: 1, tags: ["cloud","security"] },
+      { term: "Virtual Private Cloud", def: "An isolated virtual network for your account, with an address range you choose.", lesson: 2, tags: ["networking","vpc"] },
+      { term: "NAT Gateway", def: "A managed service that lets private resources start outbound connections while outside services cannot start connections to them.", lesson: 2, tags: ["networking","nat"] }
     ]
   },
   {
     id: "compute-storage", title: "Compute & Storage",
     terms: [
-      { term: "Serverless Computing", def: "A cloud execution model where the provider manages server infrastructure, scaling code dynamically from zero.", lesson: 3, tags: ["compute","serverless"] },
-      { term: "Amazon S3", def: "An infinitely scalable, HTTP-accessible object storage service offering 11 nines of data durability.", lesson: 4, tags: ["storage","s3"] },
-      { term: "Amazon EBS", def: "High-performance block storage volumes attached directly to single virtual machines for databases.", lesson: 4, tags: ["storage","ebs"] }
+      { term: "Serverless Computing", def: "Running code in response to events while the provider manages the servers and scaling, within its limits.", lesson: 3, tags: ["compute","serverless"] },
+      { term: "Amazon S3", def: "An object storage service: data and metadata kept in buckets, each object found by its key.", lesson: 4, tags: ["storage","s3"] },
+      { term: "Amazon EBS", def: "Block storage volumes attached to virtual machines; by default each lives in one availability zone.", lesson: 4, tags: ["storage","ebs"] }
     ]
   },
   {
     id: "iam-traffic", title: "IAM & Global Traffic",
     terms: [
-      { term: "Service Control Policy", def: "An organizational guardrail (SCP) in AWS restricting maximum permissions across member accounts.", lesson: 5, tags: ["iam","governance"] },
-      { term: "Content Delivery Network", def: "A globally distributed network of edge proxy servers caching content close to users (CDN).", lesson: 6, tags: ["networking","cdn"] },
-      { term: "Application Load Balancer", def: "A Layer 7 load balancer (ALB) inspecting HTTP/HTTPS headers and URLs to route requests to healthy compute pods.", lesson: 6, tags: ["networking","alb"] }
+      { term: "Service Control Policy", def: "An AWS Organizations guardrail that sets the maximum permissions in member accounts and grants nothing itself.", lesson: 5, tags: ["iam","governance"] },
+      { term: "Content Delivery Network", def: "Edge locations that keep copies of content near visitors and fetch from the origin on a miss.", lesson: 6, tags: ["networking","cdn"] },
+      { term: "Application Load Balancer", def: "A load balancer working at the HTTP level that routes requests to targets and checks their health.", lesson: 6, tags: ["networking","alb"] }
     ]
   },
   {
     id: "dr-resilience", title: "Disaster Recovery",
     terms: [
-      { term: "RPO", def: "Recovery Point Objective: the maximum acceptable backward time delta of lost data during an outage.", lesson: 7, tags: ["dr","metrics"] },
-      { term: "RTO", def: "Recovery Time Objective: the maximum acceptable duration of service downtime before restoration.", lesson: 7, tags: ["dr","metrics"] },
-      { term: "Multi-AZ Deployment", def: "Architecting systems redundantly across multiple physical Availability Zones for automated disaster survival.", lesson: 8, tags: ["architecture","resilience"] }
+      { term: "RPO", def: "Recovery Point Objective: the maximum acceptable time since the last data recovery point.", lesson: 7, tags: ["dr","metrics"] },
+      { term: "RTO", def: "Recovery Time Objective: the maximum acceptable delay between interruption of service and its restoration.", lesson: 7, tags: ["dr","metrics"] },
+      { term: "Multi-AZ Deployment", def: "Running redundant parts in more than one availability zone of a region, so one zone failing does not stop the system.", lesson: 8, tags: ["architecture","resilience"] }
     ]
   }
 ];

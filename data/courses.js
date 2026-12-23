@@ -1591,7 +1591,7 @@ window.COURSES = [
     tag: "CLOUD", category: "cloud", level: "advanced", tier: 10,
     desc: "Compute, storage, networking and identity — the mental model behind every cloud provider.",
     chips: ["Compute", "Storage", "IAM"], stageArt: "globe-nodes",
-    status: "live", draft: true, href: "courses/cloud-architecture/course.html",
+    status: "live", href: "courses/cloud-architecture/course.html",
     lessons: { href: "courses/cloud-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/cloud-architecture/reference/cloud-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

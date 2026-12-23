@@ -15867,7 +15867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Shared Responsibility Model",
-    "def": "A security model where the cloud provider secures the infrastructure, while the customer secures data and access.",
+    "def": "The split in which the provider secures the cloud itself and the customer secures what they put in it, such as data and access.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15877,7 +15877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Virtual Private Cloud",
-    "def": "A logically isolated virtual network dedicated to a cloud account (VPC) with custom IP addressing.",
+    "def": "An isolated virtual network for your account, with an address range you choose.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15887,7 +15887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "NAT Gateway",
-    "def": "A managed service allowing private subnet instances to make outbound internet connections while blocking inbound access.",
+    "def": "A managed service that lets private resources start outbound connections while outside services cannot start connections to them.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15897,7 +15897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Serverless Computing",
-    "def": "A cloud execution model where the provider manages server infrastructure, scaling code dynamically from zero.",
+    "def": "Running code in response to events while the provider manages the servers and scaling, within its limits.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15907,7 +15907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Amazon S3",
-    "def": "An infinitely scalable, HTTP-accessible object storage service offering 11 nines of data durability.",
+    "def": "An object storage service: data and metadata kept in buckets, each object found by its key.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15917,7 +15917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Amazon EBS",
-    "def": "High-performance block storage volumes attached directly to single virtual machines for databases.",
+    "def": "Block storage volumes attached to virtual machines; by default each lives in one availability zone.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15927,7 +15927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Service Control Policy",
-    "def": "An organizational guardrail (SCP) in AWS restricting maximum permissions across member accounts.",
+    "def": "An AWS Organizations guardrail that sets the maximum permissions in member accounts and grants nothing itself.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15937,7 +15937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Content Delivery Network",
-    "def": "A globally distributed network of edge proxy servers caching content close to users (CDN).",
+    "def": "Edge locations that keep copies of content near visitors and fetch from the origin on a miss.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15947,7 +15947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Application Load Balancer",
-    "def": "A Layer 7 load balancer (ALB) inspecting HTTP/HTTPS headers and URLs to route requests to healthy compute pods.",
+    "def": "A load balancer working at the HTTP level that routes requests to targets and checks their health.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15957,7 +15957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RPO",
-    "def": "Recovery Point Objective: the maximum acceptable backward time delta of lost data during an outage.",
+    "def": "Recovery Point Objective: the maximum acceptable time since the last data recovery point.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
@@ -15967,7 +15967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RTO",
-    "def": "Recovery Time Objective: the maximum acceptable duration of service downtime before restoration.",
+    "def": "Recovery Time Objective: the maximum acceptable delay between interruption of service and its restoration.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
@@ -15977,7 +15977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-AZ Deployment",
-    "def": "Architecting systems redundantly across multiple physical Availability Zones for automated disaster survival.",
+    "def": "Running redundant parts in more than one availability zone of a region, so one zone failing does not stop the system.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
