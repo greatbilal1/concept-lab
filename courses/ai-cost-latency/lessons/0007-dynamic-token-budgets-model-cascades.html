@@ -26,74 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Token Cascades</span>
 
   <h1 class="lesson-title">Dynamic Token Budgets and Model Cascades</h1>
-  <p class="lesson-lede">
-    Intelligent compute allocation: dynamic max_tokens caps, model cascades (routing simple to cheap, hard to frontier), and cost optimization.
-  </p>
+  <p class="lesson-lede">Most of Pedal's questions are about opening hours and helmets. A few are about damage, refunds and injuries. Today every one goes to the same expensive model with the same generous output limit.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design dynamic token budgets and two-tier model cascades.</span>
-    <span><b>Mission link</b> Mastering dynamic token budgets and model cascades across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Set an output limit per task and route easy questions to a cheaper model with a check</span>
+    <span><b>Mission link</b> Spend the big model only where it changes the answer</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Dynamic Token Budgets and Model Cascades</h2>
-  <p>Treating every incoming query identically is the fastest way to waste money. Answering <em>'What time does the store close?'</em> does not require an expensive $15/1M frontier reasoning model; a $0.15/1M mini model answers it in 150ms with 100% accuracy.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Intelligent compute allocation: dynamic max_tokens caps, model cascades (routing simple to cheap, hard to frontier), and cost optimization.
-  </div>
-
+  <h2><span class="n">1</span>A budget for each kind of task</h2>
+<p>The <code>max_tokens</code> setting is the most output a request may produce. It is a ceiling, not a target: you pay for the tokens written, not for the limit. Its job is to stop a runaway reply. When the ceiling is reached the reply is cut off, perhaps mid-word, and the latency guide calls it a blunt technique best suited to short answers. So check the stop reason, and do not set it so low that real answers are clipped.</p>
+<p>To get shorter answers, ask for them in the prompt, for example 'Answer in at most two sentences.' The guide notes that sentence or paragraph limits work better than exact word counts. Then set max_tokens above the longest good answer for that task: small for a yes or no classification, larger for an explanation of damage charges.</p>
+<p>Newer models may also spend output tokens on thinking before the visible text, so leave room for it, and check your model's documentation.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Model Cascade Workflow</h2>
-  <p>The <strong>Model Cascade Architecture</strong> optimizes compute dynamically:</p>
+  <h2><span class="n">2</span>A cascade with a check</h2>
+<p>A <b>model cascade</b> sends a request to a cheap model first and passes it to a stronger one only when the first answer is not good enough. The <a href="https://arxiv.org/abs/2305.05176">FrugalGPT</a> paper by Chen, Zaharia and Zou studies this, along with shortening prompts and approximating models, and reports large savings in its experiments. Your saving depends on how many requests stop at the first step.</p>
+  <div id="diagram2"></div>
+<p>The check is the hard part. Asking a model how sure it is gives a number that may not match how often it is right. Prefer things code can verify: does the answer quote a policy, is it valid JSON, is the topic on a list that must always go to the strong model, such as injuries and refunds. Whatever you use, test it on labelled real questions.</p>
+<p>Cost of a cascade per question is the cheap call plus the share that escalates times the strong call. Here are Claude Haiku 5.5 and Claude Sonnet 5.6 prices for short prompts from 23 December 2026.</p>
+  <pre><code data-lang="python">def call(inp, out, price_in, price_out):
+    return (inp * price_in + out * price_out) / 1e6
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Dynamic Token Budgets</h2>
-  <ul><li><strong>1. The Fast-Tier First Attempt:</strong> Route the query to a fast, cheap model (GPT-4o-mini, Claude 3.5 Haiku, Llama-3-8B).</li><li><strong>2. Fast Confidence & Schema Verification:</strong> Inspect the fast model's output: Did it satisfy Pydantic schema validation? Is the confidence score high?</li><li><strong>3. Escalation to Frontier Tier:</strong> If and only if the fast model fails verification (invalid schema, low confidence, expressed uncertainty), escalate the query to the frontier model (GPT-4o, Claude 3.5 Sonnet)!</li><li><strong>4. Dynamic Output Budgeting:</strong> Adjust `max_tokens` based on task intent: classification queries get `max_tokens=20`, while code synthesis queries get `max_tokens=1000`.</li></ul><pre><code># The Model Cascade Pattern in Python:
-async def cascade_query_resolver(query: str, context: str) -> str:
-    # Step 1: Try Fast Tier Model ($0.15 / 1M tokens)
-    fast_response = await call_fast_model(query, context, max_tokens=150)
-    
-    # Step 2: Verification Check
-    if is_high_confidence(fast_response) and not fast_response.expressed_doubt:
-        return fast_response.text # 80% of queries succeed here! (Massive savings!)
-        
-    # Step 3: Escalate remaining 20% to Frontier Model ($5.00 / 1M tokens)
-    logger.info("Fast tier uncertain. Escalating to Frontier Tier.")
-    return await call_frontier_model(query, context, max_tokens=500)</code></pre><div class="callout"><p><strong>The 80/20 Cascade Dividend:</strong> A model cascade delivers frontier-level overall accuracy while cutting your aggregate API invoice by <strong>70% or more</strong>.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token cascade sentence</p>
-
-  <div id="fill1"></div>
+cheap = call(6050, 300, 0.10, 0.50)
+strong = call(6050, 300, 2.00, 10.00)
+for escalate in [0.1, 0.5, 1.0]:
+    total = cheap + escalate * strong
+    print(f"escalate {escalate:.0%}: {total:.5f}  vs strong only {strong:.5f}")</code></pre>
+  <pre><code data-lang="text">escalate 10%: 0.00227  vs strong only 0.01510
+escalate 50%: 0.00830  vs strong only 0.01510
+escalate 100%: 0.01586  vs strong only 0.01510</code></pre>
+<p>With this price gap the cascade pays even when many requests escalate. With a small gap and a high escalation share it can cost more than calling the strong model once, since you paid for both. An escalated request is also slower, because it waits for two replies in turn.</p>
+  <div id="lab3"></div>
+<p>The fake sure flag stands for whatever check you choose. The routing stays this short; the work is in proving the check.</p>
+<p>Roll a cascade out quietly first. For a week, send every question to the strong model as before, and also run the cheap model and the check on the side without showing the result. Then read the cases where the check said yes. Each wrong one is a customer who would have received a bad answer. Only switch the routing on when that list is short enough to accept, and keep sampling it afterwards, since questions change with the seasons and a new policy can break an old rule.</p>
+<p>Also write down what happens when the strong model is unavailable. Showing the cheap draft that just failed its check is rarely right. A short message that hands the customer to a person is safer.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design dynamic token budgets and two-tier model cascades.</p>
+    <p>Give each task its own limit, try the cheap model first, and escalate when a check you trust says no</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where dynamic token budgets and model cascades applies.</li>
-    <li>Author a unit test or verification script exercising dynamic token budgets and model cascades.</li>
-    <li>Document team architectural conventions regarding dynamic token budgets and model cascades.</li>
+    <li>List ten real questions and mark which ones must always reach the strong model.</li>
+    <li>Go on to <a href="0008-engineering-low-latency-cost-pipeline.html">Lesson 08</a>: put the pieces in order.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Dynamic Token Budgets and Model Cascades.
+    <a href="https://arxiv.org/abs/2305.05176">FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance</a> (Chen, Zaharia, Zou, 2023), LLM cascades.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I test an escalation check?", "should refunds skip the cheap model?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,129 +102,112 @@ async def cascade_query_resolver(query: str, context: str) -> str:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'Model Cascade' in production AI architecture?",
-    a: ["A routing pattern that sends queries to a fast, cheap model first; only escalating to an expensive frontier model if the first model fails confidence checks","A waterfall in a data center","A computer virus","A cascade of style sheets (CSS)"],
-    c: 0,
-    why: "Model cascades resolve 80% of queries on fast, inexpensive models, reserving frontier models strictly for tough edge cases."
-  });
+  "q": "A classifier normally replies with one word. Its max_tokens is raised from 20 to 500. What happens to the usual bill?",
+  "a": [
+    "It rises 25 times",
+    "It stays about the same",
+    "It falls"
+  ],
+  "c": 1,
+  "why": "You pay for tokens produced. A one-word reply costs the same under either ceiling. The higher limit only matters if something goes wrong."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Incoming Request",
-            "lines": [
-                  "User query arrives at gateway",
-                  "Sent to Fast Tier first"
-            ]
-      },
-      {
-            "title": "2. Fast Tier ($0.15/1M)",
-            "lines": [
-                  "Processes query in 200ms",
-                  "Checks confidence & schema"
-            ]
-      },
-      {
-            "title": "3. The Branching Seam",
-            "lines": [
-                  "80% PASS -> Returned to user (90% savings!)",
-                  "20% FAIL -> Escalated to Frontier Model"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Cheap model",
+      "lines": [
+        "drafts answer"
+      ]
+    },
+    {
+      "title": "2. Check",
+      "lines": [
+        "is it usable?"
+      ]
+    },
+    {
+      "title": "3a. Yes",
+      "lines": [
+        "send it"
+      ]
+    },
+    {
+      "title": "3b. No",
+      "lines": [
+        "ask strong model"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Dynamic Token Budgets and Model Cascades",
-      "def execute_flow():",
-      "    # Intelligent compute allocation: dynamic max_tokens...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Dynamic Token Budgets and Model Cascades"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Intent: Classification"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Intent: Code Synthesis"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Model cascades send queries to fast, inexpensive models first, escalating to {1} models only when verification checks detect uncertainty or {2} failures."
-],
-    blanks: [
-      {
-            "a": [
-                  "frontier"
-            ],
-            "why": "Top-tier high-intelligence models"
-      },
-      {
-            "a": [
-                  "schema"
-            ],
-            "why": "Data contract or syntax errors"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "The cheap model says when it is unsure, but the router ignores it. Return the strong model's answer, labelled strong, when sure is False.",
+  "starter": "def cheap(q):\n    if \"hours\" in q:\n        return \"We open 9 to 6.\", True\n    return \"I think it is fine.\", False\n\ndef strong(q):\n    return \"Damage is charged at repair cost.\"\n\ndef answer(q):\n    text, sure = cheap(q)\n    return text, \"cheap\"\n\nfor q in [\"What are your hours?\", \"I scratched the frame, what do I owe?\"]:\n    print(answer(q))\n",
+  "solution": "def cheap(q):\n    if \"hours\" in q:\n        return \"We open 9 to 6.\", True\n    return \"I think it is fine.\", False\n\ndef strong(q):\n    return \"Damage is charged at repair cost.\"\n\ndef answer(q):\n    text, sure = cheap(q)\n    if not sure:\n        return strong(q), \"strong\"\n    return text, \"cheap\"\n\nfor q in [\"What are your hours?\", \"I scratched the frame, what do I owe?\"]:\n    print(answer(q))\n",
+  "tests": [
+    {
+      "code": "assert answer(\"What are your hours?\")[1] == \"cheap\"",
+      "message": "An easy question stays on the cheap model"
+    },
+    {
+      "code": "assert answer(\"scratch on frame\") == (\"Damage is charged at repair cost.\", \"strong\")",
+      "message": "An unsure answer is escalated"
+    }
+  ],
+  "hints": [
+    "Add an if before the return.",
+    "Call strong(q) when not sure."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What proportion of real-world user queries can typically be resolved successfully by the fast tier in a model cascade?",
-      a: ["Approximately 75% to 85% of standard user queries","Exactly 0%","Only 1%","100% of all queries"],
-      c: 0,
-      why: "The majority of real customer queries involve straightforward lookups or classifications that smaller models excel at."
-    },
-    {
-      q: "How does setting dynamic 'max_tokens' prevent accidental financial waste?",
-      a: ["It prevents models from entering runaway verbose loops on simple tasks like binary classification or entity extraction","It speeds up network cables","It deletes prompt history","It makes models open source"],
-      c: 0,
-      why: "Capping max_tokens according to task requirements eliminates wasteful, verbose token generation."
-    },
-    {
-      q: "What signal indicates that a query should be escalated from the fast model to the frontier model in a cascade?",
-      a: ["Schema validation failure, low token logprob confidence, or the model expressing uncertainty ('I am not certain')","The user's username starts with A","The time of day is afternoon","The computer monitor is large"],
-      c: 0,
-      why: "Verification failures and expressed doubt trigger escalation to higher intelligence tiers."
-    },
-    {
-      q: "What is the net economic effect of implementing a two-tier model cascade across a high-volume application?",
-      a: ["Total API costs decrease by 60% to 80% while overall response accuracy matches the frontier tier","Costs increase by 500%","Latency increases for all users","The company must buy servers"],
-      c: 0,
-      why: "Resolving most queries on cheap tiers slashes aggregate spend while preserving frontier quality on hard cases."
-    }
-  ]);
+  {
+    "q": "What does max_tokens do?",
+    "a": [
+      "Sets the reply's length",
+      "Charges for that amount",
+      "Shortens the prompt",
+      "Caps the reply's length"
+    ],
+    "c": 3,
+    "why": "It is a ceiling. You are billed for what is produced, and the reply may be far shorter."
+  },
+  {
+    "q": "When is the strong model called in a cascade?",
+    "a": [
+      "On every single request",
+      "Only for long prompts",
+      "When the check fails",
+      "Before the cheap model"
+    ],
+    "c": 2,
+    "why": "The cheap model goes first and only failed checks escalate."
+  },
+  {
+    "q": "What makes a cascade cost more than one strong call?",
+    "a": [
+      "The cheap model is fast",
+      "Most requests escalate",
+      "The check is written in code",
+      "Replies are streamed"
+    ],
+    "c": 1,
+    "why": "Escalated requests pay for both models. If nearly all escalate, the first call is wasted."
+  },
+  {
+    "q": "Which is the most reliable escalation signal?",
+    "a": [
+      "A test your code can run",
+      "The model's tone of voice",
+      "The length of the question",
+      "A score it gave itself"
+    ],
+    "c": 0,
+    "why": "A verifiable rule can be tested. Self-reported confidence may not match accuracy."
+  }
+]);
 </script>
 </body>
 </html>

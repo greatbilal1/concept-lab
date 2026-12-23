@@ -26,76 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Streaming UX</span>
 
   <h1 class="lesson-title">Streaming Architectures and Optimistic UI Rendering</h1>
-  <p class="lesson-lede">
-    Conquering perceived latency: Server-Sent Events (SSE), WebSocket streaming, typewriter smoothing, and optimistic UI updates.
-  </p>
+  <p class="lesson-lede">Pedal's answer takes six seconds to write. The customer stares at a spinner for all six. The model had the first words much earlier.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design responsive streaming architectures and smooth perceived latency with SSE.</span>
-    <span><b>Mission link</b> Mastering streaming architectures and optimistic ui rendering across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Read a token stream and handle one that stops halfway</span>
+    <span><b>Mission link</b> Perceived speed is what the customer feels</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Streaming Architectures and Optimistic UI Rendering</h2>
-  <p>Human perception is psychological. If a user clicks 'Submit' and stares at a frozen spinner for 4.5 seconds, they perceive the application as broken or slow. But if the first word appears in <strong>250 milliseconds</strong> and streams smoothly across the screen, the user perceives the application as <strong>blazingly fast</strong>—even if total generation takes 4.5 seconds!</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Conquering perceived latency: Server-Sent Events (SSE), WebSocket streaming, typewriter smoothing, and optimistic UI updates.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Blocking Wait vs Streaming Perception</h2>
-  <p>Production Streaming Architecture:</p>
-
+  <h2><span class="n">1</span>Show words as they arrive</h2>
+<p>With <b>streaming</b>, the server sends the reply in small pieces while the model is still writing. The total time to finish stays about the same. What changes is the time until the customer sees something, which is the time to first token from Lesson 01 and not the whole generation.</p>
+<p>Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/streaming">streaming documentation</a> says that setting stream to true sends <b>server-sent events</b> (SSE): a long HTTP response made of text blocks, each naming an event and carrying JSON data. A message goes message_start, then for each content block a start, some deltas and a stop, then one or more message_delta events, then message_stop. The words arrive in content_block_delta events. The reason the model stopped arrives in message_delta.</p>
   <div id="diagram1"></div>
+<p>The official SDK hides the parsing. In Python you loop over a text stream:</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and ANTHROPIC_API_KEY set
+import anthropic
 
-  <h2><span class="n">3</span>Agent Progress Event Stream</h2>
-  <ul><li><strong>1. Server-Sent Events (SSE):</strong> The industry standard for one-way token streaming over HTTP. Uses `Content-Type: text/event-stream`. Lightweight, firewall-friendly, and reconnects automatically.</li><li><strong>2. Typewriter Smoothing:</strong> Raw token streams arrive in erratic bursts (3 tokens, pause 40ms, 1 token). Frontend smoothers buffer tokens and emit them at a consistent human reading cadence (30-40 words/minute).</li><li><strong>3. Optimistic UI Updates:</strong> Immediately render the user's message in the chat timeline, play a typing sound, and display a subtle skeleton loader while the first SSE chunk arrives.</li><li><strong>4. Streaming Tool Call Artifacts:</strong> When an agent runs tools, stream structured progress events: <em>'Searching documentation...'</em> $\rightarrow$ <em>'Found 3 articles...'</em> $\rightarrow$ <em>'Synthesizing answer...'</em>. Transparency eliminates anxiety.</li></ul><pre><code># Fast Server-Sent Events (SSE) in FastAPI:
-from fastapi.responses import StreamingResponse
+client = anthropic.Anthropic()
+with client.messages.stream(
+    model="claude-sonnet-5-6",   # check the docs for current names
+    max_tokens=400,
+    messages=[{"role": "user", "content": "When are bikes due back?"}],
+) as stream:
+    for piece in stream.text_stream:
+        print(piece, end="", flush=True)</code></pre>
+<p>If your own server sits between the model and the browser, it must pass each piece on at once. A proxy that collects the whole reply before sending it gives you all the code of streaming with none of the benefit. Check in the browser's network view that data arrives in several parts.</p>
+  <div id="trace2"></div>
 
-@app.post("/api/chat/stream")
-async def stream_chat(prompt: str):
-    async def event_generator():
-        stream = await openai_client.chat.completions.create(
-            model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}], stream=True
-        )
-        async for chunk in stream:
-            token = chunk.choices[0].delta.content or ""
-            yield f"data: {json.dumps({'token': token})}\n\n"
-            
-    return StreamingResponse(event_generator(), media_type="text/event-stream")</code></pre><div class="callout"><p><strong>The UX Rule:</strong> In consumer and enterprise chat, never block on complete generation. Always stream with Server-Sent Events.</p></div>
+  <h2><span class="n">2</span>The stream that stops halfway</h2>
+<p>A stream can fail after it has started. The status line already said success, so the error cannot arrive as an HTTP status. The documentation describes an <code>error</code> event inside the stream, for example an overloaded error. A dropped network connection may give you no event at all. In both cases your screen holds half a sentence that looks like an answer.</p>
+<p>So treat a reply as complete only when the final message_stop arrives. Until then it is a draft. Show it, but do not save it, send it on, or run anything based on it.</p>
+  <pre><code data-lang="python">import json
 
-  <div id="trace1"></div>
+def read_stream(lines):
+    text, done = "", False
+    for line in lines:
+        if not line.startswith("data: "):
+            continue
+        event = json.loads(line[6:])
+        if event["type"] == "content_block_delta":
+            text += event["delta"]["text"]
+        elif event["type"] == "message_stop":
+            done = True
+    return text, done
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the streaming UX sentence</p>
+def ev(**d):
+    return "data: " + json.dumps(d)
 
-  <div id="fill1"></div>
+good = [ev(type="content_block_delta", delta={"text": "Return by "}),
+        ev(type="content_block_delta", delta={"text": "6 pm."}),
+        ev(type="message_stop")]
+print(read_stream(good))
+print(read_stream(good[:1]))</code></pre>
+  <pre><code data-lang="text">('Return by 6 pm.', True)
+('Return by ', False)</code></pre>
+<p><b>Optimistic UI</b> means showing the expected result before it is confirmed. It suits reversible things: put the customer's own message on screen the moment they press send, and show a placeholder for the reply. It does not suit a booking or a payment, where saying 'done' early and taking it back is worse than a short wait. For those, show progress and confirm only when the server has.</p>
+  <div id="lab3"></div>
+<p>When done is False, tell the customer the answer was interrupted and offer to retry. A retry is a new request that is billed again, so count it.</p>
+<p>Streaming also changes what can go wrong on screen. Text appears before the reply is finished, so any check that needs the whole answer, such as a filter for forbidden promises or a test that the reply is valid JSON, can only run at the end. If a wrong partial answer would cause harm, hold the text until the check has passed and show a progress message instead. That gives up the speed gain for that one kind of reply, which is a fair trade.</p>
+<p>Some customers close the tab halfway. Your server should notice the lost connection and cancel the request to the model, so that it stops writing text nobody will read. Check your provider's documentation for how cancelling affects the bill.</p>
+<p>Finally, measure both times in your logs: when the first piece arrived and when the last one did. Streaming improves only the first. If the second is the complaint, go back to shorter answers or a faster model.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design responsive streaming architectures and smooth perceived latency with SSE.</p>
+    <p>Stream the reply as it is written, and treat it as unfinished until the stop event arrives</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where streaming architectures and optimistic ui rendering applies.</li>
-    <li>Author a unit test or verification script exercising streaming architectures and optimistic ui rendering.</li>
-    <li>Document team architectural conventions regarding streaming architectures and optimistic ui rendering.</li>
+    <li>Cut the sample list at different points and check what the screen would show.</li>
+    <li>Go on to <a href="0006-request-batching-vllm-serving.html">Lesson 06</a>: now serve many customers at once.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Streaming Architectures and Optimistic UI Rendering.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/streaming">Anthropic: Streaming messages</a> (read 23 December 2026), the event order, deltas and error events.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I stream through my own web server?", "what should happen if the user closes the tab?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,130 +126,155 @@ async def stream_chat(prompt: str):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is streaming tokens via Server-Sent Events (SSE) vastly superior to waiting for full JSON responses in user-facing AI products?",
-    a: ["Perceived latency drops from 4 seconds down to 200 milliseconds, because the user sees the model start typing almost instantly","Streaming uses fewer tokens","Streaming makes models smarter","Streaming eliminates server costs"],
-    c: 0,
-    why: "Streaming transforms a multi-second blocking wait into an immediate, engaging typewriter response."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Blocking JSON Response (Frustrating)",
-            "lines": [
-                  "User waits 4.8 seconds staring at spinner",
-                  "Perceived as sluggish and unresponsive"
-            ]
-      },
-      {
-            "title": "Streaming SSE (Engaging)",
-            "lines": [
-                  "First token appears in 220ms (TTFT)",
-                  "Streams smoothly at reading speed",
-                  "Perceived as instantaneous!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. message_start",
+      "lines": [
+        "empty reply"
+      ]
+    },
+    {
+      "title": "2. deltas",
+      "lines": [
+        "pieces of text"
+      ]
+    },
+    {
+      "title": "3. message_delta",
+      "lines": [
+        "stop reason"
+      ]
+    },
+    {
+      "title": "4. message_stop",
+      "lines": [
+        "all done"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Streaming Architectures and Optimistic UI Rendering",
-      "def execute_flow():",
-      "    # Conquering perceived latency: Server-Sent Events (...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Streaming Architectures and Optimistic UI Rendering"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Event 1"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Event 2"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Event 3"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Watch the reply grow on screen",
+  "code": [
+    "screen = \"\"",
+    "for piece in [\"Bikes \", \"are due \", \"by 6 pm.\"]:",
+    "    screen = screen + piece"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "screen": "''"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "piece": "'Bikes '"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "screen": "'Bikes '"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "piece": "'are due '"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "screen": "'Bikes are due '"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "piece": "'by 6 pm.'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "screen": "'Bikes are due by 6 pm.'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Streaming architectures use Server-Sent {1} to deliver tokens incrementally, dropping perceived latency to sub-second {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Events"
-            ],
-            "why": "SSE protocol"
-      },
-      {
-            "a": [
-                  "TTFT"
-            ],
-            "why": "Time-to-First-Token duration"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This reader never reports that a stream finished, so a cut-off reply looks the same as a whole one. Set done to True only when a message_stop event arrives.",
+  "starter": "import json\n\ndef read_stream(lines):\n    text, done = \"\", False\n    for line in lines:\n        if not line.startswith(\"data: \"):\n            continue\n        event = json.loads(line[6:])\n        if event[\"type\"] == \"content_block_delta\":\n            text += event[\"delta\"][\"text\"]\n    return text, done\n\ndef ev(**d):\n    return \"data: \" + json.dumps(d)\n\ngood = [ev(type=\"content_block_delta\", delta={\"text\": \"Return by \"}),\n        ev(type=\"content_block_delta\", delta={\"text\": \"6 pm.\"}),\n        ev(type=\"message_stop\")]\nprint(read_stream(good))\nprint(read_stream(good[:1]))\n",
+  "solution": "import json\n\ndef read_stream(lines):\n    text, done = \"\", False\n    for line in lines:\n        if not line.startswith(\"data: \"):\n            continue\n        event = json.loads(line[6:])\n        if event[\"type\"] == \"content_block_delta\":\n            text += event[\"delta\"][\"text\"]\n        elif event[\"type\"] == \"message_stop\":\n            done = True\n    return text, done\n\ndef ev(**d):\n    return \"data: \" + json.dumps(d)\n\ngood = [ev(type=\"content_block_delta\", delta={\"text\": \"Return by \"}),\n        ev(type=\"content_block_delta\", delta={\"text\": \"6 pm.\"}),\n        ev(type=\"message_stop\")]\nprint(read_stream(good))\nprint(read_stream(good[:1]))\n",
+  "tests": [
+    {
+      "code": "assert read_stream(good) == (\"Return by 6 pm.\", True)",
+      "message": "A complete stream is marked done"
+    },
+    {
+      "code": "assert read_stream(good[:2])[1] is False",
+      "message": "A cut-off stream is not marked done"
+    }
+  ],
+  "hints": [
+    "Add an elif for the other event type.",
+    "Check event[\"type\"] against message_stop."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of Server-Sent Events (SSE) over WebSockets for text generation streaming?",
-      a: ["SSE operates over standard HTTP/HTTPS with automatic reconnection, simpler server architecture, and better compatibility with corporate proxies","SSE runs in binary","SSE costs zero money","WebSockets are forbidden in browsers"],
-      c: 0,
-      why: "SSE is a lightweight, one-way HTTP standard ideal for unidirectional token streaming."
-    },
-    {
-      q: "What is 'Typewriter Smoothing' in frontend chat user interfaces?",
-      a: ["A frontend rendering buffer that smooths out bursty network packet arrivals into a steady, pleasant reading pace","Making the computer play mechanical keyboard sounds","Converting text to uppercase","Spellchecking generated words"],
-      c: 0,
-      why: "Buffer smoothing ensures text appears fluid and natural to read rather than in jarring token chunks."
-    },
-    {
-      q: "Why is streaming intermediate status events essential during multi-step agent workflows?",
-      a: ["It keeps the user informed of active agent progress (e.g. 'Querying database...'), preventing users from abandoning the session","It speeds up Python","It reduces GPU memory usage","It makes database queries free"],
-      c: 0,
-      why: "Transparent progress updates eliminate user uncertainty during complex multi-step reasoning."
-    },
-    {
-      q: "What MIME type must be set in the HTTP response header for Server-Sent Events?",
-      a: ["text/event-stream","application/json","text/html","application/octet-stream"],
-      c: 0,
-      why: "The text/event-stream header signals to the browser client that incoming data is a persistent SSE event stream."
-    }
-  ]);
+  {
+    "q": "What does streaming improve most?",
+    "a": [
+      "The price paid for each token",
+      "The wait before text shows",
+      "The accuracy of replies",
+      "The size of the prompt"
+    ],
+    "c": 1,
+    "why": "Text appears as soon as it is written. The bill and the content are the same."
+  },
+  {
+    "q": "Where do the reply's words arrive?",
+    "a": [
+      "In content_block_delta events",
+      "In message_start events",
+      "In the closing message_stop events",
+      "In the response headers"
+    ],
+    "c": 0,
+    "why": "Deltas carry the pieces of text. message_start holds an empty message."
+  },
+  {
+    "q": "A connection drops mid-reply. What should the app do?",
+    "a": [
+      "Save the text as the answer",
+      "Assume that the model was finished",
+      "Hide the whole conversation",
+      "Mark the reply as unfinished"
+    ],
+    "c": 3,
+    "why": "Without the final stop event the text is partial. Saving it as complete passes half a sentence on as fact."
+  },
+  {
+    "q": "Which action is safe to show before the server confirms it?",
+    "a": [
+      "Taking a payment from a card",
+      "Confirming a booking",
+      "Adding the sent message",
+      "Refunding a deposit"
+    ],
+    "c": 2,
+    "why": "A sent message on screen is easy to mark as failed. Money and bookings are not."
+  }
+]);
 </script>
 </body>
 </html>

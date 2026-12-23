@@ -26,73 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Prompt Caching</span>
 
   <h1 class="lesson-title">Prompt Caching Architecture: KV-Cache Reuse</h1>
-  <p class="lesson-lede">
-    Harnessing Key-Value (KV) cache reuse: Anthropic and OpenAI prompt caching, static prefix optimization, and 90% cost discounts.
-  </p>
+  <p class="lesson-lede">Pedal pays to have the same shop policies read 10,000 times a day. Turning caching on should fix that. A developer turns it on, adds the current time to the top of the prompt, and saves nothing at all.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design prompts that maximize KV-cache reuse and slash token bills.</span>
-    <span><b>Mission link</b> Mastering prompt caching architecture: kv-cache reuse across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Order a prompt so that the cache can reuse it, and check that it did</span>
+    <span><b>Mission link</b> The cheapest token is one the model does not have to process again</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Prompt Caching Architecture: KV-Cache Reuse</h2>
-  <p>In many enterprise AI applications, 90% of the prompt is identical across every query: a 5,000-token system prompt containing instructions, few-shot examples, tools, and company documentation. Re-computing attention over that static text on every single user request is pure computational waste.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Harnessing Key-Value (KV) cache reuse: Anthropic and OpenAI prompt caching, static prefix optimization, and 90% cost discounts.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Prompt Caching Architecture</h2>
-  <p><strong>Prompt Caching (KV-Cache Reuse)</strong> revolutionizes inference economics:</p>
-
+  <h2><span class="n">1</span>What is being reused</h2>
+<p>While a model reads a prompt, it builds internal values for every token, known as the <b>key-value cache</b> or KV cache. They are what later tokens look back at. Those values depend only on the text up to that point. If a new request starts with exactly the same text as an earlier one, the work for that shared start can be kept and reused. This is <b>prompt caching</b>, also called prefix caching.</p>
+<p>The word <b>prefix</b> matters. Reuse runs from the first token forward and stops at the first difference. Text that is identical but sits after a change is not reused. Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt caching documentation</a> says the prefix is built in the order tools, then system, then messages, and that a change at one level invalidates that level and everything after it.</p>
   <div id="diagram1"></div>
+  <pre><code data-lang="python">def shared_prefix(a, b):
+    n = 0
+    while n &lt; min(len(a), len(b)) and a[n] == b[n]:
+        n += 1
+    return n
 
-  <h2><span class="n">3</span>Cache Invalidation Pitfall</h2>
-  <ul><li><strong>1. The KV-Cache Principle:</strong> During pre-fill, the model calculates Key ($K$) and Value ($V$) attention matrices for every token. Instead of throwing them away, the serving engine stores the KV-cache in GPU VRAM.</li><li><strong>2. 80-90% Price Discount:</strong> Providers (OpenAI, Anthropic) pass the savings to developers: cached input tokens receive an automatic <strong>50% to 90% cost discount</strong>!</li><li><strong>3. Slashing Time-to-First-Token (TTFT):</strong> Ingesting a 50,000-token document normally takes 2.5 seconds. With prompt caching, the pre-fill finishes in <strong>under 100 milliseconds</strong>!</li></ul><pre><code># The Prompt Caching Architecture Rule:
-# ALWAYS place static, unchanging content at the BEGINNING of your prompt,
-# and place dynamic user content at the VERY END!
-#
-# [STATIC CACHEABLE PREFIX (5,000 tokens - 90% DISCOUNT & 100ms TTFT)]
-# ├── System Persona & Operating Rules
-# ├── Tool Definitions & JSON Schemas
-# └── Fixed Few-Shot Golden Examples
-#
-# [DYNAMIC TAIL (100 tokens - Billed at standard rate)]
-# └── Current User Question: "How do I reset my password?"</code></pre><div class="callout"><p><strong>The Golden Prefix Rule:</strong> Caching requires an exact 100% prefix match. If you inject a dynamic timestamp into line 1 of your system prompt, you invalidate the cache for the entire document!</p></div>
+policy = "Returns are due by 6 pm. " * 20
+good = [policy + "Q: late?", policy + "Q: helmets?"]
+bad = ["Time 09:00. " + good[0], "Time 09:01. " + good[1]]
+print("policy first:", shared_prefix(*good))
+print("time first:  ", shared_prefix(*bad))</code></pre>
+  <pre><code data-lang="text">policy first: 503
+time first:   9</code></pre>
+<p>The two 'bad' prompts differ at the tenth character, so the whole policy text behind the clock is processed again. Real caches work on tokens and blocks, not characters, but the lesson is the same. Common things that break a prefix are a timestamp, a user's name, a request id, or a list whose order changes from call to call.</p>
+  <div id="predict2"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>What it costs and how to check</h2>
+<p>Caching is not free in every direction. On the Claude API the documentation gives a default lifetime of 5 minutes, refreshed each time the entry is used, and an optional 1 hour. Writing to the 5-minute cache costs 1.25 times the normal input price, and writing to the 1-hour one costs 2 times. Reading costs much less: 0.05 times for Sonnet 5.6 as of 23 December 2026, and 0.1 times for many other models. There is also a minimum length, 512 tokens for Sonnet 5.6, below which a marked prompt is simply not cached, with no error.</p>
+  <pre><code data-lang="python">base = 2.00          # dollars per million input tokens, Sonnet 5.6, 23 Dec 2026
+tokens = 6000
+plain = tokens * base / 1e6
+write, read = plain * 1.25, plain * 0.05
+for calls in [1, 2, 10]:
+    cached = write + read * (calls - 1)
+    print(f"{calls:2} calls: plain {plain * calls:.4f}  cached {cached:.4f}")</code></pre>
+  <pre><code data-lang="text"> 1 calls: plain 0.0120  cached 0.0150
+ 2 calls: plain 0.0240  cached 0.0156
+10 calls: plain 0.1200  cached 0.0204</code></pre>
+<p>One call is dearer with caching, because you pay the write premium and never read it. From the second call inside the lifetime you are ahead. A prompt used once an hour would miss a 5-minute cache every time and cost more than doing nothing.</p>
+<p>Never assume a hit. The reply's usage block has <code>cache_creation_input_tokens</code>, <code>cache_read_input_tokens</code> and <code>input_tokens</code>, and the last one counts only what came after the breakpoint. Total input is the sum of all three. If the read count stays at zero across repeated calls, look for something changing near the top.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and ANTHROPIC_API_KEY set
+import anthropic
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the prompt caching sentence</p>
-
-  <div id="fill1"></div>
+client = anthropic.Anthropic()
+response = client.messages.create(
+    model="claude-sonnet-5-6",   # check the docs for current names
+    max_tokens=400,
+    system=[{"type": "text", "text": SHOP_POLICIES,
+             "cache_control": {"type": "ephemeral"}}],
+    messages=[{"role": "user", "content": question}],
+)
+print(response.usage.cache_read_input_tokens)</code></pre>
+  <div id="lab3"></div>
+<p>Caching also shapes how you write the prompt. Keep everything that is the same for all customers in one block: the role, the rules, the policies and any examples. Put anything that belongs to one customer or one moment after it: their name, their booking, today's date. If the policies change once a week, that single change costs one fresh write and the reads carry on. If two features of the app use slightly different instructions above the same policies, they share nothing, so put the shared policies first and the feature's own instructions after them.</p>
+<p>Traffic decides the lifetime. Pedal's 10,000 questions a day arrive every few seconds in shop hours, so the 5-minute entry is refreshed again and again. A quiet tool used a few times a day is different. Before choosing the 1-hour option, look at the real gaps between requests in your logs, and then compare the two write prices against the number of reads you expect.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design prompts that maximize KV-cache reuse and slash token bills.</p>
+    <p>Stable text goes first, changing text goes last, and the usage fields tell you whether it worked</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where prompt caching architecture: kv-cache reuse applies.</li>
-    <li>Author a unit test or verification script exercising prompt caching architecture: kv-cache reuse.</li>
-    <li>Document team architectural conventions regarding prompt caching architecture: kv-cache reuse.</li>
+    <li>Print your own prompt for two different requests and find the first character where they differ.</li>
+    <li>Go on to <a href="0003-semantic-caching-vector-databases.html">Lesson 03</a>: what if two customers ask the same thing in different words?</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Prompt Caching Architecture: KV-Cache Reuse.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic: Prompt caching</a> (read 23 December 2026), prefix order, lifetimes, minimum length, usage fields and price multipliers.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does the order of tools change the cache?", "when is the one-hour cache worth it?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,125 +123,116 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does Prompt Caching achieve massive latency reductions and up to 90% cost discounts?",
-    a: ["By reusing pre-computed Key-Value (KV) attention states for static prompt prefixes across requests, bypassing redundant pre-fill compute","By storing answers in a browser cookie","By deleting prompt tokens","By running on quantum computers"],
-    c: 0,
-    why: "Reusing pre-computed KV-cache states bypasses the expensive matrix pre-fill computation phase on static prefixes."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Static Prefix (Cached)",
-            "lines": [
-                  "System prompt, schemas, docs",
-                  "Pre-computed KV-cache stored in VRAM",
-                  "Cost: 90% discount! TTFT: < 100ms"
-            ]
-      },
-      {
-            "title": "Dynamic Tail (Uncached)",
-            "lines": [
-                  "User's current query",
-                  "Processed on top of cached state",
-                  "Minimal compute required"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Tools",
+      "lines": [
+        "same every call",
+        "cached"
+      ]
+    },
+    {
+      "title": "2. System",
+      "lines": [
+        "shop policies",
+        "cached"
+      ]
+    },
+    {
+      "title": "3. Breakpoint",
+      "lines": [
+        "reuse ends here"
+      ]
+    },
+    {
+      "title": "4. Question",
+      "lines": [
+        "new each time",
+        "full price"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Prompt Caching Architecture: KV-Cache Reuse",
-      "def execute_flow():",
-      "    # Harnessing Key-Value (KV) cache reuse: Anthropic a...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Prompt Caching Architecture: KV-Cache Reuse"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Dynamic Timestamp at Top (BAD)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Clean Static Prefix (OPTIMAL)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Pedal adds 'Today is Tuesday' to its prompt. Where should it go?",
+  "a": [
+    "At the very top, so the model sees it first",
+    "After the policy text, next to the question",
+    "Inside the first line of the policies"
+  ],
+  "c": 1,
+  "why": "After the stable text, a new date only affects the uncached tail. At the top or inside the policies it changes the prefix and forces a fresh write."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Prompt caching achieves dramatic cost and latency reductions by storing pre-computed {1} cache states for static prompt {2} in GPU memory."
-],
-    blanks: [
-      {
-            "a": [
-                  "KV"
-            ],
-            "why": "Key-Value attention state cache"
-      },
-      {
-            "a": [
-                  "prefixes"
-            ],
-            "why": "Beginning unchanging portions of the prompt"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "The prompt starts with the clock, so almost nothing is reusable. Reorder build_prompt so the policies come first, and keep the time and the question after them.",
+  "starter": "def build_prompt(now, question, policies):\n    return f\"Time now: {now}\\n{policies}\\nQuestion: {question}\"\n\ndef shared_prefix(a, b):\n    n = 0\n    while n < min(len(a), len(b)) and a[n] == b[n]:\n        n += 1\n    return n\n\np = \"Returns are due by 6 pm. \" * 20\nx = build_prompt(\"09:00\", \"Can I return late?\", p)\ny = build_prompt(\"09:01\", \"Do you have helmets?\", p)\nprint(shared_prefix(x, y), \"of\", len(x), \"characters are reusable\")\n",
+  "solution": "def build_prompt(now, question, policies):\n    return f\"{policies}\\nTime now: {now}\\nQuestion: {question}\"\n\ndef shared_prefix(a, b):\n    n = 0\n    while n < min(len(a), len(b)) and a[n] == b[n]:\n        n += 1\n    return n\n\np = \"Returns are due by 6 pm. \" * 20\nx = build_prompt(\"09:00\", \"Can I return late?\", p)\ny = build_prompt(\"09:01\", \"Do you have helmets?\", p)\nprint(shared_prefix(x, y), \"of\", len(x), \"characters are reusable\")\n",
+  "tests": [
+    {
+      "code": "p = \"rule \" * 50\nassert shared_prefix(build_prompt(\"1\", \"a\", p), build_prompt(\"2\", \"b\", p)) >= len(p)",
+      "message": "The whole policy text is shared between two requests"
+    },
+    {
+      "code": "s = build_prompt(\"09:00\", \"Why?\", \"R\")\nassert \"09:00\" in s and s.endswith(\"Why?\")",
+      "message": "The time is still there and the question is last"
+    }
+  ],
+  "hints": [
+    "Move {policies} to the start of the f-string.",
+    "Order: policies, then time, then question."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a developer places a dynamic date-time string at the very beginning of the system prompt?",
-      a: ["It invalidates the prompt cache on every request, completely destroying prompt caching benefits for the entire prompt","It makes the model run faster","It updates the computer clock","It formats the text in bold"],
-      c: 0,
-      why: "Prompt caching requires exact byte-for-byte prefix matches; early dynamic text breaks cache reuse."
-    },
-    {
-      q: "What discount do providers like Anthropic and OpenAI typically offer for cached input tokens?",
-      a: ["Between 50% and 90% discount compared to uncached input token prices","Tokens are free forever","Tokens cost 10x more","Zero discount"],
-      c: 0,
-      why: "Providers offer massive discounts because cached tokens require almost zero GPU compute to process."
-    },
-    {
-      q: "How does prompt caching affect Time-to-First-Token (TTFT) on large documents?",
-      a: ["It reduces TTFT from several seconds down to tens of milliseconds by bypassing pre-fill matrix multiplications","It increases TTFT by 10x","It turns off the screen","It deletes the document"],
-      c: 0,
-      why: "Loading pre-computed KV states from memory bypasses heavy attention pre-fill calculation."
-    },
-    {
-      q: "Where in the prompt structure should the dynamic user query be placed to maximize cache efficiency?",
-      a: ["At the very end of the prompt, following all static system instructions, schemas, and reference documents","At the very beginning","In the middle of the system prompt","In a separate email"],
-      c: 0,
-      why: "Placing dynamic elements at the tail preserves the static prefix for cache reuse across queries."
-    }
-  ]);
+  {
+    "q": "Which part of a prompt can be reused?",
+    "a": [
+      "Any sentence seen before",
+      "The part nearest the end",
+      "The unchanged start of it",
+      "Whatever is longest"
+    ],
+    "c": 2,
+    "why": "Reuse is by prefix. Identical text after a change is processed again."
+  },
+  {
+    "q": "The cache read count is zero on every call. What should you check first?",
+    "a": [
+      "The length of the answer",
+      "Text changing near the top",
+      "The colour of the logs",
+      "The number of output tokens"
+    ],
+    "c": 1,
+    "why": "A timestamp or id early in the prompt changes the prefix. Output length has nothing to do with input reuse."
+  },
+  {
+    "q": "When does the 5-minute cache cost more than no cache?",
+    "a": [
+      "When it is written and never read",
+      "When each entry is read once",
+      "When the policy text is very long",
+      "When calls arrive seconds apart"
+    ],
+    "c": 0,
+    "why": "A write costs 1.25 times the base price, so without a read you have only paid the premium."
+  },
+  {
+    "q": "You mark a 200-token prompt for caching on Sonnet 5.6. What happens?",
+    "a": [
+      "An error is returned",
+      "It is padded and cached",
+      "The output is cached",
+      "It is processed, not cached"
+    ],
+    "c": 3,
+    "why": "Below the minimum length the API processes the request normally and returns no error."
+  }
+]);
 </script>
 </body>
 </html>

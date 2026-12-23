@@ -1433,7 +1433,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Token budgets, caching, streaming and batching — making AI features fast enough and cheap enough.",
     chips: ["Caching", "Streaming", "Batching"], stageArt: "bars",
-    status: "live", draft: true, href: "courses/ai-cost-latency/course.html",
+    status: "live", href: "courses/ai-cost-latency/course.html",
     lessons: { href: "courses/ai-cost-latency/course.html", label: "Guided lessons" },
     glossary: "courses/ai-cost-latency/reference/ai-cost-latency-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

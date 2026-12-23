@@ -26,70 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · High-Throughput Serving</span>
 
   <h1 class="lesson-title">Request Batching and High-Throughput Serving (vLLM)</h1>
-  <p class="lesson-lede">
-    Serving self-hosted models: continuous iteration batching, PagedAttention, vLLM architecture, and maximizing requests-per-second.
-  </p>
+  <p class="lesson-lede">Pedal moves to its own model on a rented GPU. One customer at a time works. With fifty at once, the queue grows, and the GPU is still not busy all the time.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to achieve massive serving throughput with vLLM, PagedAttention, and continuous batching.</span>
-    <span><b>Mission link</b> Mastering request batching and high-throughput serving (vllm) across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Explain why continuous batching serves more requests, using step counts you computed</span>
+    <span><b>Mission link</b> A GPU you pay for by the hour should not wait for the slowest reply</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Request Batching and High-Throughput Serving (vLLM)</h2>
-  <p>When hosting models on private GPU servers (AWS EC2, RunPod), serving one request at a time wastes 90% of GPU compute. To achieve enterprise profitability, you must serve <strong>dozens of concurrent requests simultaneously on a single GPU</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Serving self-hosted models: continuous iteration batching, PagedAttention, vLLM architecture, and maximizing requests-per-second.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Naive Batching vs Continuous Batching</h2>
-  <p>Traditional serving failed because requests have different lengths, causing severe GPU memory fragmentation. The modern solution is <strong>vLLM and PagedAttention (Kwon et al., UC Berkeley)</strong>:</p>
-
+  <h2><span class="n">1</span>Sharing a step</h2>
+<p>When you host a model, you pay for the machine whether it is busy or not, so cost per request is machine cost divided by requests served. A GPU can work on several requests in the same step, which is called <b>batching</b>. More requests per step means more served per hour.</p>
+<p>The simple way, <b>static batching</b>, collects a group and runs it until every reply is finished. Replies have different lengths, so short ones finish early and their slots sit empty until the longest is done. New customers wait for the whole group. <a href="https://www.anyscale.com/blog/continuous-batching-llm-inference">Anyscale's explanation of continuous batching</a> describes the fix: schedule at every step, and when one sequence finishes, put a waiting request into its place.</p>
   <div id="diagram1"></div>
+<p>The simulation gives each request a reply length in tokens, two slots, and one token per slot per step. It ignores prompt reading to keep the idea visible.</p>
+  <pre><code data-lang="python">def static(lengths, slots):
+    total = 0
+    for i in range(0, len(lengths), slots):
+        total += max(lengths[i:i + slots])
+    return total
 
-  <h2><span class="n">3</span>PagedAttention Memory Efficiency</h2>
-  <ul><li><strong>1. PagedAttention:</strong> Inspired by virtual memory in operating systems. It stores KV-cache tokens in non-contiguous memory blocks (pages). Zero memory fragmentation! Reduces wasted VRAM from 60-80% down to under 4%!</li><li><strong>2. Continuous Iteration-Level Batching:</strong> Old serving engines waited for all batched requests to finish before starting new ones. vLLM dynamically injects incoming requests into the active iteration loop the moment any single request finishes!</li><li><strong>3. OpenAI-Compatible API:</strong> vLLM exposes a drop-in `/v1/chat/completions` server. You can swap OpenAI for your self-hosted vLLM cluster with zero application code changes!</li></ul><pre><code># Launching a Production vLLM Cluster with 4x Throughput:
-python -m vllm.entrypoints.openai.api_server \
-    --model meta-llama/Llama-3.1-8B-Instruct \
-    --tensor-parallel-size 1 \
-    --max-model-len 8192 \
-    --gpu-memory-utilization 0.95 \
-    --port 8000
-# Access full OpenAI-compatible API at http://localhost:8000/v1!</code></pre><div class="callout"><p><strong>The Scale Economics:</strong> A single $1.50/hour A10G GPU running vLLM can process <strong>250,000 requests per day</strong> at a fraction of commercial API costs.</p></div>
+def continuous(lengths, slots):
+    waiting, active, steps = list(lengths), [], 0
+    while waiting or active:
+        while waiting and len(active) &lt; slots:
+            active.append(waiting.pop(0))
+        steps += 1
+        active = [n - 1 for n in active if n &gt; 1]
+    return steps
 
-  <div id="trace1"></div>
+replies = [2, 9, 3, 2, 8, 2]
+print("static:    ", static(replies, 2), "steps")
+print("continuous:", continuous(replies, 2), "steps")</code></pre>
+  <pre><code data-lang="text">static:     20 steps
+continuous: 15 steps</code></pre>
+<p>Static batching runs groups of (2, 9), (3, 2) and (8, 2), costing 9 + 3 + 8 = 20 steps. Continuous batching finishes in 15, because the short replies are replaced at once while the long one keeps going. The gap grows when reply lengths vary more and shrinks to nothing when they are all equal.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the serving sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Memory, and serving with vLLM</h2>
+<p>Each active request needs its own KV cache from Lesson 02, and it grows as the reply grows. So memory, not only speed, limits how many requests fit in a batch. The <a href="https://arxiv.org/abs/2309.06180">PagedAttention paper</a> by Kwon and others found that existing systems wasted this memory through fragmentation and duplication. Its method, borrowed from how operating systems page memory, stores the cache in small blocks that need not sit together and can share them between requests. The authors built <b>vLLM</b> on it and reported 2 to 4 times higher throughput than the systems they compared with, at similar latency.</p>
+<p>You do not write the scheduler yourself. vLLM's <a href="https://docs.vllm.ai/en/latest/serving/online_serving/">serving documentation</a> starts a server with one command and accepts requests in the OpenAI chat format at /v1/chat/completions:</p>
+  <pre><code data-lang="bash"># Needs: pip install vllm, and a supported GPU
+vllm serve NousResearch/Meta-Llama-3-8B-Instruct</code></pre>
+<p>Bigger batches raise throughput and can slow each single request, so decide the latency you can accept first, then increase load until you reach it. Record requests per second, time to first token and time per token together. A figure for one of them alone hides the trade.</p>
+<p>Self-hosting is not automatically cheaper. An idle GPU still costs money, and someone has to run it. Compare a month of machine and staff cost with a month of API bills at your real traffic. If Pedal's customers only write during shop hours, the night is paid for and unused, unless a batch job fills it.</p>
+<p>Batch work is a natural filler. Tagging yesterday's chats can wait in the queue and use the slots that customers leave empty, as long as customer requests go first. Test that rule under load, because one long background job holding every slot would delay the very people the shop is paying to serve.</p>
+<p>Before moving off an API, write down the numbers that would justify it: requests per day, average input and output tokens, the latency customers will accept, and who fixes the server at night.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to achieve massive serving throughput with vLLM, PagedAttention, and continuous batching.</p>
+    <p>Batching shares each model step between requests, and continuous batching refills a slot as soon as it frees</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where request batching and high-throughput serving (vllm) applies.</li>
-    <li>Author a unit test or verification script exercising request batching and high-throughput serving (vllm).</li>
-    <li>Document team architectural conventions regarding request batching and high-throughput serving (vllm).</li>
+    <li>Change the list of reply lengths and the number of slots, and find a case where the two methods tie.</li>
+    <li>Go on to <a href="0007-dynamic-token-budgets-model-cascades.html">Lesson 07</a>: not every question needs the big model.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Request Batching and High-Throughput Serving (vLLM).
+    <a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for Large Language Model Serving with PagedAttention</a> (Kwon and others, 2023), KV cache waste and the vLLM system.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many requests fit on one GPU?", "what is prefill's role in a batch?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,125 +112,139 @@ python -m vllm.entrypoints.openai.api_server \
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What revolutionary memory management innovation allows vLLM to serve LLMs with 2x to 4x higher throughput than naive serving?",
-    a: ["PagedAttention: managing KV-cache memory using virtual memory paging principles, eliminating memory fragmentation and wasted VRAM","Using CPU memory instead of GPU VRAM","Deleting past conversation history","Running models in low-power battery mode"],
-    c: 0,
-    why: "PagedAttention allocates non-contiguous KV-cache memory in pages, eliminating memory waste and enabling massive batching."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Naive Static Batching (Slow)",
-            "lines": [
-                  "Request A (10 tokens), Request B (500 tokens)",
-                  "GPU idles waiting for B to finish before accepting new jobs",
-                  "Wastes 70% of GPU capacity"
-            ]
-      },
-      {
-            "title": "Continuous Batching (vLLM)",
-            "lines": [
-                  "As soon as Request A finishes at token 10,",
-                  "New Request C injected into the next iteration!",
-                  "100% GPU utilization at all times"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Step",
+      "lines": [
+        "each slot writes",
+        "one token"
+      ]
+    },
+    {
+      "title": "2. Finished?",
+      "lines": [
+        "free its slot"
+      ]
+    },
+    {
+      "title": "3. Refill",
+      "lines": [
+        "take next",
+        "from queue"
+      ]
+    },
+    {
+      "title": "4. Repeat",
+      "lines": [
+        "until empty"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Request Batching and High-Throughput Serving (vLLM)",
-      "def execute_flow():",
-      "    # Serving self-hosted models: continuous iteration b...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Request Batching and High-Throughput Serving (vLLM)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Pre-vLLM Waste"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "PagedAttention"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow one slot being refilled",
+  "code": [
+    "waiting = [9, 3]",
+    "active = [2]",
+    "active.append(waiting.pop(0))",
+    "active = [n - 2 for n in active if n > 2]",
+    "active.append(waiting.pop(0))"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "waiting": "[9, 3]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "active": "[2]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "waiting": "[3]",
+        "active": "[2, 9]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "active": "[7]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "waiting": "[]",
+        "active": "[7, 3]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "vLLM achieves high-throughput serving through {1}, which eliminates VRAM fragmentation, and continuous iteration-level {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "PagedAttention"
-            ],
-            "why": "Paged memory management for KV-caches"
-      },
-      {
-            "a": [
-                  "batching"
-            ],
-            "why": "Grouping concurrent requests dynamically"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "All replies are exactly 4 tokens long. How do the two methods compare?",
+  "a": [
+    "Continuous is far faster",
+    "They take the same number of steps",
+    "Static is faster"
+  ],
+  "c": 1,
+  "why": "Every slot frees at the same moment, so there is no early gap for continuous batching to fill."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What problem does PagedAttention solve in GPU memory management?",
-      a: ["Memory fragmentation and over-allocation in the KV-cache, allowing near 100% utilization of GPU VRAM","It prevents GPUs from getting hot","It speeds up network cards","It eliminates the need for power supplies"],
-      c: 0,
-      why: "PagedAttention allocates memory dynamically in pages, eliminating fragmented reserve buffers."
-    },
-    {
-      q: "What is 'Continuous Batching' (or iteration-level scheduling)?",
-      a: ["An execution engine that dynamically injects new requests into the forward pass as soon as any existing request finishes generating","Batching all requests at midnight","Running requests one by one","Sending requests via email"],
-      c: 0,
-      why: "Continuous batching schedules at the iteration level rather than waiting for an entire batch to finish."
-    },
-    {
-      q: "Why is vLLM's OpenAI-compatible API interface advantageous for software engineering teams?",
-      a: ["Teams can switch between OpenAI cloud models and private self-hosted vLLM models simply by changing the base_url in standard SDK clients","It translates Python to JavaScript","It deletes third-party libraries","It makes open models run in browsers"],
-      c: 0,
-      why: "API compatibility enables seamless routing between proprietary cloud APIs and self-hosted models."
-    },
-    {
-      q: "What does the '--tensor-parallel-size' argument configure when launching vLLM?",
-      a: ["The number of GPUs across which a single large model's weights are sharded and executed in parallel","The number of users allowed to connect","The size of the hard drive","The number of CPU threads"],
-      c: 0,
-      why: "Tensor parallelism splits model layers across multiple GPUs to fit large models in memory."
-    }
-  ]);
+  {
+    "q": "Why does static batching waste capacity?",
+    "a": [
+      "Prompts are read twice over",
+      "Tokens are written slowly",
+      "Finished slots stay empty",
+      "Replies are always too long"
+    ],
+    "c": 2,
+    "why": "A group ends only when its longest reply does, so short replies leave gaps."
+  },
+  {
+    "q": "What does continuous batching change?",
+    "a": [
+      "It shortens each reply",
+      "It refills slots each step",
+      "It skips the KV cache",
+      "It uses a smaller model"
+    ],
+    "c": 1,
+    "why": "Scheduling happens per step. The replies and the model are unchanged."
+  },
+  {
+    "q": "What problem does PagedAttention address?",
+    "a": [
+      "Wasted KV cache memory",
+      "Slow network transfers",
+      "Wrong answers from models",
+      "High prices for input"
+    ],
+    "c": 0,
+    "why": "It manages cache memory in blocks to cut fragmentation and duplication, so more requests fit."
+  },
+  {
+    "q": "What can happen as batches get bigger?",
+    "a": [
+      "Output tokens become free",
+      "Answers become more exact",
+      "The GPU needs no memory",
+      "Each request may slow down"
+    ],
+    "c": 3,
+    "why": "Throughput rises while individual latency can get worse, so measure both."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,68 +26,66 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Token Economics</span>
 
   <h1 class="lesson-title">The Economics of Tokens: Cost vs Latency Trade-Offs</h1>
-  <p class="lesson-lede">
-    The physical laws of inference: pre-fill compute, decoding memory bandwidth, token pricing, and the latency-cost frontier.
-  </p>
+  <p class="lesson-lede">A bike rental shop puts its help desk on a language model. The demo costs a fraction of a cent per question. A month later the bill is in the thousands, and customers say the answers feel slow. Which part of each request is responsible for which problem?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the physical mechanics of token economics and latency trade-offs.</span>
-    <span><b>Mission link</b> Mastering the economics of tokens: cost vs latency trade-offs across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Work out what one request costs and where its waiting time goes</span>
+    <span><b>Mission link</b> You cannot cut what you have not split into parts</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Economics of Tokens: Cost vs Latency Trade-Offs</h2>
-  <p>To optimize cost and latency, an engineer must understand the physical constraints of GPU inference. Inference consists of two completely different computational regimes:</p>
+  <h2><span class="n">1</span>One request, two meters</h2>
+<p>Our example runs through the whole course. <b>Pedal</b> is the help desk assistant of a bike rental shop. Every request carries the same long set of shop policies, about 6,000 tokens, then one short customer question of about 50 tokens. The reply is about 300 tokens. The shop gets 10,000 questions a day.</p>
+<p>A <b>token</b> is the unit a model reads and writes: a word, or part of one. Providers count tokens in two separate piles, the input you send and the output the model writes, and they charge a different price for each. So the first habit of cost work is to stop saying 'a request costs X' and start saying how many tokens went in and how many came out.</p>
+<p>On 23 December 2026, Anthropic's <a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing page</a> listed Claude Sonnet 5.6 at 2 dollars per million input tokens and 10 dollars per million output tokens. Those figures will go out of date, so treat them as inputs to a formula and look up today's before you trust a total. The method does not change.</p>
+  <pre><code data-lang="python">IN_PRICE, OUT_PRICE = 2.00, 10.00   # dollars per million tokens, 23 Dec 2026
+policy, question, answer = 6000, 50, 300
+per_day = 10_000
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The physical laws of inference: pre-fill compute, decoding memory bandwidth, token pricing, and the latency-cost frontier.
-  </div>
-
+cost_in = (policy + question) * IN_PRICE / 1_000_000
+cost_out = answer * OUT_PRICE / 1_000_000
+for name, c in [("input", cost_in), ("output", cost_out)]:
+    print(f"{name:6} {c:.4f} dollars per question")
+print(f"per day: {(cost_in + cost_out) * per_day:.2f} dollars")
+print(f"input share: {cost_in / (cost_in + cost_out):.0%}")</code></pre>
+  <pre><code data-lang="text">input  0.0121 dollars per question
+output 0.0030 dollars per question
+per day: 151.00 dollars
+input share: 80%</code></pre>
+<p>One output token costs five times as much as one input token, yet input is still most of this bill, because Pedal sends twenty times more of it than it receives. A rule such as 'output is the expensive part' is true per token and false for this workload. Always multiply.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Pre-Fill vs Decoding Regimes</h2>
-  <ul><li><strong>1. The Pre-Fill Phase (Compute Bound):</strong> All input prompt tokens are ingested simultaneously in parallel matrix multiplications across thousands of GPU cores. Fast and computationally dense.</li><li><strong>2. The Decoding Phase (Memory-Bandwidth Bound):</strong> Every output token must be predicted one by one. For each single token, the entire model weights (tens of gigabytes) must be transferred from GPU VRAM to the tensor cores! This is why output tokens cost <strong>3x to 5x more</strong> and take 95% of total request duration.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Cost & Latency Frontier</h2>
-  <pre><code># The Latency & Cost Trade-Off Curve:
-# Model A (Frontier): 1,000 in / 500 out -> Cost: $0.0150 | Latency: 4.8s (Deep Reasoning)
-# Model B (Mini/Flash): 1,000 in / 500 out -> Cost: $0.0004 | Latency: 0.6s (37x Cheaper, 8x Faster!)
-#
-# Architectural Golden Rule:
-# Minimize generated output tokens whenever possible! Output is the cost and latency bottleneck.</code></pre><div class="callout"><p><strong>The Output Concision Law:</strong> Instructing a model to answer in 50 words rather than 500 words cuts latency by 80% and slashes output API costs by 90% instantly.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token economics sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Where the waiting goes</h2>
+<p>Latency has two parts you can measure separately. <b>Time to first token</b> (TTFT) is the wait from sending the request until the first piece of the reply appears. It includes the network, any queue, and the model reading your whole prompt. The second part is the time to write the rest of the reply.</p>
+<p>The model handles the two stages differently. Reading the prompt, called <b>prefill</b>, can be done for many tokens at once. Writing, called <b>decode</b>, produces one token per step, and each step depends on the one before it. A longer answer therefore takes more steps in a row, and no amount of parallel hardware lets one request skip ahead. This is why a 300-token reply usually takes noticeably longer to finish than it took to start.</p>
+<p>So a simple model of total time is TTFT plus the number of output tokens divided by the tokens written per second. The numbers below are made up to show the shape. Measure your own: record the time of the request, of the first streamed piece, and of the last one.</p>
+  <div id="trace2"></div>
+<p>The trace shows why the two goals pull apart. Cutting the answer from 900 to 300 tokens saves ten seconds in this example, while the cost change is under a cent. A shorter prompt helps both a little. Deciding what you are optimising comes first: a customer waiting at a counter cares about TTFT and total time, and an overnight job that tags old emails cares only about cost.</p>
+<p>Anthropic's guide to <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency">reducing latency</a> lists the same levers this course uses: pick a model that is fast enough for the task, trim prompt and output, and stream the reply. It also advises getting a prompt that works well first and only then speeding it up, because a fast wrong answer is worth nothing to the shop.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the physical mechanics of token economics and latency trade-offs.</p>
+    <p>You can price a request from its token counts and say whether input or output drives its cost and its delay</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the economics of tokens: cost vs latency trade-offs applies.</li>
-    <li>Author a unit test or verification script exercising the economics of tokens: cost vs latency trade-offs.</li>
-    <li>Document team architectural conventions regarding the economics of tokens: cost vs latency trade-offs.</li>
+    <li>Count the tokens of one real prompt of yours and fill the formula with today's prices.</li>
+    <li>Go on to <a href="0002-prompt-caching-kv-cache-reuse.html">Lesson 02</a>: Pedal sends the same 6,000 tokens every time, and you can stop paying full price for them.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Economics of Tokens: Cost vs Latency Trade-Offs.
+    <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic: Pricing</a> (read 23 December 2026), separate input and output token prices.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I count tokens before sending a request?", "why is output priced higher than input?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,124 +103,110 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why do LLM providers charge significantly more for output (completion) tokens than input (prompt) tokens?",
-    a: ["Output generation is memory-bandwidth bound and generated autoregressively one token at a time, keeping GPU hardware engaged far longer than parallelized prompt ingestion","Output tokens have more letters","Providers lose money on input tokens","It is required by tax laws"],
-    c: 0,
-    why: "Output tokens require sequential autoregressive GPU passes, making them far more expensive to serve than parallel input pre-fill."
-  });
+  "q": "Which change saves Pedal more per question: halving the answer to 150 tokens, or halving the policy text to 3,000 tokens?",
+  "a": [
+    "Halving the answer",
+    "Halving the policy text",
+    "They save the same"
+  ],
+  "c": 1,
+  "why": "Halving the answer saves 150 tokens at 10 dollars per million, which is 0.0015 dollars. Halving the policy saves 3,000 tokens at 2 dollars, which is 0.006 dollars, four times as much."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Pre-Fill Phase (Inputs)",
-            "lines": [
-                  "Parallel processing of all prompt tokens",
-                  "High GPU compute utilization",
-                  "Lower cost per token"
-            ]
-      },
-      {
-            "title": "Decoding Phase (Outputs)",
-            "lines": [
-                  "Sequential token-by-token generation",
-                  "Memory-bandwidth bottleneck",
-                  "3x to 5x higher cost per token!"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Total time, with illustrative speeds",
+  "code": [
+    "ttft = 0.8        # seconds, measured by you",
+    "rate = 60         # output tokens per second, measured by you",
+    "for tokens in [50, 300, 900]:",
+    "    total = ttft + tokens / rate"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "tokens": "50"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Economics of Tokens: Cost vs Latency Trade-Offs",
-      "def execute_flow():",
-      "    # The physical laws of inference: pre-fill compute, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Economics of Tokens: Cost vs Latency Trade-Offs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Frontier Tier (GPT-4o, Sonnet)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Mini Tier (GPT-4o-mini, Flash)"
-            }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "1.6333333333333333"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Output token generation is memory-bandwidth bound and sequential, making completion tokens the primary bottleneck for both latency and financial {1} in AI {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "cost"
-            ],
-            "why": "Financial expenditure per request"
-      },
-      {
-            "a": [
-                  "systems"
-            ],
-            "why": "Software applications and architectures"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "tokens": "300"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "5.8"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "tokens": "900"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "15.8"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does a 500-token output take substantially longer to generate than a 5,000-token input takes to process?",
-      a: ["Input tokens are processed in parallel during pre-fill; output tokens are generated sequentially one by one in memory-bound autoregressive passes","Input tokens use fewer bytes","Output tokens travel slower across the internet","Output tokens require human approval"],
-      c: 0,
-      why: "Autoregressive generation requires a full forward memory pass for every emitted token."
-    },
-    {
-      q: "What is the single most effective prompt engineering tactic for slashing response latency in customer chat?",
-      a: ["Constraining output length: 'Be concise. Answer in 2-3 direct sentences without preamble.'","Telling the model to run faster","Typing in all capital letters","Deleting the system prompt"],
-      c: 0,
-      why: "Fewer output tokens directly translates to fewer sequential GPU decoding cycles."
-    },
-    {
-      q: "What ratio describes the typical cost difference between input and output tokens across cloud LLM providers?",
-      a: ["Output tokens cost approximately 3x to 5x more than input tokens","Output tokens are free","Input tokens cost 10x more than output tokens","Both cost exactly the same"],
-      c: 0,
-      why: "Providers price output tokens higher to reflect the higher memory-bandwidth hardware cost of sequential decoding."
-    },
-    {
-      q: "When is using a $15/1M token frontier model justified over a $0.30/1M mini model?",
-      a: ["On high-consequence reasoning tasks where errors cause business failure (legal, architectural synthesis, complex coding)","On simple sentiment classification","On extracting dates from text","On translating hello into Spanish"],
-      c: 0,
-      why: "Frontier models are justified when task complexity demands advanced reasoning capabilities."
-    }
-  ]);
+  {
+    "q": "Pedal's input price per token is lower than its output price. Why is input still most of the bill?",
+    "a": [
+      "Input is billed twice per call",
+      "Far more input tokens are sent",
+      "Output tokens are free in bulk",
+      "The prompt is priced per word"
+    ],
+    "c": 1,
+    "why": "6,050 input tokens against 300 output tokens outweighs the fivefold price gap. Nothing is billed twice and output is not free."
+  },
+  {
+    "q": "What does time to first token measure?",
+    "a": [
+      "The delay until output starts",
+      "The time to write one reply",
+      "The speed of the network only",
+      "The time between two tokens"
+    ],
+    "c": 0,
+    "why": "It runs from sending the request to the first piece of output, so it includes queueing and reading the prompt, not only the network."
+  },
+  {
+    "q": "Why does a longer answer take longer to finish?",
+    "a": [
+      "The prompt is read again in full",
+      "Long text is sent more slowly",
+      "The price per token goes up",
+      "Each token needs its own step"
+    ],
+    "c": 3,
+    "why": "Decoding produces tokens one step after another. Price has no effect on speed."
+  },
+  {
+    "q": "An overnight job tags 50,000 old emails. Which number matters most?",
+    "a": [
+      "Time to first token",
+      "Tokens written per second",
+      "Total cost of the whole run",
+      "Delay seen on each email"
+    ],
+    "c": 2,
+    "why": "Nobody is waiting on any single email, so latency matters little and cost does."
+  }
+]);
 </script>
 </body>
 </html>
