@@ -33,68 +33,80 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">LangGraph Multi-Agent Workflow Template</a>
-    <a href="#sec-2">Structured Handoff Payload Pattern</a>
-    <a href="#sec-3">Arbitrator Conflict Resolution</a>
-    <a href="#sec-4">Shared Blackboard State Schema</a>
+    <a href="#sec-1">Choose a shape</a>
+    <a href="#sec-2">Checked handoff</a>
+    <a href="#sec-3">Merge shared state</a>
+    <a href="#sec-4">Vote with a tie rule</a>
+    <a href="#sec-5">Route in LangGraph</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>LangGraph Multi-Agent Workflow Template</h2>
+  <h2 id="sec-1"><span class="n">1</span>Choose a shape</h2>
   <div class="snippet">
-    <div class="lbl">Cyclic state graph setup</div>
-    <pre><code>from langgraph.graph import StateGraph, END
+    <div class="lbl">Router, supervisor, swarm</div>
+    <pre><code>router      one choice, then one specialist
+supervisor  a central agent calls specialists and merges
+swarm       the active agent hands control to another
 
-workflow = StateGraph(AgentState)
-workflow.add_node("coder", coder_node)
-workflow.add_node("qa", qa_node)
-
-workflow.set_entry_point("coder")
-workflow.add_edge("coder", "qa")
-# Route back to coder if tests fail; otherwise finish:
-workflow.add_conditional_edges(
-    "qa",
-    lambda state: "coder" if not state["tests_passed"] else END
-)
-app = workflow.compile()</code></pre>
+Brief for a specialist: objective, output format,
+tools and sources, task boundaries</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-orchestrating-swarms-langgraph-autogen.html">Lesson 08 — Orchestrating Multi-Agent Swarms with LangGraph and AutoGen</a>.</p>
+  <p class="see">See <a href="../lessons/0002-multi-agent-topologies-router-supervisor-swarm.html">Lesson 02 — Multi-Agent Topologies</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Structured Handoff Payload Pattern</h2>
+  <h2 id="sec-2"><span class="n">2</span>Checked handoff</h2>
   <div class="snippet">
-    <div class="lbl">Lossless agent delegation</div>
-    <pre><code>class HandoffPayload(BaseModel):
-    task_id: str
-    target_files: list[str]
-    invariants: list[str]
-    verification_cmd: str
+    <div class="lbl">Missing fields raise TypeError; types are not checked</div>
+    <pre><code>from dataclasses import dataclass
 
-# Pass pure typed artifact, NOT noisy conversation history:
-transfer_to_coder(HandoffPayload(...))</code></pre>
+@dataclass
+class RefundHandoff:
+    order: int
+    problem: str
+    rule: str</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-agent-handoffs-communication-protocols.html">Lesson 04 — Agent Handoffs and Communication Protocols</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Arbitrator Conflict Resolution</h2>
+  <h2 id="sec-3"><span class="n">3</span>Merge shared state</h2>
   <div class="snippet">
-    <div class="lbl">Resolving agent disagreements</div>
-    <pre><code># Evaluates conflicting specialist arguments:
-verdict = arbitrator.evaluate(
-    arg_a="Security: Must use 256-bit hashing",
-    arg_b="Performance: Use 128-bit for sub-10ms latency",
-    criteria="Evaluate against corporate security compliance standards"
-)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0006-conflict-resolution-voting-consensus.html">Lesson 06 — Conflict Resolution, Voting, and Consensus Mechanisms</a>.</p>
+    <div class="lbl">A reducer appends instead of overwriting</div>
+    <pre><code># Needs: pip install langgraph
+import operator
+from typing import Annotated, TypedDict
 
-  <h2 id="sec-4"><span class="n">4</span>Shared Blackboard State Schema</h2>
-  <div class="snippet">
-    <div class="lbl">Centralized workspace dictionary</div>
-    <pre><code>class BlackboardState(TypedDict):
-    goal: str
-    shared_artifacts: dict[str, str] # e.g. {'schema': 'user_id, email'}
-    subsystem_status: dict[str, str] # e.g. {'db': 'DONE', 'api': 'WIP'}
-    messages: list[dict]</code></pre>
+class State(TypedDict):
+    log: Annotated[list, operator.add]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-shared-state-blackboard-isolated-state.html">Lesson 05 — Shared State, Blackboard Architecture, and Isolated State</a>.</p>
+  <p class="see">See <a href="../lessons/0005-shared-state-blackboard-isolated-state.html">Lesson 05 — Shared and Isolated State</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Vote with a tie rule</h2>
+  <div class="snippet">
+    <div class="lbl">Agreement is not proof</div>
+    <pre><code>from collections import Counter
+
+def decide(answers):
+    top = Counter(answers).most_common(2)
+    if len(top) == 2 and top[0][1] == top[1][1]:
+        return "ask a person"
+    return top[0][0]</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-conflict-resolution-voting-consensus.html">Lesson 06 — Conflicts and Voting</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Route in LangGraph</h2>
+  <div class="snippet">
+    <div class="lbl">Set your own step limit</div>
+    <pre><code># Needs: pip install langgraph
+# front, route, repairs, orders, State: see the lesson
+builder = StateGraph(State)
+builder.add_node("front", front)
+builder.add_node("repairs", repairs)
+builder.add_node("orders", orders)
+builder.add_edge(START, "front")
+builder.add_conditional_edges("front", route, ["repairs", "orders"])
+builder.add_edge("repairs", END)
+builder.add_edge("orders", END)
+graph = builder.compile()
+graph.invoke({"msg": "my bike?", "log": []}, {"recursion_limit": 5})</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-orchestrating-swarms-langgraph-autogen.html">Lesson 08 — LangGraph and AutoGen</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
