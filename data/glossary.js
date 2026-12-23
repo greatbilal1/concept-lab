@@ -15387,7 +15387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Injection",
-    "def": "An attack where untrusted user input alters an LLM's instructions, taking control of model execution.",
+    "def": "Input that changes a model's behaviour or output in unintended ways. It can be typed by the user or arrive inside content the app reads.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15397,7 +15397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Indirect Prompt Injection",
-    "def": "Embedding adversarial instructions inside third-party data (web pages, PDFs, emails) that an AI reads.",
+    "def": "Injection carried by outside content, such as a web page, file or email, that the app feeds to the model.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15407,7 +15407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Markdown Image Exfiltration",
-    "def": "Trick a model into rendering image tags that transmit private data in URL query strings to an attacker's server.",
+    "def": "Leaking data by getting the model to write an image address containing it, which the browser then requests when it draws the reply.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15417,7 +15417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Leaking",
-    "def": "Coaxing an AI into verbatim regurgitating its confidential system prompt and proprietary instructions.",
+    "def": "Getting a model to reveal the instructions it was given. Treat a system prompt as readable.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15427,7 +15427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Nonce Delimiters",
-    "def": "Dynamic, unguessable random boundary tags () that make tag-breakout prompt injection impossible.",
+    "def": "Boundary tags with a fresh random part, so a sender cannot write the matching close in advance. The model may still follow text inside them.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15437,7 +15437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tag Breakout",
-    "def": "An attack where the user submits a closing tag () to escape data boundaries and inject system commands.",
+    "def": "Untrusted text writes a closing boundary so that what follows appears to be outside it.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15447,7 +15447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dual-LLM Architecture",
-    "def": "Decoupling execution into an unprivileged toolless Reader for untrusted data, and a privileged Controller with tools.",
+    "def": "A split design: a quarantined model without tools reads untrusted text, a privileged model that never sees it calls tools, and ordinary code passes data between them.",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15457,7 +15457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Prompt Classifier",
-    "def": "A fast specialized model (DeBERTa, Llama Guard) screening inputs at the perimeter for adversarial syntax.",
+    "def": "A detector that screens text before it reaches the model. It can miss attacks and can block honest messages.",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15467,7 +15467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GCG Attack",
-    "def": "Greedy Coordinate Gradient — an adversarial algorithm optimizing token suffixes to bypass model safety alignment.",
+    "def": "Greedy Coordinate Gradient: an automated search for text suffixes that make aligned models drop their refusals (Zou et al., 2023).",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15477,7 +15477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Red Teaming",
-    "def": "Systematically simulating adversarial attacks and jailbreaks to discover AI application vulnerabilities.",
+    "def": "Attacking your own system, with permission, to find weaknesses and fix them.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15487,7 +15487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PyRIT",
-    "def": "Python Risk Identification Tool — Microsoft's open-source framework for automating AI security red teaming.",
+    "def": "Python Risk Identification Tool: Microsoft's open-source toolkit for finding risks in generative AI systems.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15497,7 +15497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Garak",
-    "def": "An open-source vulnerability scanner specifically probing LLMs for prompt injection, leakage, and jailbreaks.",
+    "def": "NVIDIA's open-source scanner that probes language models for failures such as prompt injection and data leakage.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
