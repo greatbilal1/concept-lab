@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "spectrum-routing", title: "Spectrum & Routing",
     terms: [
-      { term: "Multi-Model Spectrum", def: "Distributing AI workloads across classifier, workhorse, and frontier model tiers based on task complexity.", lesson: 1, tags: ["routing","architecture"] },
-      { term: "Semantic Router", def: "An ultra-fast component matching prompt embeddings against domain centroids to route queries in milliseconds.", lesson: 2, tags: ["routing","embeddings"] },
-      { term: "Route Centroid", def: "The average embedding vector representing a cluster of sample utterances for a specific domain.", lesson: 2, tags: ["embeddings","math"] }
+      { term: "Multi-Model Spectrum", def: "Using more than one price tier of model and choosing a tier for each request.", lesson: 1, tags: ["routing","architecture"] },
+      { term: "Semantic Router", def: "A component that compares a message's vector with example sentences for each route and picks a route, or none.", lesson: 2, tags: ["routing","embeddings"] },
+      { term: "Route Centroid", def: "One vector summing or averaging the vectors of a route's example sentences.", lesson: 2, tags: ["embeddings","math"] }
     ]
   },
   {
     id: "cascades-breakers", title: "Cascades & Resilience",
     terms: [
-      { term: "Complexity Cascade", def: "Executing fast models first and escalating to frontier models only when verification checks fail.", lesson: 3, tags: ["cascades","optimization"] },
-      { term: "Circuit Breaker", def: "A design pattern that trips to OPEN during provider outages, instantly rerouting traffic without waiting for timeouts.", lesson: 4, tags: ["resilience","patterns"] },
-      { term: "EWMA Latency", def: "Exponentially Weighted Moving Average tracking real-time rolling response times to identify fastest endpoints.", lesson: 5, tags: ["metrics","latency"] }
+      { term: "Complexity Cascade", def: "Calling a cheaper model first and escalating to a stronger one when a check on the answer fails.", lesson: 3, tags: ["cascades","optimization"] },
+      { term: "Circuit Breaker", def: "A pattern that stops calls to a failing service for a while, then lets a few trial calls through.", lesson: 4, tags: ["resilience","patterns"] },
+      { term: "EWMA Latency", def: "A running response time that gives recent calls more weight than old ones.", lesson: 5, tags: ["metrics","latency"] }
     ]
   },
   {
     id: "business-proxies", title: "Business & Gateways",
     terms: [
-      { term: "SLA Routing", def: "Aligning compute spend with customer revenue by routing free users to cheap tiers and VIPs to frontier tiers.", lesson: 6, tags: ["business","saas"] },
-      { term: "LiteLLM Proxy", def: "An open-source gateway proxy providing a unified OpenAI-compatible interface to 100+ LLMs with fallbacks.", lesson: 7, tags: ["tools","proxies"] },
-      { term: "Virtual API Key", def: "A proxy-managed credential issued to internal teams with hard monthly budget ceilings and spend tracking.", lesson: 7, tags: ["governance","security"] }
+      { term: "SLA Routing", def: "Removing models that would break a customer's quality or time limit, then taking the cheapest left.", lesson: 6, tags: ["business","saas"] },
+      { term: "LiteLLM Proxy", def: "An open-source gateway server with one request format, routing, fallbacks and keys for many model providers.", lesson: 7, tags: ["tools","proxies"] },
+      { term: "Virtual API Key", def: "A credential issued by a gateway, which can carry its own spending budget, used instead of the provider's key.", lesson: 7, tags: ["governance","security"] }
     ]
   },
   {
     id: "synthesis", title: "Router Synthesis",
     terms: [
-      { term: "Pre-Flight Scoring", def: "Analyzing prompt length, code syntax, and reasoning constraints to predict required intelligence before dispatch.", lesson: 3, tags: ["heuristics","routing"] },
-      { term: "Exploration Traffic", def: "Sending a small percentage (10-20%) of requests to slower endpoints to monitor their operational recovery.", lesson: 5, tags: ["telemetry","traffic"] },
-      { term: "Intelligent Model Router", def: "An end-to-end engine coordinating semantic routing, complexity cascades, and circuit-breaker failovers.", lesson: 8, tags: ["architecture","systems"] }
+      { term: "Pre-Flight Scoring", def: "Cheap tests on a message, before any model call, to guess whether it needs a stronger model.", lesson: 3, tags: ["heuristics","routing"] },
+      { term: "Exploration Traffic", def: "A small share of requests sent to a provider that is not currently best, so its score stays up to date.", lesson: 5, tags: ["telemetry","traffic"] },
+      { term: "Intelligent Model Router", def: "A program that classifies a request, tries candidate models in order, skips unhealthy ones and logs what happened.", lesson: 8, tags: ["architecture","systems"] }
     ]
   }
 ];

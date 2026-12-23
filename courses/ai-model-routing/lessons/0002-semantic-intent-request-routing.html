@@ -26,76 +26,115 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Intent Routing</span>
 
   <h1 class="lesson-title">Semantic and Intent-Based Request Routing</h1>
-  <p class="lesson-lede">
-    Dynamic dispatch: semantic router architectures, embedding centroid matching, zero-shot intent classifiers, and routing tables.
-  </p>
+  <p class="lesson-lede">Your routing table needs a message kind, and the customer only sends a sentence: "I can't get into my account". Something has to read it, quickly and cheaply, before any model is chosen.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build fast, low-cost semantic routers to dispatch queries dynamically.</span>
-    <span><b>Mission link</b> Mastering semantic and intent-based request routing across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Build an intent router that matches a message to example sentences and admits when nothing fits</span>
+    <span><b>Mission link</b> Pick a route in code before spending money on a model</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Semantic and Intent-Based Request Routing</h2>
-  <p>How does your application decide whether an incoming user prompt needs a Python coding agent, a customer billing tool, or a quick greeting response? <strong>You don't ask an expensive LLM to make the decision</strong>. You use a <strong>Semantic Router</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Dynamic dispatch: semantic router architectures, embedding centroid matching, zero-shot intent classifiers, and routing tables.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Semantic Routing Architecture</h2>
-  <p>How Semantic Routing operates:</p>
-
+  <h2><span class="n">1</span>Compare meaning as numbers</h2>
+<p>The idea is to give each route a handful of example sentences, then ask which group a new message is closest to. To compare sentences, turn each into a <b>vector</b>: a list of numbers. Real routers use an <b>embedding model</b>, which is trained so that sentences with similar meaning get similar numbers. Here we use something much cruder that you can read in full: count the words. It fails in instructive ways, and the rest of the router is the same.</p>
+<p><b>Cosine similarity</b> measures how much two vectors point the same way. With word counts, it is 0 when the two texts share no word and 1 when they use the same words in the same proportions. A route's <b>centroid</b> is one vector summing up all its examples. Because cosine ignores length, adding the examples gives the same score as averaging them.</p>
   <div id="diagram1"></div>
+  <pre><code data-lang="python">import math
+from collections import Counter
 
-  <h2><span class="n">3</span>Semantic Router vs LLM Classifier</h2>
-  <ul><li><strong>1. Pre-Computed Domain Centroids:</strong> You define route clusters with 5-10 sample utterances (e.g. `billing_route`, `coding_route`, `chitchat_route`) and compute their average embedding centroids.</li><li><strong>2. Microsecond Vector Matching:</strong> When a user query arrives, embed it and compute cosine similarity against each route centroid: $\text{score} = \cos(\vec{q}, \vec{c}_i)$.</li><li><strong>3. Instant Dynamic Dispatch:</strong> If similarity to `coding_route` exceeds 0.75, dispatch immediately to Claude 3.5 Sonnet with code tools! If similarity to `chitchat_route` matches, dispatch to a fast 8B model. Total routing overhead: <strong>under 15 milliseconds</strong>!</li></ul><pre><code># Semantic Routing in Python with semantic-router:
-from semantic_router import Route, RouteLayer
-from semantic_router.encoders import OpenAIEncoder
+ROUTES = {
+    "password": ["reset my password", "cannot log in to my account", "change my password"],
+    "invoice":  ["where is my invoice", "download last month invoice", "invoice total is wrong"],
+    "crash":    ["export crashes with an error", "app shows a traceback", "pdf export error"],
+}
 
-# 1. Define route prototypes:
-coding_route = Route(name="code", utterances=["debug this python script", "write an SQL query", "fix KeyError"])
-billing_route = Route(name="billing", utterances=["refund my charge", "invoice payment failed", "change credit card"])
+def vector(text):
+    return Counter(text.lower().split())
 
-# 2. Build Route Layer
-router = RouteLayer(encoder=OpenAIEncoder(), routes=[coding_route, billing_route])
+def similarity(a, b):
+    dot = sum(a[word] * b[word] for word in a)
+    size = math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values()))
+    return dot / size if size else 0.0
 
-# 3. Dynamic Dispatch in 12ms:
-route_choice = router("My visa card was charged twice")
-# route_choice.name == 'billing' -> Dispatches to Billing Workflow!</code></pre><div class="callout"><p><strong>The Vector Speedup:</strong> Routing queries via embedding similarity is 50x faster and 100x cheaper than asking an LLM: 'Which category does this prompt belong to?'.</p></div>
+CENTROIDS = {name: sum((vector(s) for s in samples), Counter()) for name, samples in ROUTES.items()}
 
-  <div id="trace1"></div>
+message = "i forgot my password"
+for name, centroid in CENTROIDS.items():
+    print(f"{name:&lt;9}{similarity(vector(message), centroid):.2f}")</code></pre>
+  <pre><code data-lang="text">password 0.56
+invoice  0.11
+crash    0.00</code></pre>
+<p>The password route wins clearly. The invoice route is not at zero, because "my" appears in one of its examples too. Common words add noise to a word counter, and that noise matters in the next step.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the semantic routing sentence</p>
+  <h2><span class="n">2</span>The message that fits nowhere</h2>
+<p>Picking the highest score always returns something, even for a message about the weather. The router needs a <b>threshold</b>: a minimum score below which it says it does not know. Unknown messages then go to the large tier, as in Lesson 01, or to a person.</p>
+  <pre><code data-lang="python">import math
+from collections import Counter
 
-  <div id="fill1"></div>
+ROUTES = {
+    "password": ["reset my password", "cannot log in to my account", "change my password"],
+    "invoice":  ["where is my invoice", "download last month invoice", "invoice total is wrong"],
+    "crash":    ["export crashes with an error", "app shows a traceback", "pdf export error"],
+}
+
+def vector(text):
+    return Counter(text.lower().split())
+
+def similarity(a, b):
+    dot = sum(a[word] * b[word] for word in a)
+    size = math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values()))
+    return dot / size if size else 0.0
+
+CENTROIDS = {name: sum((vector(s) for s in samples), Counter()) for name, samples in ROUTES.items()}
+
+def route(message, threshold=0.45):
+    scores = {name: similarity(vector(message), c) for name, c in CENTROIDS.items()}
+    best = max(scores, key=scores.get)
+    return (best if scores[best] &gt;= threshold else None), round(scores[best], 2)
+
+for message in ["i forgot my password", "pdf export error again",
+                "is my data stored in europe", "locked out, help"]:
+    print(f"{message:&lt;30}{route(message)}")</code></pre>
+  <pre><code data-lang="text">i forgot my password          ('password', 0.56)
+pdf export error again        ('crash', 0.62)
+is my data stored in europe   (None, 0.37)
+locked out, help              (None, 0.0)</code></pre>
+<p>Look at the last two. The data question is refused, but only just: it scores 0.37, from sharing "my" and "in" with the password examples. With a threshold of 0.3 it would have been sent to the password route. Ours is 0.45. "locked out, help" is a password problem, yet it shares no word with any example, so it scores zero. A word counter cannot know that being locked out means you cannot log in. An embedding model is what closes that gap, and adding "locked out" to the examples closes it for this one phrase only.</p>
+  <div id="predict2"></div>
+<p>Libraries do the same job with real embeddings. The <code>semantic-router</code> project lets you define a route by name and example utterances, and embeds each utterance once. By its documentation, the best route wins by default, and getting a no-match answer takes calibration on labelled messages, including ones that should match nothing. Do the same for your own threshold: collect messages, write the right route or none for each, and pick the value that gets most of them right. A number copied from another project means little, because it depends on the model that made the vectors.</p>
+  <pre><code data-lang="python"># Needs: pip install -qU "semantic-router[fastembed]"
+from semantic_router import Route
+
+password = Route(
+    name="password",
+    utterances=["reset my password", "cannot log in to my account"],
+)</code></pre>
+
+  <h2><span class="n">3</span>Practice: add the threshold</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build fast, low-cost semantic routers to dispatch queries dynamically.</p>
+    <p>You can turn examples into one vector per route, score a new message against each, and fall back when the best score is too low.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where semantic and intent-based request routing applies.</li>
-    <li>Author a unit test or verification script exercising semantic and intent-based request routing.</li>
-    <li>Document team architectural conventions regarding semantic and intent-based request routing.</li>
+    <li>Run route on five messages you write yourself, and add the failures to the examples.</li>
+    <li>Go on to <a href="0003-complexity-based-cascades.html">Lesson 03</a>: when the kind does not tell you how hard the message is.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Semantic and Intent-Based Request Routing.
+    <a href="https://github.com/aurelio-labs/semantic-router">aurelio-labs/semantic-router</a> (project documentation), for routes defined by example utterances, no-match answers and calibration.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if a message has two intents?", "where does the embedding call add latency?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,130 +151,121 @@ route_choice = router("My visa card was charged twice")
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Semantic Router' in an AI application architecture?",
-    a: ["A high-speed dispatch component that inspects incoming prompt embeddings and routes the request to the optimal model or workflow in under 10ms","A physical internet cable router","A Wi-Fi antenna","A database query optimizer"],
-    c: 0,
-    why: "Semantic routers classify user intent in vector space to dispatch queries to specialized models or agents in milliseconds."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Incoming Query",
-            "lines": [
-                  "'Fix syntax error in auth.py'",
-                  "Embedded into 1536-dim vector"
-            ]
-      },
-      {
-            "title": "2. Cosine Centroid Match",
-            "lines": [
-                  "cos(Query, Coding) = 0.89",
-                  "cos(Query, Billing) = 0.21"
-            ]
-      },
-      {
-            "title": "3. Immediate Dispatch",
-            "lines": [
-                  "Routes to Coding Agent (Sonnet)",
-                  "Zero LLM routing overhead!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Examples",
+      "lines": [
+        "3 per route",
+        "written once"
+      ]
+    },
+    {
+      "title": "2. Centroids",
+      "lines": [
+        "one vector",
+        "per route"
+      ]
+    },
+    {
+      "title": "3. Score",
+      "lines": [
+        "message against",
+        "each centroid"
+      ]
+    },
+    {
+      "title": "4. Decide",
+      "lines": [
+        "best score, or",
+        "no route"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Semantic and Intent-Based Request Routing",
-      "def execute_flow():",
-      "    # Dynamic dispatch: semantic router architectures, e...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Semantic and Intent-Based Request Routing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "LLM Classifier Prompt"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Semantic Vector Router"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You lower the threshold to 0.0. What happens to \"is my data stored in europe\"?",
+  "a": [
+    "It still returns None",
+    "It is sent to some route anyway",
+    "The program raises an error"
+  ],
+  "c": 1,
+  "why": "Every score is at least 0.0, so the best route always passes, even though the message belongs to none."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Semantic routers classify user intent by computing cosine similarity against pre-defined route {1} to dispatch requests in under 15 {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "centroids"
-            ],
-            "why": "Center vectors of route clusters"
-      },
-      {
-            "a": [
-                  "milliseconds"
-            ],
-            "why": "Unit of time (ms)"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "route always answers with a route. Make it return None when the best score is below threshold.",
+  "starter": "import math\nfrom collections import Counter\n\nROUTES = {\n    \"password\": [\"reset my password\", \"cannot log in to my account\", \"change my password\"],\n    \"invoice\":  [\"where is my invoice\", \"download last month invoice\", \"invoice total is wrong\"],\n    \"crash\":    [\"export crashes with an error\", \"app shows a traceback\", \"pdf export error\"],\n}\n\ndef vector(text):\n    return Counter(text.lower().split())\n\ndef similarity(a, b):\n    dot = sum(a[word] * b[word] for word in a)\n    size = math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values()))\n    return dot / size if size else 0.0\n\nCENTROIDS = {name: sum((vector(s) for s in samples), Counter()) for name, samples in ROUTES.items()}\n\ndef route(message, threshold=0.45):\n    scores = {name: similarity(vector(message), c) for name, c in CENTROIDS.items()}\n    return max(scores, key=scores.get)\n\nprint(route(\"is it going to rain\"))\n",
+  "solution": "import math\nfrom collections import Counter\n\nROUTES = {\n    \"password\": [\"reset my password\", \"cannot log in to my account\", \"change my password\"],\n    \"invoice\":  [\"where is my invoice\", \"download last month invoice\", \"invoice total is wrong\"],\n    \"crash\":    [\"export crashes with an error\", \"app shows a traceback\", \"pdf export error\"],\n}\n\ndef vector(text):\n    return Counter(text.lower().split())\n\ndef similarity(a, b):\n    dot = sum(a[word] * b[word] for word in a)\n    size = math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values()))\n    return dot / size if size else 0.0\n\nCENTROIDS = {name: sum((vector(s) for s in samples), Counter()) for name, samples in ROUTES.items()}\n\ndef route(message, threshold=0.45):\n    scores = {name: similarity(vector(message), c) for name, c in CENTROIDS.items()}\n    best = max(scores, key=scores.get)\n    return best if scores[best] >= threshold else None\n\nprint(route(\"is it going to rain\"))\n",
+  "tests": [
+    {
+      "code": "assert route(\"reset my password\") == \"password\"",
+      "message": "A clear password message goes to password"
+    },
+    {
+      "code": "assert route(\"pdf export error\") == \"crash\"",
+      "message": "An export error goes to crash"
+    },
+    {
+      "code": "assert route(\"is it going to rain\") is None",
+      "message": "An unrelated message gets None"
+    }
+  ],
+  "hints": [
+    "Keep the best name in a variable first.",
+    "Compare scores[best] with threshold and return None when it is lower."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is using an embedding-based semantic router faster than asking an LLM 'Classify this query into Category A, B, or C'?",
-      a: ["Vector embedding and dot-product similarity execute in 10-15ms, whereas an LLM generation takes 500-1000ms and consumes token billing","Embeddings run without electricity","LLMs cannot classify text","Vector math is illegal in C++"],
-      c: 0,
-      why: "Vector similarity is an instant mathematical operation compared to multi-token autoregressive generation."
-    },
-    {
-      q: "What open-source Python library specializes in embedding-based semantic routing for AI applications?",
-      a: ["semantic-router (by Aurelio AI)","Photoshop","Git","React"],
-      c: 0,
-      why: "semantic-router is the dedicated open-source Python framework for vector-based route dispatch."
-    },
-    {
-      q: "What happens if an incoming query does not meet the similarity threshold for any defined route?",
-      a: ["The router dispatches to a default fallback route (e.g. general conversational assistant)","The computer shuts down","The query is deleted","The user is disconnected"],
-      c: 0,
-      why: "Default fallback routes handle out-of-distribution queries gracefully."
-    },
-    {
-      q: "How many sample utterances per route are typically needed to establish an effective route centroid?",
-      a: ["5 to 15 representative sample phrases per route","At least 1,000,000 phrases","Exactly 1 phrase","Zero phrases"],
-      c: 0,
-      why: "5-15 diverse phrases form an accurate semantic cluster centroid in high-dimensional vector space."
-    }
-  ]);
+  {
+    "q": "Why does the router need a threshold?",
+    "a": [
+      "To make scoring every route take less time",
+      "Without it, every message gets some route",
+      "Cosine similarity cannot exceed it",
+      "To build the centroids"
+    ],
+    "c": 1,
+    "why": "The highest of several low scores is still the highest. The threshold lets the router say none."
+  },
+  {
+    "q": "Why did \"locked out, help\" score zero with word counts?",
+    "a": [
+      "It was too short to have a vector at all in this code",
+      "The threshold was high",
+      "It shares no word with any example",
+      "Commas break cosine"
+    ],
+    "c": 2,
+    "why": "Word counts only match identical words. The threshold decides what to do with a score and does not change it."
+  },
+  {
+    "q": "What does an embedding model add over counting words?",
+    "a": [
+      "Similar meanings get similar vectors",
+      "It removes any need to write example sentences",
+      "It guarantees the right route",
+      "It calls the large model for you"
+    ],
+    "c": 0,
+    "why": "Better vectors, same router. You still write examples and can still be wrong."
+  },
+  {
+    "q": "How should you choose a threshold?",
+    "a": [
+      "Copy the value from a tutorial",
+      "Always use 0.5, the middle of the range",
+      "Set it to 1 to be safe",
+      "Test values on your own labelled messages"
+    ],
+    "c": 3,
+    "why": "Scores depend on the vectors you use, so only your own data can tell you where the line falls. A threshold of 1 rejects almost everything."
+  }
+]);
 </script>
 </body>
 </html>

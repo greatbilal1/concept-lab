@@ -26,67 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Model Spectrum</span>
 
   <h1 class="lesson-title">The Multi-Model Spectrum: Matching Task to Tier</h1>
-  <p class="lesson-lede">
-    The end of the one-model-fits-all era: mapping diverse reasoning tasks to optimal model intelligence and cost tiers.
-  </p>
+  <p class="lesson-lede">A support desk for a small invoicing app sends every message to the largest model. "How do I change my password?" costs the same rate as a crash report with fifty lines of traceback.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the multi-model spectrum and task-to-tier allocation.</span>
-    <span><b>Mission link</b> Mastering the multi-model spectrum: matching task to tier across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Price one request on three model tiers and say which messages belong on which</span>
+    <span><b>Mission link</b> Spend the expensive model where it changes the answer</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Multi-Model Spectrum: Matching Task to Tier</h2>
-  <p>In early AI prototypes, developers pointed every endpoint to `gpt-4`. But in production at scale, routing every transaction to the largest frontier model is like hiring a senior partner at a law firm to sort incoming mail. It wastes massive capital and introduces unnecessary latency.</p>
+  <h2><span class="n">1</span>Three tiers, three prices</h2>
+<p>Throughout this course we build one thing: the message router for a help desk. Customers of a small invoicing app type questions into a box. Some are one-line questions with an answer on the help page. Some ask for a summary of a long billing thread. A few paste an error log and ask why the PDF export crashes. One program receives them all, and it has to choose which model answers.</p>
+<p>Model providers sell several models at different prices. A <b>tier</b> is our name for a group of them: a small fast one, a middle one, and a large one. You pay per <b>token</b>, a piece of text the model reads or writes, and output tokens cost more than input tokens. Prices are quoted per million tokens, written MTok.</p>
+<p>On Anthropic's pricing page on 23 December 2026, Claude Haiku 5.5 costs $0.10 per MTok input and $0.50 output for prompts up to 100,000 tokens. Claude Sonnet 5.6 costs $2 and $10. Claude Opus 5.6 costs $4 and $20. Check the page before you rely on these, because prices change. The arithmetic below does not change.</p>
+<p>Take a typical help desk message with its instructions and a help article attached: 1,000 tokens in, 500 tokens out. The cost of one request is the input tokens times the input price plus the output tokens times the output price, divided by one million.</p>
+  <pre><code data-lang="python">PRICES = {"small": (0.10, 0.50), "middle": (2, 10), "large": (4, 20)}  # $ per MTok, 2026-12-23
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The end of the one-model-fits-all era: mapping diverse reasoning tasks to optimal model intelligence and cost tiers.
-  </div>
+def cost(tier, tokens_in, tokens_out):
+    price_in, price_out = PRICES[tier]
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
 
-  <div id="predict1"></div>
+for tier in PRICES:
+    one = cost(tier, 1000, 500)
+    print(f"{tier:&lt;7} one: {one:.5f} USD   100,000 messages: {one * 100_000:.0f} USD")</code></pre>
+  <pre><code data-lang="text">small   one: 0.00035 USD   100,000 messages: 35 USD
+middle  one: 0.00700 USD   100,000 messages: 700 USD
+large   one: 0.01400 USD   100,000 messages: 1400 USD</code></pre>
+<p>The large tier costs forty times as much as the small one for the same message. At 100,000 messages the gap is $1,365. Note that this compares price per request, not price per solved problem. If the small model gives a wrong answer and the customer writes again, you pay twice and annoy someone. A cheap model that fails is not cheap.</p>
 
-  <h2><span class="n">2</span>The Three Model Tiers</h2>
-  <p>The modern enterprise operates across a <strong>Multi-Model Spectrum</strong>:</p>
-
+  <h2><span class="n">2</span>Which message goes where</h2>
+<p>Anthropic's guide to choosing a model describes two ways to start. <b>Efficiency-first</b>: begin with the small model, test it, and upgrade only where it shows a real gap. <b>Capability-first</b>: begin with a strong model, then try cheaper ones once you know what good looks like. It recommends the first for high-volume, straightforward work and the second for complex reasoning. A help desk has both kinds of message, which is why one fixed choice fits badly.</p>
   <div id="diagram1"></div>
+<p>The picture is a starting guess, not a fact about your users. The guide's advice for confirming it is to build a set of test questions from your own application and compare models on accuracy, quality and edge cases. Thirty real help desk messages with the answer you expected for each will tell you more than any tier label.</p>
+<p>Before writing any clever routing, you can write the plainest version: a table from message kind to tier. It is easy to read, easy to change, and it shows you which kinds you cannot name yet. Anything you cannot name goes to a stronger tier, because a wrong cheap answer to a billing problem costs more than the tokens you saved.</p>
+  <pre><code data-lang="python">ROUTES = {"password": "small", "invoice_status": "small",
+          "summary": "middle", "crash": "large"}
 
-  <h2><span class="n">3</span>Fleet Cost Distribution</h2>
-  <ul><li><strong>1. The Specialist / Classifier Tier (Small & Blazing):</strong> Small 1B-3B models or fine-tuned classifiers (Llama-3-1B, RoBERTa, BERT). Latency: 10-30ms. Cost: Sub-cent. Ideal for intent classification, sentiment, PII masking, and routing.</li><li><strong>2. The Workhorse / Mini Tier (Fast & Cheap):</strong> Compact models like GPT-4o-mini, Claude 3.5 Haiku, Gemini 1.5 Flash. Latency: 200-500ms. Cost: $0.15-$0.40/1M. Ideal for RAG extraction, summarization, entity parsing, and simple chat.</li><li><strong>3. The Frontier / Reasoning Tier (Deep Intelligence):</strong> Massive flagship models like GPT-4o, Claude 3.5 Sonnet, OpenAI o1. Latency: 2-8s. Cost: $3-$15/1M. Reserved strictly for complex multi-step reasoning, architectural synthesis, and tough code refactoring.</li></ul><pre><code># The Tier Allocation Rule of Thumb:
-# 60% of requests -> Small / Classifier Tier (10-30ms, $0.0001)
-# 30% of requests -> Workhorse / Mini Tier (300ms, $0.0005)
-# 10% of requests -> Frontier Reasoning Tier (3.0s, $0.0150)
-# Net Result: Frontier-level intelligence across the system at 85% lower total cost!</code></pre><div class="callout"><p><strong>The Routing Law:</strong> The mark of an elite AI engineer is not knowing how to prompt the biggest model, but knowing how to route requests so the biggest model is only called when truly necessary.</p></div>
+def pick_tier(kind):
+    return ROUTES.get(kind, "large")
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the model spectrum sentence</p>
-
-  <div id="fill1"></div>
+for kind in ["password", "summary", "crash", "refund_dispute"]:
+    print(f"{kind:&lt;15} -&gt; {pick_tier(kind)}")</code></pre>
+  <pre><code data-lang="text">password        -&gt; small
+summary         -&gt; middle
+crash           -&gt; large
+refund_dispute  -&gt; large</code></pre>
+  <div id="predict2"></div>
+<p>That table has one large hole: something has to decide the <i>kind</i>. A customer does not write "kind: password". Lesson 02 builds the part that reads the sentence.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the multi-model spectrum and task-to-tier allocation.</p>
+    <p>You can price a request per tier and put a task on a starting tier, then check that choice with your own tests.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the multi-model spectrum: matching task to tier applies.</li>
-    <li>Author a unit test or verification script exercising the multi-model spectrum: matching task to tier.</li>
-    <li>Document team architectural conventions regarding the multi-model spectrum: matching task to tier.</li>
+    <li>Write down ten real messages from a product you know and give each a tier. Mark the ones you argued with yourself about.</li>
+    <li>Go on to <a href="0002-semantic-intent-request-routing.html">Lesson 02</a>: reading the message to find its kind.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Multi-Model Spectrum: Matching Task to Tier.
+    <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic: Pricing</a>, the per-token prices used here, read 23 December 2026. The two ways to start are from <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">Choosing the right model</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a longer help article change which tier is cheapest?", "how many test messages do I need?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,130 +112,89 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is using a single frontier model for every task in an enterprise software system an architectural anti-pattern?",
-    a: ["Different tasks require vastly different intelligence levels; using frontier models for trivial tasks wastes budget and inflates latency","Frontier models refuse to do simple tasks","It is illegal under software licenses","Single models cause hard drives to corrupt"],
-    c: 0,
-    why: "Matching task complexity to appropriate model tiers optimizes both cost and latency without compromising quality."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Classifier Tier (1B-3B)",
-            "lines": [
-                  "Latency: 10-30ms | Cost: $0.01/1M",
-                  "Tasks: Intent detection, routing, PII"
-            ]
-      },
-      {
-            "title": "2. Workhorse Tier (Mini)",
-            "lines": [
-                  "Latency: 200-500ms | Cost: $0.30/1M",
-                  "Tasks: Extraction, summaries, simple chat"
-            ]
-      },
-      {
-            "title": "3. Frontier Tier (Flagship)",
-            "lines": [
-                  "Latency: 2-8s | Cost: $10.00/1M",
-                  "Tasks: Deep reasoning, architecture, code"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Small tier",
+      "lines": [
+        "password reset",
+        "where is invoice?"
+      ]
+    },
+    {
+      "title": "Middle tier",
+      "lines": [
+        "summarise thread",
+        "draft a reply"
+      ]
+    },
+    {
+      "title": "Large tier",
+      "lines": [
+        "export crashes",
+        "why is total off?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Multi-Model Spectrum: Matching Task to Tier",
-      "def execute_flow():",
-      "    # The end of the one-model-fits-all era: mapping div...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Multi-Model Spectrum: Matching Task to Tier"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Monolithic Architecture (100% Frontier)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Routed Spectrum Architecture"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Modern AI architectures avoid monolithic single-model designs by distributing tasks across a spectrum of classifier, workhorse, and {1} reasoning {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "frontier"
-            ],
-            "why": "Top flagship intelligence models"
-      },
-      {
-            "a": [
-                  "tiers"
-            ],
-            "why": "Levels or categories of capability"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A new kind of message, \"tax_question\", arrives and is not in ROUTES. Which tier gets it?",
+  "a": [
+    "small",
+    "large",
+    "The program raises KeyError"
+  ],
+  "c": 1,
+  "why": "dict.get returns its second argument when the key is missing, so unknown kinds go to the large tier."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of routing a simple classification task to a 1B-3B model rather than a frontier model?",
-      a: ["It executes in tens of milliseconds at a fraction of a cent without consuming expensive frontier rate limits","It makes the classification 100% random","It deletes the database record","It runs without electricity"],
-      c: 0,
-      why: "Small models excel at narrow classification tasks with ultra-low latency and near-zero cost."
-    },
-    {
-      q: "What percentage of enterprise requests typically require true frontier-level reasoning capabilities?",
-      a: ["Approximately 10% to 20% of requests","100% of all requests","Exactly 0%","50% of every sentence"],
-      c: 0,
-      why: "Most day-to-day user queries involve straightforward extraction, lookup, or formatting."
-    },
-    {
-      q: "How does using a multi-model spectrum improve system reliability during cloud provider outages?",
-      a: ["Workloads are distributed across multiple different models and providers rather than depending on a single vulnerable API","It eliminates the need for software code","It turns off the internet","It makes models open source"],
-      c: 0,
-      why: "Multi-model diversity prevents single points of failure across providers."
-    },
-    {
-      q: "What is the role of the 'Workhorse Tier' (e.g. GPT-4o-mini, Claude Haiku) in a modern AI stack?",
-      a: ["Handling the high-volume bulk of everyday summarization, RAG synthesis, and structured JSON parsing reliably and cheaply","Playing video games","Designing computer chips","Managing employee payroll"],
-      c: 0,
-      why: "Workhorse models handle the high-volume core tasks with excellent intelligence and low cost."
-    }
-  ]);
+  {
+    "q": "A request is 2,000 input and 1,000 output tokens. The price is $2 input and $10 output per MTok. What does it cost?",
+    "a": [
+      "$0.014",
+      "$0.012",
+      "$0.036",
+      "$14"
+    ],
+    "c": 0,
+    "why": "2,000 x 2 plus 1,000 x 10 is 14,000, divided by one million. $14 forgets the division and $0.036 uses the output price for every token."
+  },
+  {
+    "q": "What is the risk in judging tiers by price per request alone?",
+    "a": [
+      "Prices are secret",
+      "It ignores answers that fail and are asked again",
+      "Small models do not bill output",
+      "Larger models are always slower to bill"
+    ],
+    "c": 1,
+    "why": "A wrong cheap answer brings a second request, and a second bill. Output is billed on every tier."
+  },
+  {
+    "q": "Which approach does Anthropic's guide suggest for high-volume, straightforward tasks?",
+    "a": [
+      "Start with the most capable model and never change it after launch",
+      "Pick at random",
+      "Start with an efficient model and upgrade on real gaps",
+      "Use two models for each request"
+    ],
+    "c": 2,
+    "why": "That is the efficiency-first option. Starting capability-first is for complex work."
+  },
+  {
+    "q": "In pick_tier, why is the default tier the large one?",
+    "a": [
+      "It is the cheapest",
+      "It answers fastest",
+      "Python requires a default",
+      "An unknown message might be hard"
+    ],
+    "c": 3,
+    "why": "When you cannot tell how hard a message is, the safer mistake is paying too much for one answer."
+  }
+]);
 </script>
 </body>
 </html>

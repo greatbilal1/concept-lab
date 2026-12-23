@@ -14667,7 +14667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Model Spectrum",
-    "def": "Distributing AI workloads across classifier, workhorse, and frontier model tiers based on task complexity.",
+    "def": "Using more than one price tier of model and choosing a tier for each request.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14677,7 +14677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Router",
-    "def": "An ultra-fast component matching prompt embeddings against domain centroids to route queries in milliseconds.",
+    "def": "A component that compares a message's vector with example sentences for each route and picks a route, or none.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14687,7 +14687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Route Centroid",
-    "def": "The average embedding vector representing a cluster of sample utterances for a specific domain.",
+    "def": "One vector summing or averaging the vectors of a route's example sentences.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14697,7 +14697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Complexity Cascade",
-    "def": "Executing fast models first and escalating to frontier models only when verification checks fail.",
+    "def": "Calling a cheaper model first and escalating to a stronger one when a check on the answer fails.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14707,7 +14707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A design pattern that trips to OPEN during provider outages, instantly rerouting traffic without waiting for timeouts.",
+    "def": "A pattern that stops calls to a failing service for a while, then lets a few trial calls through.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14717,7 +14717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "EWMA Latency",
-    "def": "Exponentially Weighted Moving Average tracking real-time rolling response times to identify fastest endpoints.",
+    "def": "A running response time that gives recent calls more weight than old ones.",
     "course": "ai-model-routing",
     "section": "cascades-breakers",
     "tags": [
@@ -14727,7 +14727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SLA Routing",
-    "def": "Aligning compute spend with customer revenue by routing free users to cheap tiers and VIPs to frontier tiers.",
+    "def": "Removing models that would break a customer's quality or time limit, then taking the cheapest left.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14737,7 +14737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LiteLLM Proxy",
-    "def": "An open-source gateway proxy providing a unified OpenAI-compatible interface to 100+ LLMs with fallbacks.",
+    "def": "An open-source gateway server with one request format, routing, fallbacks and keys for many model providers.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14747,7 +14747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Virtual API Key",
-    "def": "A proxy-managed credential issued to internal teams with hard monthly budget ceilings and spend tracking.",
+    "def": "A credential issued by a gateway, which can carry its own spending budget, used instead of the provider's key.",
     "course": "ai-model-routing",
     "section": "business-proxies",
     "tags": [
@@ -14757,7 +14757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Flight Scoring",
-    "def": "Analyzing prompt length, code syntax, and reasoning constraints to predict required intelligence before dispatch.",
+    "def": "Cheap tests on a message, before any model call, to guess whether it needs a stronger model.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [
@@ -14767,7 +14767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exploration Traffic",
-    "def": "Sending a small percentage (10-20%) of requests to slower endpoints to monitor their operational recovery.",
+    "def": "A small share of requests sent to a provider that is not currently best, so its score stays up to date.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [
@@ -14777,7 +14777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Intelligent Model Router",
-    "def": "An end-to-end engine coordinating semantic routing, complexity cascades, and circuit-breaker failovers.",
+    "def": "A program that classifies a request, tries candidate models in order, skips unhealthy ones and logs what happened.",
     "course": "ai-model-routing",
     "section": "synthesis",
     "tags": [

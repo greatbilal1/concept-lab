@@ -1,3 +1,6 @@
 # Notes — AI Model Routing & Fallbacks
 
-Never point every query to a single frontier model. Route simple tasks to fast models, escalate hard tasks to frontier models, and protect against outages with circuit-breaker fallbacks.
+- Running example: the message router for an invoicing app's help desk.
+- Model calls in runnable code are plain functions standing in for real models.
+- Prices are Anthropic list prices read on 2026-12-23. Quality scores and latencies in Lesson 06 are invented.
+- Lesson 02 uses word counts instead of embeddings so it runs with the standard library.
