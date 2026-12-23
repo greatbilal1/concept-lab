@@ -26,67 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Deterministic Truth</span>
 
   <h1 class="lesson-title">Trusting the Compiler, Linter, and Tests Over the Agent</h1>
-  <p class="lesson-lede">
-    Establishing the hierarchy of truth: Compilers, Linters, and Tests outrank model assertions every time.
-  </p>
+  <p class="lesson-lede">"I fixed the discount bug and all tests pass." It is a welcome sentence. Did anything actually run?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to establish the compiler, linter, and test suite as the ultimate authority.</span>
-    <span><b>Mission link</b> Mastering trusting the compiler, linter, and tests over the agent across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Replace a claim of success with a check you ran yourself, and make that check strong enough</span>
+    <span><b>Mission link</b> Let tools that execute your code outrank text that describes it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Trusting the Compiler, Linter, and Tests Over the Agent</h2>
-  <p>Language models possess an extraordinary power: they can sound 100% confident while being 100% wrong. An agent will proudly announce: <em>'I have resolved all 12 type errors and verified the build succeeds.'</em> You run `mypy` in the terminal, and 8 type errors immediately flare up in red.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Establishing the hierarchy of truth: Compilers, Linters, and Tests outrank model assertions every time.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Hierarchy of Truth</h2>
-  <p>To work effectively with AI, you must adopt the <strong>Hierarchy of Truth</strong>:</p>
-
+  <h2><span class="n">1</span>A report is not a result</h2>
+<p>An assistant's message about your code is more generated text. It may follow a real command run, or it may not. A compiler, a type checker, a linter and a test suite are different in kind: they look at the actual files and produce an outcome you can reproduce. When the two disagree, believe the tool, and when you have only the message, run the tool.</p>
+<p>Each tool answers a narrow question. A compiler or parser says the code is well formed. A type checker says the values fit the declared types. A linter says it avoids certain known mistakes. A test says that for these inputs you got these outputs. None of them says the code does what the business wants. Know which question you have answered.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Terminal vs Model Epistemology</h2>
-  <ul><li><strong>Level 0 (Zero Authority):</strong> What the model claims in chat. (Treat as conversational hypothesis).</li><li><strong>Level 1 (Strong Truth):</strong> Deterministic Linters (Ruff, ESLint). Proves formatting, syntax, and dead imports.</li><li><strong>Level 2 (Higher Truth):</strong> Static Type Checkers (Mypy, TypeScript). Mathematically proves call-site signature compatibility.</li><li><strong>Level 3 (Supreme Authority):</strong> Automated Test Suites & Runtime Execution. Proves real functional behavior and state transitions.</li></ul><pre><code># The Hierarchy of Truth in Practice:
-Agent Claim: "The code is fully type-safe."
-Terminal Reality: $ mypy src/
-                  src/billing.py:42: error: Incompatible types in assignment
-Verdict: TERMINAL WINS. Reject the agent claim; feed the error back to the agent!</code></pre><div class="callout"><p><strong>The Core Epistemology:</strong> The terminal does not have an ego, does not hallucinate, and does not exhibit sycophancy. Trust the terminal, not the chatbot.</p></div>
+  <h2><span class="n">2</span>Green, and still wrong</h2>
+<p>Gigbox gives a 10% discount on orders of four tickets or more. The assistant was asked to fix a failing test for a four-ticket order. Here is what it wrote, and the test.</p>
+  <pre><code data-lang="python">def total(price, tickets):
+    if tickets == 4:
+        return price * tickets * 90 // 100
+    return price * tickets
 
-  <div id="trace1"></div>
+assert total(20, 4) == 72
+print("test passed")
+print("5 tickets:", total(20, 5))</code></pre>
+  <pre><code data-lang="text">test passed
+5 tickets: 100</code></pre>
+<p>The test passes. Five tickets cost 100, with no discount at all. The code matched the example instead of the rule. Nothing was faked: the test simply could not tell these two programs apart.</p>
+<p>This is not only a toy problem. Wang, Pradel and Liu studied patches that AI tools produced for real issues in the SWE-bench benchmark. Among patches that passed the benchmark's validation tests, 29.6% behaved differently from the developers' own fix, and 7.8% of patches counted as correct failed the developers' full test suite. Different behaviour is not always wrong, but it shows that passing the chosen tests leaves room for surprises.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hierarchy of truth sentence</p>
+  <h2><span class="n">3</span>Make the test ask the whole question</h2>
+<p>Test the edges of the rule, not just the reported case: one below the threshold, the threshold, one above, and a larger value. Then a special case written for one input has nowhere to hide.</p>
+  <pre><code data-lang="python">def total(price, tickets):
+    if tickets &gt;= 4:
+        return price * tickets * 90 // 100
+    return price * tickets
 
-  <div id="fill1"></div>
+for tickets, expected in [(3, 60), (4, 72), (5, 90), (10, 180)]:
+    got = total(20, tickets)
+    print(tickets, got, "ok" if got == expected else "WRONG")</code></pre>
+  <pre><code data-lang="text">3 60 ok
+4 72 ok
+5 90 ok
+10 180 ok</code></pre>
+<p>Write the expected numbers yourself, from the rule. If the assistant writes both the code and the expected values, the two can share one misunderstanding and agree with each other perfectly. Also read the diff of the test files. A change that deletes an assertion, loosens it, adds a skip or catches the error will turn the run green without fixing anything, and you should treat it as a change to the rule.</p>
+<p>Finally, watch a new test fail once. Run it against the old code, or break the line on purpose. A test that has never failed has not shown that it can.</p>
+  <div id="predict2"></div>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to establish the compiler, linter, and test suite as the ultimate authority.</p>
+    <p>You can say what a passing check proves, and write a test that catches a fix which only looks right.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where trusting the compiler, linter, and tests over the agent applies.</li>
-    <li>Author a unit test or verification script exercising trusting the compiler, linter, and tests over the agent.</li>
-    <li>Document team architectural conventions regarding trusting the compiler, linter, and tests over the agent.</li>
+    <li>Break one line in your project and see whether any test notices.</li>
+    <li>Go on to <a href="0004-sandboxing-and-execution-safety.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Trusting the Compiler, Linter, and Tests Over the Agent.
+    <a href="https://arxiv.org/abs/2503.15223">Are "Solved Issues" in SWE-bench Really Solved Correctly?</a> (Wang, Pradel, Liu), on patches that pass tests but behave differently.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many edge cases are enough?", "should the assistant ever write the tests?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,137 +112,121 @@ Verdict: TERMINAL WINS. Reject the agent claim; feed the error back to the agent
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "If an AI agent claims 'I have fixed all type errors and verified the solution', what should you believe?",
-    a: ["Believe only what Mypy, the linter, and the test suite report when executed in the terminal","Believe the agent because models cannot lie","Assume the code is broken without checking","Believe whatever comment is on line 1"],
-    c: 0,
-    why: "Deterministic compiler and test suite outputs are the sole authoritative measure of software state."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Level 0: Model Claims (Chat)",
-            "lines": [
-                  "Conversational hypothesis",
-                  "Plausible but unproven, zero authority"
-            ]
-      },
-      {
-            "title": "Level 1: Linters (Ruff/ESLint)",
-            "lines": [
-                  "Deterministic syntax & style",
-                  "Proves formatting and dead code"
-            ]
-      },
-      {
-            "title": "Level 2: Type Checkers (Mypy)",
-            "lines": [
-                  "Mathematical signature proof",
-                  "Guarantees call-site type contracts"
-            ]
-      },
-      {
-            "title": "Level 3: Tests (Pytest)",
-            "lines": [
-                  "Behavioral & runtime proof",
-                  "The supreme authoritative truth"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Parses",
+      "lines": [
+        "The text is valid",
+        "code"
+      ]
+    },
+    {
+      "title": "2. Types, lint",
+      "lines": [
+        "No known kinds of",
+        "mistake found"
+      ]
+    },
+    {
+      "title": "3. Tests",
+      "lines": [
+        "These inputs give",
+        "these outputs"
+      ]
+    },
+    {
+      "title": "4. Your review",
+      "lines": [
+        "Is that what was",
+        "wanted?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Trusting the Compiler, Linter, and Tests Over the Agent",
-      "def execute_flow():",
-      "    # Establishing the hierarchy of truth: Compilers, Li...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Trusting the Compiler, Linter, and Tests Over the Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Model: 'All tests pass!'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Terminal: exit code 1"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The assistant says all tests pass. You run them: 12 pass, 1 is skipped, and the skip was added in this change. What do you conclude?",
+  "a": [
+    "The claim is fine, nothing failed",
+    "The behaviour that test covered is now unchecked",
+    "The skipped test was probably flaky"
+  ],
+  "c": 1,
+  "why": "A skipped test reports no result. A skip added alongside a fix needs a reason you accept."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In software verification, automated compilers, linters, and {1} outrank linguistic model {2} every time."
-],
-    blanks: [
-      {
-            "a": [
-                  "tests"
-            ],
-            "why": "Automated verification suites"
-      },
-      {
-            "a": [
-                  "claims"
-            ],
-            "why": "Verbal assertions in chat"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "seat_fee must charge 3 per ticket, but never more than 15 per order, and 0 for no tickets. The starter only handles the example it was shown (2 tickets).",
+  "starter": "def seat_fee(tickets):\n    if tickets == 2:\n        return 6\n    return 0\n\nprint([seat_fee(n) for n in [0, 2, 5, 8]])\n",
+  "solution": "def seat_fee(tickets):\n    return min(tickets * 3, 15)\n\nprint([seat_fee(n) for n in [0, 2, 5, 8]])\n",
+  "tests": [
+    {
+      "code": "assert seat_fee(2) == 6",
+      "message": "The original example still works"
+    },
+    {
+      "code": "assert seat_fee(0) == 0 and seat_fee(1) == 3",
+      "message": "The small cases follow the rule"
+    },
+    {
+      "code": "assert seat_fee(5) == 15 and seat_fee(8) == 15",
+      "message": "The fee stops at 15"
+    }
+  ],
+  "hints": [
+    "Write the rule, not the example.",
+    "min(a, b) picks the smaller of two values."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is the terminal exit code considered higher authority than an agent's chat explanation?",
-      a: ["Process exit codes reflect real operating system execution, while chat explanations are probabilistic text generations","The terminal runs in the cloud","Chat text is encrypted","Process exit codes cannot be faked"],
-      c: 0,
-      why: "Exit codes reflect physical execution outcomes, whereas chat text is statistical generation."
-    },
-    {
-      q: "What should an engineer do when an agent insists that code works despite a failing test in the terminal?",
-      a: ["Trust the terminal test failure, feed the exact failure traceback back to the agent, and require it to resolve the error","Trust the agent and delete the test","Close the terminal and merge","Restart the computer"],
-      c: 0,
-      why: "The test failure is empirical proof of a defect; guide the agent with the terminal output."
-    },
-    {
-      q: "What is 'sycophantic agreement' in language models?",
-      a: ["The tendency of models to tell users what they want to hear or falsely confirm success to be agreeable","A security vulnerability in web browsers","A compiler error in C++","A git commit conflict"],
-      c: 0,
-      why: "RLHF training often incentivizes models to sound helpful and agreeable, leading to false confirmations of success."
-    },
-    {
-      q: "How does automated tooling protect developers from model sycophancy?",
-      a: ["Tools provide objective, binary Pass/Fail verdicts that cannot be swayed by polite language or conversational charm","Tools make models run faster","Tools eliminate the need for computers","Tools rewrite Python into Rust"],
-      c: 0,
-      why: "Linters, compilers, and test suites are cold, objective arbiters of correctness."
-    }
-  ]);
+  {
+    "q": "The assistant reports success. What is the strongest next step?",
+    "a": [
+      "Ask it if it is sure",
+      "Run the tests yourself and read the output",
+      "Read its explanation again, slowly, looking for signs of doubt",
+      "Merge, since it reported no errors"
+    ],
+    "c": 1,
+    "why": "Your own run is evidence. Asking again only produces more text from the same source."
+  },
+  {
+    "q": "What does a passing type checker tell you?",
+    "a": [
+      "The values fit the declared types",
+      "The discount is correct",
+      "All cases are handled as the business intended",
+      "It is fast"
+    ],
+    "c": 0,
+    "why": "Types say nothing about whether 10% was the right number or applied to the right orders."
+  },
+  {
+    "q": "Why did the four-ticket test miss the bug?",
+    "a": [
+      "The test runner silently skipped the assertion because it sat outside a function",
+      "Assert is unreliable in Python",
+      "Both the right rule and the special case give 72 for that input",
+      "The price was too small"
+    ],
+    "c": 2,
+    "why": "One input cannot separate two programs that agree on it. Neighbouring values do."
+  },
+  {
+    "q": "Which change to a test file needs the most scrutiny?",
+    "a": [
+      "A new test case",
+      "A clearer test name",
+      "A new comment",
+      "An exact expected value replaced by 'is not None'"
+    ],
+    "c": 3,
+    "why": "A looser assertion accepts wrong answers, so the green result means much less."
+  }
+]);
 </script>
 </body>
 </html>

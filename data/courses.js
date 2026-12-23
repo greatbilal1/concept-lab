@@ -1043,7 +1043,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Calibrating trust: which tasks are safe to delegate, which need review, and which need a human.",
     chips: ["Calibration", "Risk", "Review"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/trusting-ai-generated-code/course.html",
+    status: "live", href: "courses/trusting-ai-generated-code/course.html",
     lessons: { href: "courses/trusting-ai-generated-code/course.html", label: "Guided lessons" },
     glossary: "courses/trusting-ai-generated-code/reference/trusting-ai-generated-code-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
