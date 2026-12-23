@@ -26,67 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Context Budget</span>
 
   <h1 class="lesson-title">Context Window Exhaustion and Compaction</h1>
-  <p class="lesson-lede">
-    Managing context degradation, token limits, conversation truncation, and strategic summarization.
-  </p>
+  <p class="lesson-lede">Two hours in, the agent "forgets" that you said not to change the database. That sentence was at the very start, and the start was thrown away to make room.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to manage context exhaustion and compaction during agent tasks.</span>
-    <span><b>Mission link</b> Mastering context window exhaustion and compaction across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Shrink a history while keeping the goal, the rules and the latest results</span>
+    <span><b>Mission link</b> Long tasks live or die on what gets kept</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Context Window Exhaustion and Compaction</h2>
-  <p>Even with massive context windows (128k, 200k, 1M tokens), more context is not always better. Research on <strong>attention degradation</strong> demonstrates that language models perform best when their context window contains a high concentration of relevant signal.</p>
+  <h2><span class="n">1</span>Room is limited</h2>
+<p>A model's <b>context window</b> is how much text it can take in at once. In a coding session it holds your messages, the files read, command output, instruction files and more. Test logs and whole files fill it quickly.</p>
+<p>Quality can suffer before it is full. Anthropic calls it <b>context rot</b>: as the context grows, the model's ability to accurately recall information from it goes down. So leaving out noise helps, not only making room.</p>
+<p>The crude fix is to drop the oldest messages. Watch what that does to the shop session. We measure size in characters here to keep the arithmetic simple; real tools count tokens.</p>
+  <pre><code data-lang="python">history = [
+    "USER: fix discount. Do not change the database.",
+    "TOOL: " + "log line " * 40,
+    "AGENT: found the bug in price.py",
+    "TOOL: FAIL expected 45.0 got 40",
+]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing context degradation, token limits, conversation truncation, and strategic summarization.
-  </div>
+def newest_that_fit(messages, limit):
+    kept = []
+    for message in reversed(messages):
+        if sum(map(len, kept)) + len(message) &gt; limit:
+            break
+        kept.insert(0, message)
+    return kept
 
-  <div id="predict1"></div>
+for message in newest_that_fit(history, 200):
+    print(message[:60])</code></pre>
+  <pre><code data-lang="text">AGENT: found the bug in price.py
+TOOL: FAIL expected 45.0 got 40</code></pre>
+<p>The user's instruction is gone. The agent still has the latest failure, but no longer knows the one thing it must not do.</p>
 
-  <h2><span class="n">2</span>Context Degradation Curve</h2>
-  <p>When an agent executes 30 terminal commands, each returning 500 lines of test output, the context becomes flooded with noisy logs. This leads to two critical problems:</p>
-
+  <h2><span class="n">2</span>Compaction</h2>
+<p><b>Compaction</b> means summarizing a conversation that is nearing the limit and continuing with the summary. The hard part is choosing what to keep. Anthropic suggests clearing old tool results as one of the safest, lightest forms: the agent rarely needs the full log from twenty steps ago.</p>
+  <pre><code data-lang="python">history = [
+    "USER: fix discount. Do not change the database.",
+    "TOOL: " + "log line " * 40,
+    "TOOL: FAIL expected 45.0 got 40",
+]
+compact = [history[0]]
+compact += ["TOOL: (old output cleared)" if len(m) &gt; 100 else m
+            for m in history[1:]]
+for message in compact:
+    print(message)</code></pre>
+  <pre><code data-lang="text">USER: fix discount. Do not change the database.
+TOOL: (old output cleared)
+TOOL: FAIL expected 45.0 got 40</code></pre>
+<p>Claude Code compacts automatically as it nears its limit. Its documentation says requests and key code snippets are kept, but detailed instructions from early in the conversation may be lost. A project-root <code>CLAUDE.md</code> is read again from disk afterwards, so lasting rules belong there. Other tools differ, so check what yours keeps.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Compaction Checkpoint Flow</h2>
-  <ul><li><strong>Lost in the Middle:</strong> Important constraints stated at the beginning of the prompt get drowned out by recent terminal spam.</li><li><strong>Context Exhaustion:</strong> Approaching the hard token limit forces aggressive truncation, cutting off early decisions.</li></ul><p>Sophisticated agent architectures employ <strong>Context Compaction</strong>:</p><pre><code># The Compaction Transformation
-# BEFORE: 45 raw terminal outputs (42,000 tokens of test traces)
-# AFTER: Structured summary checkpoint (600 tokens):
-# "Session checkpoint: Fixed auth tokens, updated User schema.
-#  Current status: 14/15 tests passing. Failing test: test_billing_invoice()"</code></pre><p>Compaction replaces hundreds of turns of trial-and-error with an authoritative checkpoint, resetting the context budget while preserving essential progress.</p><div class="callout"><p><strong>Practical Tip:</strong> When working with coding agents on big tasks, don't let one conversation run for 100 turns. Start a fresh session with a clear summary prompt after completing each major milestone!</p></div>
+  <h2><span class="n">3</span>Stay out of trouble</h2>
+<p>Prevention is cheaper than repair. Search before reading, and read the part of a file you need. Start a fresh session for an unrelated task. Some tools can send a side investigation to a <b>subagent</b> with its own context that returns only a short summary.</p>
+<p>A summary is a rewrite, so it can lose or distort detail. After a long session, restate the constraint that matters and ask the agent to repeat its plan before it continues.</p>
+  <div id="predict2"></div>
+<p>In the output above, the log became a short placeholder while the rule and the failing assertion stayed word for word. The agent still knows that a log existed, and it can run the command again if it needs the details. That is the difference between clearing something that can be fetched again and losing something that was only ever said once.</p>
+<p>A good summary for a coding task answers a few questions: what is the goal, what must not change, what has been done, what is still failing and what comes next. If any of these is missing after compaction, say it again yourself.</p>
+<p>Signs that something was lost include an agent repeating a step it already finished, asking a question you have answered, or ignoring a limit it followed earlier.</p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the context management sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: compact without losing the rules</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to manage context exhaustion and compaction during agent tasks.</p>
+    <p>Drop bulky old output first, summarize next, and never lose the rules</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where context window exhaustion and compaction applies.</li>
-    <li>Author a unit test or verification script exercising context window exhaustion and compaction.</li>
-    <li>Document team architectural conventions regarding context window exhaustion and compaction.</li>
+    <li>Extend the lab so it also keeps any message that starts with "RULE:".</li>
+    <li>Go on to <a href="0007-error-recovery-loops.html">Lesson 07</a>: what to do when the tests keep failing.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Context Window Exhaustion and Compaction.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on context rot and compaction. Claude Code's behaviour is in <a href="https://code.claude.com/docs/en/how-claude-code-works">How Claude Code works</a> and its <a href="https://code.claude.com/docs/en/memory">memory guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I see what is using the context?", "what is a token?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,136 +127,117 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'context rot' or attention degradation in long agent sessions?",
-    a: ["As the context window fills with thousands of lines of terminal logs and diffs, the model's ability to recall subtle initial instructions drops","The hard drive sector where context is stored rots physically","The Python interpreter leaks memory during long sessions","The internet router drops packets"],
-    c: 0,
-    why: "Massive token noise dilutes attention, causing the model to lose track of initial constraints."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Low Token Volume (10k)",
-            "lines": [
-                  "High attention focus",
-                  "Follows subtle instructions perfectly"
-            ]
-      },
-      {
-            "title": "Moderate Volume (50k)",
-            "lines": [
-                  "Good performance",
-                  "Occasional misses on edge constraints"
-            ]
-      },
-      {
-            "title": "Saturated Volume (120k+)",
-            "lines": [
-                  "High distraction from terminal noise",
-                  "Prone to loops and amnesia"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Keep",
+      "lines": [
+        "goal and rules"
+      ]
+    },
+    {
+      "title": "2. Clear",
+      "lines": [
+        "old tool output"
+      ]
+    },
+    {
+      "title": "3. Summarize",
+      "lines": [
+        "done and next"
+      ]
+    },
+    {
+      "title": "4. Continue",
+      "lines": [
+        "recent steps whole"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Context Window Exhaustion and Compaction",
-      "def execute_flow():",
-      "    # Managing context degradation, token limits, conver...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Context Window Exhaustion and Compaction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Saturated Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Generate Checkpoint"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Compact History"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which message is safest to clear when room runs short?",
+  "a": [
+    "The user's rule about the database",
+    "A long log from a test fixed an hour ago",
+    "The current failing assertion"
+  ],
+  "c": 1,
+  "why": "It is bulky and its lesson has already been acted on. The other two still steer the work."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To prevent attention degradation and context exhaustion, long agent sessions use {1} to replace verbose logs with concise {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "compaction"
-            ],
-            "why": "Compressing history into summaries"
-      },
-      {
-            "a": [
-                  "checkpoints"
-            ],
-            "why": "Milestone summaries of state"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "compact keeps only the last two messages, losing the first one with the goal and rules. Keep the first message, then the last two, and never repeat a message when the list is short.",
+  "starter": "def compact(messages):\n    return messages[-2:]\n",
+  "solution": "def compact(messages):\n    return messages[:1] + messages[1:][-2:]\n",
+  "tests": [
+    {
+      "code": "assert compact([\"rules\", \"a\", \"b\", \"c\"]) == [\"rules\", \"b\", \"c\"]",
+      "message": "The first message and the last two survive"
+    },
+    {
+      "code": "assert compact([\"rules\", \"a\"]) == [\"rules\", \"a\"]",
+      "message": "A short history has no duplicates"
+    },
+    {
+      "code": "assert compact([]) == []",
+      "message": "An empty history stays empty"
+    }
+  ],
+  "hints": [
+    "messages[:1] is the first message, even for an empty list.",
+    "Take the last two from messages[1:] so the first cannot appear twice."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What causes 'attention degradation' in large context windows?",
-      a: ["Excessive noisy text (like verbose test logs and diffs) diluting the model's focus on critical constraints","The model's weights changing dynamically","CPU thermal throttling","Exceeding the speed of light in optical cables"],
-      c: 0,
-      why: "Attention mechanisms must distribute probability weights; excessive noise weakens attention on key instructions."
-    },
-    {
-      q: "How does context compaction benefit a multi-step coding task?",
-      a: ["It frees up token capacity while preserving the distilled record of decisions, completed tasks, and current blockers","It makes the model run without internet","It deletes all git branches","It prevents syntax errors permanently"],
-      c: 0,
-      why: "Compaction distills hundreds of noisy turns into a compact, actionable state summary."
-    },
-    {
-      q: "What is the 'Lost in the Middle' phenomenon?",
-      a: ["The tendency of LLMs to recall information at the beginning and end of long contexts much better than information in the middle","A bug in git merge drivers","Losing internet connection during inference","Forgetting to close quotation marks in code"],
-      c: 0,
-      why: "Attention distributions naturally peak at prompt beginnings and recent turns, weakening retrieval in the middle."
-    },
-    {
-      q: "When is the ideal time for a human engineer to start a fresh agent session?",
-      a: ["After completing a major logical milestone or PR component, passing the distilled checkpoint into the new prompt","After every single tool call","Only once per month","Never; one session should run forever"],
-      c: 0,
-      why: "Fresh sessions with clean checkpoints provide the highest intelligence and lowest latency."
-    }
-  ]);
+  {
+    "q": "What is compaction?",
+    "a": [
+      "Summarizing history to free room",
+      "Compressing the files on disk",
+      "Deleting the repository",
+      "Making the model larger"
+    ],
+    "c": 0,
+    "why": "The files are untouched. Only what is sent to the model gets shorter."
+  },
+  {
+    "q": "Where should a rule live that must survive a long session?",
+    "a": [
+      "Somewhere in an early chat message",
+      "In the project instructions file",
+      "In a test log",
+      "Only in your head"
+    ],
+    "c": 1,
+    "why": "Early chat details can be lost when summarizing. A file can be loaded again."
+  },
+  {
+    "q": "What is context rot?",
+    "a": [
+      "Files being corrupted",
+      "The window being empty",
+      "Recall getting worse as context grows",
+      "A syntax error"
+    ],
+    "c": 2,
+    "why": "More text is not free, even before the hard limit."
+  },
+  {
+    "q": "Which is a light, fairly safe way to free room?",
+    "a": [
+      "Drop the user's first message",
+      "Drop the newest results",
+      "Stop reading error messages",
+      "Clear bulky old tool results"
+    ],
+    "c": 3,
+    "why": "Old output is rarely needed again. The goal and the latest results are."
+  }
+]);
 </script>
 </body>
 </html>

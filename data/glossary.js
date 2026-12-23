@@ -10227,7 +10227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Coding Agent",
-    "def": "An autonomous AI system that reasons, uses tools (file edits, terminals), and iterates to achieve software engineering goals.",
+    "def": "A model used in a loop with tools, such as reading files, editing and running commands, that reacts to the results.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10237,7 +10237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReAct Pattern",
-    "def": "An architecture interleaving verbal reasoning ('Thoughts') with environmental tool invocations ('Actions') and feedback ('Observations').",
+    "def": "A method from a 2022 research paper in which a model alternates written reasoning with actions.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10247,7 +10247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agency",
-    "def": "The capacity of an automated system to act independently upon its environment to achieve a specified objective.",
+    "def": "How far a system chooses its own steps and tool use instead of following a fixed, coded path.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10257,7 +10257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Calling",
-    "def": "A mechanism allowing language models to emit structured arguments to invoke predefined host functions.",
+    "def": "The model emits a structured request naming a tool and its arguments; the program or provider runs it and returns the result.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10267,7 +10267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exact String Replacement",
-    "def": "A safe file-editing technique that substitutes a target code block identified by surrounding context lines.",
+    "def": "An edit that gives old and new text, where the old text must match exactly one place.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10277,7 +10277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Lexical Search",
-    "def": "Exact text and regular-expression searching (grep) across files to locate specific symbols and patterns.",
+    "def": "Searching files for exact text or a pattern, for example with grep.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10287,7 +10287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Memory",
-    "def": "Dynamic, in-session state tracking (such as todo lists and scratchpads) used during active execution.",
+    "def": "Notes for the current task, such as a to-do list: what is done, next and decided.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10297,7 +10297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Persistent Memory",
-    "def": "Repository-scoped markdown files documenting architectural rules, conventions, and verified facts across sessions.",
+    "def": "Files such as CLAUDE.md or AGENTS.md that are loaded in new sessions. Guidance, not enforcement.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10307,7 +10307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Compaction",
-    "def": "Summarizing or pruning conversation history when approaching token window limits to preserve capacity.",
+    "def": "Summarizing or clearing parts of a long conversation to free room in the context window.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10317,7 +10317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Thrashing",
-    "def": "A failure mode where an agent makes circular, guessing edits that break tests in an endless loop.",
+    "def": "Repeated edits that keep failing in the same ways without new information.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10327,7 +10327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A mechanism that halts automated agent repair loops after a threshold of failed attempts to request human input.",
+    "def": "A rule that stops a repair loop, for example when the same error repeats, so that something can change.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10337,7 +10337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human-in-the-Loop",
-    "def": "An engineering workflow where a human guides architecture, sets boundaries, and reviews agent diffs.",
+    "def": "A person sets the goal and limits, approves risky actions and reviews the diff.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
