@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "fundamentals", title: "Mindset & CIA Triad",
     terms: [
-      { term: "Attack Surface", def: "The total sum of all reachable entry points, network interfaces, and API parameters accessible to untrusted users.", lesson: 1, tags: ["security","surface"] },
-      { term: "CIA Triad", def: "The foundational security model balancing Confidentiality (privacy), Integrity (accuracy), and Availability (uptime).", lesson: 2, tags: ["foundations","cia"] },
-      { term: "Confidentiality", def: "Protecting sensitive information from unauthorized observation and disclosure using encryption and access controls.", lesson: 2, tags: ["privacy","encryption"] }
+      { term: "Attack Surface", def: "All the paths for data and commands into and out of a system, the code protecting them, and the valuable data inside.", lesson: 1, tags: ["security","surface"] },
+      { term: "CIA Triad", def: "Three properties to protect: confidentiality, integrity and availability.", lesson: 2, tags: ["foundations","cia"] },
+      { term: "Confidentiality", def: "Keeping authorised restrictions on who can access or disclose information.", lesson: 2, tags: ["privacy","encryption"] }
     ]
   },
   {
     id: "threat-models", title: "STRIDE & Access",
     terms: [
-      { term: "STRIDE", def: "Microsoft's threat modeling methodology: Spoofing, Tampering, Repudiation, Information Disclosure, DoS, and Elevation of Privilege.", lesson: 3, tags: ["modeling","stride"] },
-      { term: "Authentication", def: "The verification of claimed identity using credentials, passwords, MFA, or cryptographic tokens (AuthN).", lesson: 4, tags: ["auth","identity"] },
-      { term: "Authorization", def: "The process of determining whether an authenticated identity has permission to perform a specific action (AuthZ).", lesson: 4, tags: ["auth","permissions"] }
+      { term: "STRIDE", def: "Threat prompts from Microsoft: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege.", lesson: 3, tags: ["modeling","stride"] },
+      { term: "Authentication", def: "Verifying who someone is.", lesson: 4, tags: ["auth","identity"] },
+      { term: "Authorization", def: "Verifying that a requested action is approved for that identity.", lesson: 4, tags: ["auth","permissions"] }
     ]
   },
   {
     id: "crypto", title: "Cryptographic Primitives",
     terms: [
-      { term: "Argon2id", def: "The modern memory-hard cryptographic hash algorithm recommended as the gold standard for password storage.", lesson: 5, tags: ["crypto","passwords"] },
-      { term: "Symmetric Encryption", def: "A fast cipher family (AES-256-GCM) where the same secret key is used for both encryption and decryption.", lesson: 5, tags: ["crypto","symmetric"] },
-      { term: "Asymmetric Cryptography", def: "Public-key cryptography (RSA, ECC, Ed25519) using mathematically linked public and private keypairs.", lesson: 5, tags: ["crypto","asymmetric"] }
+      { term: "Argon2id", def: "A slow, memory-hard password hashing function, OWASP's first choice for storing passwords.", lesson: 5, tags: ["crypto","passwords"] },
+      { term: "Symmetric Encryption", def: "Encryption where one secret key both encrypts and decrypts, such as AES.", lesson: 5, tags: ["crypto","symmetric"] },
+      { term: "Asymmetric Cryptography", def: "Cryptography with a public and private key pair, used for signatures and for encrypting to a recipient.", lesson: 5, tags: ["crypto","asymmetric"] }
     ]
   },
   {
     id: "network-defense", title: "Network & Defense in Depth",
     terms: [
-      { term: "Zero Trust", def: "A security model operating on 'never trust, always verify', enforcing authentication and encryption for every interaction.", lesson: 6, tags: ["network","zerotrust"] },
-      { term: "Mutual TLS (mTLS)", def: "A protocol where both client and server present X.509 certificates to authenticate each other and encrypt traffic.", lesson: 6, tags: ["network","tls"] },
-      { term: "Defense in Depth", def: "Layering independent security controls across network, host, app, and data layers so single failures are contained.", lesson: 7, tags: ["architecture","defense"] }
+      { term: "Zero Trust", def: "Granting no trust based only on network location or ownership; authenticate and authorise before access.", lesson: 6, tags: ["network","zerotrust"] },
+      { term: "Mutual TLS (mTLS)", def: "TLS where the client presents a certificate as well as the server.", lesson: 6, tags: ["network","tls"] },
+      { term: "Defense in Depth", def: "Varied barriers across several layers, so one failure is not the whole story.", lesson: 7, tags: ["architecture","defense"] }
     ]
   }
 ];

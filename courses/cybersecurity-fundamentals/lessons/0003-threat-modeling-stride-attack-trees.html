@@ -26,68 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Threat Modeling</span>
 
   <h1 class="lesson-title">Threat Modeling with STRIDE and Attack Trees</h1>
-  <p class="lesson-lede">
-    Proactive risk assessment: the STRIDE methodology (Spoofing, Tampering, Repudiation, Info Disclosure, DoS, Elevation of Privilege) and attack trees.
-  </p>
+  <p class="lesson-lede">Ask a team what could go wrong with the portal and you get two ideas, both about hackers guessing passwords. How do you find the threats nobody happened to think of?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to discover and mitigate security threats using STRIDE and attack trees.</span>
-    <span><b>Mission link</b> Mastering threat modeling with stride and attack trees across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Use six prompts and a small tree to list threats and choose what to fix first</span>
+    <span><b>Mission link</b> Finding a weak design on paper is cheaper than finding it after release</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Threat Modeling with STRIDE and Attack Trees</h2>
-  <p>Finding security vulnerabilities after software is deployed to production costs 30x more than finding them during architecture design. <strong>Threat Modeling</strong> is the structured practice of analyzing an architecture diagram to ask: <em>'What can go wrong, and what are we going to do about it?'</em></p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Proactive risk assessment: the STRIDE methodology (Spoofing, Tampering, Repudiation, Info Disclosure, DoS, Elevation of Privilege) and attack trees.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The STRIDE Threat Categories</h2>
-  <p>The Microsoft <strong>STRIDE Framework</strong> decomposes threats into 6 categories:</p>
-
+  <h2><span class="n">1</span>Four questions, then a picture</h2>
+<p>Threat modelling means thinking through what could go wrong with a system before it does. OWASP's cheat sheet, following the Threat Modeling Manifesto, organises it around four questions: <b>What are we working on? What can go wrong? What are we going to do about it? Did we do a good job?</b></p>
+<p>Start with the first. Draw who and what takes part, and where data moves. Mark the <b>trust boundaries</b>: the places where data passes from something you control less to something you control more. For the portal, the boundary between a pupil's browser and your server is the obvious one. Anything arriving across it, including hidden form fields, can be whatever the sender chose.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Attack Tree Visualization</h2>
-  <ul><li><strong>S — Spoofing Identity:</strong> Pretending to be someone else (stolen tokens, fake headers). <em>Defense:</em> Strong authentication, MFA, signed JWTs.</li><li><strong>T — Tampering with Data:</strong> Modifying data in transit or memory. <em>Defense:</em> TLS encryption, SHA-256 hashes, input validation.</li><li><strong>R — Repudiation:</strong> Claiming an action was never taken ('I didn't transfer that money!'). <em>Defense:</em> Immutable audit logging, digital signatures.</li><li><strong>I — Information Disclosure:</strong> Leaking private data (stack traces, PII, API keys). <em>Defense:</em> Encryption at rest, secret scrubbers.</li><li><strong>D — Denial of Service:</strong> Crashing or starving system resources. <em>Defense:</em> Rate limiters, circuit breakers, autoscaling.</li><li><strong>E — Elevation of Privilege:</strong> A regular user gaining admin privileges. <em>Defense:</em> Least privilege, strict RBAC authorization.</li></ul><pre><code># Threat Modeling Table Example (Payment Microservice):
-# Element        | Threat Category    | Vulnerability Identified               | Mitigation
-# --------------------------------------------------------------------------------------------------
-# /api/pay       | Spoofing           | Attacker sends forged user_id header   | Validate cryptographically signed JWT
-# DB Connection  | Information Leak   | Plaintext database password in repo    | Use AWS Secrets Manager
-# /checkout      | Denial of Service  | Script floods checkout with 10k calls  | Enforce Redis Token Bucket rate limit</code></pre><div class="callout"><p><strong>The Design Rule:</strong> Conduct a STRIDE threat model on every major feature before writing a single line of code. Catching architectural flaws on a whiteboard saves months of triage.</p></div>
+  <h2><span class="n">2</span>Six prompts called STRIDE</h2>
+<p><b>STRIDE</b> is a memory aid developed at Microsoft. Each letter is a kind of threat. Walk along each arrow in your picture and ask all six, so that you consider more than the first idea that came to mind.</p>
+  <div id="cards2"></div>
+<p>Each prompt suggests its own kind of answer. Spoofing is answered by sign-in checks, tampering by permission checks and integrity tags, repudiation by logs that record who did what, disclosure by access rules and encryption, denial of service by limits, and elevation by checking rights on the server.</p>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>An attack tree for one goal</h2>
+<p>STRIDE gives you breadth. To go deep on one bad outcome, use an <b>attack tree</b>, described by Bruce Schneier in 1999. The goal is the root. Ways to reach it are the branches. In an <b>OR</b> node any one child is enough. In an <b>AND</b> node every child is needed. You can then put a value on each leaf, such as how hard it is, and work upwards: OR takes the easiest child, AND adds the steps.</p>
+  <pre><code data-lang="python">def cost(node):
+    if "cost" in node:
+        return node["cost"]
+    totals = [cost(child) for child in node["children"]]
+    return min(totals) if node["type"] == "OR" else sum(totals)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the threat modeling sentence</p>
+tree = {"type": "OR", "children": [
+    {"cost": 8},                              # break into the server
+    {"type": "AND", "children": [
+        {"cost": 2},                          # learn a teacher's password
+        {"cost": 1},                          # no second sign-in step
+    ]},
+]}
+print("cheapest path:", cost(tree))</code></pre>
+  <pre><code data-lang="text">cheapest path: 3</code></pre>
+<p>The numbers are your own rough guesses, not measurements. Their use is comparison. Here the password route costs 3 and the server route 8, so work on the password route first. Add a second sign-in step and that second leaf becomes expensive, which changes the cheapest path.</p>
+  <div id="trace4"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Decide and follow up</h2>
+<p>For every threat you keep, choose a response. You can reduce it with a control, remove it by dropping the feature, pass it to someone else, or accept it and say why. Write the choice down with an owner. A threat list that nobody acts on has changed nothing.</p>
+<p>Then answer the last question. Check that the controls exist and work, and revisit the model when the design changes. A one-hour session on a single new feature is a fine start.</p>
+
+  <h2><span class="n">5</span>A worked pass over one arrow</h2>
+<p>Take the arrow that carries a new mark from the teacher's browser to the server. Spoofing: could someone send it while posing as the teacher? Tampering: could the number or the pupil's ID be altered? Repudiation: will a log show who sent it? Information disclosure: does an error message reveal other pupils' data? Denial of service: can one account send thousands of requests? Elevation of privilege: can a pupil send the same request and have it accepted?</p>
+<p>Some answers will be <i>no, because we already check that</i>. Record those too, naming the check, so a later change that removes it is noticed. Some letters will produce nothing for a particular arrow, and that is fine. The prompts are there to make you look, not to force six threats out of every line.</p>
+<p>Include people who know different parts of the system, such as a developer and a teacher who uses it daily.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to discover and mitigate security threats using STRIDE and attack trees.</p>
+    <p>You can now run a short threat model on a feature</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">6</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">7</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where threat modeling with stride and attack trees applies.</li>
-    <li>Author a unit test or verification script exercising threat modeling with stride and attack trees.</li>
-    <li>Document team architectural conventions regarding threat modeling with stride and attack trees.</li>
+    <li>Run the six prompts on one upload or login flow you know.</li>
+    <li>Go on to <a href="0004-authentication-vs-authorization-rbac-abac.html">Lesson 04, Authentication and Authorization</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Threat Modeling with STRIDE and Attack Trees.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html">OWASP Threat Modeling Cheat Sheet</a>. Trees: <a href="https://www.schneier.com/academic/archives/1999/12/attack_trees.html">Schneier, Attack Trees (1999)</a>. Letters: <a href="https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats">Microsoft's threat categories</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "who should join a threat modelling session?", "when is the model detailed enough?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,145 +113,162 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'STRIDE' in software security engineering?",
-    a: ["A threat modeling mnemonic developed by Microsoft to identify six categories of security threats during system design","A brand of running shoes","A network routing protocol","A programming language"],
-    c: 0,
-    why: "STRIDE categorizes threats into Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Spoofing (Identity)",
-            "lines": [
-                  "Pretending to be someone else",
-                  "Defense: MFA, signed JWT tokens"
-            ]
-      },
-      {
-            "title": "Tampering (Data)",
-            "lines": [
-                  "Modifying data or payloads",
-                  "Defense: TLS 1.3, cryptographic hashes"
-            ]
-      },
-      {
-            "title": "Repudiation (Denial)",
-            "lines": [
-                  "Denying having taken an action",
-                  "Defense: Immutable audit logs"
-            ]
-      },
-      {
-            "title": "Information Disclosure",
-            "lines": [
-                  "Leaking secrets or personal data",
-                  "Defense: Encryption at rest, PII scrubbing"
-            ]
-      },
-      {
-            "title": "Denial of Service",
-            "lines": [
-                  "Crashing or starving availability",
-                  "Defense: Rate limiting, circuit breakers"
-            ]
-      },
-      {
-            "title": "Elevation of Privilege",
-            "lines": [
-                  "Unauthorized administrative access",
-                  "Defense: Least privilege, strict RBAC"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Pupil's browser",
+      "lines": [
+        "sends essay",
+        "not trusted"
+      ]
+    },
+    {
+      "title": "Portal server",
+      "lines": [
+        "checks who",
+        "checks what"
+      ]
+    },
+    {
+      "title": "Grade store",
+      "lines": [
+        "marks",
+        "server only"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Threat Modeling with STRIDE and Attack Trees",
-      "def execute_flow():",
-      "    # Proactive risk assessment: the STRIDE methodology ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Threat Modeling with STRIDE and Attack Trees"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Goal: Steal Customer Data"
-            }
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Spoofing",
+      "body": "Pretending to be someone else: signing in with another pupil's password."
+    },
+    {
+      "title": "Tampering",
+      "body": "Improperly changing data: altering a mark in a request."
+    },
+    {
+      "title": "Repudiation",
+      "body": "Denying an action when nothing can show otherwise: a teacher says they never changed it."
+    },
+    {
+      "title": "Information disclosure",
+      "body": "Showing data to the wrong person: another pupil's essay."
+    },
+    {
+      "title": "Denial of service",
+      "body": "Making it unusable for real users: huge uploads fill the disk."
+    },
+    {
+      "title": "Elevation of privilege",
+      "body": "Gaining rights you should not have: a pupil acts as a teacher."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The STRIDE framework systematically discovers threats across Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and {1} of {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Elevation"
-            ],
-            "why": "Unauthorized escalation of user rights"
-      },
-      {
-            "a": [
-                  "Privilege"
-            ],
-            "why": "Administrative security clearance"
+  TeachWidgets.predict("#predict3", {
+  "q": "The portal keeps no record of who edited a grade. A teacher denies changing one. Which STRIDE letter is this?",
+  "a": [
+    "Tampering",
+    "Spoofing",
+    "Repudiation"
+  ],
+  "c": 2,
+  "why": "The problem described is that nobody can show who did it. The edit may also be tampering, but the missing evidence is what makes denial possible."
+});
+
+  TeachWidgets.trace("#trace4", {
+  "label": "An OR node picks the easiest branch",
+  "code": [
+    "branches = [8, 3, 5]",
+    "best = branches[0]",
+    "for c in branches:",
+    "    if c < best:",
+    "        best = c",
+    "print(best)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "best": "8"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "c": "8"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "c": "3"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "best": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "c": "5"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What STRIDE threat category does a hacker impersonating an administrator using a stolen session cookie represent?",
-      a: ["Spoofing (and potentially Elevation of Privilege)","Denial of Service","Repudiation","Tampering"],
-      c: 0,
-      why: "Impersonating another user or system entity represents a Spoofing threat."
-    },
-    {
-      q: "How does an immutable, append-only audit log defend against the 'Repudiation' threat?",
-      a: ["It creates a tamper-proof historical record proving exactly which user executed an action and at what timestamp","It makes servers run faster","It encrypts the hard drive","It deletes old customer data"],
-      c: 0,
-      why: "Immutable audit trails provide non-repudiation evidence that cannot be denied or altered."
-    },
-    {
-      q: "What is an 'Attack Tree' in cybersecurity engineering?",
-      a: ["A conceptual diagram representing an attacker's goal as the root and branching pathways of sub-attacks required to achieve it","A physical tree outside a data center","A computer virus that spreads through trees","A type of binary search tree in C++"],
-      c: 0,
-      why: "Attack trees hierarchically map out the different attack vectors leading to a compromise."
-    },
-    {
-      q: "When is the most cost-effective stage of software development to perform threat modeling?",
-      a: ["During the architecture and design phase before any application code is written","After a major data breach occurs","During production deployment","Right before shutting down the company"],
-      c: 0,
-      why: "Remediating security flaws at the whiteboard design phase is vastly cheaper and faster than post-deployment fixes."
-    }
-  ]);
+  {
+    "q": "What is a trust boundary?",
+    "a": [
+      "The wall around the server room",
+      "A list of trusted staff",
+      "Where data crosses from a less controlled part to a more controlled one",
+      "The legal terms of the site"
+    ],
+    "c": 2,
+    "why": "It marks where input must be checked. It is about data flow, not only physical walls."
+  },
+  {
+    "q": "A pupil changes a web address and sees a classmate's essay. Which letter fits best?",
+    "a": [
+      "Information disclosure",
+      "Denial of service, because the classmate is now affected by it",
+      "Repudiation",
+      "Spoofing"
+    ],
+    "c": 0,
+    "why": "Data reached the wrong person. The pupil did not pretend to be anyone else, so it is not spoofing."
+  },
+  {
+    "q": "In an AND node, what does an attacker need?",
+    "a": [
+      "Any one child",
+      "The cheapest child only, however many there are",
+      "Nothing",
+      "All of the children"
+    ],
+    "c": 3,
+    "why": "AND means every step, so costs add up. Picking the cheapest is how an OR node works."
+  },
+  {
+    "q": "Which is a valid response to a low-impact threat?",
+    "a": [
+      "Delete it from the list so nobody sees it",
+      "Accept it and record why",
+      "Postpone the whole model",
+      "Assume no one will find it"
+    ],
+    "c": 1,
+    "why": "Accepting is a real decision when it is written down. Hiding it or hoping is not a decision."
+  }
+]);
 </script>
 </body>
 </html>

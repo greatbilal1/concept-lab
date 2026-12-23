@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 05 — Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption</title>
+<title>Lesson 05 — Cryptography Primitives: Hashing, Symmetric &amp; Asymmetric Encryption</title>
 <link rel="icon" type="image/svg+xml" href="../../../assets/icons/favicon.svg">
 <link rel="stylesheet" href="../../../assets/css/tokens.css">
 <link rel="stylesheet" href="../../../assets/css/components.css">
@@ -25,70 +25,92 @@
 
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Crypto Primitives</span>
 
-  <h1 class="lesson-title">Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption</h1>
-  <p class="lesson-lede">
-    The mathematical foundations: one-way hashing (SHA-256, bcrypt), symmetric encryption (AES-GCM), and asymmetric public-key cryptography (RSA, ECC).
-  </p>
+  <h1 class="lesson-title">Cryptography Primitives: Hashing, Symmetric &amp; Asymmetric Encryption</h1>
+  <p class="lesson-lede">Someone copies the portal's user table. If it holds passwords as typed, every account is theirs, and so is any other site where a pupil reused one. What should the table hold?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to select and apply hashing, symmetric encryption, and asymmetric public-key cryptography.</span>
-    <span><b>Mission link</b> Mastering cryptography primitives: hashing, symmetric & asymmetric encryption across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose hashing, symmetric or asymmetric cryptography for a task, and store a password properly</span>
+    <span><b>Mission link</b> The right primitive used wrongly, or the wrong one used well, both leave data exposed</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption</h2>
-  <p>Cryptography is the bedrock of digital trust. As an engineer, <strong>you must never invent your own crypto</strong>. Your job is to select the correct, battle-tested cryptographic primitive for your exact use case.</p>
+  <h2><span class="n">1</span>Hashing goes one way</h2>
+<p>A <b>hash function</b> turns input of any length into a short fingerprint of fixed length. The same input always gives the same output, and there is no key that turns the output back. That makes it good for checking that something matches, without keeping the original.</p>
+  <pre><code data-lang="python">import hashlib
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The mathematical foundations: one-way hashing (SHA-256, bcrypt), symmetric encryption (AES-GCM), and asymmetric public-key cryptography (RSA, ECC).
-  </div>
+for text in ["grade:4", "grade:5"]:
+    print(text, hashlib.sha256(text.encode()).hexdigest()[:24], "...")</code></pre>
+  <pre><code data-lang="text">grade:4 39f9078f2d156495e4d1e580 ...
+grade:5 25928819800873065bab5259 ...</code></pre>
+<p>One character changed and the whole fingerprint looks different. But passwords need more than this. People choose guessable passwords, and a fast hash like SHA-256 lets an attacker with a copied table try guesses very quickly. OWASP says fast hashes are not suitable for passwords and names slow, adaptive ones: <b>Argon2id</b> first, then scrypt if it is unavailable, with bcrypt for legacy systems and PBKDF2 where FIPS 140 compliance is required.</p>
+<p>Each password also gets its own random <b>salt</b>, stored beside the hash. Two pupils with the same password then have different entries, and precomputed tables of common hashes stop helping.</p>
+  <pre><code data-lang="python">import hashlib, hmac, secrets
 
+def store(password):
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+    return salt, digest
+
+def verify(password, salt, digest):
+    again = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+    return hmac.compare_digest(again, digest)
+
+mina = store("correct horse")
+omar = store("correct horse")
+print("same entry:", mina[1] == omar[1])
+print("right password:", verify("correct horse", *mina))
+print("wrong password:", verify("Correct horse", *mina))</code></pre>
+  <pre><code data-lang="text">same entry: False
+right password: True
+wrong password: False</code></pre>
+<p>This uses PBKDF2 because it ships with Python. The figure of 600,000 rounds is OWASP's minimum for PBKDF2 with HMAC-SHA-256 at the time of writing. In a real project, prefer a maintained password library offering Argon2id, and check the current settings.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Three Cryptographic Families</h2>
-  <p>The Three Cryptographic Primitives:</p>
+  <h2><span class="n">2</span>One key, or a pair</h2>
+<p><b>Symmetric encryption</b> uses the same secret key to encrypt and decrypt. It suits data your own service stores and reads back, such as uploaded essays. OWASP prefers AES with a key of at least 128 bits, ideally 256, in an <i>authenticated</i> mode such as GCM. Authenticated means that tampering with the ciphertext makes decryption fail instead of returning altered text.</p>
+  <pre><code data-lang="python"># Needs: pip install cryptography
+import os
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-  <div id="diagram1"></div>
+key = AESGCM.generate_key(bit_length=256)
+box = AESGCM(key)
+nonce = os.urandom(12)          # never reuse a nonce with the same key
+secret = box.encrypt(nonce, b"my essay", None)
+print(box.decrypt(nonce, secret, None))</code></pre>
+<p><b>Asymmetric cryptography</b> uses a key pair. The private key stays with its owner and the public key can be handed out. For signatures, such as with Ed25519, the private key signs and anyone with the public key can check that the message is unchanged and came from the holder. For encryption the direction reverses: anyone can encrypt to the public key, and only the private key opens it. This helps when two parties have not already shared a secret.</p>
+  <div id="cards2"></div>
+  <div id="trace3"></div>
+<p>Two rules cover most mistakes. Do not invent your own algorithm; use a maintained library. And protect the key, because encrypted data is only as private as the key that opens it. Make keys and tokens with a secure random source such as Python's <code>secrets</code>, and keep them apart from the data.</p>
 
-  <h2><span class="n">3</span>Hybrid Cryptography in TLS</h2>
-  <ul><li><strong>1. One-Way Cryptographic Hashing (SHA-256, Argon2, bcrypt):</strong> Irreversible mathematical digests. A tiny change to the input completely alters the hash. Used for file integrity checksums and password storage (with salt to defeat rainbow tables).</li><li><strong>2. Symmetric Encryption (AES-256-GCM, ChaCha20-Poly1305):</strong> The <strong>same secret key</strong> encrypts and decrypts data. Extremely fast (gigabytes per second on hardware AES-NI instructions). Used for encrypting databases, files, and disk volumes at rest.</li><li><strong>3. Asymmetric Public-Key Cryptography (RSA, ECC / Ed25519):</strong> Uses a <strong>keypair</strong>: a <em>Public Key</em> (shared with the world) and a <em>Private Key</em> (kept strictly secret). Anyone can encrypt with your public key, but only you can decrypt with your private key! Used for TLS handshakes, SSH keys, and digital signatures.</li></ul><pre><code># The Cryptographic Primitive Selector:
-# Goal                                   | Correct Primitive
-# -----------------------------------------------------------------------------
-# Store customer passwords in DB          | Salted Password Hash (Argon2id or bcrypt)
-# Encrypt database files at rest         | Symmetric Encryption (AES-256-GCM)
-# Prove file was signed by our company   | Asymmetric Digital Signature (Ed25519)
-# Secure web traffic over internet       | Hybrid: Asymmetric Handshake + Symmetric TLS stream</code></pre><div class="callout"><p><strong>The Crypto Golden Rule:</strong> Never write custom crypto algorithms. Always use standard audited libraries (e.g. `cryptography` in Python, Web Crypto API in browsers).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the crypto primitives sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Picking the tool</h2>
+<p>Start from the question you need answered, not from the algorithm name. <i>Is this the same password as before?</i> Use a password hash. <i>Can my service read this again later?</i> Use symmetric encryption. <i>Did this really come from the school, unchanged, when the reader has no secret of mine?</i> Use a signature. <i>Did this change, when only my server needs to check?</i> An HMAC, as in Lesson 02, is enough.</p>
+<p>Mistakes usually come from swapping these. Encrypting passwords means whoever takes the key gets every password back. Hashing something you must display loses it. Encoding with Base64 is not encryption at all, since anyone can reverse it without a key.</p>
+<p>Cryptography also does not decide who is allowed to ask. If the portal decrypts an essay for any signed-in user, the encryption protects a stolen disk but not the request. Permission checks and keys solve different problems, and you need both.</p>
+<p>Plan for change as well. Recommended settings move as hardware gets faster, so store which function and settings produced each password hash, and upgrade an entry when its owner next signs in. For keys, decide in advance how you would replace one that leaked.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to select and apply hashing, symmetric encryption, and asymmetric public-key cryptography.</p>
+    <p>You can now match each tool to its job</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cryptography primitives: hashing, symmetric & asymmetric encryption applies.</li>
-    <li>Author a unit test or verification script exercising cryptography primitives: hashing, symmetric & asymmetric encryption.</li>
-    <li>Document team architectural conventions regarding cryptography primitives: hashing, symmetric & asymmetric encryption.</li>
+    <li>Check how one app you run stores passwords: which function and which settings?</li>
+    <li>Go on to <a href="0006-network-security-firewalls-tls-zero-trust.html">Lesson 06, Network Security</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html">OWASP Password Storage Cheat Sheet</a>. Encryption advice: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html">OWASP Cryptographic Storage</a>. Library calls: <a href="https://cryptography.io/en/latest/hazmat/primitives/aead/">cryptography AEAD docs</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is a pepper?", "where should the key live?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,132 +128,123 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the key functional difference between Hashing and Encryption?",
-    a: ["Hashing is a one-way mathematical transformation that cannot be reversed; Encryption is a two-way transformation designed to be decrypted with a key","Hashing is for numbers; encryption is for words","They are identical mathematical operations","Encryption is illegal in open source"],
-    c: 0,
-    why: "Hashing is irreversible and used for integrity and passwords; encryption is reversible with a secret key."
-  });
+  "q": "The portal must show a pupil's home address on their profile page. Should the address be stored as a hash?",
+  "a": [
+    "No, a hash cannot be turned back into the address",
+    "Yes, hashing is the safest choice for anything private",
+    "Yes, as long as it is salted"
+  ],
+  "c": 0,
+  "why": "Anything you need to read again must be encrypted, or simply access controlled. Passwords differ because you only ever need to check a match."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. One-Way Hashing",
-            "lines": [
-                  "One-way irreversible digest",
-                  "Tools: SHA-256, Argon2id, bcrypt",
-                  "Use: Password storage & checksums"
-            ]
-      },
-      {
-            "title": "2. Symmetric Encryption",
-            "lines": [
-                  "Single shared key for encrypt/decrypt",
-                  "Tools: AES-256-GCM, ChaCha20",
-                  "Use: Fast bulk disk & database encryption"
-            ]
-      },
-      {
-            "title": "3. Asymmetric Public Key",
-            "lines": [
-                  "Public Key (Encrypt) + Private Key (Decrypt)",
-                  "Tools: RSA, ECC, Ed25519",
-                  "Use: TLS handshakes, SSH keys, digital signatures"
-            ]
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Store a password",
+      "body": "Slow salted password hash."
+    },
+    {
+      "title": "Keep essays private",
+      "body": "Symmetric authenticated encryption."
+    },
+    {
+      "title": "Prove who published a file",
+      "body": "Signature with a private key."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption",
-      "def execute_flow():",
-      "    # The mathematical foundations: one-way hashing (SHA...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Asymmetric Handshake"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Symmetric Data Transfer"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Salting changes what gets hashed",
+  "code": [
+    "password = \"cat\"",
+    "salts = [\"a1\", \"f9\"]",
+    "inputs = []",
+    "for salt in salts:",
+    "    inputs.append(salt + password)",
+    "print(inputs)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "inputs": "[]"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While cryptographic hashing is an irreversible one-way digest, symmetric encryption uses a single {1} key and asymmetric encryption uses a public and {2} keypair."
-],
-    blanks: [
-      {
-            "a": [
-                  "shared"
-            ],
-            "why": "Common key used for both encrypt and decrypt"
-      },
-      {
-            "a": [
-                  "private"
-            ],
-            "why": "Secret half of an asymmetric keypair"
+    },
+    {
+      "line": 3,
+      "vars": {
+        "salt": "'a1'"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "inputs": "['a1cat']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "salt": "'f9'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "inputs": "['a1cat', 'f9cat']"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is SHA-256 alone considered inadequate for storing user passwords compared to bcrypt or Argon2?",
-      a: ["SHA-256 is designed to be blazingly fast; attackers can compute billions of guesses per second on GPUs, whereas Argon2 is intentionally slow and memory-hard","SHA-256 cannot hash words","SHA-256 is broken","SHA-256 uses too much memory"],
-      c: 0,
-      why: "Password hashing algorithms must be computationally expensive to defeat brute-force and dictionary attacks."
-    },
-    {
-      q: "What is a 'Salt' in password hashing?",
-      a: ["A random string added to passwords before hashing to ensure identical passwords produce unique hash digests and defeat rainbow tables","A kitchen seasoning","A type of computer hardware","A database index"],
-      c: 0,
-      why: "Salting guarantees that two users with identical passwords have different hash strings."
-    },
-    {
-      q: "Why does TLS use a hybrid approach (asymmetric handshake + symmetric streaming)?",
-      a: ["Asymmetric encryption securely exchanges a session key over public networks, then fast symmetric AES encrypts the actual high-volume data stream","Because symmetric encryption cannot encrypt text","Because asymmetric encryption is illegal in Europe","It requires no CPU"],
-      c: 0,
-      why: "Hybrid encryption combines the key-exchange safety of asymmetric crypto with the high speed of symmetric ciphers."
-    },
-    {
-      q: "What is a 'Digital Signature' in public-key cryptography?",
-      a: ["A cryptographic mechanism where a sender signs a message with their private key, allowing anyone with the public key to verify authenticity and integrity","A scanned image of a handwritten signature","A font in Microsoft Word","A computer mouse drawing"],
-      c: 0,
-      why: "Digital signatures provide non-repudiation and verify that data was authored by the private key holder."
-    }
-  ]);
+  {
+    "q": "Why is plain SHA-256 a poor way to store passwords?",
+    "a": [
+      "It can be decrypted with the key",
+      "It is so fast that guessing is cheap",
+      "It gives different output each time",
+      "It cannot hash short text"
+    ],
+    "c": 1,
+    "why": "A hash has no key to decrypt it. The weakness is speed: an attacker can test very many guesses."
+  },
+  {
+    "q": "What does a salt do?",
+    "a": [
+      "Makes the hash reversible",
+      "Replaces the need for a strong or a unique password of any kind",
+      "Makes identical passwords store differently",
+      "Encrypts the table"
+    ],
+    "c": 2,
+    "why": "A unique salt per password defeats shared precomputed tables. It is not a secret and does not fix a weak password."
+  },
+  {
+    "q": "Your service encrypts essays and later reads them back. Which fits?",
+    "a": [
+      "Symmetric authenticated encryption",
+      "A password hash",
+      "A signature, which also hides the essay from everyone else",
+      "No key at all"
+    ],
+    "c": 0,
+    "why": "You need the text again, so it must be reversible. A signature proves origin but does not hide anything."
+  },
+  {
+    "q": "Who can create a valid Ed25519 signature for a key pair?",
+    "a": [
+      "Anyone with the public key",
+      "Anyone who has seen one signature",
+      "The server that checks it",
+      "The holder of the private key"
+    ],
+    "c": 3,
+    "why": "The private key signs. The public key only verifies, which is why it is safe to publish."
+  }
+]);
 </script>
 </body>
 </html>

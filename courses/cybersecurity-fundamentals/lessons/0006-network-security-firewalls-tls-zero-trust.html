@@ -26,69 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Network Security</span>
 
   <h1 class="lesson-title">Network Security Fundamentals: Firewalls, TLS, and Zero Trust</h1>
-  <p class="lesson-lede">
-    Network perimeters and beyond: packet-filtering firewalls, CIDR blocks, TLS 1.3 certificates, and the modern Zero Trust architecture.
-  </p>
+  <p class="lesson-lede">The grade database answers anyone who can reach it, because it was only meant to be reached from inside the school. Then a laptop inside the school is infected. Now what?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the principles of Zero Trust, mTLS, and network micro-segmentation.</span>
-    <span><b>Mission link</b> Mastering network security fundamentals: firewalls, tls, and zero trust across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write default-deny traffic rules and check that a TLS client verifies the server</span>
+    <span><b>Mission link</b> Data crossing a network needs limits on who can reach it and protection on the way</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Network Security Fundamentals: Firewalls, TLS, and Zero Trust</h2>
-  <p>Traditional network security relied on the <strong>Castle-and-Moat Model</strong>: build a thick firewall around the corporate network; anyone inside the office Wi-Fi is trusted, and everyone outside is untrusted. This model collapsed because once an attacker breaches the perimeter (via phishing or a compromised laptop), they can roam freely across internal databases and servers.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Network perimeters and beyond: packet-filtering firewalls, CIDR blocks, TLS 1.3 certificates, and the modern Zero Trust architecture.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Castle-and-Moat vs Zero Trust</h2>
-  <p>Modern architecture is defined by <strong>Zero Trust Network Access (ZTNA)</strong>:</p>
-
+  <h2><span class="n">1</span>Firewalls decide what may pass</h2>
+<p>NIST describes firewalls as devices or programs that control the flow of network traffic between networks or hosts with different security postures. One may sit at the edge of the school's network, and another on the server itself, called a host-based firewall.</p>
+<p>The safe starting position is <b>deny by default</b>: block everything the policy has not expressly permitted, in both directions where you can. NIST's firewall guideline says it lowers the risk of attack. For the portal that means the public may reach the web server on the HTTPS port, the web server may reach the database, and nothing else gets through.</p>
   <div id="diagram1"></div>
+  <pre><code data-lang="python">RULES = [("internet", "web", 443), ("web", "db", 5432)]
 
-  <h2><span class="n">3</span>Database Network Isolation</h2>
-  <ul><li><strong>1. 'Never Trust, Always Verify':</strong> Location does not equal trust. An API call originating from an internal server must be authenticated and authorized with the exact same rigor as a call from the public internet.</li><li><strong>2. Transport Layer Security (TLS 1.3):</strong> All internal microservice-to-microservice traffic must be encrypted via mutual TLS (mTLS). Zero plaintext HTTP traffic on internal networks!</li><li><strong>3. Network Segmentation & Firewalls:</strong> Restrict database and cache ports (Postgres 5432, Redis 6379) to specific VPC CIDR blocks. Databases must never have public internet IP addresses!</li><li><strong>4. Micro-Segmentation:</strong> Place services in isolated security groups so a compromised frontend pod cannot open arbitrary socket connections to sensitive billing databases.</li></ul><pre><code># The Zero Trust Rule: Microservice mTLS
-# In Castle-and-Moat (Vulnerable):
-[Frontend Pod] ──(Plaintext HTTP:80)──> [Internal Billing DB] (Attacker taps wire!)
+def allowed(source, dest, port):
+    return (source, dest, port) in RULES
 
-# In Zero Trust (Secure):
-[Frontend Pod] ──(Mutual TLS 1.3 with Client Cert)──> [Internal Billing DB]
-# Database verifies frontend's cryptographic identity before answering!</code></pre><div class="callout"><p><strong>The Database Rule:</strong> Never, under any circumstances, assign a public IP address to a database or cache. Databases belong in private subnets with strict ingress security groups.</p></div>
+for packet in [("internet", "web", 443), ("internet", "db", 5432), ("web", "db", 5432)]:
+    print(packet, allowed(*packet))</code></pre>
+  <pre><code data-lang="text">('internet', 'web', 443) True
+('internet', 'db', 5432) False
+('web', 'db', 5432) True</code></pre>
+  <div id="trace2"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>TLS protects the journey</h2>
+<p>A firewall decides whether traffic passes. It does not hide it from someone watching the path. <b>TLS</b>, the protocol behind HTTPS, encrypts the connection and lets the client check the server's certificate, so that it knows it reached the intended name and not an impostor in between.</p>
+<p>That check is the part people switch off when a certificate error annoys them. In Python the default settings keep it on:</p>
+  <pre><code data-lang="python">import ssl
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the network security sentence</p>
+context = ssl.create_default_context()
+print("certificate required:", context.verify_mode == ssl.CERT_REQUIRED)
+print("host name checked:", context.check_hostname)</code></pre>
+  <pre><code data-lang="text">certificate required: True
+host name checked: True</code></pre>
+<p>Setting <code>check_hostname</code> to False or <code>verify_mode</code> to CERT_NONE still encrypts, but you no longer know to whom. Fix the certificate instead. With <b>mutual TLS</b> the client also presents a certificate, so both ends prove who they are. It is often used between services.</p>
+  <div id="predict3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Zero trust</h2>
+<p>The older picture was a strong wall with a trusted inside. The infected laptop breaks it. <b>Zero trust</b>, described in NIST SP 800-207, assumes no implicit trust based only on where something is on the network or who owns the device. User and device are authenticated and authorised before a session to a resource is set up.</p>
+<p>This does not mean throwing away firewalls. It means the database asks for credentials and checks permission even when the request comes from inside, and the network limits are one layer among several.</p>
+  <div id="lab4"></div>
+
+  <h2><span class="n">4</span>Following one request</h2>
+<p>A pupil opens the portal from home. The browser connects to the web server on port 443. The firewall sees a packet that a rule permits and lets it through. TLS checks the server's certificate and encrypts the exchange. The portal then authenticates the pupil and checks that the record requested is theirs. Finally the web server asks the database, over a path that only it is allowed to use, with its own credentials.</p>
+<p>Each part answers a different question. The firewall asks whether this traffic may pass. TLS asks who I am talking to and whether anyone can read along. The application asks whether this user may do this. Removing any one leaves a gap the others do not fill.</p>
+<p>Rules also need housekeeping. A port opened for a one-day fix tends to stay open. Note why each rule exists and who asked for it, and remove the ones nobody can explain after checking what would break. Test from the outside too, on your own system only: try a connection that should be refused and confirm that it is, because a rule written down is not the same as a rule that is working.</p>
+<p>Look at outbound traffic as well. A database that has no reason to call the internet should not be able to, which makes it harder for anyone who does get in to send data away.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the principles of Zero Trust, mTLS, and network micro-segmentation.</p>
+    <p>You can now say what a firewall, TLS and zero trust each do</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where network security fundamentals: firewalls, tls, and zero trust applies.</li>
-    <li>Author a unit test or verification script exercising network security fundamentals: firewalls, tls, and zero trust.</li>
-    <li>Document team architectural conventions regarding network security fundamentals: firewalls, tls, and zero trust.</li>
+    <li>List the ports your own computer or server listens on and ask why each is open.</li>
+    <li>Go on to <a href="0007-defense-in-depth-layered-security.html">Lesson 07, Defense in Depth</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Network Security Fundamentals: Firewalls, TLS, and Zero Trust.
+    <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">NIST SP 800-41 Rev. 1, Firewalls and Firewall Policy</a>. Also <a href="https://csrc.nist.gov/pubs/sp/800/207/final">NIST SP 800-207, Zero Trust</a> and the <a href="https://docs.python.org/3/library/ssl.html">Python ssl documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is a DMZ?", "do I still need a firewall with zero trust?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,124 +113,150 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the foundational principle of the 'Zero Trust' network architecture model?",
-    a: ["Never trust, always verify: assume the network is already compromised and authenticate/authorize every single request regardless of location","Trust everyone inside the corporate office Wi-Fi","Block all outgoing internet connections","Delete all passwords"],
-    c: 0,
-    why: "Zero Trust eliminates perimeter assumptions; every request, service, and user must be authenticated and authorized."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Castle-and-Moat (Obsolete)",
-            "lines": [
-                  "Inside network = 100% Trusted",
-                  "Breach perimeter -> Attacker has full lateral access!"
-            ]
-      },
-      {
-            "title": "Zero Trust (Modern Standard)",
-            "lines": [
-                  "Assume network is already compromised",
-                  "Authenticate & encrypt EVERY microservice call (mTLS)",
-                  "Zero implicit trust based on location"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Internet",
+      "lines": [
+        "port 443 only"
+      ]
+    },
+    {
+      "title": "Web server",
+      "lines": [
+        "may call",
+        "the database"
+      ]
+    },
+    {
+      "title": "Database",
+      "lines": [
+        "web server",
+        "only"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Network Security Fundamentals: Firewalls, TLS, and Zero Trust",
-      "def execute_flow():",
-      "    # Network perimeters and beyond: packet-filtering fi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Network Security Fundamentals: Firewalls, TLS, and Zero Trust"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Public Subnet (Internet-Facing)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Private Subnet (Isolated)"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "A packet that matches no rule",
+  "code": [
+    "rules = [(\"internet\", 443), (\"web\", 5432)]",
+    "packet = (\"internet\", 5432)",
+    "verdict = \"deny\"",
+    "for rule in rules:",
+    "    if rule == packet:",
+    "        verdict = \"allow\"",
+    "print(verdict)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "verdict": "'deny'"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "rule": "('internet', 443)"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "rule": "('web', 5432)"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Zero Trust network architecture rejects perimeter-based trust, enforcing continuous authentication, mutual {1}, and strict network {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "TLS"
-            ],
-            "why": "Transport Layer Security encryption"
-      },
-      {
-            "a": [
-                  "segmentation"
-            ],
-            "why": "Isolating network zones and subnets"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A script sets verify_mode to CERT_NONE to get past an error. The traffic is still encrypted. What is the problem?",
+  "a": [
+    "Nothing, encryption is what matters",
+    "The connection becomes slower",
+    "It may be talking securely to an impostor"
+  ],
+  "c": 2,
+  "why": "Encryption without checking identity can protect your data all the way to the wrong recipient."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This rule check lets through anything that is not on a block list. Change it to allow only traffic listed in <code>ALLOW<\/code>.",
+  "starter": "ALLOW = [(\"internet\", 443), (\"web\", 5432)]\nBLOCK = [(\"internet\", 5432)]\n\ndef allowed(source, port):\n    return (source, port) not in BLOCK\n",
+  "solution": "ALLOW = [(\"internet\", 443), (\"web\", 5432)]\nBLOCK = [(\"internet\", 5432)]\n\ndef allowed(source, port):\n    return (source, port) in ALLOW\n",
+  "tests": [
+    {
+      "code": "assert allowed(\"internet\", 443) is True",
+      "message": "HTTPS from the internet passes"
+    },
+    {
+      "code": "assert allowed(\"web\", 5432) is True",
+      "message": "The web server reaches the database"
+    },
+    {
+      "code": "assert allowed(\"internet\", 22) is False",
+      "message": "An unlisted port is refused"
+    },
+    {
+      "code": "assert allowed(\"laptop\", 5432) is False",
+      "message": "An inside laptop gets no free pass"
+    }
+  ],
+  "hints": [
+    "You do not need the block list at all.",
+    "Test membership of ALLOW."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is the traditional 'Castle-and-Moat' security model no longer effective in modern cloud environments?",
-      a: ["Remote work, mobile devices, and cloud services dissolve physical perimeters, and internal lateral movement allows attackers to roam freely once inside","Firewalls no longer exist","Internet cables are too fast","Computers run without networks"],
-      c: 0,
-      why: "Perimeter models fail when attackers compromise internal devices or when workloads span distributed clouds."
-    },
-    {
-      q: "What is 'Mutual TLS' (mTLS) in microservice architectures?",
-      a: ["A process where both the client and server present and verify cryptographic X.509 certificates to authenticate each other before establishing an encrypted tunnel","Two people sharing a password","A backup network cable","A type of database query"],
-      c: 0,
-      why: "mTLS guarantees bidirectional authentication and encryption between communicating microservices."
-    },
-    {
-      q: "What risk arises if a PostgreSQL database port (5432) is assigned a public IP address and 0.0.0.0/0 ingress?",
-      a: ["Automated internet bots will immediately target the database with continuous credential brute-forcing, exploiting any weak password or unpatched CVE","The database runs out of RAM","The database converts to Excel","It speeds up queries"],
-      c: 0,
-      why: "Publicly exposed database ports are immediately discovered and attacked by automated scanners."
-    },
-    {
-      q: "What is 'Micro-Segmentation' in cloud VPC design?",
-      a: ["Dividing a cloud network into isolated security zones so individual services can only communicate with explicitly approved dependencies","Making network cables shorter","Splitting files into pieces","Reducing screen resolution"],
-      c: 0,
-      why: "Micro-segmentation confines lateral movement if an individual service is compromised."
-    }
-  ]);
+  {
+    "q": "A new service starts on port 8080 under default deny. What happens?",
+    "a": [
+      "It is blocked until a rule permits it",
+      "It is open until someone blocks it",
+      "The firewall learns it and allows it",
+      "Only insiders can reach it"
+    ],
+    "c": 0,
+    "why": "Unlisted means refused. A block list would have left it open by accident."
+  },
+  {
+    "q": "What does certificate verification add to encryption?",
+    "a": [
+      "Faster downloads for large files",
+      "Confidence about who is at the other end",
+      "A backup of the data",
+      "A firewall rule"
+    ],
+    "c": 1,
+    "why": "Encryption hides the content. Verification says who receives it."
+  },
+  {
+    "q": "Under zero trust, how is a request from the office network treated?",
+    "a": [
+      "Accepted, because the office is trusted",
+      "Always refused",
+      "Authenticated and authorised like any other",
+      "Checked only if it comes from a device the school does not own"
+    ],
+    "c": 2,
+    "why": "Location and ownership alone earn no trust. Refusing everything would not be useful either."
+  },
+  {
+    "q": "Which is true of a firewall?",
+    "a": [
+      "It replaces permission checks in the app",
+      "It encrypts all traffic",
+      "It finds every malicious file that arrives",
+      "It limits which traffic can flow"
+    ],
+    "c": 3,
+    "why": "It controls flow. Allowed traffic can still carry a harmful request, so the app must check too."
+  }
+]);
 </script>
 </body>
 </html>
