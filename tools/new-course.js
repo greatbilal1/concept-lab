@@ -6,10 +6,10 @@
    the frozen COURSE_CONTRACT.md, and prints the data/courses.js
    object you must paste in to register it.
 
-     node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--emoji <glyph>]
+     node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--icon <tabler-name>]
 
    Example:
-     node tools/new-course.js oop "Object-Oriented Programming" --num 7 --emoji "🧩"
+     node tools/new-course.js oop "Object-Oriented Programming" --num 7 --icon box-multiple
 
    What it creates under courses/<id>/:
      course.html                       hub / lesson map (canonical shell)
@@ -35,11 +35,11 @@ const fs = require("fs");
 const ROOT = path.resolve(__dirname, "..");
 
 function parseArgs(argv) {
-  const out = { _: [], num: "", emoji: "📘" };
+  const out = { _: [], num: "", icon: "" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--num") out.num = argv[++i] || "";
-    else if (a === "--emoji") out.emoji = argv[++i] || "📘";
+    else if (a === "--icon") out.icon = argv[++i] || "";
     else out._.push(a);
   }
   return out;
@@ -50,7 +50,7 @@ const courseId = args._[0];
 const title = args._[1];
 
 if (!courseId || !title) {
-  console.error('usage: node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--emoji <glyph>]');
+  console.error('usage: node tools/new-course.js <course-id> "<Course title>" [--num <N>] [--icon <tabler-name>]');
   process.exit(2);
 }
 
@@ -525,10 +525,10 @@ console.log("Now register the course in data/courses.js. Paste this object into"
 console.log("window.COURSES (keep `num` unique and contiguous):");
 console.log("");
 console.log("  {");
-console.log("    num: " + num + ", id: \"" + courseId + "\", title: \"" + title + "\", emoji: \"" + args.emoji + "\",");
+console.log("    num: " + num + ", id: \"" + courseId + "\", title: \"" + title + "\", icon: \"" + args.icon + "\",");
 console.log("    tag: \"CATEGORY\", category: \"category\", level: \"beginner\", tier: 1,");
 console.log("    desc: \"One-sentence summary of the course.\",");
-console.log("    chips: [\"chip one\", \"chip two\", \"chip three\"], colors: { c1: \"#2563eb\", c2: \"#0891b2\" }, stageArt: \"code\",");
+console.log("    chips: [\"chip one\", \"chip two\", \"chip three\"], stageArt: \"code\",");
 console.log("    status: \"in-progress\", tags: [\"tag\"],");
 console.log("    prereq: [], related: [], paths: []");
 console.log("  }");

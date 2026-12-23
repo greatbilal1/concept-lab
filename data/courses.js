@@ -13,14 +13,14 @@
      num        curriculum number, 1..100 (display order)
      id         unique slug, also the page filename stem
      title      display name
-     emoji      glyph shown on the card
+     icon       Tabler icon name, unique per course (assets/icons/tabler/)
      tag        category label (uppercase, shown on the card)
-     category   lowercase category key (used by filters)
+     category   lowercase category key (used by filters); also sets the
+                card colour, see SUBJECT_COLOR in render.js
      level      "beginner" | "intermediate" | "advanced"
      stage      curriculum stage 1..10 (the ten levels)
      desc       one-sentence summary
      chips      short topic labels (3-5)
-     colors     { c1, c2 } gradient pair
      stageArt   animated thumbnail variant (see STAGE_ART in render.js)
      status     "live" | "in-progress" | "planned"
      draft      true while a live course still needs a rewrite; its course.html
@@ -44,10 +44,10 @@ window.COURSES = [
      LEVEL 1 — UNDERSTAND COMPUTERS & CODE
      ========================================================== */
   {
-    num: 1, id: "how-computers-work", title: "How Computers Actually Work", emoji: "🖥️",
+    num: 1, id: "how-computers-work", title: "How Computers Actually Work", icon: "cpu",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "From transistors and binary to memory and the CPU — the machine underneath every line of code.",
-    chips: ["Binary", "CPU", "Memory"], colors: { c1: "#2563eb", c2: "#0891b2" }, stageArt: "layers",
+    chips: ["Binary", "CPU", "Memory"], stageArt: "layers",
     status: "live", tags: ["foundations", "hardware", "cs"],
     meta: "12 lessons · interactive quizzes · hands-on counting",
     prereq: [], related: ["programming-computational-thinking", "variables-types-memory"],
@@ -64,10 +64,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 2, id: "programming-computational-thinking", title: "Programming & Computational Thinking", emoji: "🧠",
+    num: 2, id: "programming-computational-thinking", title: "Programming & Computational Thinking", icon: "bulb",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "Decomposition, patterns, abstraction, algorithms, evaluation and generalisation — how to turn a problem into steps a computer can run, then judge and widen them.",
-    chips: ["Decomposition", "Abstraction", "Algorithms"], colors: { c1: "#7c3aed", c2: "#2563eb" }, stageArt: "flow",
+    chips: ["Decomposition", "Abstraction", "Algorithms"], stageArt: "flow",
     status: "live", tags: ["foundations", "thinking"],
     meta: "8 lessons · interactive quizzes · worked examples",
     prereq: ["how-computers-work"], related: ["control-flow-logic", "algorithms-problem-solving"],
@@ -88,10 +88,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 3, id: "variables-types-memory", title: "Variables, Types & Memory", emoji: "📦",
+    num: 3, id: "variables-types-memory", title: "Variables, Types & Memory", icon: "variable",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "Names, values, types and what actually happens in memory when you assign one to the other.",
-    chips: ["Variables", "Types", "References"], colors: { c1: "#0891b2", c2: "#22c55e" }, stageArt: "code",
+    chips: ["Variables", "Types", "References"], stageArt: "code",
     status: "live", tags: ["foundations", "types"],
     meta: "10 lessons · interactive quizzes · worked examples",
     prereq: ["programming-computational-thinking"], related: ["control-flow-logic", "python-fundamentals"],
@@ -108,10 +108,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 4, id: "control-flow-logic", title: "Control Flow & Logic", emoji: "🔀",
+    num: 4, id: "control-flow-logic", title: "Control Flow & Logic", icon: "arrows-split-2",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "Conditions, loops and boolean logic — the machinery that lets a program make decisions and repeat work.",
-    chips: ["Conditions", "Loops", "Booleans"], colors: { c1: "#f59e0b", c2: "#ef4444" }, stageArt: "flow",
+    chips: ["Conditions", "Loops", "Booleans"], stageArt: "flow",
     status: "live", tags: ["foundations", "logic"],
     meta: "10 lessons · interactive quizzes · worked examples",
     prereq: ["variables-types-memory"], related: ["functions-modular-thinking", "algorithms-problem-solving"],
@@ -129,10 +129,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 5, id: "functions-modular-thinking", title: "Functions & Modular Thinking", emoji: "🧩",
+    num: 5, id: "functions-modular-thinking", title: "Functions & Modular Thinking", icon: "function",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "Parameters, return values, scope and the call stack — breaking a program into pieces you can name.",
-    chips: ["Parameters", "Return", "Scope"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "code-pulse",
+    chips: ["Parameters", "Return", "Scope"], stageArt: "code-pulse",
     status: "live", tags: ["foundations", "functions"],
     meta: "10 lessons · interactive quizzes · worked examples",
     prereq: ["control-flow-logic"], related: ["procedural-programming", "oop"],
@@ -150,10 +150,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 6, id: "procedural-programming", title: "Procedural Programming", emoji: "📜",
+    num: 6, id: "procedural-programming", title: "Procedural Programming", icon: "list-numbers",
     tag: "FOUNDATIONS", category: "foundations", level: "beginner", tier: 1,
     desc: "Organising a program as a sequence of named steps — the style most code starts in, and its limits.",
-    chips: ["Steps", "State", "Modules"], colors: { c1: "#0ea5e9", c2: "#6366f1" }, stageArt: "flow",
+    chips: ["Steps", "State", "Modules"], stageArt: "flow",
     status: "live", href: "courses/procedural-programming/course.html",
     lessons: { href: "courses/procedural-programming/course.html", label: "Guided lessons" },
     glossary: "courses/procedural-programming/reference/procedural-programming-glossary.html",
@@ -171,11 +171,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 7, id: "oop", title: "Object-Oriented Programming", emoji: "🧩",
+    num: 7, id: "oop", title: "Object-Oriented Programming", icon: "box-multiple",
     tag: "PYTHON", category: "python", level: "beginner", tier: 1,
     desc: "A detailed, visual, hands-on introduction to OOP — from classes and objects all the way to dataclasses and real design.",
-    chips: ["Classes", "Inheritance", "Polymorphism", "Dataclasses", "+14 more"],
-    colors: { c1: "#2563eb", c2: "#7c3aed" }, stageArt: "code",
+    chips: ["Classes", "Inheritance", "Polymorphism", "Dataclasses", "+14 more"], stageArt: "code",
     status: "live", href: "courses/oop/course.html",
     lessons: { href: "courses/oop/course.html", label: "Guided lessons" },
     glossary: "courses/oop/reference/oop-glossary.html",
@@ -233,10 +232,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 8, id: "data-structures", title: "Data Structures", emoji: "📊",
+    num: 8, id: "data-structures", title: "Data Structures", icon: "binary-tree",
     tag: "CS CORE", category: "cs", level: "beginner", tier: 1,
     desc: "Arrays, lists, stacks, queues, hash tables and trees — how data is arranged, and why it matters.",
-    chips: ["Arrays", "Stacks", "Hash tables"], colors: { c1: "#0891b2", c2: "#2563eb" }, stageArt: "bars",
+    chips: ["Arrays", "Stacks", "Hash tables"], stageArt: "bars",
     status: "live", tags: ["cs", "data-structures"],
     meta: "8 lessons · interactive quizzes · worked examples",
     prereq: ["oop"], related: ["algorithms-problem-solving", "big-o-complexity"],
@@ -254,10 +253,10 @@ window.COURSES = [
     ]
   },
   {
-    num: 9, id: "algorithms-problem-solving", title: "Algorithms & Problem Solving", emoji: "🧮",
+    num: 9, id: "algorithms-problem-solving", title: "Algorithms & Problem Solving", icon: "route",
     tag: "CS CORE", category: "cs", level: "beginner", tier: 1,
     desc: "Sorting, searching, recursion and the habits that turn a hard problem into a sequence of small ones.",
-    chips: ["Sorting", "Searching", "Recursion"], colors: { c1: "#6366f1", c2: "#0891b2" }, stageArt: "bars-nodes",
+    chips: ["Sorting", "Searching", "Recursion"], stageArt: "bars-nodes",
     status: "live", href: "courses/algorithms-problem-solving/course.html",
     lessons: { href: "courses/algorithms-problem-solving/course.html", label: "Guided lessons" },
     glossary: "courses/algorithms-problem-solving/reference/algorithms-problem-solving-glossary.html",
@@ -275,10 +274,10 @@ window.COURSES = [
     concepts: ["algorithm", "complexity", "list"]
   },
   {
-    num: 10, id: "big-o-complexity", title: "Big O & Computational Complexity", emoji: "📈",
+    num: 10, id: "big-o-complexity", title: "Big O & Computational Complexity", icon: "chart-line",
     tag: "CS CORE", category: "cs", level: "beginner", tier: 1,
     desc: "How to reason about how an algorithm's cost grows — the vocabulary for comparing two solutions honestly.",
-    chips: ["Big O", "Growth", "Trade-offs"], colors: { c1: "#a855f7", c2: "#2563eb" }, stageArt: "bars-nodes",
+    chips: ["Big O", "Growth", "Trade-offs"], stageArt: "bars-nodes",
     status: "live", href: "courses/big-o-complexity/course.html",
     lessons: { href: "courses/big-o-complexity/course.html", label: "Guided lessons" },
     glossary: "courses/big-o-complexity/reference/big-o-complexity-glossary.html",
@@ -299,10 +298,10 @@ window.COURSES = [
      LEVEL 2 — BECOME COMFORTABLE WITH CODE
      ========================================================== */
   {
-    num: 11, id: "python-fundamentals", title: "Python Fundamentals", emoji: "🐍",
+    num: 11, id: "python-fundamentals", title: "Python Fundamentals", icon: "brand-python",
     tag: "PYTHON", category: "python", level: "beginner", tier: 2,
     desc: "Syntax, types, control flow, functions and modules — the foundation everything else builds on.",
-    chips: ["Types", "Functions", "Modules"], colors: { c1: "#f59e0b", c2: "#ef4444" }, stageArt: "code",
+    chips: ["Types", "Functions", "Modules"], stageArt: "code",
     status: "live", href: "courses/python-fundamentals/course.html",
     lessons: { href: "courses/python-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/python-fundamentals/reference/python-fundamentals-glossary.html",
@@ -321,10 +320,10 @@ window.COURSES = [
     concepts: ["variable", "data-type", "control-flow", "function", "list", "scope"]
   },
   {
-    num: 12, id: "python-modules-packages", title: "Python Modules & Packages", emoji: "📚",
+    num: 12, id: "python-modules-packages", title: "Python Modules & Packages", icon: "packages",
     tag: "PYTHON", category: "python", level: "beginner", tier: 2,
     desc: "Imports, packages, virtual environments and how a project's files become importable names.",
-    chips: ["Imports", "Packages", "venv"], colors: { c1: "#22c55e", c2: "#f59e0b" }, stageArt: "term-layers",
+    chips: ["Imports", "Packages", "venv"], stageArt: "term-layers",
     status: "live", href: "courses/python-modules-packages/course.html",
     lessons: { href: "courses/python-modules-packages/course.html", label: "Guided lessons" },
     glossary: "courses/python-modules-packages/reference/python-modules-packages-glossary.html",
@@ -341,10 +340,10 @@ window.COURSES = [
     concepts: ["function", "scope"]
   },
   {
-    num: 13, id: "python-errors-exceptions", title: "Python Errors & Exceptions", emoji: "🚨",
+    num: 13, id: "python-errors-exceptions", title: "Python Errors & Exceptions", icon: "alert-triangle",
     tag: "PYTHON", category: "python", level: "beginner", tier: 2,
     desc: "Reading tracebacks, raising and catching exceptions, and designing failure that is easy to diagnose.",
-    chips: ["Tracebacks", "try/except", "Raising"], colors: { c1: "#ef4444", c2: "#f59e0b" }, stageArt: "code-pulse",
+    chips: ["Tracebacks", "try/except", "Raising"], stageArt: "code-pulse",
     status: "live", href: "courses/python-errors-exceptions/course.html",
     lessons: { href: "courses/python-errors-exceptions/course.html", label: "Guided lessons" },
     glossary: "courses/python-errors-exceptions/reference/python-errors-exceptions-glossary.html",
@@ -362,10 +361,10 @@ window.COURSES = [
     concepts: ["control-flow", "function"]
   },
   {
-    num: 14, id: "python-files-json-data", title: "Python Files, JSON & Data", emoji: "🗂️",
+    num: 14, id: "python-files-json-data", title: "Python Files, JSON & Data", icon: "file-code",
     tag: "PYTHON", category: "python", level: "beginner", tier: 2,
     desc: "Reading and writing files, parsing JSON and CSV, and moving data between formats without losing it.",
-    chips: ["Files", "JSON", "CSV"], colors: { c1: "#0ea5e9", c2: "#22c55e" }, stageArt: "layers",
+    chips: ["Files", "JSON", "CSV"], stageArt: "layers",
     status: "live", href: "courses/python-files-json-data/course.html",
     lessons: { href: "courses/python-files-json-data/course.html", label: "Guided lessons" },
     glossary: "courses/python-files-json-data/reference/python-files-json-data-glossary.html",
@@ -381,10 +380,10 @@ window.COURSES = [
     concepts: ["json", "data-type"]
   },
   {
-    num: 15, id: "python-type-hints", title: "Python Type Hints", emoji: "🏷️",
+    num: 15, id: "python-type-hints", title: "Python Type Hints", icon: "tag",
     tag: "PYTHON", category: "python", level: "beginner", tier: 2,
     desc: "Annotations, generics and static checking — making your intent visible to tools and to other people.",
-    chips: ["Annotations", "Generics", "mypy"], colors: { c1: "#2563eb", c2: "#06b6d4" }, stageArt: "code",
+    chips: ["Annotations", "Generics", "mypy"], stageArt: "code",
     status: "live", href: "courses/python-type-hints/course.html",
     lessons: { href: "courses/python-type-hints/course.html", label: "Guided lessons" },
     glossary: "courses/python-type-hints/reference/python-type-hints-glossary.html",
@@ -401,10 +400,10 @@ window.COURSES = [
     concepts: ["data-type", "function", "abstraction"]
   },
   {
-    num: 16, id: "debugging-code", title: "Debugging Code", emoji: "🔍",
+    num: 16, id: "debugging-code", title: "Debugging Code", icon: "bug",
     tag: "CRAFT", category: "craft", level: "beginner", tier: 2,
     desc: "A systematic method for finding bugs: reproduce, isolate, hypothesise, verify — instead of guessing.",
-    chips: ["Breakpoints", "Bisecting", "Hypotheses"], colors: { c1: "#f97316", c2: "#dc2626" }, stageArt: "pulse",
+    chips: ["Breakpoints", "Bisecting", "Hypotheses"], stageArt: "pulse",
     status: "live", href: "courses/debugging-code/course.html",
     lessons: { href: "courses/debugging-code/course.html", label: "Guided lessons" },
     glossary: "courses/debugging-code/reference/debugging-code-glossary.html",
@@ -415,10 +414,10 @@ window.COURSES = [
     concepts: ["state", "control-flow"]
   },
   {
-    num: 17, id: "reading-code", title: "Reading Code You Didn't Write", emoji: "📖",
+    num: 17, id: "reading-code", title: "Reading Code You Didn't Write", icon: "book",
     tag: "CRAFT", category: "craft", level: "beginner", tier: 2,
     desc: "How to orient in an unfamiliar codebase: entry points, data flow, naming and the questions to ask first.",
-    chips: ["Entry points", "Data flow", "Orientation"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "code-sweep",
+    chips: ["Entry points", "Data flow", "Orientation"], stageArt: "code-sweep",
     status: "live", href: "courses/reading-code/course.html",
     lessons: { href: "courses/reading-code/course.html", label: "Guided lessons" },
     glossary: "courses/reading-code/reference/reading-code-glossary.html",
@@ -429,10 +428,10 @@ window.COURSES = [
     concepts: ["abstraction", "function", "state"]
   },
   {
-    num: 18, id: "git-version-control", title: "Git & Version Control", emoji: "🔀",
+    num: 18, id: "git-version-control", title: "Git & Version Control", icon: "git-branch",
     tag: "TOOLING", category: "tooling", level: "beginner", tier: 2,
     desc: "Commits, branches, merges, rebasing and how to recover when things go wrong.",
-    chips: ["Branching", "Merge", "Rebase"], colors: { c1: "#8b5cf6", c2: "#ec4899" }, stageArt: "term",
+    chips: ["Branching", "Merge", "Rebase"], stageArt: "term",
     status: "live", href: "courses/git-version-control/course.html",
     lessons: { href: "courses/git-version-control/course.html", label: "Guided lessons" },
     glossary: "courses/git-version-control/reference/git-version-control-glossary.html",
@@ -450,10 +449,10 @@ window.COURSES = [
     concepts: ["git"]
   },
   {
-    num: 19, id: "command-line-shell", title: "Command Line & Shell Fundamentals", emoji: "🐧",
+    num: 19, id: "command-line-shell", title: "Command Line & Shell Fundamentals", icon: "terminal-2",
     tag: "SYSTEMS", category: "systems", level: "beginner", tier: 2,
     desc: "Files, permissions, processes, pipes and shell scripting — fluency in the terminal.",
-    chips: ["Shell", "Pipes", "Processes"], colors: { c1: "#dc2626", c2: "#7c3aed" }, stageArt: "term-layers",
+    chips: ["Shell", "Pipes", "Processes"], stageArt: "term-layers",
     status: "live", href: "courses/command-line-shell/course.html",
     lessons: { href: "courses/command-line-shell/course.html", label: "Guided lessons" },
     glossary: "courses/command-line-shell/reference/command-line-shell-glossary.html",
@@ -464,10 +463,10 @@ window.COURSES = [
     concepts: ["container"]
   },
   {
-    num: 20, id: "software-project-structure", title: "How Software Projects Are Structured", emoji: "🗃️",
+    num: 20, id: "software-project-structure", title: "How Software Projects Are Structured", icon: "folders",
     tag: "CRAFT", category: "craft", level: "beginner", tier: 2,
     desc: "Layout, entry points, configuration and dependency files — the conventions that make a repo navigable.",
-    chips: ["Layout", "Config", "Dependencies"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "layers-orbit",
+    chips: ["Layout", "Config", "Dependencies"], stageArt: "layers-orbit",
     status: "live", href: "courses/software-project-structure/course.html",
     lessons: { href: "courses/software-project-structure/course.html", label: "Guided lessons" },
     glossary: "courses/software-project-structure/reference/software-project-structure-glossary.html",
@@ -482,10 +481,10 @@ window.COURSES = [
      LEVEL 3 — UNDERSTAND THE WEB
      ========================================================== */
   {
-    num: 21, id: "how-the-internet-works", title: "How the Internet Works", emoji: "🌐",
+    num: 21, id: "how-the-internet-works", title: "How the Internet Works", icon: "world",
     tag: "WEB", category: "web", level: "beginner", tier: 3,
     desc: "Packets, IP, routing and the layered journey a request takes from your machine to a server and back.",
-    chips: ["Packets", "IP", "Routing"], colors: { c1: "#059669", c2: "#0891b2" }, stageArt: "globe",
+    chips: ["Packets", "IP", "Routing"], stageArt: "globe",
     status: "live", href: "courses/how-the-internet-works/course.html",
     lessons: { href: "courses/how-the-internet-works/course.html", label: "Guided lessons" },
     glossary: "courses/how-the-internet-works/reference/how-the-internet-works-glossary.html",
@@ -496,10 +495,10 @@ window.COURSES = [
     concepts: ["request", "response"]
   },
   {
-    num: 22, id: "http", title: "HTTP Explained Visually", emoji: "🔌",
+    num: 22, id: "http", title: "HTTP Explained Visually", icon: "arrows-exchange",
     tag: "WEB", category: "web", level: "beginner", tier: 3,
     desc: "Requests, responses, methods, headers and status codes — the protocol every web app speaks.",
-    chips: ["Methods", "Headers", "Status codes"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "flow",
+    chips: ["Methods", "Headers", "Status codes"], stageArt: "flow",
     status: "live", href: "courses/http/course.html",
     lessons: { href: "courses/http/course.html", label: "Guided lessons" },
     glossary: "courses/http/reference/http-glossary.html",
@@ -510,10 +509,10 @@ window.COURSES = [
     concepts: ["http", "request", "response", "api"]
   },
   {
-    num: 23, id: "dns-domains-tls", title: "DNS, Domains & TLS", emoji: "🔐",
+    num: 23, id: "dns-domains-tls", title: "DNS, Domains & TLS", icon: "world-www",
     tag: "WEB", category: "web", level: "beginner", tier: 3,
     desc: "How a name becomes an address, and how a connection becomes private — DNS resolution and the TLS handshake.",
-    chips: ["DNS", "Certificates", "TLS"], colors: { c1: "#7c3aed", c2: "#06b6d4" }, stageArt: "globe-nodes",
+    chips: ["DNS", "Certificates", "TLS"], stageArt: "globe-nodes",
     status: "live", href: "courses/dns-domains-tls/course.html",
     lessons: { href: "courses/dns-domains-tls/course.html", label: "Guided lessons" },
     glossary: "courses/dns-domains-tls/reference/dns-domains-tls-glossary.html",
@@ -524,10 +523,10 @@ window.COURSES = [
     concepts: ["request", "authentication"]
   },
   {
-    num: 24, id: "html-dom", title: "HTML & DOM", emoji: "📄",
+    num: 24, id: "html-dom", title: "HTML & DOM", icon: "brand-html5",
     tag: "FRONTEND", category: "frontend", level: "beginner", tier: 3,
     desc: "Semantic markup and the tree the browser builds from it — the structure every page is made of.",
-    chips: ["Semantics", "Tree", "Accessibility"], colors: { c1: "#f97316", c2: "#f59e0b" }, stageArt: "layers",
+    chips: ["Semantics", "Tree", "Accessibility"], stageArt: "layers",
     status: "live", href: "courses/html-dom/course.html",
     lessons: { href: "courses/html-dom/course.html", label: "Guided lessons" },
     glossary: "courses/html-dom/reference/html-dom-glossary.html",
@@ -538,10 +537,10 @@ window.COURSES = [
     concepts: ["frontend"]
   },
   {
-    num: 25, id: "css-layout", title: "CSS & Layout Systems", emoji: "🎨",
+    num: 25, id: "css-layout", title: "CSS & Layout Systems", icon: "layout-grid",
     tag: "FRONTEND", category: "frontend", level: "beginner", tier: 3,
     desc: "The box model, flexbox, grid and responsive design — making layouts behave predictably.",
-    chips: ["Flexbox", "Grid", "Responsive"], colors: { c1: "#a855f7", c2: "#2563eb" }, stageArt: "pulse-nodes",
+    chips: ["Flexbox", "Grid", "Responsive"], stageArt: "pulse-nodes",
     status: "live", href: "courses/css-layout/course.html",
     lessons: { href: "courses/css-layout/course.html", label: "Guided lessons" },
     glossary: "courses/css-layout/reference/css-layout-glossary.html",
@@ -552,10 +551,10 @@ window.COURSES = [
     concepts: ["frontend"]
   },
   {
-    num: 26, id: "javascript-fundamentals", title: "JavaScript Fundamentals", emoji: "🖥️",
+    num: 26, id: "javascript-fundamentals", title: "JavaScript Fundamentals", icon: "brand-javascript",
     tag: "FRONTEND", category: "frontend", level: "beginner", tier: 3,
     desc: "Values, functions, closures, objects and modules — the language the browser actually runs.",
-    chips: ["Closures", "Objects", "Modules"], colors: { c1: "#ef4444", c2: "#f59e0b" }, stageArt: "code-sweep",
+    chips: ["Closures", "Objects", "Modules"], stageArt: "code-sweep",
     status: "live", href: "courses/javascript-fundamentals/course.html",
     lessons: { href: "courses/javascript-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/javascript-fundamentals/reference/javascript-fundamentals-glossary.html",
@@ -566,10 +565,10 @@ window.COURSES = [
     concepts: ["variable", "function", "scope", "object", "frontend"]
   },
   {
-    num: 27, id: "browser-events-async", title: "Browser Events & Async JavaScript", emoji: "⏱️",
+    num: 27, id: "browser-events-async", title: "Browser Events & Async JavaScript", icon: "click",
     tag: "FRONTEND", category: "frontend", level: "beginner", tier: 3,
     desc: "The event loop, callbacks, promises and async/await — how a single thread handles many things at once.",
-    chips: ["Event loop", "Promises", "async/await"], colors: { c1: "#f59e0b", c2: "#8b5cf6" }, stageArt: "orbit-nodes",
+    chips: ["Event loop", "Promises", "async/await"], stageArt: "orbit-nodes",
     status: "live", href: "courses/browser-events-async/course.html",
     lessons: { href: "courses/browser-events-async/course.html", label: "Guided lessons" },
     glossary: "courses/browser-events-async/reference/browser-events-async-glossary.html",
@@ -580,10 +579,10 @@ window.COURSES = [
     concepts: ["control-flow", "request", "frontend"]
   },
   {
-    num: 28, id: "rest-apis-json", title: "REST APIs & JSON", emoji: "🧾",
+    num: 28, id: "rest-apis-json", title: "REST APIs & JSON", icon: "api",
     tag: "APIS", category: "apis", level: "beginner", tier: 3,
     desc: "Design resources, verbs, status codes and versioning — then consume and build real APIs.",
-    chips: ["REST", "JSON", "Versioning"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "flow",
+    chips: ["REST", "JSON", "Versioning"], stageArt: "flow",
     status: "live", href: "courses/rest-apis-json/course.html",
     lessons: { href: "courses/rest-apis-json/course.html", label: "Guided lessons" },
     glossary: "courses/rest-apis-json/reference/rest-apis-json-glossary.html",
@@ -594,10 +593,10 @@ window.COURSES = [
     concepts: ["api", "json", "request", "response", "http"]
   },
   {
-    num: 29, id: "authentication-sessions", title: "Authentication & Sessions", emoji: "🪪",
+    num: 29, id: "authentication-sessions", title: "Authentication & Sessions", icon: "id-badge-2",
     tag: "SECURITY", category: "security", level: "beginner", tier: 3,
     desc: "Passwords, hashing, cookies, tokens and sessions — how a server knows who is asking.",
-    chips: ["Hashing", "Cookies", "Tokens"], colors: { c1: "#0ea5e9", c2: "#22c55e" }, stageArt: "shield-pulse",
+    chips: ["Hashing", "Cookies", "Tokens"], stageArt: "shield-pulse",
     status: "live", href: "courses/authentication-sessions/course.html",
     lessons: { href: "courses/authentication-sessions/course.html", label: "Guided lessons" },
     glossary: "courses/authentication-sessions/reference/authentication-sessions-glossary.html",
@@ -608,10 +607,10 @@ window.COURSES = [
     concepts: ["authentication", "request", "response"]
   },
   {
-    num: 30, id: "frontend-backend", title: "Frontend ↔ Backend Communication", emoji: "🔗",
+    num: 30, id: "frontend-backend", title: "Frontend ↔ Backend Communication", icon: "devices",
     tag: "WEB", category: "web", level: "beginner", tier: 3,
     desc: "How a browser and a server agree on data: requests, payloads, errors, loading states and caching.",
-    chips: ["Payloads", "Errors", "Caching"], colors: { c1: "#3b82f6", c2: "#14b8a6" }, stageArt: "flow",
+    chips: ["Payloads", "Errors", "Caching"], stageArt: "flow",
     status: "live", href: "courses/frontend-backend/course.html",
     lessons: { href: "courses/frontend-backend/course.html", label: "Guided lessons" },
     glossary: "courses/frontend-backend/reference/frontend-backend-glossary.html",
@@ -626,10 +625,10 @@ window.COURSES = [
      LEVEL 4 — BUILD REAL APPLICATIONS
      ========================================================== */
   {
-    num: 31, id: "sql-relational-databases", title: "SQL & Relational Databases", emoji: "🗄️",
+    num: 31, id: "sql-relational-databases", title: "SQL & Relational Databases", icon: "database",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "Tables, rows, keys and queries — storing data so it stays correct and stays findable.",
-    chips: ["SELECT", "Keys", "Queries"], colors: { c1: "#7c3aed", c2: "#db2777" }, stageArt: "layers",
+    chips: ["SELECT", "Keys", "Queries"], stageArt: "layers",
     status: "live", href: "courses/sql-relational-databases/course.html",
     lessons: { href: "courses/sql-relational-databases/course.html", label: "Guided lessons" },
     glossary: "courses/sql-relational-databases/reference/sql-relational-databases-glossary.html",
@@ -640,10 +639,10 @@ window.COURSES = [
     concepts: ["database", "table", "primary-key", "sql-join"]
   },
   {
-    num: 32, id: "database-design", title: "Database Design & Relationships", emoji: "🧱",
+    num: 32, id: "database-design", title: "Database Design & Relationships", icon: "schema",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "Normalisation, one-to-many and many-to-many relationships, and modelling a domain in tables.",
-    chips: ["Normalisation", "Relationships", "Modelling"], colors: { c1: "#8b5cf6", c2: "#ec4899" }, stageArt: "layers-orbit",
+    chips: ["Normalisation", "Relationships", "Modelling"], stageArt: "layers-orbit",
     status: "live", href: "courses/database-design/course.html",
     lessons: { href: "courses/database-design/course.html", label: "Guided lessons" },
     glossary: "courses/database-design/reference/database-design-glossary.html",
@@ -654,10 +653,10 @@ window.COURSES = [
     concepts: ["database", "table", "primary-key", "foreign-key"]
   },
   {
-    num: 33, id: "sql-joins", title: "SQL Joins & Query Thinking", emoji: "🔗",
+    num: 33, id: "sql-joins", title: "SQL Joins & Query Thinking", icon: "circles-relation",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "Inner, left, right and full joins, aggregation and subqueries — combining tables without losing rows.",
-    chips: ["Joins", "Aggregation", "Subqueries"], colors: { c1: "#db2777", c2: "#7c3aed" }, stageArt: "flow",
+    chips: ["Joins", "Aggregation", "Subqueries"], stageArt: "flow",
     status: "live", href: "courses/sql-joins/course.html",
     lessons: { href: "courses/sql-joins/course.html", label: "Guided lessons" },
     glossary: "courses/sql-joins/reference/sql-joins-glossary.html",
@@ -668,10 +667,10 @@ window.COURSES = [
     concepts: ["sql-join", "table", "foreign-key"]
   },
   {
-    num: 34, id: "database-indexes-performance", title: "Indexes & Database Performance", emoji: "⚡",
+    num: 34, id: "database-indexes-performance", title: "Indexes & Database Performance", icon: "list-search",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "How indexes work, when they help, when they hurt, and how to read a query plan.",
-    chips: ["Indexes", "Query plans", "Tuning"], colors: { c1: "#f59e0b", c2: "#db2777" }, stageArt: "bars-nodes",
+    chips: ["Indexes", "Query plans", "Tuning"], stageArt: "bars-nodes",
     status: "live", href: "courses/database-indexes-performance/course.html",
     lessons: { href: "courses/database-indexes-performance/course.html", label: "Guided lessons" },
     glossary: "courses/database-indexes-performance/reference/database-indexes-performance-glossary.html",
@@ -682,10 +681,10 @@ window.COURSES = [
     concepts: ["database", "complexity", "table"]
   },
   {
-    num: 35, id: "transactions-data-integrity", title: "Transactions & Data Integrity", emoji: "🔒",
+    num: 35, id: "transactions-data-integrity", title: "Transactions & Data Integrity", icon: "transaction-dollar",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "ACID, isolation levels, locking and constraints — keeping data correct when many things happen at once.",
-    chips: ["ACID", "Isolation", "Constraints"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "shield-pulse",
+    chips: ["ACID", "Isolation", "Constraints"], stageArt: "shield-pulse",
     status: "live", href: "courses/transactions-data-integrity/course.html",
     lessons: { href: "courses/transactions-data-integrity/course.html", label: "Guided lessons" },
     glossary: "courses/transactions-data-integrity/reference/transactions-data-integrity-glossary.html",
@@ -696,10 +695,10 @@ window.COURSES = [
     concepts: ["transaction", "database", "state"]
   },
   {
-    num: 36, id: "postgresql", title: "PostgreSQL", emoji: "🐘",
+    num: 36, id: "postgresql", title: "PostgreSQL", icon: "database-star",
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "The practical side of a real database: types, extensions, JSON columns, roles and backups.",
-    chips: ["Types", "Extensions", "Roles"], colors: { c1: "#3b82f6", c2: "#7c3aed" }, stageArt: "layers",
+    chips: ["Types", "Extensions", "Roles"], stageArt: "layers",
     status: "live", href: "courses/postgresql/course.html",
     lessons: { href: "courses/postgresql/course.html", label: "Guided lessons" },
     glossary: "courses/postgresql/reference/postgresql-glossary.html",
@@ -710,10 +709,10 @@ window.COURSES = [
     concepts: ["database", "table", "transaction"]
   },
   {
-    num: 37, id: "orms", title: "ORMs & Database Abstraction", emoji: "🧰",
+    num: 37, id: "orms", title: "ORMs & Database Abstraction", icon: "transform",
     tag: "BACKEND", category: "backend", level: "beginner", tier: 4,
     desc: "Mapping objects to tables, migrations and the trade-offs of letting a library write your SQL.",
-    chips: ["Mapping", "Migrations", "Trade-offs"], colors: { c1: "#14b8a6", c2: "#6366f1" }, stageArt: "layers-orbit",
+    chips: ["Mapping", "Migrations", "Trade-offs"], stageArt: "layers-orbit",
     status: "live", href: "courses/orms/course.html",
     lessons: { href: "courses/orms/course.html", label: "Guided lessons" },
     glossary: "courses/orms/reference/orms-glossary.html",
@@ -724,10 +723,10 @@ window.COURSES = [
     concepts: ["database", "object", "abstraction", "table"]
   },
   {
-    num: 38, id: "backend-architecture", title: "Backend Architecture", emoji: "🏗️",
+    num: 38, id: "backend-architecture", title: "Backend Architecture", icon: "server-2",
     tag: "BACKEND", category: "backend", level: "beginner", tier: 4,
     desc: "Layers, boundaries, services and configuration — structuring a server so it survives change.",
-    chips: ["Layers", "Services", "Config"], colors: { c1: "#6366f1", c2: "#0ea5e9" }, stageArt: "layers-orbit",
+    chips: ["Layers", "Services", "Config"], stageArt: "layers-orbit",
     status: "live", href: "courses/backend-architecture/course.html",
     lessons: { href: "courses/backend-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/backend-architecture/reference/backend-architecture-glossary.html",
@@ -738,10 +737,10 @@ window.COURSES = [
     concepts: ["backend", "abstraction", "api", "separation-of-concerns"]
   },
   {
-    num: 39, id: "fastapi", title: "FastAPI & Python APIs", emoji: "🚀",
+    num: 39, id: "fastapi", title: "FastAPI & Python APIs", icon: "bolt",
     tag: "BACKEND", category: "backend", level: "beginner", tier: 4,
     desc: "Build typed, async web services with validation, dependency injection and automatic docs.",
-    chips: ["FastAPI", "Pydantic", "Async"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "layers-orbit",
+    chips: ["FastAPI", "Pydantic", "Async"], stageArt: "layers-orbit",
     status: "live", href: "courses/fastapi/course.html",
     lessons: { href: "courses/fastapi/course.html", label: "Guided lessons" },
     glossary: "courses/fastapi/reference/fastapi-glossary.html",
@@ -752,10 +751,10 @@ window.COURSES = [
     concepts: ["api", "backend", "json", "dependency-injection", "request", "response"]
   },
   {
-    num: 40, id: "react-architecture", title: "Frontend Architecture with React", emoji: "⚛️",
+    num: 40, id: "react-architecture", title: "Frontend Architecture with React", icon: "brand-react",
     tag: "FRONTEND", category: "frontend", level: "beginner", tier: 4,
     desc: "Components, props, state, hooks and data flow — building interfaces out of small, composable pieces.",
-    chips: ["Components", "Hooks", "State"], colors: { c1: "#06b6d4", c2: "#8b5cf6" }, stageArt: "code-sweep",
+    chips: ["Components", "Hooks", "State"], stageArt: "code-sweep",
     status: "live", href: "courses/react-architecture/course.html",
     lessons: { href: "courses/react-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/react-architecture/reference/react-architecture-glossary.html",
@@ -770,10 +769,10 @@ window.COURSES = [
      LEVEL 5 — SOFTWARE ENGINEERING
      ========================================================== */
   {
-    num: 41, id: "clean-code", title: "Clean Code & Code Smells", emoji: "🧹",
+    num: 41, id: "clean-code", title: "Clean Code & Code Smells", icon: "sparkles",
     tag: "CRAFT", category: "craft", level: "intermediate", tier: 5,
     desc: "Naming, small functions, removing duplication and recognising the smells that predict future pain.",
-    chips: ["Naming", "Smells", "Simplicity"], colors: { c1: "#f97316", c2: "#7c3aed" }, stageArt: "code-pulse",
+    chips: ["Naming", "Smells", "Simplicity"], stageArt: "code-pulse",
     status: "live", href: "courses/clean-code/course.html",
     lessons: { href: "courses/clean-code/course.html", label: "Guided lessons" },
     glossary: "courses/clean-code/reference/clean-code-glossary.html",
@@ -784,10 +783,10 @@ window.COURSES = [
     concepts: ["abstraction", "function", "separation-of-concerns"]
   },
   {
-    num: 42, id: "separation-of-concerns", title: "Separation of Concerns", emoji: "🧭",
+    num: 42, id: "separation-of-concerns", title: "Separation of Concerns", icon: "separator-vertical",
     tag: "DESIGN", category: "design", level: "intermediate", tier: 5,
     desc: "Giving each part of a system one reason to change — the principle behind most good architecture.",
-    chips: ["Boundaries", "Cohesion", "Coupling"], colors: { c1: "#10b981", c2: "#3b82f6" }, stageArt: "layers",
+    chips: ["Boundaries", "Cohesion", "Coupling"], stageArt: "layers",
     status: "live", href: "courses/separation-of-concerns/course.html",
     lessons: { href: "courses/separation-of-concerns/course.html", label: "Guided lessons" },
     glossary: "courses/separation-of-concerns/reference/separation-of-concerns-glossary.html",
@@ -798,10 +797,10 @@ window.COURSES = [
     concepts: ["separation-of-concerns", "abstraction", "encapsulation"]
   },
   {
-    num: 43, id: "dependency-injection", title: "Dependency Injection", emoji: "💉",
+    num: 43, id: "dependency-injection", title: "Dependency Injection", icon: "plug-connected",
     tag: "DESIGN", category: "design", level: "intermediate", tier: 5,
     desc: "Passing collaborators in instead of constructing them — making code testable and swappable.",
-    chips: ["Injection", "Testability", "Wiring"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "flow",
+    chips: ["Injection", "Testability", "Wiring"], stageArt: "flow",
     status: "live", href: "courses/dependency-injection/course.html",
     lessons: { href: "courses/dependency-injection/course.html", label: "Guided lessons" },
     glossary: "courses/dependency-injection/reference/dependency-injection-glossary.html",
@@ -812,10 +811,10 @@ window.COURSES = [
     concepts: ["dependency-injection", "composition", "abstraction", "testing"]
   },
   {
-    num: 44, id: "composition-vs-inheritance", title: "Composition vs Inheritance", emoji: "⚖️",
+    num: 44, id: "composition-vs-inheritance", title: "Composition vs Inheritance", icon: "scale",
     tag: "DESIGN", category: "design", level: "intermediate", tier: 5,
     desc: "When to reuse by containing and when to reuse by deriving — and why composition usually wins.",
-    chips: ["has-a", "is-a", "Reuse"], colors: { c1: "#a855f7", c2: "#22c55e" }, stageArt: "pulse-nodes",
+    chips: ["has-a", "is-a", "Reuse"], stageArt: "pulse-nodes",
     status: "live", href: "courses/composition-vs-inheritance/course.html",
     lessons: { href: "courses/composition-vs-inheritance/course.html", label: "Guided lessons" },
     glossary: "courses/composition-vs-inheritance/reference/composition-vs-inheritance-glossary.html",
@@ -826,10 +825,10 @@ window.COURSES = [
     concepts: ["composition", "inheritance", "object", "abstraction"]
   },
   {
-    num: 45, id: "design-patterns", title: "Design Patterns", emoji: "🧩",
+    num: 45, id: "design-patterns", title: "Design Patterns", icon: "puzzle",
     tag: "DESIGN", category: "design", level: "intermediate", tier: 5,
     desc: "Factory, observer, strategy, adapter and friends — reusable solutions to recurring problems.",
-    chips: ["Factory", "Observer", "Strategy"], colors: { c1: "#10b981", c2: "#3b82f6" }, stageArt: "pulse-nodes",
+    chips: ["Factory", "Observer", "Strategy"], stageArt: "pulse-nodes",
     status: "live", href: "courses/design-patterns/course.html",
     lessons: { href: "courses/design-patterns/course.html", label: "Guided lessons" },
     glossary: "courses/design-patterns/reference/design-patterns-glossary.html",
@@ -840,10 +839,10 @@ window.COURSES = [
     concepts: ["composition", "inheritance", "abstraction", "object"]
   },
   {
-    num: 46, id: "software-architecture-patterns", title: "Software Architecture Patterns", emoji: "🏛️",
+    num: 46, id: "software-architecture-patterns", title: "Software Architecture Patterns", icon: "building-bank",
     tag: "ARCHITECTURE", category: "architecture", level: "intermediate", tier: 5,
     desc: "Layered, hexagonal, event-driven and microservice shapes — and the trade-offs each one buys.",
-    chips: ["Layered", "Hexagonal", "Events"], colors: { c1: "#ec4899", c2: "#f97316" }, stageArt: "layers-orbit",
+    chips: ["Layered", "Hexagonal", "Events"], stageArt: "layers-orbit",
     status: "live", href: "courses/software-architecture-patterns/course.html",
     lessons: { href: "courses/software-architecture-patterns/course.html", label: "Guided lessons" },
     glossary: "courses/software-architecture-patterns/reference/software-architecture-patterns-glossary.html",
@@ -854,10 +853,10 @@ window.COURSES = [
     concepts: ["separation-of-concerns", "abstraction", "backend"]
   },
   {
-    num: 47, id: "testing-fundamentals", title: "Testing Fundamentals", emoji: "🧪",
+    num: 47, id: "testing-fundamentals", title: "Testing Fundamentals", icon: "test-pipe",
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "What a test is for, what makes one trustworthy, and how to test behaviour instead of implementation.",
-    chips: ["Assertions", "Fixtures", "Coverage"], colors: { c1: "#0ea5e9", c2: "#6366f1" }, stageArt: "pulse",
+    chips: ["Assertions", "Fixtures", "Coverage"], stageArt: "pulse",
     status: "live", draft: true, href: "courses/testing-fundamentals/course.html",
     lessons: { href: "courses/testing-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/testing-fundamentals/reference/testing-fundamentals-glossary.html",
@@ -868,10 +867,10 @@ window.COURSES = [
     concepts: ["testing", "function", "state"]
   },
   {
-    num: 48, id: "unit-integration-testing", title: "Unit Testing & Integration Testing", emoji: "🔬",
+    num: 48, id: "unit-integration-testing", title: "Unit Testing & Integration Testing", icon: "microscope",
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "Isolating units, mocking boundaries and testing the seams where components actually meet.",
-    chips: ["Units", "Mocks", "Integration"], colors: { c1: "#6366f1", c2: "#0ea5e9" }, stageArt: "pulse-nodes",
+    chips: ["Units", "Mocks", "Integration"], stageArt: "pulse-nodes",
     status: "live", draft: true, href: "courses/unit-integration-testing/course.html",
     lessons: { href: "courses/unit-integration-testing/course.html", label: "Guided lessons" },
     glossary: "courses/unit-integration-testing/reference/unit-integration-testing-glossary.html",
@@ -882,10 +881,10 @@ window.COURSES = [
     concepts: ["testing", "dependency-injection", "abstraction"]
   },
   {
-    num: 49, id: "tdd", title: "Test-Driven Development", emoji: "🔴",
+    num: 49, id: "tdd", title: "Test-Driven Development", icon: "traffic-lights",
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "The red-green-refactor loop: writing the test first to force a design that is easy to call.",
-    chips: ["Red-green", "Refactor", "Design"], colors: { c1: "#ef4444", c2: "#22c55e" }, stageArt: "pulse",
+    chips: ["Red-green", "Refactor", "Design"], stageArt: "pulse",
     status: "live", draft: true, href: "courses/tdd/course.html",
     lessons: { href: "courses/tdd/course.html", label: "Guided lessons" },
     glossary: "courses/tdd/reference/tdd-glossary.html",
@@ -896,10 +895,10 @@ window.COURSES = [
     concepts: ["testing", "refactoring", "function"]
   },
   {
-    num: 50, id: "refactoring-technical-debt", title: "Refactoring & Technical Debt", emoji: "🔧",
+    num: 50, id: "refactoring-technical-debt", title: "Refactoring & Technical Debt", icon: "tool",
     tag: "CRAFT", category: "craft", level: "intermediate", tier: 5,
     desc: "Improving structure without changing behaviour — and managing the debt you deliberately take on.",
-    chips: ["Refactoring", "Debt", "Safety"], colors: { c1: "#f59e0b", c2: "#f97316" }, stageArt: "code-pulse",
+    chips: ["Refactoring", "Debt", "Safety"], stageArt: "code-pulse",
     status: "live", draft: true, href: "courses/refactoring-technical-debt/course.html",
     lessons: { href: "courses/refactoring-technical-debt/course.html", label: "Guided lessons" },
     glossary: "courses/refactoring-technical-debt/reference/refactoring-technical-debt-glossary.html",
@@ -914,10 +913,10 @@ window.COURSES = [
      LEVEL 6 — VIBE CODING PROPERLY
      ========================================================== */
   {
-    num: 51, id: "ai-coding-agents", title: "How AI Coding Agents Work", emoji: "🤖",
+    num: 51, id: "ai-coding-agents", title: "How AI Coding Agents Work", icon: "code-plus",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "What an agent actually does: read context, plan, edit files, run tools, observe results and iterate.",
-    chips: ["Agent loop", "Tools", "Context"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
+    chips: ["Agent loop", "Tools", "Context"], stageArt: "net-sweep",
     status: "live", href: "courses/ai-coding-agents/course.html",
     lessons: { href: "courses/ai-coding-agents/course.html", label: "Guided lessons" },
     glossary: "courses/ai-coding-agents/reference/ai-coding-agents-glossary.html",
@@ -928,10 +927,10 @@ window.COURSES = [
     concepts: ["agent", "agent-loop", "tool-call", "context-window"]
   },
   {
-    num: 52, id: "prompting-vs-specification", title: "Prompting vs Specification", emoji: "📝",
+    num: 52, id: "prompting-vs-specification", title: "Prompting vs Specification", icon: "file-description",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Why a precise specification beats a clever prompt — and how to write requirements an agent can verify.",
-    chips: ["Specs", "Requirements", "Verification"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "code-sweep",
+    chips: ["Specs", "Requirements", "Verification"], stageArt: "code-sweep",
     status: "live", href: "courses/prompting-vs-specification/course.html",
     lessons: { href: "courses/prompting-vs-specification/course.html", label: "Guided lessons" },
     glossary: "courses/prompting-vs-specification/reference/prompting-vs-specification-glossary.html",
@@ -942,10 +941,10 @@ window.COURSES = [
     concepts: ["prompt", "agent", "evaluation"]
   },
   {
-    num: 53, id: "context-engineering", title: "Context Engineering", emoji: "🧠",
+    num: 53, id: "context-engineering", title: "Context Engineering", icon: "stack-2",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Choosing what the model sees: files, conventions, examples and constraints — and what to leave out.",
-    chips: ["Context", "Selection", "Budget"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "net-sweep",
+    chips: ["Context", "Selection", "Budget"], stageArt: "net-sweep",
     status: "live", draft: true, href: "courses/context-engineering/course.html",
     lessons: { href: "courses/context-engineering/course.html", label: "Guided lessons" },
     glossary: "courses/context-engineering/reference/context-engineering-glossary.html",
@@ -956,10 +955,10 @@ window.COURSES = [
     concepts: ["context-window", "prompt", "token", "agent"]
   },
   {
-    num: 54, id: "ai-project-context", title: "Giving AI Agents the Right Project Context", emoji: "🗂️",
+    num: 54, id: "ai-project-context", title: "Giving AI Agents the Right Project Context", icon: "notebook",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Conventions files, architecture notes and examples that make an agent produce code that fits your repo.",
-    chips: ["Conventions", "Examples", "Repo map"], colors: { c1: "#14b8a6", c2: "#6366f1" }, stageArt: "layers-orbit",
+    chips: ["Conventions", "Examples", "Repo map"], stageArt: "layers-orbit",
     status: "live", draft: true, href: "courses/ai-project-context/course.html",
     lessons: { href: "courses/ai-project-context/course.html", label: "Guided lessons" },
     glossary: "courses/ai-project-context/reference/ai-project-context-glossary.html",
@@ -970,10 +969,10 @@ window.COURSES = [
     concepts: ["context-window", "prompt", "agent", "abstraction"]
   },
   {
-    num: 55, id: "ai-assisted-debugging", title: "AI-Assisted Debugging", emoji: "🐞",
+    num: 55, id: "ai-assisted-debugging", title: "AI-Assisted Debugging", icon: "zoom-code",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Using an agent to form and test hypotheses — while keeping the evidence, not the confidence, in charge.",
-    chips: ["Hypotheses", "Evidence", "Traces"], colors: { c1: "#ef4444", c2: "#f59e0b" }, stageArt: "pulse",
+    chips: ["Hypotheses", "Evidence", "Traces"], stageArt: "pulse",
     status: "live", draft: true, href: "courses/ai-assisted-debugging/course.html",
     lessons: { href: "courses/ai-assisted-debugging/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-debugging/reference/ai-assisted-debugging-glossary.html",
@@ -984,10 +983,10 @@ window.COURSES = [
     concepts: ["agent", "hallucination", "evaluation"]
   },
   {
-    num: 56, id: "ai-assisted-code-review", title: "AI-Assisted Code Review", emoji: "🔎",
+    num: 56, id: "ai-assisted-code-review", title: "AI-Assisted Code Review", icon: "eye-check",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "What a model is good at spotting, what it reliably misses, and how to review generated diffs.",
-    chips: ["Diffs", "Review", "Blind spots"], colors: { c1: "#f97316", c2: "#8b5cf6" }, stageArt: "code-pulse",
+    chips: ["Diffs", "Review", "Blind spots"], stageArt: "code-pulse",
     status: "live", draft: true, href: "courses/ai-assisted-code-review/course.html",
     lessons: { href: "courses/ai-assisted-code-review/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-code-review/reference/ai-assisted-code-review-glossary.html",
@@ -998,10 +997,10 @@ window.COURSES = [
     concepts: ["agent", "evaluation", "hallucination"]
   },
   {
-    num: 57, id: "ai-generated-architecture", title: "Working With AI-Generated Architecture", emoji: "🏗️",
+    num: 57, id: "ai-generated-architecture", title: "Working With AI-Generated Architecture", icon: "building-skyscraper",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Keeping generated structure coherent over time: boundaries, naming, and stopping the drift.",
-    chips: ["Boundaries", "Drift", "Coherence"], colors: { c1: "#6366f1", c2: "#14b8a6" }, stageArt: "layers-orbit",
+    chips: ["Boundaries", "Drift", "Coherence"], stageArt: "layers-orbit",
     status: "live", draft: true, href: "courses/ai-generated-architecture/course.html",
     lessons: { href: "courses/ai-generated-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/ai-generated-architecture/reference/ai-generated-architecture-glossary.html",
@@ -1012,10 +1011,10 @@ window.COURSES = [
     concepts: ["agent", "separation-of-concerns", "abstraction", "context-window"]
   },
   {
-    num: 58, id: "ai-assisted-refactoring", title: "AI-Assisted Refactoring", emoji: "🔧",
+    num: 58, id: "ai-assisted-refactoring", title: "AI-Assisted Refactoring", icon: "wand",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Using tests as a safety net while an agent performs large mechanical changes across a codebase.",
-    chips: ["Safety net", "Bulk edits", "Tests"], colors: { c1: "#f59e0b", c2: "#22c55e" }, stageArt: "code-pulse",
+    chips: ["Safety net", "Bulk edits", "Tests"], stageArt: "code-pulse",
     status: "live", draft: true, href: "courses/ai-assisted-refactoring/course.html",
     lessons: { href: "courses/ai-assisted-refactoring/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-refactoring/reference/ai-assisted-refactoring-glossary.html",
@@ -1026,10 +1025,10 @@ window.COURSES = [
     concepts: ["refactoring", "testing", "agent", "evaluation"]
   },
   {
-    num: 59, id: "large-ai-coding-projects", title: "Managing Large AI Coding Projects", emoji: "🗺️",
+    num: 59, id: "large-ai-coding-projects", title: "Managing Large AI Coding Projects", icon: "map",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Breaking big goals into verifiable steps, keeping context fresh, and knowing when to take the wheel.",
-    chips: ["Planning", "Checkpoints", "Scope"], colors: { c1: "#0ea5e9", c2: "#ec4899" }, stageArt: "orbit-nodes",
+    chips: ["Planning", "Checkpoints", "Scope"], stageArt: "orbit-nodes",
     status: "live", draft: true, href: "courses/large-ai-coding-projects/course.html",
     lessons: { href: "courses/large-ai-coding-projects/course.html", label: "Guided lessons" },
     glossary: "courses/large-ai-coding-projects/reference/large-ai-coding-projects-glossary.html",
@@ -1040,10 +1039,10 @@ window.COURSES = [
     concepts: ["agent", "context-window", "evaluation", "agent-loop"]
   },
   {
-    num: 60, id: "trusting-ai-generated-code", title: "When to Trust AI-Generated Code", emoji: "⚖️",
+    num: 60, id: "trusting-ai-generated-code", title: "When to Trust AI-Generated Code", icon: "certificate",
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Calibrating trust: which tasks are safe to delegate, which need review, and which need a human.",
-    chips: ["Calibration", "Risk", "Review"], colors: { c1: "#a855f7", c2: "#f59e0b" }, stageArt: "shield-pulse",
+    chips: ["Calibration", "Risk", "Review"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/trusting-ai-generated-code/course.html",
     lessons: { href: "courses/trusting-ai-generated-code/course.html", label: "Guided lessons" },
     glossary: "courses/trusting-ai-generated-code/reference/trusting-ai-generated-code-glossary.html",
@@ -1058,10 +1057,10 @@ window.COURSES = [
      LEVEL 7 — AI FUNDAMENTALS
      ========================================================== */
   {
-    num: 61, id: "what-is-ai", title: "What Is AI?", emoji: "✨",
+    num: 61, id: "what-is-ai", title: "What Is AI?", icon: "brain",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "What we mean by intelligence in software, and the difference between rules, learning and generation.",
-    chips: ["Rules", "Learning", "Generation"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
+    chips: ["Rules", "Learning", "Generation"], stageArt: "net-sweep",
     status: "live", href: "courses/what-is-ai/course.html",
     lessons: { href: "courses/what-is-ai/course.html", label: "Guided lessons" },
     glossary: "courses/what-is-ai/reference/what-is-ai-glossary.html",
@@ -1072,10 +1071,10 @@ window.COURSES = [
     concepts: ["machine-learning", "llm"]
   },
   {
-    num: 62, id: "machine-learning", title: "Machine Learning Explained", emoji: "📉",
+    num: 62, id: "machine-learning", title: "Machine Learning Explained", icon: "chart-dots",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Features, training, evaluation and overfitting — the core loop behind every ML model.",
-    chips: ["Training", "Metrics", "Overfitting"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
+    chips: ["Training", "Metrics", "Overfitting"], stageArt: "net-sweep",
     status: "live", href: "courses/machine-learning/course.html",
     lessons: { href: "courses/machine-learning/course.html", label: "Guided lessons" },
     glossary: "courses/machine-learning/reference/machine-learning-glossary.html",
@@ -1086,10 +1085,10 @@ window.COURSES = [
     concepts: ["machine-learning", "evaluation", "embedding"]
   },
   {
-    num: 63, id: "neural-networks", title: "Neural Networks Visually", emoji: "🧠",
+    num: 63, id: "neural-networks", title: "Neural Networks Visually", icon: "topology-star-3",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Layers, weights, gradients and backpropagation — why deep models learn what they learn.",
-    chips: ["Layers", "Gradients", "Backprop"], colors: { c1: "#a855f7", c2: "#0ea5e9" }, stageArt: "net-sweep",
+    chips: ["Layers", "Gradients", "Backprop"], stageArt: "net-sweep",
     status: "live", href: "courses/neural-networks/course.html",
     lessons: { href: "courses/neural-networks/course.html", label: "Guided lessons" },
     glossary: "courses/neural-networks/reference/neural-networks-glossary.html",
@@ -1100,10 +1099,10 @@ window.COURSES = [
     concepts: ["neural-network", "machine-learning", "embedding"]
   },
   {
-    num: 64, id: "embeddings", title: "Embeddings Explained", emoji: "🧭",
+    num: 64, id: "embeddings", title: "Embeddings Explained", icon: "vector",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Turning meaning into vectors — how similar things end up near each other in a high-dimensional space.",
-    chips: ["Vectors", "Similarity", "Space"], colors: { c1: "#14b8a6", c2: "#8b5cf6" }, stageArt: "orbit-nodes",
+    chips: ["Vectors", "Similarity", "Space"], stageArt: "orbit-nodes",
     status: "live", href: "courses/embeddings/course.html",
     lessons: { href: "courses/embeddings/course.html", label: "Guided lessons" },
     glossary: "courses/embeddings/reference/embeddings-glossary.html",
@@ -1114,10 +1113,10 @@ window.COURSES = [
     concepts: ["embedding", "vector-search", "token"]
   },
   {
-    num: 65, id: "transformers-attention", title: "Transformers & Attention", emoji: "🎯",
+    num: 65, id: "transformers-attention", title: "Transformers & Attention", icon: "focus-2",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Attention, queries, keys and values — the mechanism that lets a model weigh every token against every other.",
-    chips: ["Attention", "QKV", "Sequence"], colors: { c1: "#8b5cf6", c2: "#06b6d4" }, stageArt: "net-sweep",
+    chips: ["Attention", "QKV", "Sequence"], stageArt: "net-sweep",
     status: "live", href: "courses/transformers-attention/course.html",
     lessons: { href: "courses/transformers-attention/course.html", label: "Guided lessons" },
     glossary: "courses/transformers-attention/reference/transformers-attention-glossary.html",
@@ -1128,10 +1127,10 @@ window.COURSES = [
     concepts: ["transformer", "attention", "token", "embedding"]
   },
   {
-    num: 66, id: "llms", title: "How LLMs Work", emoji: "💬",
+    num: 66, id: "llms", title: "How LLMs Work", icon: "message-chatbot",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Pretraining, next-token prediction and instruction tuning — what a language model is actually doing.",
-    chips: ["Pretraining", "Next token", "Tuning"], colors: { c1: "#14b8a6", c2: "#8b5cf6" }, stageArt: "net-sweep",
+    chips: ["Pretraining", "Next token", "Tuning"], stageArt: "net-sweep",
     status: "live", href: "courses/llms/course.html",
     lessons: { href: "courses/llms/course.html", label: "Guided lessons" },
     glossary: "courses/llms/reference/llms-glossary.html",
@@ -1142,10 +1141,10 @@ window.COURSES = [
     concepts: ["llm", "token", "transformer", "inference", "hallucination"]
   },
   {
-    num: 67, id: "tokens-context", title: "Tokens, Context Windows & Context Limits", emoji: "🪟",
+    num: 67, id: "tokens-context", title: "Tokens, Context Windows & Context Limits", icon: "cut",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "How text becomes tokens, what fits in a context window, and what happens when it does not.",
-    chips: ["Tokens", "Windows", "Limits"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "bars-nodes",
+    chips: ["Tokens", "Windows", "Limits"], stageArt: "bars-nodes",
     status: "live", href: "courses/tokens-context/course.html",
     lessons: { href: "courses/tokens-context/course.html", label: "Guided lessons" },
     glossary: "courses/tokens-context/reference/tokens-context-glossary.html",
@@ -1156,10 +1155,10 @@ window.COURSES = [
     concepts: ["token", "context-window", "llm", "prompt"]
   },
   {
-    num: 68, id: "inference-sampling", title: "Inference, Temperature & Sampling", emoji: "🎲",
+    num: 68, id: "inference-sampling", title: "Inference, Temperature & Sampling", icon: "dice-5",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "How a model picks the next token, and how temperature, top-p and seeds change the output.",
-    chips: ["Temperature", "top-p", "Seeds"], colors: { c1: "#f59e0b", c2: "#8b5cf6" }, stageArt: "pulse-nodes",
+    chips: ["Temperature", "top-p", "Seeds"], stageArt: "pulse-nodes",
     status: "live", href: "courses/inference-sampling/course.html",
     lessons: { href: "courses/inference-sampling/course.html", label: "Guided lessons" },
     glossary: "courses/inference-sampling/reference/inference-sampling-glossary.html",
@@ -1170,10 +1169,10 @@ window.COURSES = [
     concepts: ["inference", "sampling", "llm", "token"]
   },
   {
-    num: 69, id: "model-selection", title: "Model Selection & Trade-offs", emoji: "📊",
+    num: 69, id: "model-selection", title: "Model Selection & Trade-offs", icon: "adjustments",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Capability, cost, latency, context and licence — choosing a model for the job instead of the hype.",
-    chips: ["Capability", "Cost", "Licence"], colors: { c1: "#3b82f6", c2: "#14b8a6" }, stageArt: "bars-nodes",
+    chips: ["Capability", "Cost", "Licence"], stageArt: "bars-nodes",
     status: "live", href: "courses/model-selection/course.html",
     lessons: { href: "courses/model-selection/course.html", label: "Guided lessons" },
     glossary: "courses/model-selection/reference/model-selection-glossary.html",
@@ -1184,10 +1183,10 @@ window.COURSES = [
     concepts: ["llm", "inference", "evaluation"]
   },
   {
-    num: 70, id: "local-vs-cloud-models", title: "Local Models vs Cloud Models", emoji: "🏠",
+    num: 70, id: "local-vs-cloud-models", title: "Local Models vs Cloud Models", icon: "home-dot",
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Privacy, cost, latency and control — the real trade-offs between running models yourself and renting them.",
-    chips: ["Privacy", "Cost", "Control"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "globe-nodes",
+    chips: ["Privacy", "Cost", "Control"], stageArt: "globe-nodes",
     status: "live", href: "courses/local-vs-cloud-models/course.html",
     lessons: { href: "courses/local-vs-cloud-models/course.html", label: "Guided lessons" },
     glossary: "courses/local-vs-cloud-models/reference/local-vs-cloud-models-glossary.html",
@@ -1202,10 +1201,10 @@ window.COURSES = [
      LEVEL 8 — BUILD AI APPLICATIONS
      ========================================================== */
   {
-    num: 71, id: "first-llm-application", title: "Building Your First LLM Application", emoji: "🚀",
+    num: 71, id: "first-llm-application", title: "Building Your First LLM Application", icon: "rocket",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "From a single API call to a small app: input, prompt, model call, output handling and error paths.",
-    chips: ["API call", "Prompt", "Output"], colors: { c1: "#6366f1", c2: "#22c55e" }, stageArt: "flow",
+    chips: ["API call", "Prompt", "Output"], stageArt: "flow",
     status: "live", href: "courses/first-llm-application/course.html",
     lessons: { href: "courses/first-llm-application/course.html", label: "Guided lessons" },
     glossary: "courses/first-llm-application/reference/first-llm-application-glossary.html",
@@ -1216,10 +1215,10 @@ window.COURSES = [
     concepts: ["llm", "prompt", "api", "inference"]
   },
   {
-    num: 72, id: "prompt-engineering", title: "Prompt Engineering", emoji: "✍️",
+    num: 72, id: "prompt-engineering", title: "Prompt Engineering", icon: "pencil",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Instructions, examples, roles and constraints — getting reliable behaviour from a language model.",
-    chips: ["Instructions", "Examples", "Roles"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "code-sweep",
+    chips: ["Instructions", "Examples", "Roles"], stageArt: "code-sweep",
     status: "live", href: "courses/prompt-engineering/course.html",
     lessons: { href: "courses/prompt-engineering/course.html", label: "Guided lessons" },
     glossary: "courses/prompt-engineering/reference/prompt-engineering-glossary.html",
@@ -1230,10 +1229,10 @@ window.COURSES = [
     concepts: ["prompt", "llm", "evaluation", "hallucination"]
   },
   {
-    num: 73, id: "structured-outputs", title: "Structured Outputs & JSON", emoji: "🧱",
+    num: 73, id: "structured-outputs", title: "Structured Outputs & JSON", icon: "braces",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Schemas, validation and repair loops — making a model return data your program can actually use.",
-    chips: ["Schemas", "Validation", "Repair"], colors: { c1: "#14b8a6", c2: "#6366f1" }, stageArt: "layers",
+    chips: ["Schemas", "Validation", "Repair"], stageArt: "layers",
     status: "live", href: "courses/structured-outputs/course.html",
     lessons: { href: "courses/structured-outputs/course.html", label: "Guided lessons" },
     glossary: "courses/structured-outputs/reference/structured-outputs-glossary.html",
@@ -1244,10 +1243,10 @@ window.COURSES = [
     concepts: ["structured-output", "json", "guardrail", "prompt"]
   },
   {
-    num: 74, id: "function-calling", title: "Function Calling & Tool Use", emoji: "🛠️",
+    num: 74, id: "function-calling", title: "Function Calling & Tool Use", icon: "math-function",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Letting a model request actions: tool schemas, arguments, results and the loop that ties them together.",
-    chips: ["Tools", "Schemas", "Loop"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "flow",
+    chips: ["Tools", "Schemas", "Loop"], stageArt: "flow",
     status: "live", href: "courses/function-calling/course.html",
     lessons: { href: "courses/function-calling/course.html", label: "Guided lessons" },
     glossary: "courses/function-calling/reference/function-calling-glossary.html",
@@ -1258,10 +1257,10 @@ window.COURSES = [
     concepts: ["tool-call", "structured-output", "agent", "api"]
   },
   {
-    num: 75, id: "rag", title: "Retrieval-Augmented Generation (RAG)", emoji: "📚",
+    num: 75, id: "rag", title: "Retrieval-Augmented Generation (RAG)", icon: "books",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Retrieve relevant text, put it in the prompt, and ground the answer in sources you control.",
-    chips: ["Retrieval", "Grounding", "Chunks"], colors: { c1: "#a855f7", c2: "#14b8a6" }, stageArt: "flow",
+    chips: ["Retrieval", "Grounding", "Chunks"], stageArt: "flow",
     status: "live", href: "courses/rag/course.html",
     lessons: { href: "courses/rag/course.html", label: "Guided lessons" },
     glossary: "courses/rag/reference/rag-glossary.html",
@@ -1272,10 +1271,10 @@ window.COURSES = [
     concepts: ["rag", "embedding", "vector-search", "prompt", "hallucination"]
   },
   {
-    num: 76, id: "vector-databases", title: "Vector Databases & Semantic Search", emoji: "🔍",
+    num: 76, id: "vector-databases", title: "Vector Databases & Semantic Search", icon: "chart-scatter-3d",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Storing and querying embeddings at scale: indexes, similarity metrics and hybrid search.",
-    chips: ["Indexes", "Similarity", "Hybrid"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "orbit-nodes",
+    chips: ["Indexes", "Similarity", "Hybrid"], stageArt: "orbit-nodes",
     status: "live", href: "courses/vector-databases/course.html",
     lessons: { href: "courses/vector-databases/course.html", label: "Guided lessons" },
     glossary: "courses/vector-databases/reference/vector-databases-glossary.html",
@@ -1286,10 +1285,10 @@ window.COURSES = [
     concepts: ["vector-search", "embedding", "database", "rag"]
   },
   {
-    num: 77, id: "ai-memory-context", title: "AI Memory & Context Management", emoji: "🧷",
+    num: 77, id: "ai-memory-context", title: "AI Memory & Context Management", icon: "history",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Short-term and long-term memory, summarisation and what to keep in a limited context window.",
-    chips: ["Memory", "Summaries", "Budget"], colors: { c1: "#8b5cf6", c2: "#22c55e" }, stageArt: "layers-orbit",
+    chips: ["Memory", "Summaries", "Budget"], stageArt: "layers-orbit",
     status: "live", href: "courses/ai-memory-context/course.html",
     lessons: { href: "courses/ai-memory-context/course.html", label: "Guided lessons" },
     glossary: "courses/ai-memory-context/reference/ai-memory-context-glossary.html",
@@ -1300,10 +1299,10 @@ window.COURSES = [
     concepts: ["memory", "context-window", "rag", "agent"]
   },
   {
-    num: 78, id: "ai-agents", title: "AI Agents & Agent Loops", emoji: "🔁",
+    num: 78, id: "ai-agents", title: "AI Agents & Agent Loops", icon: "robot",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Goal, plan, act, observe, repeat — building a loop that can use tools and recover from failure.",
-    chips: ["Loops", "Planning", "Tools"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "orbit-nodes",
+    chips: ["Loops", "Planning", "Tools"], stageArt: "orbit-nodes",
     status: "live", href: "courses/ai-agents/course.html",
     lessons: { href: "courses/ai-agents/course.html", label: "Guided lessons" },
     glossary: "courses/ai-agents/reference/ai-agents-glossary.html",
@@ -1314,10 +1313,10 @@ window.COURSES = [
     concepts: ["agent", "agent-loop", "tool-call", "memory", "guardrail"]
   },
   {
-    num: 79, id: "multi-agent-systems", title: "Multi-Agent Systems", emoji: "👥",
+    num: 79, id: "multi-agent-systems", title: "Multi-Agent Systems", icon: "users-group",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Splitting work across specialised agents: roles, handoffs, shared state and coordination cost.",
-    chips: ["Roles", "Handoffs", "Coordination"], colors: { c1: "#ec4899", c2: "#8b5cf6" }, stageArt: "orbit-nodes",
+    chips: ["Roles", "Handoffs", "Coordination"], stageArt: "orbit-nodes",
     status: "live", href: "courses/multi-agent-systems/course.html",
     lessons: { href: "courses/multi-agent-systems/course.html", label: "Guided lessons" },
     glossary: "courses/multi-agent-systems/reference/multi-agent-systems-glossary.html",
@@ -1328,10 +1327,10 @@ window.COURSES = [
     concepts: ["multi-agent", "agent", "agent-loop", "evaluation"]
   },
   {
-    num: 80, id: "mcp", title: "MCP & Tool-Connected AI Systems", emoji: "🔌",
+    num: 80, id: "mcp", title: "MCP & Tool-Connected AI Systems", icon: "plug",
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "A standard protocol for exposing tools and data to models — servers, clients, resources and prompts.",
-    chips: ["Protocol", "Servers", "Resources"], colors: { c1: "#0ea5e9", c2: "#6366f1" }, stageArt: "flow",
+    chips: ["Protocol", "Servers", "Resources"], stageArt: "flow",
     status: "live", href: "courses/mcp/course.html",
     lessons: { href: "courses/mcp/course.html", label: "Guided lessons" },
     glossary: "courses/mcp/reference/mcp-glossary.html",
@@ -1346,10 +1345,10 @@ window.COURSES = [
      LEVEL 9 — PRODUCTION AI ENGINEERING
      ========================================================== */
   {
-    num: 81, id: "ai-evaluation", title: "AI Evaluation & Testing", emoji: "📏",
+    num: 81, id: "ai-evaluation", title: "AI Evaluation & Testing", icon: "ruler-2",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Datasets, graders and rubrics — measuring whether a model change actually made things better.",
-    chips: ["Datasets", "Graders", "Rubrics"], colors: { c1: "#0ea5e9", c2: "#22c55e" }, stageArt: "bars-nodes",
+    chips: ["Datasets", "Graders", "Rubrics"], stageArt: "bars-nodes",
     status: "live", draft: true, href: "courses/ai-evaluation/course.html",
     lessons: { href: "courses/ai-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/ai-evaluation/reference/ai-evaluation-glossary.html",
@@ -1360,10 +1359,10 @@ window.COURSES = [
     concepts: ["evaluation", "testing", "llm", "hallucination"]
   },
   {
-    num: 82, id: "llm-observability", title: "LLM Observability & Tracing", emoji: "📡",
+    num: 82, id: "llm-observability", title: "LLM Observability & Tracing", icon: "activity",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Traces, spans, token accounting and prompt logs — seeing what your AI system actually did.",
-    chips: ["Traces", "Spans", "Tokens"], colors: { c1: "#3b82f6", c2: "#dc2626" }, stageArt: "bars",
+    chips: ["Traces", "Spans", "Tokens"], stageArt: "bars",
     status: "live", draft: true, href: "courses/llm-observability/course.html",
     lessons: { href: "courses/llm-observability/course.html", label: "Guided lessons" },
     glossary: "courses/llm-observability/reference/llm-observability-glossary.html",
@@ -1374,10 +1373,10 @@ window.COURSES = [
     concepts: ["evaluation", "inference", "token", "agent"]
   },
   {
-    num: 83, id: "hallucination-reliability", title: "Hallucination & Reliability Engineering", emoji: "🛡️",
+    num: 83, id: "hallucination-reliability", title: "Hallucination & Reliability Engineering", icon: "ghost",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Why models invent things, how to detect it, and the design patterns that make answers checkable.",
-    chips: ["Detection", "Grounding", "Checks"], colors: { c1: "#f59e0b", c2: "#ef4444" }, stageArt: "shield-pulse",
+    chips: ["Detection", "Grounding", "Checks"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/hallucination-reliability/course.html",
     lessons: { href: "courses/hallucination-reliability/course.html", label: "Guided lessons" },
     glossary: "courses/hallucination-reliability/reference/hallucination-reliability-glossary.html",
@@ -1388,10 +1387,10 @@ window.COURSES = [
     concepts: ["hallucination", "guardrail", "rag", "evaluation"]
   },
   {
-    num: 84, id: "rag-evaluation", title: "RAG Evaluation", emoji: "🔬",
+    num: 84, id: "rag-evaluation", title: "RAG Evaluation", icon: "file-search",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Measuring retrieval and generation separately: recall, precision, faithfulness and answer quality.",
-    chips: ["Recall", "Faithfulness", "Quality"], colors: { c1: "#14b8a6", c2: "#8b5cf6" }, stageArt: "bars-nodes",
+    chips: ["Recall", "Faithfulness", "Quality"], stageArt: "bars-nodes",
     status: "live", draft: true, href: "courses/rag-evaluation/course.html",
     lessons: { href: "courses/rag-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/rag-evaluation/reference/rag-evaluation-glossary.html",
@@ -1402,10 +1401,10 @@ window.COURSES = [
     concepts: ["rag", "evaluation", "vector-search", "hallucination"]
   },
   {
-    num: 85, id: "agent-evaluation", title: "Agent Evaluation", emoji: "🧭",
+    num: 85, id: "agent-evaluation", title: "Agent Evaluation", icon: "checklist",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Scoring multi-step behaviour: task success, tool correctness, cost per task and failure recovery.",
-    chips: ["Task success", "Tools", "Cost"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "orbit-nodes",
+    chips: ["Task success", "Tools", "Cost"], stageArt: "orbit-nodes",
     status: "live", draft: true, href: "courses/agent-evaluation/course.html",
     lessons: { href: "courses/agent-evaluation/course.html", label: "Guided lessons" },
     glossary: "courses/agent-evaluation/reference/agent-evaluation-glossary.html",
@@ -1416,10 +1415,10 @@ window.COURSES = [
     concepts: ["agent", "evaluation", "tool-call", "agent-loop"]
   },
   {
-    num: 86, id: "ai-guardrails", title: "AI Guardrails & Validation", emoji: "🚧",
+    num: 86, id: "ai-guardrails", title: "AI Guardrails & Validation", icon: "barrier-block",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Input filters, output validation, allow-lists and human review — bounding what a system may do.",
-    chips: ["Filters", "Validation", "Review"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "shield-pulse",
+    chips: ["Filters", "Validation", "Review"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/ai-guardrails/course.html",
     lessons: { href: "courses/ai-guardrails/course.html", label: "Guided lessons" },
     glossary: "courses/ai-guardrails/reference/ai-guardrails-glossary.html",
@@ -1430,10 +1429,10 @@ window.COURSES = [
     concepts: ["guardrail", "structured-output", "prompt-injection", "evaluation"]
   },
   {
-    num: 87, id: "ai-cost-latency", title: "AI Cost & Latency Engineering", emoji: "⏱️",
+    num: 87, id: "ai-cost-latency", title: "AI Cost & Latency Engineering", icon: "coin",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Token budgets, caching, streaming and batching — making AI features fast enough and cheap enough.",
-    chips: ["Caching", "Streaming", "Batching"], colors: { c1: "#f97316", c2: "#3b82f6" }, stageArt: "bars",
+    chips: ["Caching", "Streaming", "Batching"], stageArt: "bars",
     status: "live", draft: true, href: "courses/ai-cost-latency/course.html",
     lessons: { href: "courses/ai-cost-latency/course.html", label: "Guided lessons" },
     glossary: "courses/ai-cost-latency/reference/ai-cost-latency-glossary.html",
@@ -1444,10 +1443,10 @@ window.COURSES = [
     concepts: ["inference", "token", "ai-cost-latency", "evaluation"]
   },
   {
-    num: 88, id: "ai-model-routing", title: "AI Model Routing & Fallbacks", emoji: "🔀",
+    num: 88, id: "ai-model-routing", title: "AI Model Routing & Fallbacks", icon: "arrow-ramp-right",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Sending each request to the right model, and degrading gracefully when a provider fails.",
-    chips: ["Routing", "Fallbacks", "Retries"], colors: { c1: "#6366f1", c2: "#14b8a6" }, stageArt: "flow",
+    chips: ["Routing", "Fallbacks", "Retries"], stageArt: "flow",
     status: "live", draft: true, href: "courses/ai-model-routing/course.html",
     lessons: { href: "courses/ai-model-routing/course.html", label: "Guided lessons" },
     glossary: "courses/ai-model-routing/reference/ai-model-routing-glossary.html",
@@ -1458,10 +1457,10 @@ window.COURSES = [
     concepts: ["llm", "inference", "guardrail", "evaluation"]
   },
   {
-    num: 89, id: "production-ai-architecture", title: "Production AI Architecture", emoji: "🏭",
+    num: 89, id: "production-ai-architecture", title: "Production AI Architecture", icon: "building-factory-2",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Putting the pieces together: services, queues, storage, evaluation and deployment for AI features.",
-    chips: ["Services", "Queues", "Deployment"], colors: { c1: "#ec4899", c2: "#6366f1" }, stageArt: "layers-orbit",
+    chips: ["Services", "Queues", "Deployment"], stageArt: "layers-orbit",
     status: "live", draft: true, href: "courses/production-ai-architecture/course.html",
     lessons: { href: "courses/production-ai-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/production-ai-architecture/reference/production-ai-architecture-glossary.html",
@@ -1472,10 +1471,10 @@ window.COURSES = [
     concepts: ["backend", "separation-of-concerns", "evaluation", "guardrail", "agent"]
   },
   {
-    num: 90, id: "reliable-ai-systems", title: "Building Reliable AI Systems", emoji: "🧱",
+    num: 90, id: "reliable-ai-systems", title: "Building Reliable AI Systems", icon: "heartbeat",
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Designing for failure, drift and change — the habits that keep an AI feature trustworthy over time.",
-    chips: ["Failure", "Drift", "Trust"], colors: { c1: "#0ea5e9", c2: "#a855f7" }, stageArt: "shield-pulse",
+    chips: ["Failure", "Drift", "Trust"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/reliable-ai-systems/course.html",
     lessons: { href: "courses/reliable-ai-systems/course.html", label: "Guided lessons" },
     glossary: "courses/reliable-ai-systems/reference/reliable-ai-systems-glossary.html",
@@ -1490,10 +1489,10 @@ window.COURSES = [
      LEVEL 10 — SECURITY, SYSTEMS & ARCHITECTURE
      ========================================================== */
   {
-    num: 91, id: "cybersecurity-fundamentals", title: "Cybersecurity Fundamentals", emoji: "🔐",
+    num: 91, id: "cybersecurity-fundamentals", title: "Cybersecurity Fundamentals", icon: "shield-lock",
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Threat models, attack surfaces and defence in depth — how to think like an attacker, safely.",
-    chips: ["Threats", "Surfaces", "Defence"], colors: { c1: "#0ea5e9", c2: "#22c55e" }, stageArt: "shield-pulse",
+    chips: ["Threats", "Surfaces", "Defence"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/cybersecurity-fundamentals/course.html",
     lessons: { href: "courses/cybersecurity-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/cybersecurity-fundamentals/reference/cybersecurity-fundamentals-glossary.html",
@@ -1504,10 +1503,10 @@ window.COURSES = [
     concepts: ["authentication", "guardrail"]
   },
   {
-    num: 92, id: "web-security", title: "Web Application Security", emoji: "🕸️",
+    num: 92, id: "web-security", title: "Web Application Security", icon: "lock-access",
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Injection, XSS, CSRF, broken access control and the OWASP risks that keep showing up in real apps.",
-    chips: ["Injection", "XSS", "Access control"], colors: { c1: "#ef4444", c2: "#f59e0b" }, stageArt: "shield-pulse",
+    chips: ["Injection", "XSS", "Access control"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/web-security/course.html",
     lessons: { href: "courses/web-security/course.html", label: "Guided lessons" },
     glossary: "courses/web-security/reference/web-security-glossary.html",
@@ -1518,10 +1517,10 @@ window.COURSES = [
     concepts: ["authentication", "guardrail", "api"]
   },
   {
-    num: 93, id: "secrets-identity", title: "Secrets, Credentials & Identity", emoji: "🗝️",
+    num: 93, id: "secrets-identity", title: "Secrets, Credentials & Identity", icon: "key",
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Key management, rotation, least privilege and identity between services — keeping secrets out of code.",
-    chips: ["Keys", "Rotation", "Least privilege"], colors: { c1: "#22c55e", c2: "#3b82f6" }, stageArt: "shield-pulse",
+    chips: ["Keys", "Rotation", "Least privilege"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/secrets-identity/course.html",
     lessons: { href: "courses/secrets-identity/course.html", label: "Guided lessons" },
     glossary: "courses/secrets-identity/reference/secrets-identity-glossary.html",
@@ -1532,10 +1531,10 @@ window.COURSES = [
     concepts: ["authentication", "guardrail"]
   },
   {
-    num: 94, id: "prompt-injection", title: "Prompt Injection & AI Security", emoji: "💉",
+    num: 94, id: "prompt-injection", title: "Prompt Injection & AI Security", icon: "vaccine",
     tag: "AI SECURITY", category: "ai-security", level: "advanced", tier: 10,
     desc: "Direct and indirect injection, data exfiltration and why untrusted text must never be treated as instructions.",
-    chips: ["Injection", "Exfiltration", "Trust"], colors: { c1: "#ec4899", c2: "#ef4444" }, stageArt: "shield-pulse",
+    chips: ["Injection", "Exfiltration", "Trust"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/prompt-injection/course.html",
     lessons: { href: "courses/prompt-injection/course.html", label: "Guided lessons" },
     glossary: "courses/prompt-injection/reference/prompt-injection-glossary.html",
@@ -1546,10 +1545,10 @@ window.COURSES = [
     concepts: ["prompt-injection", "guardrail", "prompt", "agent"]
   },
   {
-    num: 95, id: "ai-agent-security", title: "Securing AI Agents & Tools", emoji: "🛡️",
+    num: 95, id: "ai-agent-security", title: "Securing AI Agents & Tools", icon: "shield-check",
     tag: "AI SECURITY", category: "ai-security", level: "advanced", tier: 10,
     desc: "Sandboxing tools, scoping permissions and limiting blast radius when an agent can actually act.",
-    chips: ["Sandboxing", "Permissions", "Blast radius"], colors: { c1: "#f59e0b", c2: "#ec4899" }, stageArt: "shield-pulse",
+    chips: ["Sandboxing", "Permissions", "Blast radius"], stageArt: "shield-pulse",
     status: "live", draft: true, href: "courses/ai-agent-security/course.html",
     lessons: { href: "courses/ai-agent-security/course.html", label: "Guided lessons" },
     glossary: "courses/ai-agent-security/reference/ai-agent-security-glossary.html",
@@ -1560,10 +1559,10 @@ window.COURSES = [
     concepts: ["prompt-injection", "guardrail", "agent", "tool-call", "mcp"]
   },
   {
-    num: 96, id: "docker-containers", title: "Docker & Containers", emoji: "🐳",
+    num: 96, id: "docker-containers", title: "Docker & Containers", icon: "brand-docker",
     tag: "DEVOPS", category: "devops", level: "advanced", tier: 10,
     desc: "Images, containers, volumes and compose — packaging software so it runs the same everywhere.",
-    chips: ["Images", "Compose", "Volumes"], colors: { c1: "#f97316", c2: "#dc2626" }, stageArt: "gear-flow",
+    chips: ["Images", "Compose", "Volumes"], stageArt: "gear-flow",
     status: "live", draft: true, href: "courses/docker-containers/course.html",
     lessons: { href: "courses/docker-containers/course.html", label: "Guided lessons" },
     glossary: "courses/docker-containers/reference/docker-containers-glossary.html",
@@ -1574,10 +1573,10 @@ window.COURSES = [
     concepts: ["container", "backend"]
   },
   {
-    num: 97, id: "ci-cd", title: "CI/CD & Automated Deployment", emoji: "🔁",
+    num: 97, id: "ci-cd", title: "CI/CD & Automated Deployment", icon: "infinity",
     tag: "DEVOPS", category: "devops", level: "advanced", tier: 10,
     desc: "Automate build, test and deploy so every change ships safely and repeatably.",
-    chips: ["Pipelines", "Build", "Deploy"], colors: { c1: "#6366f1", c2: "#0ea5e9" }, stageArt: "gear-flow",
+    chips: ["Pipelines", "Build", "Deploy"], stageArt: "gear-flow",
     status: "live", draft: true, href: "courses/ci-cd/course.html",
     lessons: { href: "courses/ci-cd/course.html", label: "Guided lessons" },
     glossary: "courses/ci-cd/reference/ci-cd-glossary.html",
@@ -1588,10 +1587,10 @@ window.COURSES = [
     concepts: ["testing", "container", "git"]
   },
   {
-    num: 98, id: "cloud-architecture", title: "Cloud Architecture", emoji: "☁️",
+    num: 98, id: "cloud-architecture", title: "Cloud Architecture", icon: "cloud",
     tag: "CLOUD", category: "cloud", level: "advanced", tier: 10,
     desc: "Compute, storage, networking and identity — the mental model behind every cloud provider.",
-    chips: ["Compute", "Storage", "IAM"], colors: { c1: "#3b82f6", c2: "#14b8a6" }, stageArt: "globe-nodes",
+    chips: ["Compute", "Storage", "IAM"], stageArt: "globe-nodes",
     status: "live", draft: true, href: "courses/cloud-architecture/course.html",
     lessons: { href: "courses/cloud-architecture/course.html", label: "Guided lessons" },
     glossary: "courses/cloud-architecture/reference/cloud-architecture-glossary.html",
@@ -1602,10 +1601,10 @@ window.COURSES = [
     concepts: ["container", "backend", "authentication"]
   },
   {
-    num: 99, id: "distributed-systems", title: "Distributed Systems & Scalability", emoji: "🕸️",
+    num: 99, id: "distributed-systems", title: "Distributed Systems & Scalability", icon: "affiliate",
     tag: "ARCHITECTURE", category: "architecture", level: "advanced", tier: 10,
     desc: "Consistency, partitioning, replication and failure — reasoning about many machines as one system.",
-    chips: ["Consistency", "Replication", "Failure"], colors: { c1: "#7c3aed", c2: "#06b6d4" }, stageArt: "orbit-nodes",
+    chips: ["Consistency", "Replication", "Failure"], stageArt: "orbit-nodes",
     status: "live", draft: true, href: "courses/distributed-systems/course.html",
     lessons: { href: "courses/distributed-systems/course.html", label: "Guided lessons" },
     glossary: "courses/distributed-systems/reference/distributed-systems-glossary.html",
@@ -1616,10 +1615,10 @@ window.COURSES = [
     concepts: ["transaction", "complexity", "backend"]
   },
   {
-    num: 100, id: "system-design", title: "System Design: From Idea to Production", emoji: "🧭",
+    num: 100, id: "system-design", title: "System Design: From Idea to Production", icon: "sitemap",
     tag: "ARCHITECTURE", category: "architecture", level: "advanced", tier: 10,
     desc: "Caching, queues, sharding and trade-offs — designing a system end to end and defending the choices.",
-    chips: ["Caching", "Queues", "Sharding"], colors: { c1: "#2563eb", c2: "#a855f7" }, stageArt: "layers-orbit",
+    chips: ["Caching", "Queues", "Sharding"], stageArt: "layers-orbit",
     status: "live", draft: true, href: "courses/system-design/course.html",
     lessons: { href: "courses/system-design/course.html", label: "Guided lessons" },
     glossary: "courses/system-design/reference/system-design-glossary.html",
@@ -1630,10 +1629,10 @@ window.COURSES = [
     concepts: ["backend", "database", "complexity", "separation-of-concerns", "transaction"]
   },
   {
-    num: 101, id: "typescript-fundamentals", title: "TypeScript Fundamentals", emoji: "📘",
+    num: 101, id: "typescript-fundamentals", title: "TypeScript Fundamentals", icon: "brand-typescript",
     tag: "WEB", category: "web", level: "intermediate", tier: 3,
     desc: "Bring static typing to JavaScript for robust, scalable front-end and back-end applications.",
-    chips: ["Static Types", "Interfaces", "Generics"], colors: { c1: "#2563eb", c2: "#0ea5e9" }, stageArt: "code",
+    chips: ["Static Types", "Interfaces", "Generics"], stageArt: "code",
     status: "live", href: "courses/typescript-fundamentals/course.html",
     lessons: { href: "courses/typescript-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/typescript-fundamentals/reference/typescript-fundamentals-glossary.html",
@@ -1642,10 +1641,10 @@ window.COURSES = [
     prereq: ["javascript-fundamentals"], related: ["react-architecture", "nodejs-backend"], paths: ["frontend-engineer", "full-stack-developer"]
   },
   {
-    num: 102, id: "nodejs-backend", title: "Node.js & Backend JavaScript", emoji: "🟢",
+    num: 102, id: "nodejs-backend", title: "Node.js & Backend JavaScript", icon: "brand-nodejs",
     tag: "WEB", category: "web", level: "intermediate", tier: 4,
     desc: "Build scalable backend services using event-driven, non-blocking I/O in JavaScript.",
-    chips: ["Event Loop", "Express", "Streams"], colors: { c1: "#22c55e", c2: "#0ea5e9" }, stageArt: "code-pulse",
+    chips: ["Event Loop", "Express", "Streams"], stageArt: "code-pulse",
     status: "live", href: "courses/nodejs-backend/course.html",
     lessons: { href: "courses/nodejs-backend/course.html", label: "Guided lessons" },
     glossary: "courses/nodejs-backend/reference/nodejs-backend-glossary.html",
@@ -1654,10 +1653,10 @@ window.COURSES = [
     prereq: ["javascript-fundamentals", "http"], related: ["rest-apis-json", "frontend-backend"], paths: ["backend-engineer", "full-stack-developer"]
   },
   {
-    num: 103, id: "kubernetes-orchestration", title: "Kubernetes & Orchestration", emoji: "☸️",
+    num: 103, id: "kubernetes-orchestration", title: "Kubernetes & Orchestration", icon: "ship",
     tag: "DEVOPS", category: "devops", level: "advanced", tier: 6,
     desc: "Deploy, scale, and manage containerized applications securely across clusters.",
-    chips: ["Pods", "Services", "Scaling"], colors: { c1: "#3b82f6", c2: "#8b5cf6" }, stageArt: "layers",
+    chips: ["Pods", "Services", "Scaling"], stageArt: "layers",
     status: "live", href: "courses/kubernetes-orchestration/course.html",
     lessons: { href: "courses/kubernetes-orchestration/course.html", label: "Guided lessons" },
     glossary: "courses/kubernetes-orchestration/reference/kubernetes-orchestration-glossary.html",
@@ -1666,10 +1665,10 @@ window.COURSES = [
     prereq: ["docker-containers"], related: ["cloud-architecture", "distributed-systems"], paths: ["devops"]
   },
   {
-    num: 104, id: "infrastructure-as-code", title: "Infrastructure as Code", emoji: "🏗️",
+    num: 104, id: "infrastructure-as-code", title: "Infrastructure as Code", icon: "crane",
     tag: "DEVOPS", category: "devops", level: "intermediate", tier: 5,
     desc: "Define, provision, and version cloud infrastructure predictably and reliably.",
-    chips: ["Terraform", "State", "Modules"], colors: { c1: "#8b5cf6", c2: "#c026d3" }, stageArt: "term-layers",
+    chips: ["Terraform", "State", "Modules"], stageArt: "term-layers",
     status: "live", href: "courses/infrastructure-as-code/course.html",
     lessons: { href: "courses/infrastructure-as-code/course.html", label: "Guided lessons" },
     glossary: "courses/infrastructure-as-code/reference/infrastructure-as-code-glossary.html",
@@ -1678,10 +1677,10 @@ window.COURSES = [
     prereq: ["cloud-architecture", "command-line-shell"], related: ["ci-cd", "kubernetes-orchestration"], paths: ["devops"]
   },
   {
-    num: 105, id: "data-pipelines-etl", title: "Data Pipelines & ETL", emoji: "🚰",
+    num: 105, id: "data-pipelines-etl", title: "Data Pipelines & ETL", icon: "droplets",
     tag: "DATA", category: "data", level: "intermediate", tier: 5,
     desc: "Extract, transform, and move large datasets efficiently and reliably between systems.",
-    chips: ["ETL", "Batch", "Streaming"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "flow",
+    chips: ["ETL", "Batch", "Streaming"], stageArt: "flow",
     status: "live", href: "courses/data-pipelines-etl/course.html",
     lessons: { href: "courses/data-pipelines-etl/course.html", label: "Guided lessons" },
     glossary: "courses/data-pipelines-etl/reference/data-pipelines-etl-glossary.html",
@@ -1690,10 +1689,10 @@ window.COURSES = [
     prereq: ["python-files-json-data", "sql-relational-databases"], related: ["database-indexes-performance", "machine-learning"], paths: ["data-engineer", "data-analyst"]
   },
   {
-    num: 106, id: "web-accessibility", title: "Web Accessibility (a11y)", emoji: "♿",
+    num: 106, id: "web-accessibility", title: "Web Accessibility (a11y)", icon: "accessible",
     tag: "WEB", category: "web", level: "intermediate", tier: 3,
     desc: "Design and build web interfaces that are usable by everyone, regardless of ability.",
-    chips: ["ARIA", "Semantics", "Keyboard"], colors: { c1: "#06b6d4", c2: "#3b82f6" }, stageArt: "layers",
+    chips: ["ARIA", "Semantics", "Keyboard"], stageArt: "layers",
     status: "live", href: "courses/web-accessibility/course.html",
     lessons: { href: "courses/web-accessibility/course.html", label: "Guided lessons" },
     glossary: "courses/web-accessibility/reference/web-accessibility-glossary.html",
@@ -1702,10 +1701,10 @@ window.COURSES = [
     prereq: ["html-dom", "css-layout"], related: ["ui-ux-for-engineers", "react-architecture"], paths: ["frontend-engineer", "full-stack-developer"]
   },
   {
-    num: 107, id: "webassembly", title: "WebAssembly", emoji: "🕸️",
+    num: 107, id: "webassembly", title: "WebAssembly", icon: "binary",
     tag: "WEB", category: "web", level: "advanced", tier: 8,
     desc: "Run compiled, high-performance code in the browser at near-native speed.",
-    chips: ["Wasm", "Performance", "Compilation"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "layers-orbit",
+    chips: ["Wasm", "Performance", "Compilation"], stageArt: "layers-orbit",
     status: "live", href: "courses/webassembly/course.html",
     lessons: { href: "courses/webassembly/course.html", label: "Guided lessons" },
     glossary: "courses/webassembly/reference/webassembly-glossary.html",
@@ -1714,10 +1713,10 @@ window.COURSES = [
     prereq: ["how-computers-work", "javascript-fundamentals"], related: ["html-dom", "how-the-internet-works"], paths: ["frontend-engineer"]
   },
   {
-    num: 108, id: "ui-ux-for-engineers", title: "UI & UX for Engineers", emoji: "🎨",
+    num: 108, id: "ui-ux-for-engineers", title: "UI & UX for Engineers", icon: "palette",
     tag: "DESIGN", category: "design", level: "beginner", tier: 2,
     desc: "Design thinking, color theory, typography, and spacing for developers building interfaces.",
-    chips: ["Layouts", "Colors", "Usability"], colors: { c1: "#ec4899", c2: "#f43f5e" }, stageArt: "layers",
+    chips: ["Layouts", "Colors", "Usability"], stageArt: "layers",
     status: "live", href: "courses/ui-ux-for-engineers/course.html",
     lessons: { href: "courses/ui-ux-for-engineers/course.html", label: "Guided lessons" },
     glossary: "courses/ui-ux-for-engineers/reference/ui-ux-for-engineers-glossary.html",
