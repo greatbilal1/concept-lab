@@ -26,73 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Metric Alignment</span>
 
   <h1 class="lesson-title">Distance Metrics: Cosine, L2 (Euclidean), and Inner Product</h1>
-  <p class="lesson-lede">
-    Configuring vector index metrics: Cosine Distance, Euclidean (L2), and Inner Product (IP), and why metric matching is mandatory.
-  </p>
+  <p class="lesson-lede">Someone asks about brakes, and the top result is a long, rambling note that is mostly about tyres. The index worked. The measure of "near" did not.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to configure and match distance metrics in vector databases.</span>
-    <span><b>Mission link</b> Mastering distance metrics: cosine, l2 (euclidean), and inner product across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose between cosine distance, L2 distance and inner product</span>
+    <span><b>Mission link</b> Get the right results before making them fast</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Distance Metrics: Cosine, L2 (Euclidean), and Inner Product</h2>
-  <p>When initializing a vector index in pgvector, Chroma, or Pinecone, you must specify the <strong>Distance Metric</strong>. Configuring the wrong metric is a silent bug: the database runs smoothly, returns 20 results in 2ms, but the results are semantically wrong!</p>
+  <h2><span class="n">1</span>Three measures</h2>
+  <div id="cards1"></div>
+<p>Our question is about brakes: (1.0, 0.0). We add a long workshop diary, mostly about tyres, whose vector is (2.0, 4.0).</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Configuring vector index metrics: Cosine Distance, Euclidean (L2), and Inner Product (IP), and why metric matching is mandatory.
-  </div>
+notes = {"rim brakes": (0.9, 0.1), "brake pads": (0.4, 0.0), "long diary": (2.0, 4.0)}
+q = (1.0, 0.0)
 
-  <div id="predict1"></div>
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
 
-  <h2><span class="n">2</span>pgvector Distance Operators</h2>
-  <p>The three standard vector index metrics:</p>
+def cosine(a, b):
+    return dot(a, b) / (math.hypot(*a) * math.hypot(*b))
 
-  <div id="diagram1"></div>
+print("inner product:", max(notes, key=lambda n: dot(q, notes[n])))
+print("L2:           ", min(notes, key=lambda n: math.dist(q, notes[n])))
+print("cosine:       ", max(notes, key=lambda n: cosine(q, notes[n])))</code></pre>
+  <pre><code data-lang="text">inner product: long diary
+L2:            rim brakes
+cosine:        brake pads</code></pre>
+<p>Three measures, three winners. Inner product chose the diary because it is long. L2 chose the note at the closest position. Cosine chose the note pointing the same way as the question, however short.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>The Normalization Equivalence</h2>
-  <ul><li><strong>1. Cosine Distance ($1 - \cos(\theta)$):</strong> Measures the angular divergence between vectors. In pgvector: <code><=></code> operator. Standard for text embeddings because it ignores document length differences.</li><li><strong>2. Inner Product / Dot Product ($- u \cdot v$):</strong> In pgvector: <code><#></code> operator. The raw dot product (multiplied by $-1$ so smaller is closer). Fastest to compute on hardware!</li><li><strong>3. Euclidean Distance (L2) ($\sqrt{\sum (u_i - v_i)^2}$):</strong> In pgvector: <code><-></code> operator. Straight-line distance. Used in computer vision (facial recognition) and clustering.</li></ul><pre><code># Creating an HNSW Index with Cosine Distance in PostgreSQL (pgvector):
-CREATE TABLE document_chunks (
-    id SERIAL PRIMARY KEY,
-    content TEXT,
-    embedding vector(1536) -- OpenAI embedding dimension
-);
+  <h2><span class="n">2</span>Make them agree</h2>
+<p>To <b>normalize</b> a vector, divide it by its length so the length becomes 1. Then inner product and cosine are the same number, and L2 gives the same order too. Check what your embedding model's documentation recommends, and whether its vectors are already normalized.</p>
+  <div id="trace3"></div>
 
--- Create HNSW index using cosine distance operator (<=>):
-CREATE INDEX ON document_chunks 
-USING hnsw (embedding vector_cosine_ops)
-WITH (m = 16, ef_construction = 64);</code></pre><div class="callout"><p><strong>The Normalization Shortcut:</strong> If you L2-normalize all vectors (length = 1.0) before inserting them, Euclidean Distance, Cosine Distance, and Dot Product become mathematically monotonic equivalents!</p></div>
+  <h2><span class="n">3</span>In pgvector</h2>
+<p>Each measure has an operator. All of them return a <b>distance</b>, so you sort ascending.</p>
+  <pre><code data-lang="sql">SELECT title FROM notes ORDER BY embedding &lt;-&gt; '[1,0]' LIMIT 3;  -- L2
+SELECT title FROM notes ORDER BY embedding &lt;=&gt; '[1,0]' LIMIT 3;  -- cosine distance
+SELECT title FROM notes ORDER BY embedding &lt;#&gt; '[1,0]' LIMIT 3;  -- NEGATIVE inner product
 
-  <div id="trace1"></div>
+SELECT 1 - (embedding &lt;=&gt; '[1,0]') AS cosine_similarity FROM notes;
+CREATE INDEX ON notes USING hnsw (embedding vector_cosine_ops);</code></pre>
+<div class="note warn"><span class="note-label">Watch out</span>Add an index for each distance function you use: <code>vector_cosine_ops</code> serves <code>&lt;=&gt;</code>, <code>vector_l2_ops</code> serves <code>&lt;-&gt;</code>, <code>vector_ip_ops</code> serves <code>&lt;#&gt;</code>. Zero vectors are not indexed for cosine distance: they have no direction.</div>
+<p>For vectors already normalized to length 1, the pgvector README recommends inner product for best performance.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the distance metric sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to configure and match distance metrics in vector databases.</p>
+    <p>Cosine compares direction, L2 compares position, inner product also rewards length.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where distance metrics: cosine, l2 (euclidean), and inner product applies.</li>
-    <li>Author a unit test or verification script exercising distance metrics: cosine, l2 (euclidean), and inner product.</li>
-    <li>Document team architectural conventions regarding distance metrics: cosine, l2 (euclidean), and inner product.</li>
+    <li>Normalize all three notes and rerun the first script. Do the winners now agree?</li>
+    <li>Go on to <a href="0004-metadata-filtering-pre-vs-post.html">Lesson 04</a>: searching only some rows.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Distance Metrics: Cosine, L2 (Euclidean), and Inner Product.
+    <a href="https://github.com/pgvector/pgvector#distances">pgvector README</a>, on the operators, their index classes and normalized vectors.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why does a model produce longer vectors for some texts?", "does L2 ever make sense for text?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,133 +114,142 @@ WITH (m = 16, ef_construction = 64);</code></pre><div class="callout"><p><strong
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens if an embedding model was trained using Cosine Distance, but you configure your vector index to use Euclidean L2 distance on unnormalized vectors?",
-    a: ["Search results will be corrupted by document length differences, returning suboptimal or completely irrelevant nearest neighbors","The database will refuse to start","The computer processor will overheat","Vectors will be deleted"],
-    c: 0,
-    why: "Index distance metrics must match the training objective of the embedding model to preserve semantic geometry."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "L2 (Euclidean)",
+      "body": "The straight line between two points. Smaller is closer."
+    },
+    {
+      "title": "Inner product",
+      "body": "Multiply matching numbers and add. Larger is closer. Longer vectors score higher."
+    },
+    {
+      "title": "Cosine",
+      "body": "Inner product divided by both lengths. Compares direction only."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "<=> (Cosine Distance)",
-            "lines": [
-                  "vector_cosine_ops",
-                  "1.0 - cosine_similarity",
-                  "Standard for text embeddings"
-            ]
-      },
-      {
-            "title": "<#> (Negative Inner Product)",
-            "lines": [
-                  "vector_ip_ops",
-                  "- (u . v)",
-                  "Blazing fast on normalized unit vectors"
-            ]
-      },
-      {
-            "title": "<-> (Euclidean L2 Distance)",
-            "lines": [
-                  "vector_l2_ops",
-                  "Straight line distance in hyperspace",
-                  "Standard for vision embeddings"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You double every number in \"rim brakes\". Which score for it stays the same?",
+  "a": [
+    "Inner product",
+    "L2 distance",
+    "Cosine similarity"
+  ],
+  "c": 2,
+  "why": "Doubling changes the length, not the direction. The inner product doubles, and the point moves away from the question."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Distance Metrics: Cosine, L2 (Euclidean), and Inner Product",
-      "def execute_flow():",
-      "    # Configuring vector index metrics: Cosine Distance,...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Distance Metrics: Cosine, L2 (Euclidean), and Inner Product"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unnormalized Vectors"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Unit Normalized (||v|| = 1)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Normalize the diary",
+  "code": [
+    "import math",
+    "v = (3.0, 4.0)",
+    "length = math.hypot(*v)",
+    "unit = (v[0] / length, v[1] / length)",
+    "check = math.hypot(*unit)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "v": "(3.0, 4.0)"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "length": "5.0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "unit": "(0.6, 0.8)"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "check": "1.0"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In pgvector, text embeddings standardly use {1} distance using vector_cosine_ops, which simplifies to dot product when vectors are {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "cosine"
-            ],
-            "why": "Angular directional distance"
-      },
-      {
-            "a": [
-                  "normalized"
-            ],
-            "why": "Scaled to unit length 1.0"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Write cosine distance",
+  "task": "Return cosine <b>distance<\/b>: 0 for the same direction, 1 for a right angle. The starter returns the inner product.",
+  "starter": "import math\n\ndef cosine_distance(a, b):\n    return sum(x * y for x, y in zip(a, b))\n\nprint(cosine_distance((1, 0), (2, 0)))\n",
+  "solution": "import math\n\ndef cosine_distance(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    return 1 - dot / (math.hypot(*a) * math.hypot(*b))\n\nprint(cosine_distance((1, 0), (2, 0)))\n",
+  "tests": [
+    {
+      "code": "assert abs(cosine_distance((1, 0), (2, 0))) < 1e-9",
+      "message": "Same direction gives 0, whatever the length"
+    },
+    {
+      "code": "assert abs(cosine_distance((1, 0), (0, 3)) - 1) < 1e-9",
+      "message": "A right angle gives 1"
+    },
+    {
+      "code": "assert abs(cosine_distance((3, 4), (4, 3)) - 0.04) < 1e-9",
+      "message": "(3,4) and (4,3) are 0.04 apart"
+    }
+  ],
+  "hints": [
+    "math.hypot(*a) is the length of a.",
+    "Distance is 1 minus similarity."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What pgvector operator computes cosine distance between two vector columns?",
-      a: ["<=>","<->","<#>","=="],
-      c: 0,
-      why: "<=> represents cosine distance in pgvector."
-    },
-    {
-      q: "Why does Inner Product (IP) search run faster on hardware than Cosine Distance?",
-      a: ["It requires only multiplication and addition, avoiding expensive square root and vector norm divisions","It runs on paper","It uses no RAM","It is written in assembly"],
-      c: 0,
-      why: "Dot product avoids computing vector lengths at query time."
-    },
-    {
-      q: "What happens if you query an index built with 'vector_l2_ops' using the '<=>' cosine operator?",
-      a: ["PostgreSQL cannot use the HNSW index and falls back to a slow, brute-force sequential table scan","The query crashes the database","The table is deleted","The server reboots"],
-      c: 0,
-      why: "Index operator classes must match query operators for the database planner to use the index."
-    },
-    {
-      q: "Why is Euclidean L2 distance commonly used in facial recognition embeddings?",
-      a: ["Face embedding models (like FaceNet) are explicitly trained with triplet loss to map faces to absolute Euclidean coordinates","Faces are flat","Cameras only measure L2 distance","Humans look like Euclidean geometry"],
-      c: 0,
-      why: "FaceNet models train directly using Euclidean distance loss on the unit hypersphere."
-    }
-  ]);
+  {
+    "q": "Which measure ignores how long a vector is?",
+    "a": [
+      "Inner product",
+      "L2 distance",
+      "Cosine",
+      "All three"
+    ],
+    "c": 2,
+    "why": "Cosine divides by both lengths. Inner product and L2 both change when a vector is scaled."
+  },
+  {
+    "q": "In pgvector, what does <code>&lt;#&gt;<\/code> return?",
+    "a": [
+      "Negative inner product",
+      "Cosine similarity",
+      "Squared L2 distance",
+      "The inner product"
+    ],
+    "c": 0,
+    "why": "It is negated so that ascending order gives the best match first. Multiply by -1 to read the inner product."
+  },
+  {
+    "q": "Vectors all have length 1. Cosine and inner product will",
+    "a": [
+      "Rank in opposite order",
+      "Rank the same way",
+      "Differ for long texts",
+      "Both return zero"
+    ],
+    "c": 1,
+    "why": "Dividing by lengths of 1 changes nothing. A long text's vector still has length 1 after normalizing."
+  },
+  {
+    "q": "Your queries use <code>&lt;=&gt;<\/code>. Which index operator class matches?",
+    "a": [
+      "vector_l2_ops",
+      "vector_ip_ops",
+      "vector_l1_ops",
+      "vector_cosine_ops"
+    ],
+    "c": 3,
+    "why": "The index must be built for the same distance function as the query. The others serve other operators."
+  }
+]);
 </script>
 </body>
 </html>

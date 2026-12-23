@@ -1276,7 +1276,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Storing and querying embeddings at scale: indexes, similarity metrics and hybrid search.",
     chips: ["Indexes", "Similarity", "Hybrid"], colors: { c1: "#14b8a6", c2: "#3b82f6" }, stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/vector-databases/course.html",
+    status: "live", href: "courses/vector-databases/course.html",
     lessons: { href: "courses/vector-databases/course.html", label: "Guided lessons" },
     glossary: "courses/vector-databases/reference/vector-databases-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

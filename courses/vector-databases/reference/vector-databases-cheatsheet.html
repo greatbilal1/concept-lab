@@ -33,53 +33,62 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">PostgreSQL HNSW Index Creation (pgvector)</a>
-    <a href="#sec-2">Reciprocal Rank Fusion (RRF) Formula</a>
-    <a href="#sec-3">ChromaDB Local Embedded Query</a>
-    <a href="#sec-4">Single-Stage Filtered SQL Query</a>
+    <a href="#sec-1">Exact search (Python)</a>
+    <a href="#sec-2">pgvector indexes</a>
+    <a href="#sec-3">Distance operators</a>
+    <a href="#sec-4">Filtered search</a>
+    <a href="#sec-5">Reciprocal Rank Fusion</a>
+    <a href="#sec-6">Storage and upkeep</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>PostgreSQL HNSW Index Creation (pgvector)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Exact search (Python)</h2>
   <div class="snippet">
-    <div class="lbl">Production vector index setup</div>
-    <pre><code>-- Increase maintenance memory for fast build:
-SET maintenance_work_mem = '8GB';
--- Create HNSW index with cosine distance (&lt;=&gt;):
-CREATE INDEX CONCURRENTLY ON document_chunks
-USING hnsw (embedding vector_cosine_ops)
-WITH (m = 16, ef_construction = 64);</code></pre>
+    <pre><code>sorted(notes, key=lambda n: math.dist(query, notes[n]))[:k]</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0001-why-relational-databases-struggle-vectors.html">Lesson 01 — Why Relational Databases Struggle with Vector Similarity at Scale</a>.</p>
+
+  <h2 id="sec-2"><span class="n">2</span>pgvector indexes</h2>
+  <div class="snippet">
+    <pre><code>CREATE INDEX ON notes USING hnsw (embedding vector_cosine_ops);
+SET hnsw.ef_search = 100;   -- default 40
+CREATE INDEX ON notes USING ivfflat (embedding vector_l2_ops) WITH (lists = 100);
+SET ivfflat.probes = 10;</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0002-vector-index-algorithms-hnsw-ivfflat.html">Lesson 02 — Vector Index Algorithms: Flat vs HNSW vs IVFFlat</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Distance operators</h2>
+  <div class="snippet">
+    <pre><code>&lt;-&gt;  L2 distance             vector_l2_ops
+&lt;=&gt;  cosine distance         vector_cosine_ops
+&lt;#&gt;  NEGATIVE inner product  vector_ip_ops</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-vector-database-distance-metrics.html">Lesson 03 — Distance Metrics: Cosine, L2 (Euclidean), and Inner Product</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Reciprocal Rank Fusion (RRF) Formula</h2>
+  <h2 id="sec-4"><span class="n">4</span>Filtered search</h2>
   <div class="snippet">
-    <div class="lbl">Merging hybrid search rankings</div>
-    <pre><code>def rrf_score(ranks_dict, k=60):
-    # ranks_dict = {doc_id: [rank_in_bm25, rank_in_vector]}
-    return sum(1.0 / (k + rank) for rank in ranks_dict.values())</code></pre>
+    <pre><code>CREATE INDEX ON notes (bike);
+SET hnsw.iterative_scan = strict_order;  -- before pgvector 1.0
+SELECT title FROM notes WHERE bike = 'ebike'
+ORDER BY embedding &lt;=&gt; $1 LIMIT 5;</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-metadata-filtering-pre-vs-post.html">Lesson 04 — Metadata Filtering: Pre-Filtering vs Post-Filtering</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Reciprocal Rank Fusion</h2>
+  <div class="snippet">
+    <pre><code>for ranking in lists:
+    for rank, doc in enumerate(ranking, start=1):
+        scores[doc] = scores.get(doc, 0) + 1 / (60 + rank)</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-rrf-and-reranking-models.html">Lesson 06 — Reciprocal Rank Fusion (RRF) and Re-ranking Models</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>ChromaDB Local Embedded Query</h2>
+  <h2 id="sec-6"><span class="n">6</span>Storage and upkeep</h2>
   <div class="snippet">
-    <div class="lbl">Zero-infrastructure local store</div>
-    <pre><code>import chromadb
-client = chromadb.PersistentClient(path="./chroma_db")
-collection = client.get_or_create_collection("documents")
-results = collection.query(query_texts=["my query"], n_results=5)</code></pre>
+    <pre><code>vector:  4 * dimensions + 8 bytes
+halfvec: 2 * dimensions + 8 bytes
+CREATE INDEX CONCURRENTLY ...;
+REINDEX INDEX CONCURRENTLY index_name; VACUUM table_name;</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-popular-vector-stores-comparison.html">Lesson 07 — Popular Vector Stores: pgvector, Chroma, Qdrant, Pinecone</a>.</p>
-
-  <h2 id="sec-4"><span class="n">4</span>Single-Stage Filtered SQL Query</h2>
-  <div class="snippet">
-    <div class="lbl">Metadata filter + HNSW search</div>
-    <pre><code>SELECT id, content, 1 - (embedding &lt;=&gt; :query_vec) AS sim
-FROM documents
-WHERE tenant_id = 'org_42' AND status = 'active'
-ORDER BY embedding &lt;=&gt; :query_vec
-LIMIT 5;</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0004-metadata-filtering-pre-vs-post.html">Lesson 04 — Metadata Filtering: Pre-Filtering vs Post-Filtering</a>.</p>
+  <p class="see">See <a href="../lessons/0008-scaling-and-maintenance-production.html">Lesson 08 — Scaling and Maintenance: Index Build Times, Memory, and Updates</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
