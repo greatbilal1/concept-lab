@@ -8,7 +8,7 @@
    Mount points (all optional — only what exists is rendered)
      #courseGrid   hub course cards
      #pathGrid     hub learning-path cards
-     #statCourses  hub "courses planned" counter
+     #statReady    finished courses; #statDrafts counts drafts
      #courseNav    course page sidebar
      #glossaryList glossary page term list
      #glossaryCount glossary page result count
@@ -184,9 +184,9 @@
         "data-structures",
         "oop",
         "rest-apis-json",
-        "first-llm-application",
-        "ai-agents",
-        "system-design"
+        "how-the-internet-works",
+        "sql-relational-databases",
+        "git-version-control"
       ];
       list = featuredIds.map(byId).filter(Boolean);
     } else if (host.dataset.liveOnly === "true") {
@@ -279,17 +279,18 @@
   /* ---------- hub: stats ---------- */
 
   function renderStats() {
-    var el = $("#statCourses");
-    if (el) el.textContent = COURSES.length;
     var ready = $("#statReady");
-    if (ready) ready.textContent = COURSES.filter(function (c) { return c.status === "live"; }).length;
+    var finished = COURSES.filter(function (c) { return shownStatus(c) === "live"; });
+    if (ready) ready.textContent = finished.length;
+    var drafts = $("#statDrafts");
+    if (drafts) drafts.textContent = COURSES.filter(function (c) { return shownStatus(c) === "draft"; }).length;
     var lessonsEl = $("#statLessons");
     if (lessonsEl) {
-      var total = COURSES.reduce(function (sum, c) {
+      var total = finished.reduce(function (sum, c) {
         var m = c.meta && c.meta.match(/(\d+)\s+lessons/);
-        return sum + (m ? parseInt(m[1], 10) : 8);
+        return sum + (m ? parseInt(m[1], 10) : 0);
       }, 0);
-      lessonsEl.textContent = total + "+";
+      lessonsEl.textContent = total;
     }
   }
 

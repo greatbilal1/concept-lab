@@ -4,7 +4,7 @@
 
 Concept Lab is a free, no-login learning space for people who want to understand how technology works. Explore a broad curriculum through short explanations, interactive lessons, visual models, and hands-on knowledge checks—all in your browser.
 
-**[Open Concept Lab](https://greatbilal1.github.io/concept-lab/)** · **[Browse all 100+ courses](https://greatbilal1.github.io/concept-lab/courses.html)** · **[Learning paths](https://greatbilal1.github.io/concept-lab/#paths)** · **[AI blog](https://greatbilal1.github.io/concept-lab/news.html)** · **[Glossary](https://greatbilal1.github.io/concept-lab/glossary.html)**
+**[Open Concept Lab](https://greatbilal1.github.io/concept-lab/)** · **[Browse all courses](https://greatbilal1.github.io/concept-lab/courses.html)** · **[Learning paths](https://greatbilal1.github.io/concept-lab/#paths)** · **[AI blog](https://greatbilal1.github.io/concept-lab/news.html)** · **[Glossary](https://greatbilal1.github.io/concept-lab/glossary.html)**
 
 ![Concept Lab homepage](screenshots/homepage.png)
 
@@ -12,10 +12,10 @@ Concept Lab is a free, no-login learning space for people who want to understand
 
 | | |
 | --- | --- |
-| **100+ courses** | From computer science foundations to production AI, security, and distributed systems |
-| **900+ interactive lessons** | Short, focused, and built to be finished in one sitting |
+| **Courses** | From computer science foundations to AI, security, and distributed systems. Unfinished ones are marked as drafts |
+| **Interactive lessons** | Short, focused, and built to be finished in one sitting |
 | **14 learning paths** | Guided tracks that tell you what to learn next |
-| **1,600+ glossary terms** | Every concept cross-linked back to the course that teaches it |
+| **Glossary** | Every term links back to the course that teaches it |
 | **10 AI articles** | A blog on applied AI engineering |
 | **0 logins** | No account, no email, no tracking, no backend |
 
@@ -34,7 +34,7 @@ Concept Lab is a free, no-login learning space for people who want to understand
 
 ## Learning paths
 
-Not sure where to start? Each path is an ordered track through the catalog, from first principles to job-ready depth.
+Not sure where to start? Each path is an ordered track through the catalog. Steps that are still drafts are labelled.
 
 | Path | What it covers |
 | --- | --- |
@@ -84,7 +84,7 @@ On Windows, just double-click `index.html` in File Explorer. Everything — cour
 | --- | --- |
 | `index.html` | Home page, featured courses, and learning paths |
 | `courses.html` | Full course catalog with level and tier filters |
-| `glossary.html` | 1,600+ cross-linked terms |
+| `glossary.html` | Searchable, cross-linked terms |
 | `news.html`, `article.html` | AI blog index and article reader |
 | `courses/` | Course hubs, lessons, and reference material |
 | `data/` | Course catalog, learning paths, glossary, and news data |
