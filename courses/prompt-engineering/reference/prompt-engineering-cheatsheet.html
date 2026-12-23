@@ -33,65 +33,83 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Enterprise System Prompt Architecture</a>
-    <a href="#sec-2">XML Tag Delimiter Pattern</a>
-    <a href="#sec-3">Few-Shot Classification Template</a>
-    <a href="#sec-4">Chain-of-Thought JSON Pattern</a>
+    <a href="#sec-1">System prompt</a>
+    <a href="#sec-2">Tags and escaping</a>
+    <a href="#sec-3">Examples</a>
+    <a href="#sec-4">Reasoning, then answer</a>
+    <a href="#sec-5">Role</a>
+    <a href="#sec-6">Limits</a>
+    <a href="#sec-7">When to ask</a>
+    <a href="#sec-8">Evals</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Enterprise System Prompt Architecture</h2>
+  <h2 id="sec-1"><span class="n">1</span>System prompt</h2>
   <div class="snippet">
-    <div class="lbl">Four essential sections</div>
-    <pre><code>## Identity & Role
-You are an automated SQL performance analyst.
-## Core Rules
-1. Analyze EXPLAIN plans and propose indexes.
-2. Output strictly valid JSON matching QueryOptimization schema.
-## Non-Goals & Prohibitions
-- Do NOT suggest hardware changes. Output zero chit-chat.
-## Output Format
-Raw JSON only.</code></pre>
+    <pre><code>You sort customer messages for Pedal, a bike shop.
+REFUND: wants money back. REPAIR: a bike needs work. OTHER: anything else.
+A program reads your reply and picks an inbox from it.
+Reply with exactly one label: REFUND, REPAIR or OTHER.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0001-anatomy-of-effective-system-prompt.html">Lesson 01 — The Anatomy of an Effective System Prompt</a>.</p>
+  <p class="see">See <a href="../lessons/0001-anatomy-of-effective-system-prompt.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>XML Tag Delimiter Pattern</h2>
+  <h2 id="sec-2"><span class="n">2</span>Tags and escaping</h2>
   <div class="snippet">
-    <div class="lbl">Clean semantic boundary separation</div>
-    <pre><code>Review the pull request diff in the &lt;diff&gt; tags below.
-Audit strictly against the rules in &lt;security_rules&gt;.
-&lt;security_rules&gt;
-- Verify all database calls are parameterized.
-- Check for IDOR on user_id parameters.
-&lt;/security_rules&gt;
-&lt;diff&gt;
-{pr_diff_text}
-&lt;/diff&gt;</code></pre>
+    <pre><code>from html import escape
+prompt = f"&lt;message&gt;\n{escape(text, quote=False)}\n&lt;/message&gt;"
+# Lowers the risk; not a security boundary.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-instructions-delimiters-formatting.html">Lesson 02 — Clear Instructions, Delimiters, and Markdown Formatting</a>.</p>
+  <p class="see">See <a href="../lessons/0002-instructions-delimiters-formatting.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Few-Shot Classification Template</h2>
+  <h2 id="sec-3"><span class="n">3</span>Examples</h2>
   <div class="snippet">
-    <div class="lbl">In-context demonstration</div>
-    <pre><code>Classify sentiment into [POSITIVE, NEUTRAL, NEGATIVE].
-Example 1: "Love the fast shipping!" -&gt; POSITIVE
-Example 2: "Package arrived damaged." -&gt; NEGATIVE
-Example 3: "It is an ordinary blue pen." -&gt; NEUTRAL
-Text: "{user_input}" -&gt;</code></pre>
+    <pre><code>&lt;examples&gt;
+&lt;example&gt;
+Message: You charged me twice for a brake repair.
+Label: REFUND
+&lt;/example&gt;
+&lt;/examples&gt;
+# 3 to 5, relevant, diverse, tagged.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-zero-shot-vs-few-shot-prompting.html">Lesson 03 — Zero-Shot vs Few-Shot Prompting: The Power of Examples</a>.</p>
+  <p class="see">See <a href="../lessons/0003-zero-shot-vs-few-shot-prompting.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Chain-of-Thought JSON Pattern</h2>
+  <h2 id="sec-4"><span class="n">4</span>Reasoning, then answer</h2>
   <div class="snippet">
-    <div class="lbl">Reasoning before final answer</div>
-    <pre><code>{
-  "reasoning_steps": [
-    "Step 1: Calculate annual base revenue...",
-    "Step 2: Deduct churn rate of 5%..."
-  ],
-  "final_projected_mrr": 85000
-}</code></pre>
+    <pre><code># When thinking is off:
+Work through the dates first. Then give YES or NO inside &lt;answer&gt; tags.
+# In code: if a tag is missing, treat it as no answer.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-chain-of-thought-reasoning.html">Lesson 04 — Chain-of-Thought (CoT): 'Think Step by Step'</a>.</p>
+  <p class="see">See <a href="../lessons/0004-chain-of-thought-reasoning.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Role</h2>
+  <div class="snippet">
+    <pre><code>You are the front-desk mechanic at Pedal, a bike shop.
+The reader rides a bike but is not an engineer.
+Quote a price only if it appears in the price list.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-persona-and-role-assignment.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Limits</h2>
+  <div class="snippet">
+    <pre><code>Only the shop manager can approve refunds. When a customer asks for money
+back, say that you have passed the request to the manager.
+# Enforce what must never happen in code.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-negative-prompting-and-guardrails.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>When to ask</h2>
+  <div class="snippet">
+    <pre><code>To cancel or change an order you need the order number. If it is missing,
+ask for it and do nothing else. For general questions, answer directly and
+state any assumption you made.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-handling-ambiguity-clarifying-questions.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Evals</h2>
+  <div class="snippet">
+    <pre><code>passed = sum(replies[case] == want for case, want in CASES.items())
+broke = sorted(c for c, want in CASES.items() if old[c] == want and new[c] != want)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-systematic-prompt-eval-versioning.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

@@ -26,74 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · System Prompts</span>
 
   <h1 class="lesson-title">The Anatomy of an Effective System Prompt</h1>
-  <p class="lesson-lede">
-    Structuring high-performance system prompts: role definition, capabilities, non-goals, and formatting constraints.
-  </p>
+  <p class="lesson-lede">A bike shop asks a model to sort customer messages. It replies with a friendly paragraph, and the program waiting for one word crashes on it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how to construct high-performance, structured system prompts.</span>
-    <span><b>Mission link</b> Mastering the anatomy of an effective system prompt across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Write a system prompt that states the job, the context and the exact output</span>
+    <span><b>Mission link</b> The first thing every request in your app carries</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Anatomy of an Effective System Prompt</h2>
-  <p>Prompt engineering is often misunderstood as typing casual conversational hints. In software engineering, a <strong>System Prompt is an architectural configuration file</strong>. It establishes the rules of engagement, defines capabilities, sets boundaries, and dictates output formats.</p>
+  <h2><span class="n">1</span>One line is not a briefing</h2>
+<p>Meet the example for this whole course. Pedal is a small bike shop. Each customer message must be sorted into <code>REFUND</code>, <code>REPAIR</code> or <code>OTHER</code>, so that it lands in the right inbox. A first attempt at the instructions is often just: <i>Sort this message.</i></p>
+<p>Sort it into what? Answer how? The model has to guess, because it has never seen your shop. Anthropic's guide suggests thinking of the model as a bright new employee who does not know your habits. Its test is simple: show the prompt to a colleague who knows nothing about the task. If they would be confused, the model will be too.</p>
+<p>A <b>system prompt</b> is the standing briefing sent with a request, separate from the message being handled. It is a good home for everything that stays the same from one customer to the next.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Structuring high-performance system prompts: role definition, capabilities, non-goals, and formatting constraints.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The 4-Part System Prompt Architecture</h2>
-  <p>An effective, professional system prompt contains four structured sections:</p>
-
+  <h2><span class="n">2</span>Four things to say</h2>
   <div id="diagram1"></div>
+<p>Context earns its place. The guide notes that giving the reason behind a rule helps the model apply it. "Reply with the label only" is a rule. "A program reads your reply, so reply with the label only" is a rule the model can reason from: it now knows that a greeting would break something.</p>
+<p>The four parts are not a required format. They are a checklist for noticing what you forgot to say.</p>
+  <pre><code data-lang="python">SYSTEM = "\n".join([
+    "You sort customer messages for Pedal, a bike shop.",
+    "REFUND: wants money back. REPAIR: a bike needs work. OTHER: anything else.",
+    "A program reads your reply and picks an inbox from it.",
+    "Reply with exactly one label: REFUND, REPAIR or OTHER.",
+])
+LABELS = {"REFUND", "REPAIR", "OTHER"}
 
-  <h2><span class="n">3</span>The Conversational Filler Trap</h2>
-  <ul><li><strong>1. Identity & Role:</strong> Who the model is and its operational posture (e.g. <em>'You are a senior PostgreSQL performance engineer.'</em>).</li><li><strong>2. Operational Capabilities:</strong> What tools and actions it is permitted to take.</li><li><strong>3. Explicit Negative Constraints (Non-Goals):</strong> What it must NEVER do (e.g. <em>'Never suggest dropping tables. Never output conversational pleasantries.'</em>).</li><li><strong>4. Output Schema Contract:</strong> The exact format, casing, and structure required (e.g. <em>'Respond strictly in valid JSON matching the schema below.'</em>).</li></ul><pre><code># Anatomy of an Enterprise System Prompt:
-## Identity
-You are an automated SQL query optimization assistant for PostgreSQL 16.
+def route(reply):
+    label = reply.strip()
+    if label not in LABELS:
+        return "needs a human: " + repr(label)
+    return label.lower() + " inbox"
 
-## Core Rules
-1. Analyze the provided query and EXPLAIN plan.
-2. Recommend missing indexes and query rewrites.
-3. Output must be strictly valid JSON matching the QueryOptimization schema.
+print(route("REPAIR"))
+print(route("Sure! This looks like a REPAIR request."))</code></pre>
+  <pre><code data-lang="text">repair inbox
+needs a human: 'Sure! This looks like a REPAIR request.'</code></pre>
+<p>The two replies above are written by hand, not by a model. They show why the output rule matters, and why your code should still check. A prompt makes the right reply likely. Only the check in <code>route</code> decides what happens when it is not.</p>
+  <div id="predict2"></div>
 
-## Non-Goals & Constraints
-- Do NOT suggest modifying database hardware or memory settings.
-- Do NOT include conversational filler ('Here is your analysis:'). Output raw JSON only!</code></pre><div class="callout"><p><strong>The Negative Power:</strong> Clear non-goals eliminate 80% of unwanted model behavior. Models need to know what NOT to do just as much as what to do.</p></div>
+  <h2><span class="n">3</span>Send it</h2>
+<p>With Anthropic's library the system prompt has its own parameter, and the customer message goes in <code>messages</code>. Other providers name these differently, so check their docs.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the system prompt sentence</p>
-
-  <div id="fill1"></div>
+client = anthropic.Anthropic()
+response = client.messages.create(
+    model="claude-opus-5-6",
+    max_tokens=1024,
+    system=SYSTEM,
+    messages=[{"role": "user", "content": "My chain keeps slipping."}],
+)
+reply = next(b.text for b in response.content if b.type == "text")
+print(route(reply))</code></pre>
+<p>The code picks the block by its type instead of taking the first one, because a response can start with a thinking block.</p>
+<p>Now look back at what stays fixed and what changes. The briefing is the same for every customer, so you write it once, keep it in one place and test it as a whole. The message is new each time. Mixing the two into one string makes it harder to see which of them caused a bad reply, and harder to change one without disturbing the other.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how to construct high-performance, structured system prompts.</p>
+    <p>You can write a system prompt with a role, a job, context and an output rule, and check a reply against it.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the anatomy of an effective system prompt applies.</li>
-    <li>Author a unit test or verification script exercising the anatomy of an effective system prompt.</li>
-    <li>Document team architectural conventions regarding the anatomy of an effective system prompt.</li>
+    <li>Write a system prompt for a task of your own, then show it to someone and ask what they would reply.</li>
+    <li>Go on to <a href="0002-instructions-delimiters-formatting.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Anatomy of an Effective System Prompt.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices">Anthropic: Prompting best practices</a>, sections "Be clear and direct", "Add context to improve performance" and "Give Claude a role".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should a system prompt be?", "what if my labels overlap?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,137 +120,96 @@ You are an automated SQL query optimization assistant for PostgreSQL 16.
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What makes an enterprise system prompt effective compared to a casual chat prompt?",
-    a: ["A structured architecture: explicit persona, clear operational boundaries, non-goals, and machine-verifiable output constraints","Using all-caps words","Making the prompt over 50,000 words long","Telling the model it is a genius"],
-    c: 0,
-    why: "Structured system prompts establish firm operational boundaries, capabilities, and output formats."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Identity & Tone",
-            "lines": [
-                  "Who the model is",
-                  "Sets analytical posture & domain"
-            ]
-      },
-      {
-            "title": "2. Rules & Logic",
-            "lines": [
-                  "How to analyze problems",
-                  "Step-by-step reasoning directives"
-            ]
-      },
-      {
-            "title": "3. Non-Goals",
-            "lines": [
-                  "Explicit prohibitions",
-                  "Prevents scope creep & chattiness"
-            ]
-      },
-      {
-            "title": "4. Output Contract",
-            "lines": [
-                  "Exact schema & format",
-                  "Enforces raw JSON / Markdown"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Role",
+      "lines": [
+        "Who the model",
+        "is here"
+      ]
+    },
+    {
+      "title": "2. Job",
+      "lines": [
+        "Sort into three",
+        "named labels"
+      ]
+    },
+    {
+      "title": "3. Context",
+      "lines": [
+        "Why, and what",
+        "each label means"
+      ]
+    },
+    {
+      "title": "4. Output",
+      "lines": [
+        "One label,",
+        "nothing else"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Anatomy of an Effective System Prompt",
-      "def execute_flow():",
-      "    # Structuring high-performance system prompts: role ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Anatomy of an Effective System Prompt"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unconstrained Model"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Constrained System Prompt"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An effective system prompt defines the model's identity, operational rules, explicit {1}, and strict {2} contracts."
-],
-    blanks: [
-      {
-            "a": [
-                  "non-goals"
-            ],
-            "why": "What the model must never do"
-      },
-      {
-            "a": [
-                  "output"
-            ],
-            "why": "Formatting and schema rules"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "What does route(\"repair\\n\") return, with a lowercase label and a line break?",
+  "a": [
+    "repair inbox",
+    "needs a human: 'repair'",
+    "An error is raised"
+  ],
+  "c": 1,
+  "why": "strip() removes the line break, but the labels in the set are uppercase. Add .upper() if you want to accept it."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is 'Output raw JSON only without markdown code fences or conversational text' a vital constraint for backend APIs?",
-      a: ["It allows the backend to parse the response with json.loads() directly without crashing on conversational pleasantries","It makes the JSON encrypted","It compiles Python to machine code","JSON is only legal without markdown"],
-      c: 0,
-      why: "Eliminating pleasantries and fences ensures reliable programmatic parsing."
-    },
-    {
-      q: "What happens if a system prompt does not specify a role or expertise level?",
-      a: ["The model defaults to generic, middle-school level explanations suitable for a casual general audience","The model crashes","The model outputs only numbers","The computer restarts"],
-      c: 0,
-      why: "Role definitions set the baseline depth, vocabulary, and technical rigor of responses."
-    },
-    {
-      q: "How does defining 'Non-Goals' in a system prompt improve token efficiency?",
-      a: ["It prevents the model from generating long philosophical disclaimers, apologies, and unrequested suggestions","It compresses text into zip files","It turns off the internet","It deletes words"],
-      c: 0,
-      why: "Prohibiting disclaimers and chit-chat saves substantial output tokens on every turn."
-    },
-    {
-      q: "Where in the API call should global system instructions be placed?",
-      a: ["In the dedicated 'system' message role (or 'system' parameter in Anthropic APIs)","In the user message body","In the assistant message","In the URL query parameter"],
-      c: 0,
-      why: "The system role provides foundational authority across all subsequent conversation turns."
-    }
-  ]);
+  {
+    "q": "A colleague reads your prompt and asks \"sort into what?\". What does that tell you?",
+    "a": [
+      "They should read it again",
+      "The labels need to be written down",
+      "The model needs a higher token limit",
+      "The prompt is too long"
+    ],
+    "c": 1,
+    "why": "If a person cannot follow it, the model is guessing too. Token limits cap the reply length and do not add missing information."
+  },
+  {
+    "q": "Why add \"A program reads your reply\" to the prompt?",
+    "a": [
+      "It switches on a parsing mode",
+      "It makes replies faster",
+      "It gives the reason for the output rule",
+      "It guarantees valid output"
+    ],
+    "c": 2,
+    "why": "A reason helps the model apply the rule to cases you did not list. It guarantees nothing, so keep the check in code."
+  },
+  {
+    "q": "Which belongs in the system prompt rather than in the user message?",
+    "a": [
+      "The meaning of each label",
+      "Today's customer message",
+      "The order number in that message",
+      "The customer's signature"
+    ],
+    "c": 0,
+    "why": "Label meanings stay the same for every request. The other three change each time."
+  },
+  {
+    "q": "The model replies \"I think REFUND.\" What should route do?",
+    "a": [
+      "Search the text for any label",
+      "Treat it as OTHER",
+      "Crash so someone notices",
+      "Send it to a human"
+    ],
+    "c": 3,
+    "why": "Searching would also accept \"this is not a REFUND\". A human fallback is safe and keeps the program running."
+  }
+]);
 </script>
 </body>
 </html>
