@@ -26,74 +26,108 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Fixtures</span>
 
   <h1 class="lesson-title">Test Fixtures and Setup/Teardown</h1>
-  <p class="lesson-lede">
-    Creating clean, reproducible test environments using fixtures and managing resource lifecycle safely.
-  </p>
+  <p class="lesson-lede">Each test passes on its own. Run them together and the second one fails. Nothing in it is wrong: it simply found a basket that the first test left full.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You can manage test environments cleanly and reliably with pytest fixtures.</span>
-    <span><b>Mission link</b> Mastering test fixtures and setup/teardown across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Give every test a fresh start and clean up after it</span>
+    <span><b>Mission link</b> Tests that do not disturb one another</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Test Fixtures and Setup/Teardown</h2>
-  <p>Tests must be <strong>isolated and independent</strong>. Running test 10 after test 1 should yield the exact same result as running test 10 alone. If test 1 creates a record in a shared database and forgets to clean it up, test 10 might fail unpredictably.</p>
+  <h2><span class="n">1</span>The leftover problem</h2>
+<p>A <b>fixture</b> is whatever a test needs before it can run, together with any tidying afterwards: a filled basket, a temporary file, a test database. The danger is sharing one that can change. Here two checks use the same list.</p>
+  <pre><code data-lang="python">basket = []   # shared by both tests
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Creating clean, reproducible test environments using fixtures and managing resource lifecycle safely.
-  </div>
+def test_add_one():
+    basket.append(2500)
+    assert sum(basket) == 2500
 
+def test_add_two():
+    basket.extend([1000, 1000])
+    assert sum(basket) == 2000, sum(basket)
+
+for test in [test_add_one, test_add_two]:
+    try:
+        test()
+        print(test.__name__, "passed")
+    except AssertionError as error:
+        print(test.__name__, "failed, total was", error)</code></pre>
+  <pre><code data-lang="text">test_add_one passed
+test_add_two failed, total was 4500</code></pre>
+<p>The second test is correct, yet it fails because it starts with 2500 already in the basket. Swap the order and the other one fails. A test whose result depends on what ran before is hard to trust, and you cannot run it alone to investigate, because alone it passes.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Fixture Lifecycle</h2>
-  <p>In modern testing frameworks like pytest, <strong>fixtures</strong> manage the creation and destruction of test dependencies. Fixtures can supply sample data, database connections, API clients, or temporary directories.</p>
+  <h2><span class="n">2</span>Build it fresh every time</h2>
+<p>The fix is to give each test its own copy. In <code>unittest</code>, a method named <code>setUp</code> runs before each test method, and each test gets a new instance of the class.</p>
+  <pre><code data-lang="python">import unittest
 
-  <div id="diagram1"></div>
+class BasketTest(unittest.TestCase):
+    def setUp(self):
+        self.basket = []
 
-  <h2><span class="n">3</span>Fixture Scopes</h2>
-  <pre><code>import pytest
+    def test_add_one(self):
+        self.basket.append(2500)
+        self.assertEqual(sum(self.basket), 2500)
 
-@pytest.fixture
-def sample_user():
-    # Setup: Create isolated resource
-    user = User(id=1, email="test@example.com", role="editor")
-    yield user
-    # Teardown: Clean up resource (runs even if test fails)
-    user.cleanup()
+    def test_add_two(self):
+        self.basket.extend([1000, 1000])
+        self.assertEqual(sum(self.basket), 2000)
 
-def test_user_can_edit(sample_user):
-    assert sample_user.can_edit() is True</code></pre><p>The `yield` statement elegantly splits the fixture into <strong>setup</strong> (before the yield) and <strong>teardown</strong> (after the yield). Even if the test raises an unhandled assertion failure, pytest guarantees the teardown code runs, preventing state pollution.</p><div class="callout"><p><strong>Rule of Thumb:</strong> Favor default `function` scope for fixtures. Only elevate to `module` or `session` scope for strictly read-only or expensive immutable resources like pre-compiled schemas.</p></div>
+result = unittest.TestResult()
+unittest.defaultTestLoader.loadTestsFromTestCase(BasketTest).run(result)
+print("run:", result.testsRun, "failures:", len(result.failures))</code></pre>
+  <pre><code data-lang="text">run: 2 failures: 0</code></pre>
+  <div id="diagram2"></div>
+<p>A plain helper function such as <code>make_basket()</code> works too, and has the advantage that the test shows where its data comes from. Keep fixtures small. A large shared setup forces a reader to scroll elsewhere to learn which parts matter for this test. Put only what every test in the class needs in <code>setUp</code>, and the special details in the test itself.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Cleaning up, even after a failure</h2>
+<p>Memory objects disappear by themselves. Files, connections and changed settings do not. <code>tearDown</code> runs after a test even when the test failed, but only if <code>setUp</code> succeeded. <code>addCleanup</code> registers a function right after you create something, and it runs even if a later line of <code>setUp</code> raises. That makes it the safer habit.</p>
+  <pre><code data-lang="python">import os, tempfile, unittest
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the fixture lifecycle keywords</p>
+class OrderFileTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = os.path.join(folder.name, "orders.txt")
 
-  <div id="fill1"></div>
+    def test_write_order(self):
+        with open(self.path, "w") as file:
+            file.write("Dune,2500")
+        self.assertTrue(os.path.exists(self.path))
+
+case = OrderFileTest("test_write_order")
+result = case.run()
+print("passed:", result.wasSuccessful())
+print("file left behind:", os.path.exists(case.path))</code></pre>
+  <pre><code data-lang="text">passed: True
+file left behind: False</code></pre>
+<p>The temporary folder also keeps tests away from your real data. A test should never read or write the files you care about, and should not depend on a file that happens to exist on your machine, or it will fail on everyone else's.</p>
+<p>A useful check for any fixture is to imagine running a single test on a colleague's computer, first thing in the morning, with nothing else run before it. Everything that test relies on should be created by the test or its setup. If it needs a file, a row or a setting that only appears because some other test ran earlier, it has a hidden dependency. Running tests one at a time now and then is a cheap way to find these.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can manage test environments cleanly and reliably with pytest fixtures.</p>
+    <p>You can prepare and release what a test needs so that order does not matter.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where test fixtures and setup/teardown applies.</li>
-    <li>Author a unit test or verification script exercising test fixtures and setup/teardown.</li>
-    <li>Document team architectural conventions regarding test fixtures and setup/teardown.</li>
+    <li>Run one of your test files twice in a row and check that nothing is left behind.</li>
+    <li>Go on to <a href="0005-test-doubles-stubs-mocks.html">Lesson 05</a> to replace the parts you cannot use in a test.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Test Fixtures and Setup/Teardown.
+    <a href="https://docs.python.org/3/library/unittest.html">Python documentation: unittest</a>, on test fixtures, setUp, tearDown and addCleanup.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is setUpClass for?", "How do pytest fixtures differ?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,135 +145,112 @@ def test_user_can_edit(sample_user):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the primary danger of tests sharing mutable global state?",
-    a: ["Test order dependency: test A mutates state, causing test B to pass or fail depending on execution order","Tests run too quickly to be measured","Python deletes the fixture file automatically","The terminal loses its color formatting"],
-    c: 0,
-    why: "Shared mutable state makes tests order-dependent, brittle, and impossible to run in parallel."
-  });
+  "q": "The tests run in the order add_two, then add_one. What happens?",
+  "a": [
+    "Both pass",
+    "add_two passes and add_one fails",
+    "add_two fails and add_one passes"
+  ],
+  "c": 1,
+  "why": "add_two starts clean and passes. add_one then finds 2000 in the list and totals 4500."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Fixture Setup",
-            "lines": [
-                  "Create in-memory DB",
-                  "Seed default rows"
-            ]
-      },
-      {
-            "title": "2. Test Execution",
-            "lines": [
-                  "Test interacts with DB",
-                  "Assertions run"
-            ]
-      },
-      {
-            "title": "3. Fixture Teardown",
-            "lines": [
-                  "Rollback transaction",
-                  "Drop temporary tables"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. setUp",
+      "lines": [
+        "new empty basket"
+      ]
+    },
+    {
+      "title": "2. test",
+      "lines": [
+        "use it"
+      ]
+    },
+    {
+      "title": "3. tearDown",
+      "lines": [
+        "release it"
+      ]
+    },
+    {
+      "title": "4. next test",
+      "lines": [
+        "start over"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Test Fixtures and Setup/Teardown",
-      "def execute_flow():",
-      "    # Creating clean, reproducible test environments usi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Test Fixtures and Setup/Teardown"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Function Scope"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Module Scope"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Session Scope"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In pytest fixtures, setup code runs before the {1} statement, and teardown code runs {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "yield"
-            ],
-            "why": "Python keyword used to supply the fixture value"
-      },
-      {
-            "a": [
-                  "afterwards"
-            ],
-            "why": "Execution timing of teardown logic"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Stop the sharing",
+  "task": "make_basket hands every caller the same list. Change it so each call returns a new empty basket.",
+  "starter": "SHARED = []\n\ndef make_basket():\n    return SHARED\n\nfirst = make_basket()\nfirst.append(2500)\nprint(make_basket())\n",
+  "solution": "def make_basket():\n    return []\n\nfirst = make_basket()\nfirst.append(2500)\nprint(make_basket())\n",
+  "tests": [
+    {
+      "code": "a = make_basket()\na.append(1)\nassert make_basket() == []",
+      "message": "Changing one basket does not affect the next"
+    },
+    {
+      "code": "assert make_basket() is not make_basket()",
+      "message": "Each call returns a different list"
+    }
+  ],
+  "hints": [
+    "Create the list inside the function.",
+    "return [] makes a new list every time."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is fixture teardown guaranteed in pytest?",
-      a: ["Pytest wraps the fixture generator in a try-finally block internally","Pytest reboots the computer after each test","The operating system forcibly resets the RAM","Python garbage collector deletes all modules"],
-      c: 0,
-      why: "Pytest guarantees teardown execution using try-finally mechanics around fixture generators."
-    },
-    {
-      q: "What is the consequence of modifying a session-scoped fixture in one test?",
-      a: ["It pollutes the shared fixture state, potentially causing subsequent tests to fail unexpectedly","It speeds up the entire test suite","It converts all tests into unit tests","Pytest immediately converts the fixture to function scope"],
-      c: 0,
-      why: "Session fixtures are shared; mutating them introduces dangerous cross-test coupling."
-    },
-    {
-      q: "What built-in pytest fixture provides a temporary directory unique to each test invocation?",
-      a: ["tmp_path","temp_folder","os_temp","virtual_disk"],
-      c: 0,
-      why: "pytest provides the `tmp_path` fixture (a pathlib.Path object) for isolated file operations."
-    },
-    {
-      q: "How do you pass a fixture into a test function in pytest?",
-      a: ["Add the fixture name as an argument in the test function signature","Import the fixture globally in every test","Decorate the test with @pytest.use_fixture","Call the fixture function manually inside the test body"],
-      c: 0,
-      why: "Pytest resolves fixtures by matching parameter names in test function signatures."
-    }
-  ]);
+  {
+    "q": "A test passes alone and fails after another. What is the likely cause?",
+    "a": [
+      "A syntax error",
+      "State shared between the tests",
+      "Too many assertions in the second test function",
+      "A missing name"
+    ],
+    "c": 1,
+    "why": "Something the first test changed is still there. A syntax error would fail both ways."
+  },
+  {
+    "q": "When does unittest call setUp?",
+    "a": [
+      "Once per file",
+      "Once per class",
+      "Before each test method",
+      "Only after a test has failed and needs a retry"
+    ],
+    "c": 2,
+    "why": "That is what gives each test a fresh start. Once per class would share state again."
+  },
+  {
+    "q": "setUp raises halfway through. What still runs?",
+    "a": [
+      "Cleanups already registered with addCleanup",
+      "tearDown",
+      "The test method",
+      "Every method of the class"
+    ],
+    "c": 0,
+    "why": "tearDown needs a successful setUp; registered cleanups do not."
+  },
+  {
+    "q": "Why write test files into a temporary folder?",
+    "a": [
+      "It is the one place where Python is allowed to write",
+      "Assertions need it",
+      "It makes names shorter",
+      "Real data is left alone and each run starts empty"
+    ],
+    "c": 3,
+    "why": "Python can write elsewhere, which is exactly the risk."
+  }
+]);
 </script>
 </body>
 </html>

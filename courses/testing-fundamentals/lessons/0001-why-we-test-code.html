@@ -23,71 +23,89 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 01</span> · Confidence & Regressions</span>
+  <span class="lesson-kicker"><span class="n">Lesson 01</span> · Confidence &amp; Regressions</span>
 
   <h1 class="lesson-title">Why We Test Code</h1>
-  <p class="lesson-lede">
-    Why software testing exists: preventing regressions, enabling confident refactoring, and providing living documentation.
-  </p>
+  <p class="lesson-lede">A bookshop offers free delivery on orders of 50 euros or more. Someone tidies one line of the code, and from then on a customer spending exactly 50 pays for delivery. Who finds out first: you, or the customer?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the fundamental economic and engineering necessity of automated testing.</span>
-    <span><b>Mission link</b> Mastering why we test code across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Write a few checks that catch a change in behaviour the moment you run them</span>
+    <span><b>Mission link</b> The reason every later lesson exists</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Why We Test Code</h2>
-  <p>Software development without automated tests is like walking a tightrope without a net. In the early stages of a small script, manual testing seems sufficient: you run the code, check the print statement, and move on. But as codebases grow to hundreds of modules, every new feature or bug fix risks silently breaking unrelated components. This is called a <strong>regression</strong>.</p>
+  <h2><span class="n">1</span>A rule, and a change that breaks it</h2>
+<p>Here is the whole example for this course. Amounts are in cents, so 5000 means 50 euros. The shop's rule says delivery costs 4.95, except on orders of 50 euros or more, where it is free.</p>
+<p>A colleague rewrites the function to read more naturally. The new version looks reasonable and runs without any error. It is still wrong, because <code>&gt;</code> and <code>&gt;=</code> differ for exactly one amount: 5000. A mistake like this is called a <b>regression</b>: something that used to work stops working after a change.</p>
+  <pre><code data-lang="python">def shipping(total):
+    return 0 if total &gt;= 5000 else 495
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why software testing exists: preventing regressions, enabling confident refactoring, and providing living documentation.
-  </div>
+def shipping_tidied(total):
+    return 0 if total &gt; 5000 else 495
 
+for total in [2000, 5000, 9000]:
+    print(total, shipping(total), shipping_tidied(total))</code></pre>
+  <pre><code data-lang="text">2000 495 495
+5000 0 495
+9000 0 0</code></pre>
+<p>Look at the middle row. The other two rows agree, so trying a small order and a large order by hand would tell you that all is well. People testing by hand often pick comfortable values, and they rarely repeat every old case after each edit. The bug then waits for a real customer, who is the most expensive way to find it: by then you have lost trust, and you must work out which of many recent changes caused it.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Regression Prevention Loop</h2>
-  <p>Automated tests transform uncertainty into repeatable verification. When tests run in seconds on every change, developers can refactor complex logic with confidence. The test suite acts as <strong>living documentation</strong> that never goes out of date because failing tests immediately halt the build.</p>
+  <h2><span class="n">2</span>Let the computer do the checking</h2>
+<p>An <b>automated test</b> is code that runs your code and compares the result with what you expected. You write the expectation once. After that, checking it costs a single command, so you can run it after every edit and not only before a release.</p>
+<p>The simplest form in Python is the <code>assert</code> statement. It does nothing when the condition is true and raises <code>AssertionError</code> when it is false. The script below runs the same three expectations against both versions.</p>
+  <pre><code data-lang="python">def check(shipping):
+    for total, expected in [(4999, 495), (5000, 0), (5001, 0)]:
+        try:
+            assert shipping(total) == expected
+            print("ok  ", total)
+        except AssertionError:
+            print("FAIL", total, "expected", expected, "got", shipping(total))
 
-  <div id="diagram1"></div>
+print("original")
+check(lambda total: 0 if total &gt;= 5000 else 495)
+print("tidied")
+check(lambda total: 0 if total &gt; 5000 else 495)</code></pre>
+  <pre><code data-lang="text">original
+ok   4999
+ok   5000
+ok   5001
+tidied
+ok   4999
+FAIL 5000 expected 0 got 495
+ok   5001</code></pre>
+<p>Notice which values were chosen: one just below the limit, the limit itself, and one just above. Rules with a threshold tend to break at the threshold, so that is where checks earn their keep. The failure names the input and both numbers, which leaves very little to investigate.</p>
+  <div id="diagram2"></div>
 
-  <h2><span class="n">3</span>Test Execution Flow</h2>
-  <pre><code># Python test example with pytest
-def test_calculate_discount_percentage():
-    price = 100.0
-    discount_pct = 0.20
-    result = calculate_discount(price, discount_pct)
-    assert result == 80.0</code></pre><p>A test is fundamentally an automated experiment: given a known initial state and a specific input, does the system produce the expected output without side effects?</p><div class="callout"><p><strong>Core Rule:</strong> Test behavior and business outcomes, not private implementation details. When tests verify internal mechanics, refactoring breaks the tests even when the feature works perfectly.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the sentence about testing benefits</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What tests give you, and what they do not</h2>
+<p>The obvious benefit is catching bugs before users do. The larger one builds up over time: with checks in place you can reorganise code, replace a library or add a feature, and find out within moments whether the old behaviour survived. Without them, people become afraid to touch working code, and it slowly gets harder to change.</p>
+<p>Tests also act as examples. Someone reading <code>(5000, 0)</code> learns that the limit itself counts as free. Unlike a comment, that line is run against the code, so it cannot quietly drift out of date while the tests keep being run.</p>
+<p>There are limits. A passing test shows that the cases you wrote behave as expected. It says nothing about the cases you did not think of, and a wrong expectation passes happily alongside wrong code. Tests are code, so they need reading and maintaining like the rest. The goal is not proof that the program is correct. The goal is quick, repeatable evidence that the behaviour you care about is still there.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the fundamental economic and engineering necessity of automated testing.</p>
+    <p>You can turn a rule of your program into checks that run again after every change.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where why we test code applies.</li>
-    <li>Author a unit test or verification script exercising why we test code.</li>
-    <li>Document team architectural conventions regarding why we test code.</li>
+    <li>Take a rule with a limit from your own code and list the values just below, at and above it.</li>
+    <li>Go on to <a href="0002-arrange-act-assert.html">Lesson 02</a> to give these checks a clear shape.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Why We Test Code.
+    <a href="https://abseil.io/resources/swe-book/html/ch11.html">Software Engineering at Google, chapter 11: Testing Overview</a> (O'Reilly, 2020), on why tests catch bugs and support change.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Should I test by hand at all?", "What makes a good edge value?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,135 +123,106 @@ def test_calculate_discount_percentage():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why do automated test suites provide more value over time than manual testing?",
-    a: ["Automated tests run repeatedly with zero marginal cost on every commit","Automated tests make software run 10x faster in production","Automated tests eliminate the need for writing code documentation","Automated tests guarantee that code has zero security bugs"],
-    c: 0,
-    why: "Automated tests provide fast, reproducible feedback on every code change without human overhead."
-  });
+  "q": "You try the tidied function with 2000 and 9000 only. What do you conclude?",
+  "a": [
+    "It behaves like the old one, which is false",
+    "It is broken for every order",
+    "It raises an error"
+  ],
+  "c": 0,
+  "why": "Both values give the same answer in each version. Only 5000, the edge of the rule, tells them apart."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Code Change",
-            "lines": [
-                  "Developer alters logic",
-                  "Risk of unintended regression"
-            ]
-      },
-      {
-            "title": "2. Test Runner",
-            "lines": [
-                  "Executes 500 assertions",
-                  "Runtime: 1.8 seconds"
-            ]
-      },
-      {
-            "title": "3. Immediate Feedback",
-            "lines": [
-                  "PASS: merge safely",
-                  "FAIL: pinpoint exact breakage"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Change",
+      "lines": [
+        "edit one line"
+      ]
+    },
+    {
+      "title": "2. Run tests",
+      "lines": [
+        "one command"
+      ]
+    },
+    {
+      "title": "3. A check fails",
+      "lines": [
+        "5000 paid 495"
+      ]
+    },
+    {
+      "title": "4. Fix now",
+      "lines": [
+        "cause is fresh"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Why We Test Code",
-      "def execute_flow():",
-      "    # Why software testing exists: preventing regression...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Why We Test Code"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Test Discovery"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Execution"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Report"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The primary purpose of automated tests is to prevent {1} and enable confident {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "regressions"
-            ],
-            "why": "Unintended bugs in existing features"
-      },
-      {
-            "a": [
-                  "refactoring"
-            ],
-            "why": "Improving code structure safely"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Choose the edge values",
+  "lines": [
+    "To test a rule that starts at 5000, check <0>, 5000 and 5001."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "4999"
+      ],
+      "why": "The largest amount that should still pay."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a regression in software development?",
-      a: ["A bug introduced into previously working functionality by a new change","A mathematical technique for data analysis","The process of downgrading software to an older version","A compiler error that prevents binary creation"],
-      c: 0,
-      why: "A regression occurs when a recent code change breaks existing, working behavior."
-    },
-    {
-      q: "Why is testing behavior superior to testing implementation details?",
-      a: ["Behavior-focused tests survive internal refactoring without breaking","Implementation tests run significantly faster in memory","Behavior tests are only needed for frontend web interfaces","Implementation tests require fewer lines of assertions"],
-      c: 0,
-      why: "If a test only checks public behavior, you can freely refactor private internals without rewriting test suites."
-    },
-    {
-      q: "What role does a test suite play in code documentation?",
-      a: ["It demonstrates verifiable, executable examples of how APIs work","It automatically generates PDF user manuals","It translates code comments into multiple natural languages","It replaces the need for variable type annotations"],
-      c: 0,
-      why: "Tests serve as unambiguous executable specifications showing real inputs and outputs."
-    },
-    {
-      q: "When is the most cost-effective time to catch a software defect?",
-      a: ["During automated test execution in the local development loop","After deploying to production customers","During annual manual security audits","When customers submit refund tickets"],
-      c: 0,
-      why: "The earlier in the development lifecycle a defect is caught, the cheaper and faster it is to fix."
-    }
-  ]);
+  {
+    "q": "What is a regression?",
+    "a": [
+      "A planned feature that the team never got round to finishing",
+      "Behaviour that worked before and broke after a change",
+      "A slow test",
+      "A crash on the first run"
+    ],
+    "c": 1,
+    "why": "The point is that it used to work. An unfinished feature never did."
+  },
+  {
+    "q": "Which input separates the two shipping functions?",
+    "a": [
+      "2000",
+      "9000",
+      "Any amount above the free delivery limit of the shop",
+      "5000"
+    ],
+    "c": 3,
+    "why": "Only at the limit do > and >= disagree. Above it both give free delivery."
+  },
+  {
+    "q": "All your tests pass. What does that show?",
+    "a": [
+      "The cases you wrote behave as you expected",
+      "The program has no bugs",
+      "The expected values you wrote are certainly all correct",
+      "Users are satisfied"
+    ],
+    "c": 0,
+    "why": "Untried cases and wrong expectations are both invisible to a passing run."
+  },
+  {
+    "q": "Why run tests after every small edit?",
+    "a": [
+      "So the code runs faster",
+      "Tests expire otherwise",
+      "A failure then points at a change you still remember",
+      "To raise the test count"
+    ],
+    "c": 2,
+    "why": "The fewer changes since the last passing run, the fewer places to look."
+  }
+]);
 </script>
 </body>
 </html>

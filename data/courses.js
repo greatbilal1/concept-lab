@@ -857,7 +857,7 @@ window.COURSES = [
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "What a test is for, what makes one trustworthy, and how to test behaviour instead of implementation.",
     chips: ["Assertions", "Fixtures", "Coverage"], stageArt: "pulse",
-    status: "live", draft: true, href: "courses/testing-fundamentals/course.html",
+    status: "live", href: "courses/testing-fundamentals/course.html",
     lessons: { href: "courses/testing-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/testing-fundamentals/reference/testing-fundamentals-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "fundamentals", title: "Testing Fundamentals",
     terms: [
-      { term: "Regression", def: "A software bug introduced into previously working features by a recent code modification.", lesson: 1, tags: ["testing","quality"] },
-      { term: "Automated Testing", def: "The practice of running software to verify that code satisfies requirements without manual intervention.", lesson: 1, tags: ["testing","automation"] },
-      { term: "Living Documentation", def: "Test suites that describe system behavior accurately because failing tests halt the build.", lesson: 1, tags: ["testing","docs"] }
+      { term: "Regression", def: "Behaviour that used to work and stopped working after a change.", lesson: 1, tags: ["testing","quality"] },
+      { term: "Automated Testing", def: "Code that runs your code and compares the result with what you expected.", lesson: 1, tags: ["testing","automation"] },
+      { term: "Living Documentation", def: "Tests read as examples of behaviour; running them shows when an example is no longer true.", lesson: 1, tags: ["testing","docs"] }
     ]
   },
   {
     id: "structure", title: "Test Structure & Mechanics",
     terms: [
-      { term: "Arrange-Act-Assert", def: "The universal 3-phase test structure: setting up preconditions, triggering behavior, and asserting outcomes.", lesson: 2, tags: ["testing","patterns"] },
-      { term: "Assertion", def: "A boolean check in a test that verifies the actual output matches expected specifications.", lesson: 3, tags: ["testing","assertions"] },
-      { term: "Fixture", def: "A reproducible environment or data dependency prepared before a test and cleaned up afterward.", lesson: 4, tags: ["testing","fixtures"] }
+      { term: "Arrange-Act-Assert", def: "A test shape: prepare the situation, perform one behaviour, check the result.", lesson: 2, tags: ["testing","patterns"] },
+      { term: "Assertion", def: "A check that fails the test when an expectation is not met.", lesson: 3, tags: ["testing","assertions"] },
+      { term: "Fixture", def: "What a test needs before it runs, together with any cleanup afterwards.", lesson: 4, tags: ["testing","fixtures"] }
     ]
   },
   {
     id: "doubles", title: "Test Doubles & Metrics",
     terms: [
-      { term: "Test Double", def: "A generic term for any object that replaces a real production component during automated testing.", lesson: 5, tags: ["testing","mocks"] },
-      { term: "Mock", def: "A test double configured with pre-programmed expectations that verifies method invocations.", lesson: 5, tags: ["testing","mocks"] },
-      { term: "Code Coverage", def: "The percentage of production code statements or branches executed during a test suite run.", lesson: 6, tags: ["testing","metrics"] }
+      { term: "Test Double", def: "Any stand-in used in place of a real part during a test.", lesson: 5, tags: ["testing","mocks"] },
+      { term: "Mock", def: "A double set up with the calls it expects, which are then verified.", lesson: 5, tags: ["testing","mocks"] },
+      { term: "Code Coverage", def: "A record of which lines or branches ran during the tests. It does not show they were checked.", lesson: 6, tags: ["testing","metrics"] }
     ]
   },
   {
     id: "strategy", title: "Determinism & Strategy",
     terms: [
-      { term: "Flaky Test", def: "A non-deterministic test that produces different results on the same commit without code changes.", lesson: 7, tags: ["testing","ci"] },
-      { term: "Mutation Testing", def: "A technique that injects deliberate bugs into source code to verify that tests catch them.", lesson: 6, tags: ["testing","quality"] },
-      { term: "Test Pyramid", def: "A model advocating many fast unit tests, fewer integration tests, and very few end-to-end tests.", lesson: 8, tags: ["testing","architecture"] }
+      { term: "Flaky Test", def: "A test that passes and fails on the same code.", lesson: 7, tags: ["testing","ci"] },
+      { term: "Mutation Testing", def: "Making small deliberate changes to the code to see whether any test fails.", lesson: 6, tags: ["testing","quality"] },
+      { term: "Test Pyramid", def: "A balance of many unit tests, fewer integration tests and very few end-to-end tests.", lesson: 8, tags: ["testing","architecture"] }
     ]
   }
 ];

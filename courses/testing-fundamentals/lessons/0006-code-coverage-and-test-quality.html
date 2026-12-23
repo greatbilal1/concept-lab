@@ -23,76 +23,109 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Coverage & Quality</span>
+  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Coverage &amp; Quality</span>
 
   <h1 class="lesson-title">Code Coverage vs Test Quality</h1>
-  <p class="lesson-lede">
-    Measuring test effectiveness with line, branch, and mutation coverage without falling into vanity metrics.
-  </p>
+  <p class="lesson-lede">The report says 100% coverage. The free delivery bug is still in the code. Both statements can be true at once.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the true relationship between coverage metrics and software quality.</span>
-    <span><b>Mission link</b> Mastering code coverage vs test quality across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Read a coverage number correctly and check whether a test would notice a bug</span>
+    <span><b>Mission link</b> Judge tests by what they catch</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Code Coverage vs Test Quality</h2>
-  <p><strong>Code coverage</strong> measures the percentage of your production source code executed while running the test suite. It is typically reported as <strong>Line Coverage</strong> (statements executed) and <strong>Branch Coverage</strong> (branches of `if/else` conditions traversed).</p>
+  <h2><span class="n">1</span>What coverage counts</h2>
+<p><b>Code coverage</b> records which parts of your program ran while the tests ran. Line or statement coverage counts lines. It is collected by a tool that watches execution, and Python lets us build a tiny one to see the idea.</p>
+  <pre><code data-lang="python">import sys
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Measuring test effectiveness with line, branch, and mutation coverage without falling into vanity metrics.
-  </div>
+def shipping(amount):
+    if amount &gt; 5000:        # bug: should be &gt;=
+        return 0
+    return 495
 
+def run_with_coverage(test):
+    seen = set()
+    def tracer(frame, event, arg):
+        if frame.f_code is shipping.__code__:
+            if event == "line":
+                seen.add(frame.f_lineno - shipping.__code__.co_firstlineno)
+            return tracer
+    sys.settrace(tracer)
+    test()
+    sys.settrace(None)
+    return sorted(seen)
+
+def test_shipping():
+    shipping(9000)
+    shipping(100)
+
+print("body lines run:", run_with_coverage(test_shipping), "of [1, 2, 3]")</code></pre>
+  <pre><code data-lang="text">body lines run: [1, 2, 3] of [1, 2, 3]</code></pre>
+<p>Every line of the body ran, so coverage is 100%. Look at the test: it calls the function and asserts nothing. It would pass if <code>shipping</code> returned the price of a house. Add correct assertions for 9000 and 100 and it still passes, because neither input touches the faulty boundary.</p>
+<p>Coverage answers one question: what did the tests never run? It cannot answer whether what ran was checked. In real projects you would use a tool such as coverage.py, and not write your own.</p>
+  <pre><code data-lang="bash"># Needs: pip install coverage
+coverage run --branch -m unittest
+coverage report</code></pre>
+<p>The <code>--branch</code> flag also records whether each jump was taken. An <code>if</code> with no <code>else</code> can have all its lines run although the condition was never false, and branch coverage reports that missing path.</p>
+
+  <h2><span class="n">2</span>Break the code on purpose</h2>
+<p>A better question is: if the code were wrong, would a test fail? You can ask it directly. Make a small change to the code, run the tests, and see. This is <b>mutation testing</b>. A changed version is a mutant. If a test fails, the mutant is killed; if all tests pass, it survived and points at a gap.</p>
+  <pre><code data-lang="python">def weak(shipping):
+    assert shipping(9000) == 0
+    assert shipping(100) == 495
+
+def strong(shipping):
+    weak(shipping)
+    assert shipping(5000) == 0
+
+mutants = {
+    "&gt;= became &gt;": lambda a: 0 if a &gt; 5000 else 495,
+    "fee became 0": lambda a: 0,
+}
+for name, mutant in mutants.items():
+    for test in [weak, strong]:
+        try:
+            test(mutant)
+            print(name, "/", test.__name__, ": survived")
+        except AssertionError:
+            print(name, "/", test.__name__, ": killed")</code></pre>
+  <pre><code data-lang="text">&gt;= became &gt; / weak : survived
+&gt;= became &gt; / strong : killed
+fee became 0 / weak : killed
+fee became 0 / strong : killed</code></pre>
   <div id="predict1"></div>
+<p>Tools exist that generate mutants automatically. Doing it by hand for one important function takes minutes and teaches you a lot about your assertions.</p>
 
-  <h2><span class="n">2</span>Coverage Metrics Compared</h2>
-  <p>While coverage is a useful metric for discovering completely untested modules, Goodhart's law applies: <em>When a measure becomes a target, it ceases to be a good measure.</em></p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Mutation Testing Cycle</h2>
-  <pre><code># Example: 100% Line Coverage with ZERO Quality
-def delete_account(user_id):
-    user = db.get(user_id)
-    if user:
-        db.delete(user)
-        send_audit_log("User deleted")
-
-def test_delete_account_vanity():
-    # Executes every line, but asserts NOTHING!
-    delete_account(42)
-    # Did it delete? Was audit sent? We have no idea!</code></pre><p>To test whether your tests are genuinely effective, engineers use <strong>Mutation Testing</strong>. Mutation testing tools (such as `mutmut` in Python) automatically inject small changes (mutants) into your source code—flipping `>` to `<=`, or replacing `True` with `False`. If your test suite still passes, the mutant <em>survived</em>, revealing a gap in your assertions.</p><div class="callout"><p><strong>Rule:</strong> Aim for 80-90% branch coverage on core business logic. Do not chase 100% coverage on trivial boilerplate or framework glue code.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the code coverage concepts</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Use the number, do not chase it</h2>
+<p>Low coverage is a clear signal: code that never ran was certainly not tested. High coverage is a weak signal. When a percentage becomes a target, people reach it the cheapest way, often with calls that assert little. Martin Fowler's advice is to use coverage to find untested code, and to be suspicious of a perfect score.</p>
+  <div id="diagram2"></div>
+<p>So open the report now and then, read the lines marked as missed and decide one by one. An untested refusal of negative amounts is worth a test. An untested debug printout probably is not.</p>
+<p>Choose what to mutate with the same care. Comparison operators, boundaries, constants and deleted lines are good candidates, because they resemble mistakes people make. Change one thing at a time, so that you know which change went unnoticed, and remember to restore the original afterwards. When a mutant survives, add the assertion that would have caught it, then run the mutant again to confirm that it now fails.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the true relationship between coverage metrics and software quality.</p>
+    <p>You can use coverage to find untested code and a deliberate bug to test your tests.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where code coverage vs test quality applies.</li>
-    <li>Author a unit test or verification script exercising code coverage vs test quality.</li>
-    <li>Document team architectural conventions regarding code coverage vs test quality.</li>
+    <li>Change one operator in your own code and run the tests. Did anything fail?</li>
+    <li>Go on to <a href="0007-flaky-tests-and-determinism.html">Lesson 07</a> on tests that change their minds.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Code Coverage vs Test Quality.
+    <a href="https://martinfowler.com/bliki/TestCoverage.html">Test Coverage</a> (Martin Fowler). Mutation terms: <a href="https://pitest.org/">PIT</a>. Branches: <a href="https://coverage.readthedocs.io/en/latest/branch.html">coverage.py</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What coverage is good enough?", "Is there a mutation tool for Python?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,135 +143,108 @@ def test_delete_account_vanity():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Can a codebase have 100% line coverage and still have severe undetected bugs?",
-    a: ["Yes, because lines can execute without asserting anything about the resulting state or edge cases","No, 100% coverage mathematically guarantees zero bugs","Only in compiled languages like C++","Only if the CPU hardware has a defect"],
-    c: 0,
-    why: "Line coverage only measures execution, not verification. A test without assertions can achieve 100% coverage."
-  });
+  "q": "A mutant changes the fee from 495 to 500. Do the weak assertions kill it?",
+  "a": [
+    "Yes, shipping(100) is compared with 495",
+    "No, only the boundary test can",
+    "Only with 100% coverage"
+  ],
+  "c": 0,
+  "why": "The small order asserts the exact fee, so any other fee fails."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Line Coverage",
-            "lines": [
-                  "Did the line execute?",
-                  "Blind to assertions and logic"
-            ]
-      },
-      {
-            "title": "Branch Coverage",
-            "lines": [
-                  "Did both true/false paths run?",
-                  "Catches missing else conditions"
-            ]
-      },
-      {
-            "title": "Mutation Coverage",
-            "lines": [
-                  "Did tests fail when code broke?",
-                  "Measures real assertion strength"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Coverage",
+      "lines": [
+        "did it run?"
+      ]
+    },
+    {
+      "title": "Assertions",
+      "lines": [
+        "was it checked?"
+      ]
+    },
+    {
+      "title": "Mutants",
+      "lines": [
+        "would a bug",
+        "be noticed?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Code Coverage vs Test Quality",
-      "def execute_flow():",
-      "    # Measuring test effectiveness with line, branch, an...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Code Coverage vs Test Quality"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Inject Mutation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Run Tests"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Evaluate Mutant"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While {1} coverage checks if code ran, {2} testing alters source code to verify that assertions catch bugs."
-],
-    blanks: [
-      {
-            "a": [
-                  "line"
-            ],
-            "why": "Basic percentage of statements executed"
-      },
-      {
-            "a": [
-                  "mutation"
-            ],
-            "why": "Testing technique that introduces deliberate code flaws"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the result",
+  "lines": [
+    "Tests fail on a mutant: it is <0>. Tests pass: it <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "killed"
+      ],
+      "why": "The tests noticed."
+    },
+    {
+      "a": [
+        "survived",
+        "survives"
+      ],
+      "why": "The change went unnoticed."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the difference between line coverage and branch coverage?",
-      a: ["Branch coverage verifies that both True and False branches of decision points were executed","Line coverage is only for Python while branch coverage is for JavaScript","Branch coverage counts git branches in version control","Line coverage checks comments while branch coverage skips them"],
-      c: 0,
-      why: "Branch coverage ensures all conditional evaluation paths are tested, catching missing edge cases."
-    },
-    {
-      q: "What is a 'surviving mutant' in mutation testing?",
-      a: ["A deliberate bug injected into the codebase that the test suite failed to catch","A test that took longer than 10 seconds to finish","A corrupted fixture file on the disk","A git merge conflict in test files"],
-      c: 0,
-      why: "If tests pass despite intentional bugs, the mutant survives, indicating inadequate assertions."
-    },
-    {
-      q: "Why is mandating 100% code coverage often counter-productive?",
-      a: ["It encourages low-value tests that assert trivial boilerplate just to hit the metric quota","It makes Python run out of memory","It causes git push commands to fail","It prevents developers from using IDEs"],
-      c: 0,
-      why: "Quotas incentivize developers to write shallow assertion-free tests that inflate coverage."
-    },
-    {
-      q: "What code deserves the highest testing rigor and coverage?",
-      a: ["Complex domain business logic with financial, safety, or security impact","Generated database migrations","Configuration files and YAML","Auto-generated getters and setters"],
-      c: 0,
-      why: "Core business rules carry the highest risk and business value."
-    }
-  ]);
+  {
+    "q": "What does 100% line coverage guarantee?",
+    "a": [
+      "Each line ran during the tests",
+      "Each line is correct",
+      "Each result was asserted",
+      "Each boundary value of each rule was tried"
+    ],
+    "c": 0,
+    "why": "Running a line says nothing about checking what it produced."
+  },
+  {
+    "q": "What can branch coverage show that line coverage misses?",
+    "a": [
+      "Spelling errors",
+      "That an if was never false",
+      "Slow functions",
+      "Wrong expected values in the assertions"
+    ],
+    "c": 1,
+    "why": "All lines of an if without else can run with the condition always true."
+  },
+  {
+    "q": "A mutant survives. What does that suggest?",
+    "a": [
+      "The code is fast",
+      "The tool is broken and should be replaced",
+      "No test notices that change in behaviour",
+      "Coverage is zero"
+    ],
+    "c": 2,
+    "why": "The line may well have run; nothing checked the difference."
+  },
+  {
+    "q": "A team must reach 90% coverage. What is the risk?",
+    "a": [
+      "Tests get too precise",
+      "Coverage tools stop working above that level",
+      "No risk",
+      "Tests that run code without checking it"
+    ],
+    "c": 3,
+    "why": "A target rewards execution, which is easy to get without assertions."
+  }
+]);
 </script>
 </body>
 </html>
