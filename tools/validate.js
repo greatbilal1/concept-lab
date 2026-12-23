@@ -23,6 +23,7 @@
      - live courses' href / lessons.href point at real files
      - every lesson's quiz has exactly 4 questions
      - every quiz question has at least one option
+     - every lesson's inline script parses
      - every widget mount call has a matching empty <div id="…">
      - the quiz shuffle keeps the correct answer correct
    ============================================================ */
@@ -31,6 +32,7 @@
 
 const path = require("path");
 const fs = require("fs");
+const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA = path.join(ROOT, "data");
@@ -287,6 +289,14 @@ function parseQuizItems(arraySrc) {
   return items;
 }
 
+/* One syntax error in a lesson's inline script removes its widgets and quiz. */
+function checkInlineScripts(where, html) {
+  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+    try { new vm.Script(m[1]); }
+    catch (e) { fail(where + ": script does not parse: " + e.message); }
+  }
+}
+
 /* Every TeachWidgets.<name>("#id", …) call needs a matching <div id="id">. */
 function checkWidgetMounts(where, src) {
   const callRe = /TeachWidgets\.\w+\s*\(\s*"#([\w-]+)"/g;
@@ -323,6 +333,8 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
 
     /* widget mount points */
     checkWidgetMounts(where, html);
+
+    checkInlineScripts(where, html);
 
     /* quiz */
     const quizSrc = extractArrayArg(html, /TeachQuiz\.mount\s*\(/);
