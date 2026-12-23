@@ -16,7 +16,7 @@ Concept Lab is a free, no-login learning space for people who want to understand
 | **900+ interactive lessons** | Short, focused, and built to be finished in one sitting |
 | **14 learning paths** | Guided tracks that tell you what to learn next |
 | **1,600+ glossary terms** | Every concept cross-linked back to the course that teaches it |
-| **100 AI articles** | A running blog on applied AI engineering |
+| **10 AI articles** | A blog on applied AI engineering |
 | **0 logins** | No account, no email, no tracking, no backend |
 
 ## Learn by exploring
@@ -55,7 +55,7 @@ Not sure where to start? Each path is an ordered track through the catalog, from
 
 ## The AI blog
 
-[`news.html`](https://greatbilal1.github.io/concept-lab/news.html) is a running blog of 100 articles on applied AI engineering — the practical side of building with models. Topics include:
+[`news.html`](https://greatbilal1.github.io/concept-lab/news.html) is a blog of 10 articles on applied AI engineering — the practical side of building with models. Topics include:
 
 - **AI Guardrails** and adversarial defense
 - **Multi-agent swarms** and agent architecture

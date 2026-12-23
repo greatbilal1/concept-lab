@@ -82,7 +82,7 @@ for a in articles:
 
 with open("data/news.js", "w") as f:
     f.write("/* ============================================================\n")
-    f.write("   Concept Lab — AI News (100 Articles)\n")
+    f.write("   Concept Lab — AI News\n")
     f.write("   Curated by Bilal Fleifel\n")
     f.write("   ============================================================ */\n\n")
     f.write("window.NEWS = ")
