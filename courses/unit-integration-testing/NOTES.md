@@ -1,3 +1,6 @@
 # Notes — Unit Testing & Integration Testing
 
-Distinguish in-memory sociable unit tests from boundary-crossing integration tests. Leverage containers for 100% database parity.
+- One example throughout: a library lending books (50 cents per late day, cap 500).
+- Runnable samples use only the standard library (unittest, unittest.mock, sqlite3, wsgiref).
+- Testcontainers and FastAPI samples are labelled `# Needs:` and were not run.
+- Labs: lessons 1, 3, 5, 6.
