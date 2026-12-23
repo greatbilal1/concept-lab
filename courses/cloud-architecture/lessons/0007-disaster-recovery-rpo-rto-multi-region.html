@@ -26,69 +26,68 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Disaster Recovery</span>
 
   <h1 class="lesson-title">Disaster Recovery, Multi-Region Replication, and RPO/RTO</h1>
-  <p class="lesson-lede">
-    Planning for catastrophe: Recovery Point Objective (RPO), Recovery Time Objective (RTO), backup strategies, and multi-region active-passive vs active-active.
-  </p>
+  <p class="lesson-lede">At 14:00 a bad script empties the orders table. The database has a live replica in another region. Good news? The replica is empty too.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define RPO and RTO and architect disaster recovery strategies from Pilot Light to Active-Active.</span>
-    <span><b>Mission link</b> Mastering disaster recovery, multi-region replication, and rpo/rto across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> State an RPO and RTO for a system and pick a recovery strategy that meets them</span>
+    <span><b>Mission link</b> A plan you never tested is a hope</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Disaster Recovery, Multi-Region Replication, and RPO/RTO</h2>
-  <p>Disasters happen: cloud regions experience catastrophic fiber cuts, hurricanes knock out entire metropolitan power grids, or a corrupted migration script wipes out production tables. <strong>Disaster Recovery (DR)</strong> is the engineering science of surviving catastrophe with quantified guarantees.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Planning for catastrophe: Recovery Point Objective (RPO), Recovery Time Objective (RTO), backup strategies, and multi-region active-passive vs active-active.
-  </div>
-
+  <h2><span class="n">1</span>Two numbers to agree first</h2>
+<p><b>Recovery time objective</b> (RTO) is the maximum acceptable delay between an interruption of service and its restoration. <b>Recovery point objective</b> (RPO) is the maximum acceptable amount of time since the last data recovery point. RTO is about how long you are down. RPO is about how much recent work you can lose.</p>
+<p>They are business decisions, not technical ones. For RunShots, the club might accept a day without the photo gallery, but not the loss of an hour of paid print orders. So photos and orders get different targets. Write the targets down before choosing any technology, or you will buy something expensive for the wrong data.</p>
+  <pre><code data-lang="python">from datetime import datetime
+t = lambda s: datetime.strptime(s, "%H:%M")
+last_backup, failure, restored = t("02:00"), t("14:00"), t("17:30")
+print("data lost:", failure - last_backup)
+print("downtime:", restored - failure)</code></pre>
+  <pre><code data-lang="text">data lost: 12:00:00
+downtime: 3:30:00</code></pre>
+<p>With a nightly backup the orders lost are twelve hours' worth. If the RPO is one hour, this design fails it, however fast the restore is.</p>
   <div id="predict1"></div>
+<p>The clock for RTO starts when service is interrupted, not when someone notices. If the orders page breaks on Saturday night and the first volunteer looks on Sunday morning, those hours count. An alert that checks the page from outside is therefore part of recovery. So is a short written runbook: who decides to restore, which backup to use, how to point the site at it, and how to check that the orders are right before reopening. Decide these calmly now, not during the incident.</p>
 
-  <h2><span class="n">2</span>The Four Disaster Recovery Strategies</h2>
-  <p>The Twin Metrics of Disaster Recovery:</p>
+  <h2><span class="n">2</span>Four strategies</h2>
+<p>AWS describes four approaches, in rising order of cost and readiness. <b>Backup and restore</b>: keep copies and rebuild after a disaster. <b>Pilot light</b>: data is replicated and core infrastructure is in place in a second region, but application servers are switched off until needed. <b>Warm standby</b>: a scaled down but working copy of the system runs all the time. <b>Multi-site active/active</b>: several regions serve traffic at once, with the shortest recovery, near zero, and the most complexity.</p>
+  <div id="cards2"></div>
+<p>Pick the cheapest one that meets the targets. You can use different strategies for different data.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>RPO vs RTO Visualized</h2>
-  <ul><li><strong>1. Recovery Point Objective (RPO):</strong> The maximum acceptable age of files that must be recovered for normal operations. <em>'How many minutes of data loss can the business tolerate?'</em> (e.g. RPO = 5 minutes means you can lose at most 5 minutes of recent transactions).</li><li><strong>2. Recovery Time Objective (RTO):</strong> The maximum acceptable duration of time to restore service after a disaster. <em>'How long can the application be down?'</em> (e.g. RTO = 15 minutes means service must be online within a quarter hour).</li></ul><p>The Four Disaster Recovery Strategies:</p><ul><li><strong>1. Backup and Restore (Lowest Cost, High RPO/RTO):</strong> Nightly backups to S3 Glacier replicated to another region. RTO: Hours to days; RPO: Up to 24 hours.</li><li><strong>2. Pilot Light (Core Data Replicated, Minimal Compute):</strong> Database is replicated in real time to Region B. Compute instances sit stopped. On disaster, script boots VMs. RTO: 10-30 mins; RPO: Minutes.</li><li><strong>3. Warm Standby (Scaled-Down Fleet Running):</strong> A smaller scaled-down version of the production environment is always running in Region B. RTO: Minutes.</li><li><strong>4. Multi-Region Active-Active (Zero Downtime, Highest Cost):</strong> 100% full capacity running in both Region A and Region B simultaneously. RTO: Zero (instant failover); RPO: Real-time.</li></ul><pre><code># Disaster Recovery Strategy Comparison:
-# Strategy            | RPO (Data Loss)  | RTO (Downtime)   | Cost Multiple
-# ---------------------------------------------------------------------------
-# Backup & Restore    | 24 hours         | 24 hours         | 1.0x (Cheapest)
-# Pilot Light         | < 5 minutes      | 15 - 30 minutes  | 1.3x
-# Warm Standby        | Seconds          | < 5 minutes      | 1.6x
-# Multi-Region Active | Near Zero        | Sub-Second (0s)  | 2.2x (Most Expensive)</code></pre><div class="callout"><p><strong>The Business Decision:</strong> Never pick a DR strategy based on engineering vanity. RPO and RTO are business decisions determined by how many dollars per minute downtime costs the company.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the disaster recovery sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Why replication is not backup</h2>
+<p>Replication copies changes, including the bad ones, usually quickly. It protects against losing a machine or a region, not against a wrong delete or corrupted data. AWS says continuous replication guards against some disasters, but you also need point-in-time backups or versioning to get back to a moment before the damage.</p>
+  <pre><code data-lang="python">primary = ["order1", "order2"]
+snapshot = list(primary)      # point-in-time copy
+primary.clear()               # the bad script
+replica = list(primary)       # replication follows
+print("replica:", replica)
+print("restored:", snapshot)</code></pre>
+  <pre><code data-lang="text">replica: []
+restored: ['order1', 'order2']</code></pre>
+<p>A backup only counts once you have restored from it. Schedule a restore drill into a separate environment and time it: that measured time, not a guess, is what you compare with the RTO. Check that permissions, keys and network settings exist there too, since a database alone is not a working site. Also keep a copy where the same mistake or stolen login cannot delete it, for example in a separate account.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define RPO and RTO and architect disaster recovery strategies from Pilot Light to Active-Active.</p>
+    <p>You can set recovery targets, compare four strategies and explain why replication is not backup.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where disaster recovery, multi-region replication, and rpo/rto applies.</li>
-    <li>Author a unit test or verification script exercising disaster recovery, multi-region replication, and rpo/rto.</li>
-    <li>Document team architectural conventions regarding disaster recovery, multi-region replication, and rpo/rto.</li>
+    <li>Write RPO and RTO for photos and for orders, then pick a strategy for each.</li>
+    <li>Go on to <a href="0008-architecting-highly-available-cloud.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Disaster Recovery, Multi-Region Replication, and RPO/RTO.
+    <a href="https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html">AWS: Disaster recovery options in the cloud</a>, for the four strategies and replication. Targets are defined in <a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/disaster-recovery-dr-objectives.html">Well-Architected: DR objectives</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How often should we run a drill?", "What does point-in-time recovery mean?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,133 +105,83 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the difference between RPO (Recovery Point Objective) and RTO (Recovery Time Objective)?",
-    a: ["RPO measures acceptable data loss in time (how much data can we lose?); RTO measures acceptable downtime (how long to restore service?)","RPO is for software; RTO is for hardware","RPO measures money; RTO measures employees","They are identical terms"],
-    c: 0,
-    why: "RPO defines maximum acceptable data loss; RTO defines maximum acceptable downtime before restoration."
-  });
+  "q": "Orders are backed up every 15 minutes and a restore takes 3 hours. The targets are RPO 1 hour, RTO 1 hour. Which target is missed?",
+  "a": [
+    "RPO only",
+    "RTO only",
+    "Both"
+  ],
+  "c": 1,
+  "why": "At most 15 minutes of data is lost, within RPO. Three hours of downtime is beyond the one hour RTO."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Backup & Restore ($)",
-            "lines": [
-                  "Nightly backups to S3 cross-region",
-                  "RPO: 24h | RTO: Hours to days",
-                  "Best for: Non-critical internal tools"
-            ]
-      },
-      {
-            "title": "2. Pilot Light ($$)",
-            "lines": [
-                  "Real-time DB replication, compute offline",
-                  "RPO: Minutes | RTO: 15-30 mins",
-                  "Best for: Core business applications"
-            ]
-      },
-      {
-            "title": "3. Warm Standby ($$$)",
-            "lines": [
-                  "Scaled-down fleet running in Region B",
-                  "RPO: Seconds | RTO: < 5 mins"
-            ]
-      },
-      {
-            "title": "4. Multi-Region Active ($$$$)",
-            "lines": [
-                  "Full capacity running in both regions",
-                  "RPO: Real-time | RTO: Instant 0s failover!",
-                  "Best for: Financial banking & critical health"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Disaster Recovery, Multi-Region Replication, and RPO/RTO",
-      "def execute_flow():",
-      "    # Planning for catastrophe: Recovery Point Objective...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Disaster Recovery, Multi-Region Replication, and RPO/RTO"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Disaster Event Occurs at 14:00"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Disaster recovery planning evaluates {1} to bound acceptable data loss and {2} to bound acceptable downtime during catastrophic outages."
-],
-    blanks: [
-      {
-            "a": [
-                  "RPO"
-            ],
-            "why": "Recovery Point Objective"
-      },
-      {
-            "a": [
-                  "RTO"
-            ],
-            "why": "Recovery Time Objective"
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Backup and restore",
+      "body": "Cheapest. Rebuild everything, then load data."
+    },
+    {
+      "title": "Pilot light",
+      "body": "Data live in region two, servers off until needed."
+    },
+    {
+      "title": "Warm standby",
+      "body": "Small working copy. Scale it up."
+    },
+    {
+      "title": "Active/active",
+      "body": "Both serve now. Costly and complex."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "If a business requires that no more than 1 minute of customer transactions can ever be lost during a datacenter fire, what metric does this define?",
-      a: ["Recovery Point Objective (RPO) = 1 minute","Recovery Time Objective (RTO) = 1 minute","Maximum CPU load","Network throughput"],
-      c: 0,
-      why: "RPO measures the maximum acceptable backward time delta of lost data."
-    },
-    {
-      q: "What is the 'Pilot Light' disaster recovery strategy in cloud architecture?",
-      a: ["Continuously replicating live databases to a secondary cloud region while keeping application compute instances stopped until a disaster strikes","Lighting a gas stove","Running one small server forever","A flashlight in a data center"],
-      c: 0,
-      why: "Pilot light maintains synchronized data in the recovery region, spinning up compute only when disaster strikes."
-    },
-    {
-      q: "What makes 'Multi-Region Active-Active' the most complex and expensive disaster recovery strategy?",
-      a: ["It requires running duplicate infrastructure 24/7 across multiple regions and solving distributed cross-region database synchronization and write conflicts","It is illegal in Europe","It requires writing all code in assembly","It requires 100 physical offices"],
-      c: 0,
-      why: "Active-Active requires duplicate 24/7 compute costs and complex bi-directional cross-region data replication."
-    },
-    {
-      q: "How does cross-region S3 bucket replication support disaster recovery?",
-      a: ["It automatically copies uploaded objects asynchronously to an S3 bucket in a different geographic region, surviving whole-region outages","It compresses files to save disk space","It encrypts files with a password","It sends files via email"],
-      c: 0,
-      why: "Cross-region replication guarantees that data survives even if an entire cloud region is destroyed."
-    }
-  ]);
+  {
+    "q": "What does an RPO of 1 hour mean?",
+    "a": [
+      "The site is back within 1 hour",
+      "At most 1 hour of recent data may be lost",
+      "Backups take 1 hour",
+      "A region fails hourly"
+    ],
+    "c": 1,
+    "why": "RPO measures data age at failure. Time to come back is RTO."
+  },
+  {
+    "q": "Why did the replica not save the orders?",
+    "a": [
+      "It copied the delete",
+      "It was in the same availability zone as the primary database",
+      "Replicas cannot be read",
+      "It was too small"
+    ],
+    "c": 0,
+    "why": "It was in another region. Replication faithfully applies bad changes."
+  },
+  {
+    "q": "Which strategy keeps a small working copy running?",
+    "a": [
+      "Backup and restore",
+      "Pilot light, with every application server switched off",
+      "Warm standby",
+      "Snapshot only"
+    ],
+    "c": 2,
+    "why": "Warm standby can serve at reduced capacity; pilot light must first start servers."
+  },
+  {
+    "q": "How do you learn your real restore time?",
+    "a": [
+      "Read the backup size",
+      "Ask the provider for its average",
+      "Count the replicas",
+      "Run a drill"
+    ],
+    "c": 3,
+    "why": "Only a timed restore includes all the steps your own system needs."
+  }
+]);
 </script>
 </body>
 </html>

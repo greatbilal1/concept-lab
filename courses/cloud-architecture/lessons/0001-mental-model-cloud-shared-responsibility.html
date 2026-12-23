@@ -26,73 +26,64 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Cloud Foundations</span>
 
   <h1 class="lesson-title">The Mental Model of Cloud: Elasticity and Shared Responsibility</h1>
-  <p class="lesson-lede">
-    Deconstructing the cloud: virtualized multi-tenant infrastructure, on-demand elasticity, and the AWS Shared Responsibility Model.
-  </p>
+  <p class="lesson-lede">A running club puts its race photos online. On Sunday evening, after the race, hundreds of runners arrive at once. By Wednesday almost nobody visits. Then one morning the whole photo folder turns out to be readable by strangers. Who was supposed to stop that?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mental model of cloud infrastructure, elasticity, and the shared responsibility model.</span>
-    <span><b>Mission link</b> Mastering the mental model of cloud: elasticity and shared responsibility across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Say what you must secure yourself for a given cloud service, and size capacity for a spiky day</span>
+    <span><b>Mission link</b> Every later choice starts from who does what</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Mental Model of Cloud: Elasticity and Shared Responsibility</h2>
-  <p>The cloud is not magic; <strong>the cloud is someone else's computer</strong>. But what makes cloud computing revolutionary is not the hardware; it is <strong>APIs, programmability, and on-demand elasticity</strong>. Instead of ordering physical servers and waiting 6 weeks for delivery, an engineer calls an API to provision 1,000 servers in 60 seconds.</p>
+  <h2><span class="n">1</span>Renting instead of owning</h2>
+<p>Meet RunShots, the example for this whole course. Photographers upload race pictures, runners browse them and order prints. It is small: one web application, one database and a few thousand image files. It still meets every question a large system meets, and you can follow each one with real numbers.</p>
+<p>NIST, the US standards body, defines cloud computing as a model for on-demand network access to a shared pool of configurable computing resources that can be rapidly provisioned and released with minimal management effort. Read that slowly. <b>Shared pool</b> means you do not own the machine. <b>Provisioned and released</b> means you can take more when you need it and give it back afterwards. Giving it back is the half people forget, and it is the half that changes the bill and the design.</p>
+<p>NIST calls one of the essential characteristics <b>rapid elasticity</b>. For RunShots it means four web servers on Sunday evening and one on Wednesday. With owned hardware you buy for Sunday and watch most of it sit idle all week.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Deconstructing the cloud: virtualized multi-tenant infrastructure, on-demand elasticity, and the AWS Shared Responsibility Model.
-  </div>
-
+  <h2><span class="n">2</span>Count the spike</h2>
+<p>Suppose one server comfortably handles 50 requests per second. These figures are invented for the example; you would measure your own. The script below compares two plans over six time slots: keep enough servers for the worst moment all the time, or add and remove them as demand moves.</p>
+  <pre><code data-lang="python">import math
+demand = [20, 30, 400, 250, 40, 10]  # requests per second
+per_server = 50
+needed = [max(1, math.ceil(d / per_server)) for d in demand]
+print("needed each slot:", needed)
+print("fixed:", max(needed) * len(needed), "server-slots")
+print("elastic:", sum(needed), "server-slots")</code></pre>
+  <pre><code data-lang="text">needed each slot: [1, 1, 8, 5, 1, 1]
+fixed: 48 server-slots
+elastic: 17 server-slots</code></pre>
+<p>The elastic plan uses well under half the server time. It only works if a new server can start quickly and if any server can serve any visitor. A server that keeps uploads on its own disk cannot be thrown away on Wednesday without losing pictures. Elasticity is something you design for, not a switch you turn on. Notice the <code>max(1, ...)</code> too: even in the quietest slot the site needs one server to answer, so this plan never drops to zero.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Shared Responsibility Model</h2>
-  <p>Foundations of Cloud Architecture:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Regions and Availability Zones</h2>
-  <ul><li><strong>1. On-Demand Elasticity:</strong> Scaling compute dynamically with real-time demand. Pay for what you use by the second, and decommission resources when idle to prevent waste.</li><li><strong>2. The Shared Responsibility Model:</strong><ul><li><em>Security OF the Cloud (Provider's Job):</em> Physical data center security, hardware replacement, power supplies, fiber optic cables, and the hypervisor layer.</li><li><em>Security IN the Cloud (Customer's Job):</em> Customer data, operating system updates (on VMs), network firewall rules (Security Groups), identity access policies (IAM), and application code!</li></ul></li><li><strong>3. Regions and Availability Zones (AZs):</strong> An <strong>AWS Region</strong> (e.g. `us-east-1`) consists of multiple physically isolated, independent data centers called <strong>Availability Zones (AZs)</strong> connected by ultra-low-latency fiber. True high availability requires multi-AZ deployment!</li></ul><pre><code># The Shared Responsibility Division:
-# [Customer Responsibility (Security IN the Cloud)]
-# ├── Customer Data & Encryption
-# ├── IAM Permissions & Access Keys
-# ├── Application Logic & Dependencies
-# └── Security Group Firewall Ingress Rules
-#
-# [Provider Responsibility (Security OF the Cloud)]
-# ├── Physical Data Center Security & Generators
-# ├── Host Hardware & Storage Disks
-# └── Virtualization Hypervisor Infrastructure</code></pre><div class="callout"><p><strong>The Misconfiguration Reality:</strong> 99% of cloud security breaches are not caused by cloud provider flaws; they are caused by customer misconfigurations (like open S3 buckets or 0.0.0.0/0 firewall ingress).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the cloud foundations sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Who secures what</h2>
+<p>AWS, one large provider, describes a <b>shared responsibility model</b>. The provider looks after security <i>of</i> the cloud: the facilities, hardware, host operating system and virtualisation layer. The customer looks after security <i>in</i> the cloud. Other providers publish their own versions, so read the one you use.</p>
+<p>The line moves with the service you pick. On a rented virtual machine you patch the guest operating system and your applications, and you configure the firewall rules. On a managed storage service there is no operating system for you to patch, but you still decide who may read your files. That is exactly the decision that went wrong for RunShots: nobody broke the provider's building or hardware, someone set the access rule wrong.</p>
+<p>A useful habit is to write two columns for every service you add. In the left column, what the provider's documentation says it handles. In the right, what is left for you. If the right column contains nothing about data and access, you have missed something.</p>
+  <div id="cards2"></div>
+<p>Moving to a more managed service shrinks your list but never empties it. When you compare two services, compare the lists as well as the price: the hours you would spend patching a server are a real cost, even though no invoice shows them.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mental model of cloud infrastructure, elasticity, and the shared responsibility model.</p>
+    <p>You can split a system into the provider's duties and yours, and compare fixed capacity with capacity that follows demand.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the mental model of cloud: elasticity and shared responsibility applies.</li>
-    <li>Author a unit test or verification script exercising the mental model of cloud: elasticity and shared responsibility.</li>
-    <li>Document team architectural conventions regarding the mental model of cloud: elasticity and shared responsibility.</li>
+    <li>List every service in one system you know and write the two columns for each.</li>
+    <li>Go on to <a href="0002-virtual-private-clouds-subnets-routing.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Mental Model of Cloud: Elasticity and Shared Responsibility.
+    <a href="https://aws.amazon.com/compliance/shared-responsibility-model/">AWS: Shared Responsibility Model</a>, on the split between provider and customer. The cloud definition is from <a href="https://csrc.nist.gov/pubs/sp/800/145/final">NIST SP 800-145</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How does responsibility change with serverless?", "What makes a server safe to delete?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,130 +101,83 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the 'Shared Responsibility Model' in public cloud computing?",
-    a: ["A security framework defining that the cloud provider manages security OF the cloud (hardware, datacenters), while the customer manages security IN the cloud (data, IAM, firewalls)","The customer and provider split the electric bill","Both parties write code together","A model where nobody is responsible"],
-    c: 0,
-    why: "The provider secures underlying hardware and facilities; the customer secures data, network routing, IAM, and applications."
-  });
+  "q": "With elastic capacity, the demand list grows a seventh slot of 0 requests. How many server-slots does the script add?",
+  "a": [
+    "0",
+    "1",
+    "7"
+  ],
+  "c": 1,
+  "why": "The formula keeps at least one server, so a silent slot still costs one server-slot. Only a design that scales to zero would add nothing."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Provider: Security OF Cloud",
-            "lines": [
-                  "Data center facilities, physical servers",
-                  "Power, cooling, network backbones",
-                  "Hardware hypervisor maintenance"
-            ]
-      },
-      {
-            "title": "Customer: Security IN Cloud",
-            "lines": [
-                  "Data encryption, IAM policies, access keys",
-                  "Firewall rules (Security Groups), VPC subnets",
-                  "Application code & container patching"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Mental Model of Cloud: Elasticity and Shared Responsibility",
-      "def execute_flow():",
-      "    # Deconstructing the cloud: virtualized multi-tenant...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Mental Model of Cloud: Elasticity and Shared Responsibility"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cloud Region (e.g. us-east-1)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Availability Zone A (AZ-A)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Availability Zone B (AZ-B)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The cloud shared responsibility model dictates that providers secure physical infrastructure while customers remain responsible for data encryption, IAM, and {1} security {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "network"
-            ],
-            "why": "VPCs, subnets, and firewalls"
-      },
-      {
-            "a": [
-                  "rules"
-            ],
-            "why": "Security group ingress configurations"
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Virtual machine",
+      "body": "You patch the operating system and app, set network rules, control data and access."
+    },
+    {
+      "title": "Managed database",
+      "body": "Less to patch. You still choose who connects, what is encrypted and what is backed up."
+    },
+    {
+      "title": "Object storage",
+      "body": "No server for you. You still set who can read and write each file."
+    },
+    {
+      "title": "Always yours",
+      "body": "Your data, and the decision about who is allowed to see it."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Under the AWS Shared Responsibility Model, who is responsible for ensuring that a production PostgreSQL database table is encrypted at rest?",
-      a: ["The customer (by enabling encryption settings in AWS KMS / RDS configuration)","AWS physical security guards","The computer monitor manufacturer","Nobody; encryption is impossible"],
-      c: 0,
-      why: "Data configuration and encryption are customer responsibilities under the shared model."
-    },
-    {
-      q: "What is an 'Availability Zone' (AZ) in cloud infrastructure?",
-      a: ["One or more discrete, physically separated data centers with redundant power, networking, and cooling within a geographic Region","A time zone on a clock","A website domain name","A room in an office building"],
-      c: 0,
-      why: "AZs are physically isolated facilities engineered to isolate failures from neighboring zones."
-    },
-    {
-      q: "Why is deploying an application across at least two Availability Zones (Multi-AZ) considered an enterprise standard?",
-      a: ["If a catastrophic event (power outage, lightning strike, flood) disables one data center, traffic fails over seamlessly to the surviving AZ","Multi-AZ makes websites load twice as fast","Multi-AZ eliminates the need for software code","It reduces cloud bills to zero"],
-      c: 0,
-      why: "Multi-AZ architecture provides fault tolerance against physical datacenter disasters."
-    },
-    {
-      q: "What is the primary cause of modern cloud security breaches according to cybersecurity research?",
-      a: ["Customer misconfigurations (such as overly permissive IAM roles, exposed credentials, or public cloud storage buckets)","Flaws in physical server power supplies","Physical break-ins at data centers","Computer monitor defects"],
-      c: 0,
-      why: "Misconfiguration of customer-managed cloud settings accounts for the vast majority of cloud breaches."
-    }
-  ]);
+  {
+    "q": "RunShots' photo bucket was set to public by mistake. Whose job was that setting?",
+    "a": [
+      "The provider's, it runs the storage hardware and facilities",
+      "RunShots'",
+      "Nobody's",
+      "The runners'"
+    ],
+    "c": 1,
+    "why": "Access rules are security in the cloud. The provider running the hardware does not decide who may read your files."
+  },
+  {
+    "q": "On a rented virtual machine, who patches the guest operating system?",
+    "a": [
+      "The provider",
+      "The hardware maker",
+      "You, the customer",
+      "It never needs it"
+    ],
+    "c": 2,
+    "why": "AWS states that customers patch their guest OS and applications. The provider patches its own infrastructure."
+  },
+  {
+    "q": "What must be true before RunShots can safely remove a web server on Wednesday?",
+    "a": [
+      "Nothing important is stored only on it",
+      "It is the oldest one",
+      "Traffic is exactly zero",
+      "It was started on Sunday"
+    ],
+    "c": 0,
+    "why": "Removing capacity is only safe when servers are replaceable. Age and timing do not protect uploads stored on a local disk."
+  },
+  {
+    "q": "What does buying fixed capacity for the peak cost you?",
+    "a": [
+      "Slower pages at the peak",
+      "Less control over patching",
+      "A larger shared responsibility with no way to reduce it later",
+      "Idle servers"
+    ],
+    "c": 3,
+    "why": "Peak sizing serves the spike well; the waste is the unused time between spikes."
+  }
+]);
 </script>
 </body>
 </html>
