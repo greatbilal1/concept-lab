@@ -885,7 +885,7 @@ window.COURSES = [
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "The red-green-refactor loop: writing the test first to force a design that is easy to call.",
     chips: ["Red-green", "Refactor", "Design"], stageArt: "pulse",
-    status: "live", draft: true, href: "courses/tdd/course.html",
+    status: "live", href: "courses/tdd/course.html",
     lessons: { href: "courses/tdd/course.html", label: "Guided lessons" },
     glossary: "courses/tdd/reference/tdd-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
