@@ -26,68 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Iteration</span>
 
   <h1 class="lesson-title">Iterative Spec Refinement</h1>
-  <p class="lesson-lede">
-    Refining specifications through iterative feedback loops between human architect and agent.
-  </p>
+  <p class="lesson-lede">Your spec looked finished. Then the assistant asked: "If the same table splits two bills, should the same person pay the extra cent both times?" You had never thought about it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to iteratively refine specifications through agent discovery.</span>
-    <span><b>Mission link</b> Mastering iterative spec refinement across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Improve a spec from what questions and failures reveal</span>
+    <span><b>Mission link</b> Find the gaps before and after the build</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Iterative Spec Refinement</h2>
-  <p>Writing a specification is not a one-and-done waterfall ritual. Even the best human architects cannot foresee every technical nuance of a complex codebase before implementation begins. The most effective specification workflow is <strong>iterative</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Refining specifications through iterative feedback loops between human architect and agent.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Iterative Specification Loop</h2>
-  <p>The iterative refinement loop works like this:</p>
-
+  <h2><span class="n">1</span>The first draft is a guess</h2>
+<p>You cannot list every decision from your chair. Some appear only when someone tries to build the thing and reads the code already there. So treat the first spec as a draft, and go looking for its holes on purpose.</p>
+<p>A cheap first move is to ask before any code is written: "Read this spec and the repository. List what is ambiguous or contradicts existing code. Do not change anything." You are probing for friction while a fix still costs one sentence.</p>
+<p>Claude Code's guide describes a stronger form: ask the assistant to interview you until it could write the spec. It asks about the parts you have not pinned down, such as limits, failure behaviour and what is out of scope.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Surfacing Hidden Assumptions</h2>
-  <ul><li><strong>Phase 1: Draft Spec.</strong> The human writes a high-level spec with goals, constraints, and initial schemas.</li><li><strong>Phase 2: Agent Exploration & Discovery.</strong> The agent greps the repository and explores existing seams. The agent reports: <em>'Notice: The User table has no organization_id column, but it has a company_id foreign key. Should we reuse company_id?'</em></li><li><strong>Phase 3: Spec Update.</strong> The human updates the spec with the discovered truth.</li><li><strong>Phase 4: Implementation & Verification.</strong> The agent builds against the updated, grounded specification.</li></ul><pre><code># Agent Feedback that sharpens the spec:
-Agent: "I inspected the PaymentGateway interface. It requires an idempotency_key
-        string for all charge calls. The current spec does not define how
-        idempotency keys are generated."
-Human: "Good catch. Updating spec section 2.4: Generate idempotency_key as
-        'charge_' + order_uuid4. Proceed with implementation."</code></pre><div class="callout"><p><strong>Collaborative Discovery:</strong> Use the agent's fast code navigation to audit your assumptions before committing to a final architectural direction.</p></div>
+  <h2><span class="n">2</span>Put the answer in the file</h2>
+<p>The question about the extra cent has a real answer: take turns. Saying so only in chat fixes this session and is lost to the next. Add it to the spec, with a way to check it:</p>
+  <pre><code data-lang="markdown">## Requirements (added)
+- A second argument, start, says who pays the first leftover cent.
+- Calling with start=1 moves that cent to the second person.
 
-  <div id="trace1"></div>
+## Checks (added)
+- split_bill(1000, 3, start=1) returns [333, 334, 333]</code></pre>
+<p>Here is that requirement built and run. Three bills, with the starting person moving on each time:</p>
+  <pre><code data-lang="python">def split_bill(total, people, start=0):
+    base, extra = divmod(total, people)
+    shares = [base] * people
+    for i in range(extra):
+        shares[(start + i) % people] += 1
+    return shares
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the spec refinement sentence</p>
+paid = [0, 0, 0]
+for bill in range(3):
+    shares = split_bill(1000, 3, start=bill)
+    print(shares)
+    paid = [p + s for p, s in zip(paid, shares)]
+print("totals:", paid)</code></pre>
+  <pre><code data-lang="text">[334, 333, 333]
+[333, 334, 333]
+[333, 333, 334]
+totals: [1000, 1000, 1000]</code></pre>
+<p>After three bills everyone has paid the same amount. The change came from a question, not from a failing test: no test could have failed, because no rule existed yet.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>When to stop patching and start clean</h2>
+<p>Iteration can go wrong in the other direction: correction after correction in one long chat. Claude Code's guide advises that after correcting the same thing twice without success, you clear the conversation and write one new prompt that includes what you learned. The failed attempts otherwise stay in view and are reread on every turn.</p>
+<p>The spec file makes that restart cheap, because the lessons are already in it. Read the failure, ask which sentence allowed it, change that sentence, then run again from a clean start.</p>
+  <div id="fill3"></div>
+<p>Stop refining when the open questions no longer change what you would accept. A spec that answers everything imaginable costs more to read than the surprises it prevents.</p>
+<p>Keep a short list of open questions at the bottom of the spec while you work. Each entry is a question, and it leaves the list when you have written the answer into a requirement, a constraint or a non-goal. This shows at a glance what is still undecided, and it stops the builder from treating an open point as settled.</p>
+<p>Not every surprise means the spec was wrong. Sometimes the sentence was clear and the code did not follow it. Then the fix is a check that would have caught it. Sometimes the code followed the sentence and you disliked the result. Then the sentence needs to change. Telling these two apart before you edit anything saves rewriting text that was already correct.</p>
+<p>Finish a round by reading the whole file again from the top. New lines can contradict old ones: take-turns changes what "the first person pays" means, and an example written for the old rule now needs its <code>start</code> value to be understood.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to iteratively refine specifications through agent discovery.</p>
+    <p>You can run a short probe, question and rewrite cycle, and know when to start clean.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where iterative spec refinement applies.</li>
-    <li>Author a unit test or verification script exercising iterative spec refinement.</li>
-    <li>Document team architectural conventions regarding iterative spec refinement.</li>
+    <li>Ask an assistant what is unclear in a spec you wrote, and answer in the file.</li>
+    <li>Go on to <a href="0008-specs-as-living-contracts.html">Lesson 08, Specs as Living Contracts</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Iterative Spec Refinement.
+    <a href="https://code.claude.com/docs/en/best-practices">Claude Code: Best practices</a>, "Brainstorm with Claude first" and "Steer the session".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the assistant be allowed to edit the spec?", "how do I keep refinement from dragging on?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,136 +117,131 @@ Human: "Good catch. Updating spec section 2.4: Generate idempotency_key as
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is treating a specification as an evolving living document superior to rigid waterfall specs?",
-    a: ["Implementing early phases reveals hidden technical realities and edge cases that refine the specification","Specs cannot be saved to git unless modified","Living documents eliminate the need for software code","It allows developers to change business goals every hour"],
-    c: 0,
-    why: "Real-world implementation provides empirical feedback that sharpens and clarifies specifications."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Draft Spec",
-            "lines": [
-                  "Initial architectural vision",
-                  "Identified core goals"
-            ]
-      },
-      {
-            "title": "2. Agent Probe",
-            "lines": [
-                  "Grep existing code & schemas",
-                  "Identify hidden friction & seams"
-            ]
-      },
-      {
-            "title": "3. Refined Spec",
-            "lines": [
-                  "Ground in repository reality",
-                  "Unambiguous implementation contract"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Probe",
+      "lines": [
+        "ask what is",
+        "unclear"
+      ]
+    },
+    {
+      "title": "2. Decide",
+      "lines": [
+        "you answer each",
+        "question"
+      ]
+    },
+    {
+      "title": "3. Write",
+      "lines": [
+        "answer goes into",
+        "the spec file"
+      ]
+    },
+    {
+      "title": "4. Build",
+      "lines": [
+        "run checks,",
+        "note surprises"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Iterative Spec Refinement",
-      "def execute_flow():",
-      "    # Refining specifications through iterative feedback...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Iterative Spec Refinement"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Assumed Schema"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Repo Reality"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Aligned Contract"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The assistant builds take-turns correctly after you explain it in chat, but the spec file is unchanged. What happens in a new session that reads only the file?",
+  "a": [
+    "It remembers the chat",
+    "The rule is likely lost",
+    "The old tests add it back"
+  ],
+  "c": 1,
+  "why": "The new session starts from the file and the code. A rule that lives only in an old conversation is not there to follow, and a later rewrite can drop it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Iterative spec refinement uses the agent's fast repository exploration to surface hidden {1} before final {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "assumptions"
-            ],
-            "why": "Unverified beliefs about the codebase"
-      },
-      {
-            "a": [
-                  "implementation"
-            ],
-            "why": "Writing and deploying the code"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Choose the next move",
+  "lines": [
+    "Before any code exists, ask the assistant what is <0> in the spec.",
+    "A decision made in chat belongs in the <1>.",
+    "After <2> failed corrections, start a fresh session with a better prompt."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "ambiguous",
+        "unclear",
+        "missing"
+      ],
+      "why": "Questions are cheapest before anything is built."
+    },
+    {
+      "a": [
+        "spec",
+        "file",
+        "spec file",
+        "specification"
+      ],
+      "why": "Later sessions and people read the file, not your old chat."
+    },
+    {
+      "a": [
+        "two",
+        "2"
+      ],
+      "why": "That is the point the Claude Code guide gives."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What valuable role can an AI agent play during the specification drafting phase?",
-      a: ["Auditing the existing codebase to verify whether assumed tables, interfaces, and functions actually exist","Writing the marketing press release","Approving engineering budgets","Buying domain names"],
-      c: 0,
-      why: "Agents can rapidly probe repository reality to validate or refute architectural assumptions."
-    },
-    {
-      q: "What should a developer do when an agent discovers an ambiguity in the specification?",
-      a: ["Pause, update the written specification with the explicit decision, and have the agent continue","Tell the agent to guess randomly","Delete the codebase","Ignore the ambiguity and hope for the best"],
-      c: 0,
-      why: "Updating the specification preserves the single source of truth for the project."
-    },
-    {
-      q: "Why is an iterative specification approach faster than traditional waterfall planning?",
-      a: ["It catches technical incompatibilities within minutes of exploration rather than months into implementation","It bypasses all testing requirements","It eliminates the need for software engineers","It makes servers run faster"],
-      c: 0,
-      why: "Fast feedback between specification and repository reality prevents costly late-stage rework."
-    },
-    {
-      q: "Where should the refined specification ideally live in a project?",
-      a: ["In the repository itself, such as in a docs/specs/ or issue tracking markdown file alongside the code","Only in ephemeral chat history","On a whiteboard in an empty office","In a private personal notebook"],
-      c: 0,
-      why: "Checking specifications into version control ensures they serve as living project documentation."
-    }
-  ]);
+  {
+    "q": "What is the point of probing before building?",
+    "a": [
+      "To measure how quickly the model can respond",
+      "To find gaps while fixing them is cheap",
+      "To let the model write all the rules",
+      "To avoid ever writing checks"
+    ],
+    "c": 1,
+    "why": "A question answered now costs a sentence. You still make the decisions, and you still need checks."
+  },
+  {
+    "q": "Why could no test reveal the take-turns question?",
+    "a": [
+      "No rule about turns existed to test",
+      "Tests cannot be written for three people",
+      "The function had no return value",
+      "Money cannot be tested reliably"
+    ],
+    "c": 0,
+    "why": "Tests check stated behaviour. A missing requirement is found by questions, use or review."
+  },
+  {
+    "q": "You corrected the same mistake twice and it persists. What next?",
+    "a": [
+      "Repeat it in capital letters",
+      "Accept the result as it is",
+      "Start fresh with an improved prompt",
+      "Delete the failing check"
+    ],
+    "c": 2,
+    "why": "A clean context with what you learned avoids rereading two failed attempts. Removing the check only hides the problem."
+  },
+  {
+    "q": "When is a spec refined enough?",
+    "a": [
+      "When it reaches one full page",
+      "When no sentence uses the word should",
+      "When the model has no questions at all",
+      "When open questions would not change what you accept"
+    ],
+    "c": 3,
+    "why": "Length and wording are poor measures. A model can always ask more, including about things you do not care about."
+  }
+]);
 </script>
 </body>
 </html>

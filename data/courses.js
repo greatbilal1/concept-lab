@@ -932,7 +932,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Why a precise specification beats a clever prompt — and how to write requirements an agent can verify.",
     chips: ["Specs", "Requirements", "Verification"], colors: { c1: "#8b5cf6", c2: "#0ea5e9" }, stageArt: "code-sweep",
-    status: "live", draft: true, href: "courses/prompting-vs-specification/course.html",
+    status: "live", href: "courses/prompting-vs-specification/course.html",
     lessons: { href: "courses/prompting-vs-specification/course.html", label: "Guided lessons" },
     glossary: "courses/prompting-vs-specification/reference/prompting-vs-specification-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
