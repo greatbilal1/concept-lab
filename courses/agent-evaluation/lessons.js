@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "agency-eval", title: "Agency & Trajectories",
     terms: [
-      { term: "Agent Evaluation", def: "The discipline of quantitatively measuring multi-step autonomous behavior, tool correctness, and end-state task success.", lesson: 1, tags: ["agents","evals"] },
-      { term: "End-State Principle", def: "Evaluating agents based on the final physical and digital state of the environment rather than intermediate thoughts.", lesson: 1, tags: ["methodology","evals"] },
-      { term: "Trajectory Analysis", def: "Evaluating the sequence of tool calls and actions an agent takes to measure efficiency, redundancy, and cost.", lesson: 4, tags: ["agents","trajectories"] }
+      { term: "Agent Evaluation", def: "Measuring how well an agent completes tasks, by running trials and grading their outcomes and transcripts.", lesson: 1, tags: ["agents","evals"] },
+      { term: "End-State Principle", def: "Grade the state of the environment when a trial ends, not the agent's account of what it did.", lesson: 1, tags: ["methodology","evals"] },
+      { term: "Trajectory Analysis", def: "Looking at the sequence of tool calls in a trial: how many, which repeated, and in what order.", lesson: 4, tags: ["agents","trajectories"] }
     ]
   },
   {
     id: "metrics-pass", title: "Pass Metrics & Tools",
     terms: [
-      { term: "Pass@1", def: "The percentage of benchmark problems an agent successfully resolves on its first single autonomous attempt.", lesson: 2, tags: ["metrics","reliability"] },
-      { term: "Pass@K", def: "A metric measuring whether at least one correct solution is found across K independent candidate attempts.", lesson: 2, tags: ["metrics","sampling"] },
-      { term: "Tool Selection Accuracy", def: "The proportion of agent turns where the model selects the optimal tool for the active problem state.", lesson: 3, tags: ["tools","metrics"] }
+      { term: "Pass@1", def: "The chance that a single attempt at a task succeeds, averaged over tasks.", lesson: 2, tags: ["metrics","reliability"] },
+      { term: "Pass@K", def: "The chance that at least one of K attempts succeeds. Its strict counterpart, pass^K, requires all K to succeed.", lesson: 2, tags: ["metrics","sampling"] },
+      { term: "Tool Selection Accuracy", def: "The share of tool calls where the agent chose an acceptable tool, scored separately from the arguments.", lesson: 3, tags: ["tools","metrics"] }
     ]
   },
   {
     id: "resilience-bench", title: "Resilience & SWE-bench",
     terms: [
-      { term: "Fault Injection", def: "Deliberately introducing broken syntax, timeouts, or permission errors to test agent self-healing resilience.", lesson: 5, tags: ["testing","resilience"] },
-      { term: "SWE-bench", def: "The gold-standard benchmark testing agents on resolving 2,294 real-world GitHub issues from open-source Python repos.", lesson: 7, tags: ["benchmarks","swe-bench"] },
-      { term: "Hermetic Sandbox", def: "An isolated, disposable container environment providing deterministic starting state for reproducible testing.", lesson: 6, tags: ["docker","sandboxes"] }
+      { term: "Fault Injection", def: "Deliberately making a tool fail, for example with a timeout or a permission error, to see how the agent reacts.", lesson: 5, tags: ["testing","resilience"] },
+      { term: "SWE-bench", def: "A benchmark of 2,294 problems built from real GitHub issues in 12 Python repositories.", lesson: 7, tags: ["benchmarks","swe-bench"] },
+      { term: "Hermetic Sandbox", def: "A disposable, isolated environment that starts in the same state for every trial.", lesson: 6, tags: ["docker","sandboxes"] }
     ]
   },
   {
     id: "internal-harness", title: "Internal Harness & Operations",
     terms: [
-      { term: "Internal Task Card", def: "A structured benchmark specification drawn from real company tickets containing starting commits and verification commands.", lesson: 8, tags: ["internal","benchmarks"] },
-      { term: "Cost-to-Solution", def: "The total financial dollar cost of API tokens consumed by an agent across an entire multi-turn trajectory.", lesson: 4, tags: ["economics","metrics"] },
-      { term: "Session Replay", def: "Recording and stepping through an agent's historical thoughts and tool calls in a visual debugger.", lesson: 6, tags: ["debugging","tooling"] }
+      { term: "Internal Task Card", def: "A task written from your own work: a starting state, a request and a check on the result.", lesson: 8, tags: ["internal","benchmarks"] },
+      { term: "Cost-to-Solution", def: "Total spend on a task, failed trials included, divided by the number of trials that passed.", lesson: 4, tags: ["economics","metrics"] },
+      { term: "Session Replay", def: "Feeding recorded tool results back to an agent to study a run without calling live services.", lesson: 6, tags: ["debugging","tooling"] }
     ]
   }
 ];

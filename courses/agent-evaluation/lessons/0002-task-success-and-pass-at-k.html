@@ -26,69 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Pass@K</span>
 
   <h1 class="lesson-title">Task Success and Pass@K Metrics</h1>
-  <p class="lesson-lede">
-    Quantifying agent success: Task Success Rate, Pass@1 (single-shot reliability), Pass@K (sampling diversity), and cost trade-offs.
-  </p>
+  <p class="lesson-lede">You run the refund task once and it passes. You ship. A customer gets the one run in four where it fails. One trial told you almost nothing: how many do you need, and what number do you report?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to measure, interpret, and optimize Task Success Rate and Pass@K metrics.</span>
-    <span><b>Mission link</b> Mastering task success and pass@k metrics across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Compute pass@k and pass^k from recorded trials and pick the one that matches your product</span>
+    <span><b>Mission link</b> Agents vary between runs, so success is a rate</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Task Success and Pass@K Metrics</h2>
-  <p>In academic coding benchmarks, researchers often report <strong>Pass@K</strong> (e.g. Pass@5 or Pass@10): generate 10 independent candidate solutions, and if <em>any one</em> passes tests, count it as a success! While Pass@10 measures potential capability, in production software engineering, <strong>Pass@1 is what matters</strong>.</p>
+  <h2><span class="n">1</span>One run is a sample</h2>
+<p>A model can give a different reply to the same input. In an agent the difference compounds: a slightly different first tool call leads to a different tool result, and the run goes somewhere else. So a single green trial does not mean the task works. It means the task can work. Run several <b>trials</b> of each task and keep every pass or fail.</p>
+<p>Take our help-desk agent. We ran two tasks four times each, writing 1 for a pass and 0 for a fail. The refund task passed three times out of four. The exchange task, which needs more steps, passed once. These records are made up so that the arithmetic is easy to follow, and the same code works on yours.</p>
+  <pre><code data-lang="python">from math import comb
+runs = {"refund": [1, 1, 1, 0], "exchange": [1, 0, 0, 0]}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Quantifying agent success: Task Success Rate, Pass@1 (single-shot reliability), Pass@K (sampling diversity), and cost trade-offs.
-  </div>
+for task, trials in runs.items():
+    print(task, sum(trials), "of", len(trials), "passed")</code></pre>
+  <pre><code data-lang="text">refund 3 of 4 passed
+exchange 1 of 4 passed</code></pre>
+<p>The average over tasks of the share of passing trials is the plain success rate, also called <b>pass@1</b>: the chance that one attempt succeeds. Here it is the average of 0.75 and 0.25, which is 0.5. Average per task first, so that a task you happened to run more often does not count for more.</p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Pass@1 vs Pass@K</h2>
-  <p>Understanding Task Success Metrics:</p>
-
+  <h2><span class="n">2</span>Two ways to count k attempts</h2>
+<p>Now suppose the agent gets several attempts. <b>pass@k</b> is the chance that <i>at least one</i> of k attempts succeeds. <b>pass^k</b> is the chance that <i>all</i> k succeed. They answer opposite questions. With a 75% success rate and independent attempts, three attempts give pass@3 of about 98% and pass^3 of about 42%. The same agent looks excellent or poor depending on which one you print.</p>
   <div id="diagram1"></div>
+<p>pass@k comes from code generation, where you can sample many programs and keep one that passes the tests. The HumanEval paper reported that its model solved 28.8% of problems in the main result and 70.2% when sampling 100 times per problem. That only helps if something can tell you which sample is good, such as a test suite. A customer asking for a refund gets one run and no second draw. For them, reliability is what counts, and that is pass^k: the tau-bench authors introduced it to measure how consistently an agent behaves across trials.</p>
+<p>You rarely have exactly k trials. With n recorded trials of which c passed, the tau-bench paper estimates pass^k as C(c, k) / C(n, k): the share of ways of picking k trials in which all of them passed. pass@k is one minus the share of picks in which all failed. Both are averaged over tasks, and k cannot be larger than n.</p>
+  <pre><code data-lang="python">from math import comb
+runs = {"refund": [1, 1, 1, 0], "exchange": [1, 0, 0, 0]}
 
-  <h2><span class="n">3</span>Cost-Adjusted Success Frontier</h2>
-  <ul><li><strong>Pass@1 (First-Attempt Reliability):</strong> The agent is given the task once. Does it successfully diagnose, edit, and verify the fix on attempt #1? Pass@1 reflects real-world developer experience: nobody wants an agent that fails 9 times and succeeds once!</li><li><strong>Pass@K (Sampling Ceiling):</strong> Generating $K$ parallel attempts. Pass@K evaluates the maximum theoretical capability of the model under majority voting or best-of-N selection.</li><li><strong>Cost-Adjusted Success:</strong> $\text{Success per Dollar} = \frac{\text{Successful Tasks}}{\text{Total Token Cost}}$. A model with 40% Pass@1 at $0.05/task often beats a model with 45% Pass@1 that costs $1.50/task!</li></ul><pre><code># Computing Pass@K Mathematically (Chen et al., 2021):
-# For N generated samples with c correct solutions:
-# Pass@K = 1 - [comb(N - c, k) / comb(N, k)]
-#
-# In Production Agent Engineering:
-# Measure Pass@1 across 100 benchmark issues.
-# Target: Pass@1 > 65% on internal repo tickets!</code></pre><div class="callout"><p><strong>The Production Metric:</strong> Focus your engineering on <strong>Pass@1</strong>. Improving Pass@1 from 35% to 65% transforms an agent from an annoying toy into an indispensable engineering teammate.</p></div>
+def pass_all(trials, k):
+    return comb(sum(trials), k) / comb(len(trials), k)
 
-  <div id="trace1"></div>
+def pass_any(trials, k):
+    fails = len(trials) - sum(trials)
+    return 1 - comb(fails, k) / comb(len(trials), k)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the Pass@K sentence</p>
-
-  <div id="fill1"></div>
+for k in (1, 2, 4):
+    any_ = sum(pass_any(t, k) for t in runs.values()) / len(runs)
+    all_ = sum(pass_all(t, k) for t in runs.values()) / len(runs)
+    print(f"k={k}  pass@k={any_:.2f}  pass^k={all_:.2f}")</code></pre>
+  <pre><code data-lang="text">k=1  pass@k=0.50  pass^k=0.50
+k=2  pass@k=0.75  pass^k=0.25
+k=4  pass@k=1.00  pass^k=0.00</code></pre>
+  <div id="trace2"></div>
+<p>At k=1 the two agree. As k grows they move apart, one toward the best case and one toward the worst. Few trials also mean a rough estimate: with four trials a task can only score in steps of 25 points, so do not read much into a small change.</p>
+  <div id="predict3"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to measure, interpret, and optimize Task Success Rate and Pass@K metrics.</p>
+    <p>You can turn a list of trials into pass@1, pass@k and pass^k, and say which one users feel</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where task success and pass@k metrics applies.</li>
-    <li>Author a unit test or verification script exercising task success and pass@k metrics.</li>
-    <li>Document team architectural conventions regarding task success and pass@k metrics.</li>
+    <li>Record ten real trials of one task and compare pass^1, pass^3 and pass^5.</li>
+    <li>Go on to <a href="0003-tool-calling-accuracy-argument-correctness.html">Lesson 03</a>, which looks inside a trial at each tool call.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Task Success and Pass@K Metrics.
+    <a href="https://arxiv.org/abs/2406.12045">tau-bench</a> (Yao et al., 2024), for pass^k and its estimator (the <a href="https://arxiv.org/html/2406.12045v1">full text</a> gives both formulas). The sampling result is from the <a href="https://arxiv.org/abs/2107.03374">HumanEval paper</a> (Chen et al., 2021).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many trials are enough?", "what if my trials are not independent?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,125 +112,154 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What does the 'Pass@1' metric measure when evaluating an autonomous coding agent?",
-    a: ["The percentage of benchmark coding tasks the agent resolves successfully on its first single attempt","The speed of the network cable","The percentage of passing students","The number of lines of code written"],
-    c: 0,
-    why: "Pass@1 measures first-try success rates, representing real-world autonomous reliability."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Pass@1 (Production Metric)",
-            "lines": [
-                  "Single attempt execution",
-                  "Measures true first-try reliability",
-                  "Reflects real developer experience"
-            ]
-      },
-      {
-            "title": "Pass@K (Academic Metric)",
-            "lines": [
-                  "Generate K parallel attempts",
-                  "Success if ANY 1 passes tests",
-                  "Evaluates theoretical capability ceiling"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "3 attempts, p=0.75",
+      "lines": [
+        "each passes",
+        "3 times in 4"
+      ]
+    },
+    {
+      "title": "pass@3 = 0.98",
+      "lines": [
+        "at least one",
+        "succeeds"
+      ]
+    },
+    {
+      "title": "pass^3 = 0.42",
+      "lines": [
+        "all three",
+        "succeed"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Task Success and Pass@K Metrics",
-      "def execute_flow():",
-      "    # Quantifying agent success: Task Success Rate, Pass...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Task Success and Pass@K Metrics"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Model A (Frontier Heavy)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Model B (Efficient Specialist)"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Count the picks for one task",
+  "code": [
+    "from math import comb",
+    "runs = {\"refund\": [1, 1, 1, 0], \"exchange\": [1, 0, 0, 0]}",
+    "trials = runs[\"refund\"]",
+    "c, n = sum(trials), len(trials)",
+    "ways_all_pass = comb(c, 2)",
+    "ways_total = comb(n, 2)",
+    "result = ways_all_pass / ways_total"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "c": "3",
+        "n": "4"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ways_all_pass": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ways_total": "6"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "result": "0.5"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While Pass@K measures whether any candidate in K samples succeeds, {1} measures real-world first-attempt {2} on production tasks."
-],
-    blanks: [
-      {
-            "a": [
-                  "Pass@1"
-            ],
-            "why": "Single-attempt success rate"
-      },
-      {
-            "a": [
-                  "reliability"
-            ],
-            "why": "Dependable first-try performance"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A task passed 2 of 4 trials. What is the pass^4 estimate for it?",
+  "a": [
+    "0.5",
+    "0.0625",
+    "0.0"
+  ],
+  "c": 2,
+  "why": "There is no way to pick 4 passing trials from 2, so C(2, 4) is 0. 0.0625 is 0.5 to the fourth power, a different estimate that assumes the true rate is exactly 0.5."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "pass_all uses the passing share raised to the power k. Replace it with the C(c, k) / C(n, k) estimate.",
+  "starter": "from math import comb\n\ndef pass_all(trials, k):\n    return (sum(trials) / len(trials)) ** k\n\nprint(pass_all([1, 1, 1, 0], 2))\n",
+  "solution": "from math import comb\n\ndef pass_all(trials, k):\n    return comb(sum(trials), k) / comb(len(trials), k)\n\nprint(pass_all([1, 1, 1, 0], 2))\n",
+  "tests": [
+    {
+      "code": "assert pass_all([1,1,1,0], 2) == 0.5",
+      "message": "3 of 4 passed gives 0.5 at k=2"
+    },
+    {
+      "code": "assert pass_all([1,1,0,0], 4) == 0",
+      "message": "Four passes cannot come from two"
+    },
+    {
+      "code": "assert pass_all([1,1], 2) == 1",
+      "message": "All passing stays 1"
+    }
+  ],
+  "hints": [
+    "math.comb(n, k) counts the ways to pick k from n",
+    "Divide the picks from passing trials by all picks"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is Pass@1 considered the most important metric for developer productivity tools?",
-      a: ["Developers expect the agent to resolve the issue on the first run; waiting for 10 failed runs wastes developer time and patience","Pass@1 is required by law","Pass@1 uses no API tokens","Pass@1 compiles code to C"],
-      c: 0,
-      why: "First-try reliability defines real-world user trust and engineering velocity."
-    },
-    {
-      q: "What does a Pass@1 score of 70% on an internal repo benchmark mean?",
-      a: ["Out of 100 representative engineering tickets, the agent autonomously resolved and passed all tests on 70 of them on the first attempt","The agent was 70% fast","The agent wrote 70 lines of code","The agent used 70% of RAM"],
-      c: 0,
-      why: "Pass@1 measures the exact proportion of tasks resolved on the first autonomous attempt."
-    },
-    {
-      q: "Why do academic papers report Pass@100 instead of Pass@1?",
-      a: ["To demonstrate the model's upper-bound creative potential when paired with massive computational sampling","Because Pass@1 is illegal in research","Because 100 is a round number","Because Pass@100 uses fewer tokens"],
-      c: 0,
-      why: "Pass@K measures whether the correct solution exists within the model's sampling distribution."
-    },
-    {
-      q: "How does 'Best-of-N' reranking improve an agent's effective Pass@1 score in production?",
-      a: ["The system generates 3 candidate trajectories and uses an automated test suite or judge to select the passing candidate to deliver","It deletes failing runs","It makes the model run faster","It reduces GPU temperature"],
-      c: 0,
-      why: "Automated verification filters candidate runs, delivering only the passing trajectory to the user."
-    }
-  ]);
+  {
+    "q": "A user gets one run and cannot retry. Which number describes their experience as k grows over many users?",
+    "a": [
+      "pass@k",
+      "pass^k",
+      "The best single trial",
+      "The number of tools"
+    ],
+    "c": 1,
+    "why": "pass^k asks whether every one of k runs succeeds. pass@k assumes you can pick the good run afterwards."
+  },
+  {
+    "q": "When is pass@k a fair thing to report?",
+    "a": [
+      "Always",
+      "Never",
+      "When something such as tests can pick out a good attempt among the k",
+      "When the success rate is low and needs to look better"
+    ],
+    "c": 2,
+    "why": "Extra attempts help only if a good one can be recognised. Reporting it to flatter a low rate misleads."
+  },
+  {
+    "q": "At k = 1, how do pass@k and pass^k compare?",
+    "a": [
+      "They are the same number",
+      "pass@k is larger",
+      "pass^k is larger",
+      "They cannot be computed for one attempt"
+    ],
+    "c": 0,
+    "why": "With one attempt, at least one and all mean the same thing."
+  },
+  {
+    "q": "Why average per task before averaging across tasks?",
+    "a": [
+      "It raises the score",
+      "Python needs it",
+      "So that trials can be dropped when they disagree with each other",
+      "So tasks with more trials do not count for more"
+    ],
+    "c": 3,
+    "why": "Each task should carry equal weight. No trials are dropped."
+  }
+]);
 </script>
 </body>
 </html>

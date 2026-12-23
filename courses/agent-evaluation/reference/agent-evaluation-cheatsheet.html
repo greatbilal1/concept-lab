@@ -33,52 +33,59 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Pass@1 Benchmark Calculation</a>
-    <a href="#sec-2">Internal Task Card Schema (YAML)</a>
-    <a href="#sec-3">Hermetic Docker Test Execution</a>
-    <a href="#sec-4">Trajectory Redundancy Check</a>
+    <a href="#sec-1">Grade the outcome</a>
+    <a href="#sec-2">pass@k and pass^k</a>
+    <a href="#sec-3">Check arguments</a>
+    <a href="#sec-4">Count extra calls</a>
+    <a href="#sec-5">Faults and isolation</a>
+    <a href="#sec-6">Find regressions</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Pass@1 Benchmark Calculation</h2>
+  <h2 id="sec-1"><span class="n">1</span>Grade the outcome</h2>
   <div class="snippet">
-    <div class="lbl">First-attempt success rate</div>
-    <pre><code>resolved = sum(1 for task in results if task.test_exit_code == 0)
-pass_at_1 = resolved / len(results)
-print(f"Agent Pass@1: {pass_at_1 * 100:.1f}%")</code></pre>
+    <div class="lbl">Compare the whole final state</div>
+    <pre><code>passed = final_state == expected_state</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0001-evaluating-multi-step-agency.html">Lesson 01 — The Challenge of Evaluating Multi-Step Agency</a>.</p>
+
+  <h2 id="sec-2"><span class="n">2</span>pass@k and pass^k</h2>
+  <div class="snippet">
+    <div class="lbl">c passes out of n trials; average over tasks</div>
+    <pre><code>from math import comb
+pass_all = comb(c, k) / comb(n, k)          # all k succeed
+pass_any = 1 - comb(n - c, k) / comb(n, k)  # at least one succeeds</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0002-task-success-and-pass-at-k.html">Lesson 02 — Task Success and Pass@K Metrics</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Internal Task Card Schema (YAML)</h2>
+  <h2 id="sec-3"><span class="n">3</span>Check arguments</h2>
   <div class="snippet">
-    <div class="lbl">Custom repository benchmark task</div>
-    <pre><code>task_id: "ISSUE-104-billing-race-condition"
-prompt: "Fix race condition in withdraw_funds() using atomic row locks"
-base_commit: "f8491c2"
-verification:
-  command: "pytest tests/test_concurrency.py"
-  expected_exit_code: 0</code></pre>
+    <div class="lbl">One rule per field</div>
+    <pre><code>wrong = [k for k, want in expected.items() if actual.get(k) != want]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-building-custom-agent-eval-harness.html">Lesson 08 — Building an Agent Evaluation Harness for Your Repository</a>.</p>
+  <p class="see">See <a href="../lessons/0003-tool-calling-accuracy-argument-correctness.html">Lesson 03 — Tool Calling Accuracy and Argument Correctness</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Hermetic Docker Test Execution</h2>
+  <h2 id="sec-4"><span class="n">4</span>Count extra calls</h2>
   <div class="snippet">
-    <div class="lbl">Disposable sandbox runner</div>
-    <pre><code># Run agent task inside clean disposable container:
-docker run --rm -v $(pwd)/repo:/workspace \
-    -e TASK_ID=ISSUE-104 \
-    agent-runner:latest python -m agent.run_task</code></pre>
+    <div class="lbl">A flag to read the transcript, not a fail</div>
+    <pre><code>from collections import Counter
+extra = Counter(run) - Counter(reference)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-step-efficiency-trajectory-analysis.html">Lesson 04 — Step Efficiency and Trajectory Analysis</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Faults and isolation</h2>
+  <div class="snippet">
+    <div class="lbl">Fresh state per trial; cut the network</div>
+    <pre><code>state = copy.deepcopy(task["start"])
+# shell: docker run --rm --network none IMAGE COMMAND</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-mock-environments-sandboxes-replay.html">Lesson 06 — Mock Environments, Sandboxes, and Deterministic Replay</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Trajectory Redundancy Check</h2>
+  <h2 id="sec-6"><span class="n">6</span>Find regressions</h2>
   <div class="snippet">
-    <div class="lbl">Detecting wasted tool calls</div>
-    <pre><code># Detect identical consecutive tool calls:
-redundant = sum(1 for i in range(1, len(trajectory))
-    if trajectory[i].tool == trajectory[i-1].tool and trajectory[i].args == trajectory[i-1].args)
-print(f"Redundant Action Rate: {redundant / len(trajectory) * 100:.1f}%")</code></pre>
+    <div class="lbl">Compare task by task</div>
+    <pre><code>worse = [t for t in old if new[t] &lt; old[t]]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-step-efficiency-trajectory-analysis.html">Lesson 04 — Step Efficiency and Trajectory Analysis</a>.</p>
+  <p class="see">See <a href="../lessons/0008-building-custom-agent-eval-harness.html">Lesson 08 — Building an Agent Evaluation Harness for Your Repository</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
