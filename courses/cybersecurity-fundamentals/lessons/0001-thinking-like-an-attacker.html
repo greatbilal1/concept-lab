@@ -26,66 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Attacker Mindset</span>
 
   <h1 class="lesson-title">Thinking Like an Attacker: The Threat Landscape</h1>
-  <p class="lesson-lede">
-    Adopting the adversary's perspective: motivation, attack surfaces, opportunistic vs targeted attacks, and security economics.
-  </p>
+  <p class="lesson-lede">A school's homework portal has a login page. It also has an upload form, a password reset link, and a test page somebody forgot. Which of these would you have thought to protect?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the attacker's perspective and the principles of attack surface reduction.</span>
-    <span><b>Mission link</b> Mastering thinking like an attacker: the threat landscape across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> List the ways into a small system and pick the one to look at first</span>
+    <span><b>Mission link</b> You cannot defend an entrance you have not noticed</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Thinking Like an Attacker: The Threat Landscape</h2>
-  <p>Software engineers are natural builders: they write specifications, build features, and verify that the system works when users behave properly. But security is not about the happy path. <strong>Security is about what the software does when someone actively tries to break it</strong>.</p>
+  <h2><span class="n">1</span>Think like the person looking for a way in</h2>
+<p>Through this course you will protect one small system: a homework portal. Students sign in and upload work. Teachers read it and record grades. It is tiny, but it holds things that people care about: names, passwords, submissions and marks.</p>
+<p>The person who builds the portal tends to think about what it is <i>for</i>. A person who wants to misuse it asks a different question: <b>where can I send something in, or get something out?</b> A student who wants a better grade does not care that the upload form was made for essays. They care that it accepts a file from them and that something on the server then handles it.</p>
+<p>Defenders borrow that question. OWASP calls the answer the <b>attack surface</b>. It covers all the paths for data and commands into and out of the application, the code that protects those paths, and the valuable data inside. Thinking this way is not about attacking anyone. It is a way to check your own system before somebody else does.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Adopting the adversary's perspective: motivation, attack surfaces, opportunistic vs targeted attacks, and security economics.
-  </div>
+  <h2><span class="n">2</span>Write the surface down</h2>
+<p>A list in your head is not enough, because the entry you forget is the one nobody tests. Write it as data. For each way in, note who can reach it and what it can touch. The fields below are deliberately rough: a first map only needs to show where to look first.</p>
+  <pre><code data-lang="python">ENTRIES = [
+    {"name": "login form",   "public": True,  "touches": "passwords"},
+    {"name": "essay upload", "public": False, "touches": "submissions"},
+    {"name": "grade editor", "public": False, "touches": "grades"},
+    {"name": "old test page","public": True,  "touches": "grades"},
+]
 
-  <div id="predict1"></div>
+for e in ENTRIES:
+    who = "anyone" if e["public"] else "signed-in users"
+    print(f"{e['name']:&lt;14} open to {who:&lt;16} touches {e['touches']}")</code></pre>
+  <pre><code data-lang="text">login form     open to anyone           touches passwords
+essay upload   open to signed-in users  touches submissions
+grade editor   open to signed-in users  touches grades
+old test page  open to anyone           touches grades</code></pre>
+<p>The old test page stands out at once. Anyone can reach it, and it touches grades. OWASP's advice is to focus first on remote entry points and especially on places that allow anonymous, public access. It also warns that features left in just in case, old backup copies and unused code all make the surface bigger.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">2</span>Defender vs Attacker Asymmetry</h2>
-  <p>Core concepts of the <strong>Adversary Mindset</strong>:</p>
+  <h2><span class="n">3</span>Make it smaller</h2>
+<p>The cheapest entry point to defend is one that no longer exists. Deleting the test page needs no new security product, and afterwards there is nothing left to patch, monitor or misconfigure. For what remains, you can narrow who reaches it: the grade editor can require a teacher account instead of any signed-in account.</p>
+<p>Surfaces also grow quietly. A new report, a new user type or a connection to another system each adds paths. So keep the list next to the code and update it when the system changes. When someone proposes a feature, ask two questions: what new way in does it create, and what valuable data can that path touch?</p>
+<p>Be honest about what a list cannot do. It shows where to look, not whether the code behind each path is safe. The later lessons give you the checks to apply at each entry.</p>
+  <div id="lab4"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Minimizing Attack Surface</h2>
-  <ul><li><strong>1. The Asymmetry of Defense:</strong> A defensive engineering team must secure 100% of open ports, parameters, and endpoints. An attacker only needs to find <strong>one single overlooked flaw</strong>.</li><li><strong>2. Attack Surface:</strong> The total sum of all accessible entry points where an untrusted user can send data or extract information (APIs, web forms, headers, query params, open ports).</li><li><strong>3. The Economics of Attacks:</strong> Attackers evaluate ROI: <em>Cost to attack vs Value of target asset</em>. If breaking into your system costs $50,000 in compute and your data is worth $500, opportunistic hackers move elsewhere.</li><li><strong>4. Opportunistic vs Targeted:</strong> 95% of cyberattacks are automated, indiscriminate internet-wide vulnerability scans searching for unpatched software, weak passwords, and open databases.</li></ul><pre><code># The Attacker's Question:
-# Developer asks: "How does user input reach the database to display the profile?"
-# Attacker asks:  "What happens if user input contains 10,000 characters, null bytes (\x00),
-#                 SQL quotation marks ('), or shell metacharacters (; && |)?"</code></pre><div class="callout"><p><strong>The Golden Security Axiom:</strong> All input is hostile until proven otherwise. Never trust client-side validation; always validate and sanitize on the server.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the attacker mindset sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Walk one entry from end to end</h2>
+<p>Take the essay upload and follow it. A pupil chooses a file, the browser sends it, the server receives it, checks it and writes it somewhere, and later a teacher opens it. Every step is a place to ask a question. Who may send a file at all? How large may it be? What kinds of file are accepted? Where is it stored, and could the server ever run it as a program? Who is allowed to fetch it afterwards?</p>
+<p>Notice that only the first question is about signing in. The others are about what happens to the data once it is inside, which is why the protecting code belongs on the map beside the entry itself. If you cannot say where a check happens, write that down. An honest <i>not sure</i> is a finding, and it is a good place to start reading the code.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the attacker's perspective and the principles of attack surface reduction.</p>
+    <p>You can now write down an attack surface and rank it</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where thinking like an attacker: the threat landscape applies.</li>
-    <li>Author a unit test or verification script exercising thinking like an attacker: the threat landscape.</li>
-    <li>Document team architectural conventions regarding thinking like an attacker: the threat landscape.</li>
+    <li>List the ways into an app you built, and cross off one you can remove.</li>
+    <li>Go on to <a href="0002-the-cia-triad-foundations.html">Lesson 02, The CIA Triad</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Thinking Like an Attacker: The Threat Landscape.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Attack_Surface_Analysis_Cheat_Sheet.html">OWASP Attack Surface Analysis Cheat Sheet</a>, for the definition, where to focus and what enlarges the surface.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a printer part of the attack surface?", "how do I find entry points I forgot?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,125 +109,158 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the fundamental difference between an engineer's mindset and an attacker's mindset?",
-    a: ["Engineers focus on making software work as intended along happy paths; attackers focus on finding what software does when pushed outside assumptions","Attackers only write binary code","Engineers don't care about security","Attackers have faster computers"],
-    c: 0,
-    why: "Engineers design systems to work under expected conditions; attackers look for unhandled edge cases and unintended behaviors."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Ways in and out",
+      "body": "Login form, upload form, reset link, admin page, the programming interface the phone app uses."
+    },
+    {
+      "title": "Protecting code",
+      "body": "The sign-in check, the permission check, the checks on uploaded files, the logging."
+    },
+    {
+      "title": "Valuable data",
+      "body": "Password records, grades, submissions, pupils' names and addresses."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Defender's Burden",
-            "lines": [
-                  "Must secure 1,000 endpoints & parameters",
-                  "A single oversight leads to compromise",
-                  "Continuous vigilant defense"
-            ]
-      },
-      {
-            "title": "Attacker's Advantage",
-            "lines": [
-                  "Only needs to find 1 unpatched flaw",
-                  "Automates scans across thousands of targets",
-                  "Operates opportunistically"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Pick out the entries to check first",
+  "code": [
+    "entries = [(\"login\", True), (\"upload\", False), (\"test page\", True)]",
+    "urgent = []",
+    "for name, public in entries:",
+    "    if public:",
+    "        urgent.append(name)",
+    "print(urgent)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "urgent": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'login'",
+        "public": "True"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "urgent": "['login']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'upload'",
+        "public": "False"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "name": "'test page'",
+        "public": "True"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "urgent": "['login', 'test page']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Thinking Like an Attacker: The Threat Landscape",
-      "def execute_flow():",
-      "    # Adopting the adversary's perspective: motivation, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Thinking Like an Attacker: The Threat Landscape"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Wide Attack Surface"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Hardened Perimeter"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The portal team adds a phone app that talks to a new programming interface. The website itself does not change. What happens to the attack surface?",
+  "a": [
+    "It stays the same, since the data is the same",
+    "It grows, because there is a new way in",
+    "It shrinks, because fewer people use the website"
+  ],
+  "c": 1,
+  "why": "A new path for data and commands is new surface, even when it reaches the same records. Each one needs its own checks."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Adopting an attacker mindset requires analyzing software outside happy paths to identify vulnerable attack {1} and assume all user input is {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "surfaces"
-            ],
-            "why": "Total sum of accessible entry points"
-      },
-      {
-            "a": [
-                  "hostile"
-            ],
-            "why": "Untrusted and potentially malicious"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Finish <code>check_first<\/code>. It should return the names of entries that are public or that touch grades, so the team reviews them first.",
+  "starter": "def check_first(entries):\n    result = []\n    for e in entries:\n        if e[\"public\"]:\n            result.append(e[\"name\"])\n    return result\n",
+  "solution": "def check_first(entries):\n    result = []\n    for e in entries:\n        if e[\"public\"] or e[\"touches\"] == \"grades\":\n            result.append(e[\"name\"])\n    return result\n",
+  "tests": [
+    {
+      "code": "assert check_first([{\"name\": \"a\", \"public\": True, \"touches\": \"files\"}]) == [\"a\"]",
+      "message": "Public entries are listed"
+    },
+    {
+      "code": "assert check_first([{\"name\": \"g\", \"public\": False, \"touches\": \"grades\"}]) == [\"g\"]",
+      "message": "Anything touching grades is listed"
+    },
+    {
+      "code": "assert check_first([{\"name\": \"u\", \"public\": False, \"touches\": \"files\"}]) == []",
+      "message": "A private entry with no grades is left for later"
+    }
+  ],
+  "hints": [
+    "One condition can join two tests with or.",
+    "Compare e[\"touches\"] with the text grades."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an application's 'Attack Surface'?",
-      a: ["The total sum of all reachable entry points, network interfaces, open ports, and API parameters accessible to untrusted users","The physical size of the server rack","The surface area of a laptop screen","The speed of the network router"],
-      c: 0,
-      why: "The attack surface comprises all avenues where untrusted data or interactions can reach the system."
-    },
-    {
-      q: "Why is client-side validation in a web browser (e.g. HTML5 form validation) insufficient for security?",
-      a: ["An attacker can easily bypass the browser using tools like curl or Postman to send raw, malicious HTTP payloads directly to the server","Browsers cannot read JavaScript","HTML5 is deprecated","Client validation uses too much battery"],
-      c: 0,
-      why: "Attackers can bypass browser controls entirely, sending arbitrary payloads directly to backend endpoints."
-    },
-    {
-      q: "What characterizes an 'Opportunistic Attack' in cybersecurity?",
-      a: ["Automated bots scanning the entire internet for known vulnerabilities, default passwords, or misconfigured open databases without targeting a specific company","An attack planned over 10 years","An attack executed by employees","An attack on physical offices"],
-      c: 0,
-      why: "Opportunistic attacks cast wide nets to exploit unpatched systems indiscriminately."
-    },
-    {
-      q: "How does minimizing the attack surface improve an organization's security posture?",
-      a: ["By disabling unused ports, removing deprecated endpoints, and shutting down staging servers, there are fewer entry points for attackers to exploit","It makes servers run for free","It turns off the internet","It deletes user databases"],
-      c: 0,
-      why: "Fewer exposed interfaces leave fewer opportunities for attackers to discover and exploit vulnerabilities."
-    }
-  ]);
+  {
+    "q": "What belongs to an attack surface?",
+    "a": [
+      "Only the pages that have a login box",
+      "The paths in and out, their protections and the data",
+      "The list of people who have attacked you",
+      "The firewall"
+    ],
+    "c": 1,
+    "why": "It is more than the visible pages: it includes every path, the code guarding it and what is worth taking."
+  },
+  {
+    "q": "Which entry should the portal team look at first?",
+    "a": [
+      "The page anyone can open that changes grades",
+      "A teacher-only report",
+      "A help text that never changes",
+      "A staff screen only reachable inside the building, showing lunch menus"
+    ],
+    "c": 0,
+    "why": "It combines anonymous access with valuable data. The other choices have fewer visitors or nothing much to lose."
+  },
+  {
+    "q": "An unused export feature is still switched on. What is the best move?",
+    "a": [
+      "Leave it, someone may want it next year",
+      "Hide the button but keep the address working for everybody",
+      "Remove it",
+      "Rename it"
+    ],
+    "c": 2,
+    "why": "Removed code cannot be misused. Hiding the button leaves the path open to anyone who knows the address."
+  },
+  {
+    "q": "When should the surface list change?",
+    "a": [
+      "Once a year, whatever happens",
+      "Only after an incident",
+      "Never, if it was complete on the first day",
+      "Whenever a way in or a user type is added or removed"
+    ],
+    "c": 3,
+    "why": "The map is only useful while it matches the system. Waiting for an incident means finding the gap the hard way."
+  }
+]);
 </script>
 </body>
 </html>

@@ -15027,7 +15027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Attack Surface",
-    "def": "The total sum of all reachable entry points, network interfaces, and API parameters accessible to untrusted users.",
+    "def": "All the paths for data and commands into and out of a system, the code protecting them, and the valuable data inside.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15037,7 +15037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CIA Triad",
-    "def": "The foundational security model balancing Confidentiality (privacy), Integrity (accuracy), and Availability (uptime).",
+    "def": "Three properties to protect: confidentiality, integrity and availability.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15047,7 +15047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confidentiality",
-    "def": "Protecting sensitive information from unauthorized observation and disclosure using encryption and access controls.",
+    "def": "Keeping authorised restrictions on who can access or disclose information.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15057,7 +15057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "STRIDE",
-    "def": "Microsoft's threat modeling methodology: Spoofing, Tampering, Repudiation, Information Disclosure, DoS, and Elevation of Privilege.",
+    "def": "Threat prompts from Microsoft: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15067,7 +15067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Authentication",
-    "def": "The verification of claimed identity using credentials, passwords, MFA, or cryptographic tokens (AuthN).",
+    "def": "Verifying who someone is.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15077,7 +15077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Authorization",
-    "def": "The process of determining whether an authenticated identity has permission to perform a specific action (AuthZ).",
+    "def": "Verifying that a requested action is approved for that identity.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15087,7 +15087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Argon2id",
-    "def": "The modern memory-hard cryptographic hash algorithm recommended as the gold standard for password storage.",
+    "def": "A slow, memory-hard password hashing function, OWASP's first choice for storing passwords.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15097,7 +15097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Symmetric Encryption",
-    "def": "A fast cipher family (AES-256-GCM) where the same secret key is used for both encryption and decryption.",
+    "def": "Encryption where one secret key both encrypts and decrypts, such as AES.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15107,7 +15107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Asymmetric Cryptography",
-    "def": "Public-key cryptography (RSA, ECC, Ed25519) using mathematically linked public and private keypairs.",
+    "def": "Cryptography with a public and private key pair, used for signatures and for encrypting to a recipient.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15117,7 +15117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Zero Trust",
-    "def": "A security model operating on 'never trust, always verify', enforcing authentication and encryption for every interaction.",
+    "def": "Granting no trust based only on network location or ownership; authenticate and authorise before access.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [
@@ -15127,7 +15127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutual TLS (mTLS)",
-    "def": "A protocol where both client and server present X.509 certificates to authenticate each other and encrypt traffic.",
+    "def": "TLS where the client presents a certificate as well as the server.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [
@@ -15137,7 +15137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defense in Depth",
-    "def": "Layering independent security controls across network, host, app, and data layers so single failures are contained.",
+    "def": "Varied barriers across several layers, so one failure is not the whole story.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [

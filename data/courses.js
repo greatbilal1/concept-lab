@@ -1493,7 +1493,7 @@ window.COURSES = [
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Threat models, attack surfaces and defence in depth — how to think like an attacker, safely.",
     chips: ["Threats", "Surfaces", "Defence"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/cybersecurity-fundamentals/course.html",
+    status: "live", href: "courses/cybersecurity-fundamentals/course.html",
     lessons: { href: "courses/cybersecurity-fundamentals/course.html", label: "Guided lessons" },
     glossary: "courses/cybersecurity-fundamentals/reference/cybersecurity-fundamentals-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
