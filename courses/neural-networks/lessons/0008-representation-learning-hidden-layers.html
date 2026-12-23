@@ -26,63 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Representation</span>
 
   <h1 class="lesson-title">Representation Learning: What Hidden Layers See</h1>
-  <p class="lesson-lede">
-    Visualizing representation learning: how neural networks build hierarchical abstractions from raw inputs.
-  </p>
+  <p class="lesson-lede">A single neuron cannot solve XOR, yet the last neuron in your XOR network does. It can, because it no longer sees the switches.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Neural Networks Visually course.</span>
-    <span><b>Mission link</b> Mastering representation learning: what hidden layers see across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Show how a hidden layer moves points so that a simple output can separate them</span>
+    <span><b>Mission link</b> Learning useful features is what sets deep networks apart</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Representation Learning: What Hidden Layers See</h2>
-  <p>Before deep learning, computer vision engineers spent decades handcrafting mathematical feature detectors: SIFT, HOG, and edge filters. The profound miracle of deep learning is <strong>Representation Learning</strong>: the network automatically learns its own feature detectors from data!</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Visualizing representation learning: how neural networks build hierarchical abstractions from raw inputs.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Hierarchical Representation Pyramid</h2>
-  <p>When we visualize what hidden layers learn across depth, an extraordinary hierarchy emerges:</p>
-
+  <h2><span class="n">1</span>New coordinates</h2>
+<p>The output neuron reads h1 and h2, not x1 and x2. Print where each of the four cases lands in this new space.</p>
+  <pre><code data-lang="python">for x1, x2 in [(0, 0), (0, 1), (1, 0), (1, 1)]:
+    h = (max(0, x1 + x2), max(0, x1 + x2 - 1))
+    print((x1, x2), "-&gt;", h, " fires:", int(h[0] - 2 * h[1] - 0.5 &gt; 0))</code></pre>
+  <pre><code data-lang="text">(0, 0) -&gt; (0, 0)  fires: 0
+(0, 1) -&gt; (1, 0)  fires: 1
+(1, 0) -&gt; (1, 0)  fires: 1
+(1, 1) -&gt; (2, 1)  fires: 0</code></pre>
+<p>Two things happened. The cases (0,1) and (1,0) now sit on the same point, (1, 0), because for XOR the difference between them does not matter. And the three distinct points can now be split by one straight line, so one neuron is enough. The hidden layer did the hard part, and it did so using the same multiply, add and bend as every other layer. Nothing new was needed, only a second step that reads the results of the first.</p>
+<p>A hidden layer's outputs are a <b>representation</b> of the input: another way of describing it. <b>Representation learning</b> means training finds that description itself. In older approaches people designed the features by hand and trained only the last step.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Compositionality in Language Models</h2>
-  <ul><li><strong>Layer 1 (Low-Level Primitives):</strong> Neurons act as Gabor edge filters, detecting horizontal lines, diagonal edges, and color contrasts.</li><li><strong>Layer 2-3 (Mid-Level Textures & Motifs):</strong> Combines edges into corners, circles, curves, grids, and surface textures.</li><li><strong>Layer 4-5 (High-Level Parts):</strong> Combines textures into recognizable object parts: wheels, eyes, noses, car doors, dog ears.</li><li><strong>Final Layer (Semantic Classes):</strong> Combines parts into holistic conceptual categories: 'Golden Retriever', 'Sports Car', 'Grand Piano'.</li></ul><p>This exact same hierarchy occurs in <strong>Language Models</strong>: early layers attend to local grammar and syntax (subject-verb agreement); middle layers track coreference and sentence structure; deep layers model high-level narrative themes, reasoning, and factual semantics.</p><div class="callout"><p><strong>The Deep Insight:</strong> Deep learning works because the physical universe is compositional. Complex things (molecules, faces, stories) are built by composing simpler things (atoms, edges, words).</p></div>
+  <h2><span class="n">2</span>Let training find it</h2>
+<p>Now stop choosing weights. This program starts a network with three sigmoid hidden neurons from random weights and applies the forward pass, backpropagation and gradient descent from earlier lessons.</p>
+  <pre><code data-lang="python">import random
+from math import exp
 
-  <div id="trace1"></div>
+def sig(z): return 1 / (1 + exp(-z))
+cases = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+random.seed(1)
+W = [[random.uniform(-1, 1) for _ in range(3)] for _ in range(3)]   # w1, w2, bias
+V = [random.uniform(-1, 1) for _ in range(4)]                      # 3 weights, bias
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the representation learning sentence</p>
+def forward(x):
+    h = [sig(a * x[0] + b * x[1] + c) for a, b, c in W] + [1]
+    return h, sig(sum(v * hi for v, hi in zip(V, h)))
 
-  <div id="fill1"></div>
+for epoch in range(5000):
+    for x, t in cases:
+        h, y = forward(x)
+        dy = 2 * (y - t) * y * (1 - y)
+        for i in range(3):
+            d = dy * V[i] * h[i] * (1 - h[i])
+            for j, xj in enumerate((*x, 1)):
+                W[i][j] -= 0.5 * d * xj
+        V = [v - 0.5 * dy * hi for v, hi in zip(V, h)]
+
+for x, t in cases:
+    h, y = forward(x)
+    print(x, "hidden", [round(v, 1) for v in h[:3]], "output", round(y, 2))</code></pre>
+  <pre><code data-lang="text">(0, 0) hidden [1.0, 0.0, 0.2] output 0.02
+(0, 1) hidden [1.0, 0.9, 0.2] output 0.98
+(1, 0) hidden [0.0, 0.0, 0.4] output 0.98
+(1, 1) hidden [1.0, 0.0, 0.4] output 0.02</code></pre>
+<p>The outputs are close to 0, 1, 1, 0, and nobody said what the hidden neurons should mean. Their values need not match our hand-made h1 and h2. Change the seed and you may get a different description that works just as well. A hidden value often has no neat name.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>What deeper layers have shown</h2>
+<p>For images, this has been looked at directly. Zeiler and Fergus projected the activity of a trained image classifier back into pixels. In their network, layer 2 responded to corners and combinations of edges and colour, layer 3 to textures, layer 4 to more class-specific things such as dog faces, and layer 5 to whole objects in varied poses. Simple parts early, larger patterns later.</p>
+<p>Treat this as a finding about image networks of that kind, not a rule for every model. Inspecting a hidden layer also needs care: showing the examples that excite a neuron suggests what it reacts to, but does not prove that is how the network decides.</p>
+  <div id="trace3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Neural Networks Visually course.</p>
+    <p>You can explain a hidden layer as a new description of the input, and you know what has been observed in image networks.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where representation learning: what hidden layers see applies.</li>
-    <li>Author a unit test or verification script exercising representation learning: what hidden layers see.</li>
-    <li>Document team architectural conventions regarding representation learning: what hidden layers see.</li>
+    <li>Change the seed to 2 and compare the hidden values. Then try one hidden neuron and see what fails.</li>
+    <li>Back to the <a href="../course.html">course map</a> to review any lesson.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Representation Learning: What Hidden Layers See.
+    <a href="https://arxiv.org/abs/1311.2901">Zeiler and Fergus, Visualizing and Understanding Convolutional Networks</a> (2013), for what each layer of their image classifier responded to.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is an embedding?", "Can a representation be reused for another task?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -99,136 +126,119 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What hierarchical representations do hidden layers in a Convolutional Neural Network (CNN) discover when trained on face images?",
-    a: ["Early layers detect edges and gradients; middle layers assemble textures and parts (eyes, noses); deep layers recognize whole faces","Every layer sees the exact same pixels","Early layers see whole faces and deep layers see pixels","Layers only detect text strings"],
-    c: 0,
-    why: "Deep networks learn hierarchical representations, progressing from low-level edges to high-level semantic concepts."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Layer 1: Edges & Angles",
-            "lines": [
-                  "Gabor-like edge detectors",
-                  "Horizontal, vertical, color contrasts"
-            ]
-      },
-      {
-            "title": "Layer 2: Textures & Parts",
-            "lines": [
-                  "Assembles edges into circles & eyes",
-                  "Detects localized component features"
-            ]
-      },
-      {
-            "title": "Layer 3: Whole Objects",
-            "lines": [
-                  "Combines parts into holistic entities",
-                  "Recognizes 'Golden Retriever' or 'Bicycle'"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Raw inputs",
+      "lines": [
+        "diagonals",
+        "no line works"
+      ]
+    },
+    {
+      "title": "2. Hidden layer",
+      "lines": [
+        "(0,1) and (1,0)",
+        "merge"
+      ]
+    },
+    {
+      "title": "3. Output",
+      "lines": [
+        "one line",
+        "separates"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Representation Learning: What Hidden Layers See",
-      "def execute_flow():",
-      "    # Visualizing representation learning: how neural ne...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Representation Learning: What Hidden Layers See"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Early Layers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Middle Layers"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Deep Layers"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Two inputs need the same answer. What may a trained hidden layer do with them?",
+  "a": [
+    "Keep them as far apart as possible",
+    "Map them close together",
+    "Delete one from the training data"
+  ],
+  "c": 1,
+  "why": "Differences that do not affect the answer can be dropped, as (0,1) and (1,0) were merged. The data itself is untouched."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Deep neural networks succeed because hidden layers automatically learn {1} representations, composing simple primitives into complex {2} concepts."
-],
-    blanks: [
-      {
-            "a": [
-                  "hierarchical"
-            ],
-            "why": "Multi-tiered compositional structure"
-      },
-      {
-            "a": [
-                  "semantic"
-            ],
-            "why": "Meaningful conceptual categories"
+  TeachWidgets.trace("#trace3", {
+  "label": "One hidden description",
+  "code": [
+    "x1, x2 = 0, 1",
+    "h1 = max(0, x1 + x2)",
+    "h2 = max(0, x1 + x2 - 1)",
+    "fires = int(h1 - 2 * h2 - 0.5 > 0)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "h1": "1"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "h2": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "fires": "1"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Feature Visualization' in deep learning research?",
-      a: ["Techniques that optimize inputs to show what specific neurons and layers in a neural network activate upon","Drawing line charts of training loss","Formatting Python files with Prettier","Visualizing CPU fan speed"],
-      c: 0,
-      why: "Feature visualization probes hidden layers to reveal the visual or semantic patterns neurons respond to."
-    },
-    {
-      q: "Why is manual feature engineering largely obsolete for computer vision and speech recognition?",
-      a: ["Deep networks learn feature representations directly from raw data that are far richer and more accurate than handcrafted human heuristics","Feature engineering was banned by computer science professors","Humans forgot how to write math","Cameras do not allow feature engineering"],
-      c: 0,
-      why: "End-to-end representation learning discovers optimal features directly aligned with the loss objective."
-    },
-    {
-      q: "What property of the natural physical world makes hierarchical deep learning so effective?",
-      a: ["Compositionality: real-world objects and language are composed hierarchically from smaller, simpler components","The law of gravity","The speed of light in fiber optics","The rotation of the Earth"],
-      c: 0,
-      why: "Compositional hierarchy matches the structure of physical reality and human language."
-    },
-    {
-      q: "How does transfer learning leverage representation learning?",
-      a: ["By taking a network pre-trained on a massive dataset (which already learned general edges and concepts) and adapting it to a specialized task","By transferring money between bank accounts","By moving files between folders","By copying code without attribution"],
-      c: 0,
-      why: "Pre-trained representations (edges, textures, grammar) transfer efficiently to new downstream tasks."
-    }
-  ]);
+  {
+    "q": "What is a hidden layer's representation?",
+    "a": [
+      "A new description of the input as numbers",
+      "A copy of the training labels",
+      "The list of all weights before training starts",
+      "A drawing"
+    ],
+    "c": 0,
+    "why": "It is the set of activations the layer computes for a given input. Weights produce it, but are not it."
+  },
+  {
+    "q": "Why can the final neuron solve XOR in our network?",
+    "a": [
+      "It has a special activation",
+      "One line now works",
+      "It reads x1 and x2 directly as well",
+      "It was trained for longer"
+    ],
+    "c": 1,
+    "why": "The hidden layer moved the points. The final neuron is as limited as before, but its inputs changed."
+  },
+  {
+    "q": "You train the same network twice from different random starts. What should you expect of the hidden values?",
+    "a": [
+      "They are always identical",
+      "They are all zero every time",
+      "They may differ",
+      "They equal the inputs"
+    ],
+    "c": 2,
+    "why": "Many sets of weights solve the task, and neurons can even swap places."
+  },
+  {
+    "q": "What did Zeiler and Fergus see in later layers of their image network?",
+    "a": [
+      "Only raw pixel values",
+      "Simpler edges than in layer 2",
+      "Random noise",
+      "Whole objects"
+    ],
+    "c": 3,
+    "why": "Early layers showed edges and corners, and later ones parts and objects."
+  }
+]);
 </script>
 </body>
 </html>

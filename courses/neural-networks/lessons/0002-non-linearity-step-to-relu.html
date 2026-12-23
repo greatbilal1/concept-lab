@@ -26,67 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Activations</span>
 
   <h1 class="lesson-title">Non-Linearity: Why Step Functions Failed and ReLU Succeeded</h1>
-  <p class="lesson-lede">
-    The evolution of activation functions: why step functions failed, sigmoid caused vanishing gradients, and ReLU conquered deep learning.
-  </p>
+  <p class="lesson-lede">XOR needs more than one neuron, so stack them in two layers. But if the neurons only multiply and add, the two layers quietly turn back into one.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the role of non-linear activations and why ReLU unlocked deep learning.</span>
-    <span><b>Mission link</b> Mastering non-linearity: why step functions failed and relu succeeded across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain why layers need a bend between them, and compare the slopes of step, sigmoid and ReLU</span>
+    <span><b>Mission link</b> The activation decides whether depth adds anything, and whether training can work</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Non-Linearity: Why Step Functions Failed and ReLU Succeeded</h2>
-  <p>In 1957, Frank Rosenblatt's Perceptron used a <strong>Step Function</strong>: if $z \ge 0$, output $1$; else output $0$. The step function had a fatal flaw: its derivative (slope) is zero everywhere except at zero, where it is undefined! With zero gradient, gradient descent cannot run.</p>
+  <h2><span class="n">1</span>Two layers that are secretly one</h2>
+<p>A <b>linear</b> operation only multiplies by constants and adds. Here the output of one such layer feeds another, and we compare the result with a single multiply-and-add.</p>
+  <pre><code data-lang="python">def first(x):
+    return 3 * x + 1
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The evolution of activation functions: why step functions failed, sigmoid caused vanishing gradients, and ReLU conquered deep learning.
-  </div>
+def second(h):
+    return 2 * h - 4
 
+for x in [0, 1, 5]:
+    print(x, second(first(x)), 6 * x - 2)</code></pre>
+  <pre><code data-lang="text">0 -2 -2
+1 4 4
+5 28 28</code></pre>
+<p>The last two columns always match, because 2(3x + 1) - 4 is just 6x - 2. The same happens with many inputs and many neurons: a chain of linear layers can be rewritten as one linear layer. It still draws one straight line, so it still fails on XOR. Depth gives nothing until something <b>non-linear</b>, a function with a bend or a jump, sits between the layers.</p>
+
+  <h2><span class="n">2</span>The step bends, but gives no direction</h2>
+<p>The step from lesson 1 is non-linear, so it would let layers add power. The trouble comes with training. To improve a weight, we ask: if I nudge it a little, does the output get better or worse? That is a question about <b>slope</b>. The step is flat everywhere except at the jump, so a small nudge usually changes nothing and the answer is silence.</p>
+<p>A <b>sigmoid</b> is a smooth S-shaped curve from 0 to 1. A <b>ReLU</b> (rectified linear unit) is simply max(0, x): zero for negative numbers, unchanged for positive ones. Measure the slope of all three by nudging the input.</p>
+  <pre><code data-lang="python">from math import exp
+
+def step(x): return 1 if x &gt; 0 else 0
+def sigmoid(x): return 1 / (1 + exp(-x))
+def relu(x): return max(0, x)
+
+def slope(f, x, h=0.001):
+    return (f(x + h) - f(x - h)) / (2 * h)
+
+print(" x    step  sigmoid  relu")
+for x in [-5, -1, 0.5, 5]:
+    print(f"{x:4} {slope(step, x):6.3f} {slope(sigmoid, x):8.3f} {slope(relu, x):5.3f}")</code></pre>
+  <pre><code data-lang="text"> x    step  sigmoid  relu
+  -5  0.000    0.007 0.000
+  -1  0.000    0.197 0.000
+ 0.5  0.000    0.235 1.000
+   5  0.000    0.007 1.000</code></pre>
   <div id="predict1"></div>
+<p>The sigmoid has a slope, but a small one. It is never more than 0.25, and at both ends it is nearly zero. This is called <b>saturation</b>. CS231n describes it as killing the gradient: very little signal gets back to the weights. ReLU does not saturate on the positive side. CS231n reports, citing Krizhevsky and colleagues, that it sped up training about six times compared with tanh, another S-shaped function.</p>
+  <div id="cards2"></div>
 
-  <h2><span class="n">2</span>Activation Function Evolution</h2>
-  <p>In the 1980s, researchers switched to smooth curves like <strong>Sigmoid</strong> ($\frac{1}{1 + e^{-z}}$) and <strong>Tanh</strong>. While smooth and differentiable, they suffered from the notorious <strong>Vanishing Gradient Problem</strong>: for large positive or negative values, the curve flattens out, and the gradient shrinks to near zero. In deep networks, gradients vanished before reaching early layers!</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Dying ReLU Problem and Variants</h2>
-  <p>In 2010, researchers revolutionized deep learning by introducing the simplest possible non-linearity: <strong>ReLU (Rectified Linear Unit)</strong>:</p><pre><code># Activation Functions Evolution:
-# 1. Step Function:    f(z) = 1 if z >= 0 else 0     (Zero gradient, dead learning!)
-# 2. Sigmoid:          f(z) = 1 / (1 + exp(-z))       (Vanishing gradient in deep nets!)
-# 3. ReLU:             f(z) = max(0, z)               (Constant gradient 1.0 for z > 0!)
-# 4. GELU / SwiGLU:    Modern smooth variants used in GPT-4 and Llama!</code></pre><p>ReLU gave deep neural networks a non-vanishing gradient highway. Networks could suddenly scale from 5 layers to 100+ layers without training stalling.</p><div class="callout"><p><strong>The Universal Approximation Theorem:</strong> A neural network with just one hidden layer and non-linear activation functions can approximate ANY continuous mathematical function to arbitrary accuracy!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the activation function sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What ReLU costs</h2>
+<p>ReLU is not free of problems. If a neuron's total is negative for every example, its slope is zero every time, so its weights stop changing. This is a <b>dead ReLU</b>. A learning rate that is too high can push neurons into that state. A <b>leaky ReLU</b> keeps a small slope, such as 0.01, on the negative side to leave a way back.</p>
+<p>With a non-linear activation and enough neurons in one hidden layer, a network can approximate any continuous function as closely as you like. This is the <b>universal approximation</b> result. It says such weights exist. It does not say training will find them, or how many neurons you need.</p>
+  <div id="trace3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the role of non-linear activations and why ReLU unlocked deep learning.</p>
+    <p>You know why the activation must be non-linear, why the step blocks learning and what ReLU does instead.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where non-linearity: why step functions failed and relu succeeded applies.</li>
-    <li>Author a unit test or verification script exercising non-linearity: why step functions failed and relu succeeded.</li>
-    <li>Document team architectural conventions regarding non-linearity: why step functions failed and relu succeeded.</li>
+    <li>Change the trace's bias to -2.5 and work out which inputs now give a slope of 1.</li>
+    <li>Go on to <a href="0003-mlp-and-forward-propagation.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Non-Linearity: Why Step Functions Failed and ReLU Succeeded.
+    <a href="https://cs231n.github.io/neural-networks-1/">CS231n: Neural Networks Part 1</a> (Stanford), on sigmoid saturation, ReLU and its dying units, and universal approximation.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Why is ReLU non-linear if it is made of two straight pieces?", "What is tanh?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,129 +118,153 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is the Rectified Linear Unit (ReLU: f(x) = max(0, x)) the dominant activation function in modern deep learning?",
-    a: ["It is extremely fast to compute and maintains a constant gradient of 1.0 for positive inputs, preventing vanishing gradients","It was invented by NVIDIA to sell graphics cards","It converts numbers into words","It uses no computer memory"],
-    c: 0,
-    why: "ReLU's constant gradient of 1 for positive values eliminates vanishing gradients while being blazing fast to compute."
-  });
+  "q": "What is the slope of ReLU at x = 100?",
+  "a": [
+    "100",
+    "1",
+    "Close to 0"
+  ],
+  "c": 1,
+  "why": "For positive inputs ReLU returns x itself, so one unit of input gives one unit of output. 100 is its value, not its slope."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Step Function (1950s)",
-            "lines": [
-                  "Binary threshold (0 or 1)",
-                  "Derivative is zero everywhere (Broken)"
-            ]
-      },
-      {
-            "title": "Sigmoid (1980s)",
-            "lines": [
-                  "Smooth S-curve between 0 and 1",
-                  "Vanishing gradients kill deep nets"
-            ]
-      },
-      {
-            "title": "ReLU (2010s)",
-            "lines": [
-                  "f(x) = max(0, x)",
-                  "Gradient is 1.0 for x > 0 (Deep learning unlocked!)"
-            ]
-      }
-]
-  });
+  TeachWidgets.cards("#cards2", {
+  "cards": [
+    {
+      "title": "Step",
+      "body": "Jumps from 0 to 1. Slope is 0 wherever it exists."
+    },
+    {
+      "title": "Sigmoid",
+      "body": "Smooth, 0 to 1. Slope at most 0.25, tiny at the ends."
+    },
+    {
+      "title": "ReLU",
+      "body": "max(0, x). Slope 1 when positive, 0 when negative."
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Non-Linearity: Why Step Functions Failed and ReLU Succeeded",
-      "def execute_flow():",
-      "    # The evolution of activation functions: why step fu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Non-Linearity: Why Step Functions Failed and ReLU Succeeded"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Dying ReLU"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Leaky ReLU / GELU"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "A neuron that dies",
+  "code": [
+    "w, b = 1.0, -10.0",
+    "inputs = [1.0, 2.0, 3.0]",
+    "slopes = []",
+    "for x in inputs:",
+    "    total = w * x + b",
+    "    slopes.append(1 if total > 0 else 0)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "slopes": "[]"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Non-linear activation functions allow neural networks to learn complex curves, with {1} preventing the {2} gradient problem in deep layers."
-],
-    blanks: [
-      {
-            "a": [
-                  "ReLU"
-            ],
-            "why": "Rectified Linear Unit max(0, x)"
-      },
-      {
-            "a": [
-                  "vanishing"
-            ],
-            "why": "Gradients shrinking to zero"
+    },
+    {
+      "line": 3,
+      "vars": {
+        "x": "1.0"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "total": "-9.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "slopes": "[0]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "x": "2.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "total": "-8.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "slopes": "[0, 0]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "x": "3.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "total": "-7.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "slopes": "[0, 0, 0]"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if you train a deep network with Sigmoid activations across 20 layers?",
-      a: ["Gradients vanish exponentially during backpropagation, leaving the earliest layers completely untrained","The network trains 20x faster","The network runs out of parameters","The computer monitor shuts down"],
-      c: 0,
-      why: "Sigmoid gradients are bounded at 0.25; chaining 20 layers shrinks gradients to near-zero."
-    },
-    {
-      q: "What is the mathematical derivative of ReLU(x) when x > 0?",
-      a: ["1.0","0.0","x squared","-1.0"],
-      c: 0,
-      why: "The slope of f(x) = x for positive values is constant 1.0."
-    },
-    {
-      q: "What does the Universal Approximation Theorem state about neural networks?",
-      a: ["A feedforward network with non-linear activations and sufficient width can approximate any continuous function","Computers can approximate physical gravity","Neural networks can predict the future with 100% certainty","All functions are linear"],
-      c: 0,
-      why: "Non-linear activations grant neural networks universal function approximation capabilities."
-    },
-    {
-      q: "What activation function is standard in modern frontier LLMs like Llama 3 and GPT-4?",
-      a: ["SwiGLU or GELU (Gaussian Error Linear Unit)","Step Function","Binary Threshold","Pure Linear"],
-      c: 0,
-      why: "GELU and SwiGLU provide smooth, non-monotonic curves that improve gradient flow in transformers."
-    }
-  ]);
+  {
+    "q": "A network has ten linear layers and no activations. What can it draw to separate two classes?",
+    "a": [
+      "One straight boundary, as a single layer can",
+      "Ten separate lines",
+      "Any curve",
+      "A circle"
+    ],
+    "c": 0,
+    "why": "The layers combine into one linear function. More layers add numbers to store, not new shapes."
+  },
+  {
+    "q": "Why is the step function a poor choice for training by slopes?",
+    "a": [
+      "It is linear",
+      "Its slope is zero almost everywhere",
+      "It can only output whole numbers above one",
+      "It is slow"
+    ],
+    "c": 1,
+    "why": "A nudge to a weight usually leaves the output unchanged, so there is no direction to follow. The step is not linear."
+  },
+  {
+    "q": "What is a dead ReLU?",
+    "a": [
+      "A neuron with a weight of exactly zero",
+      "A neuron removed from the network after training",
+      "One whose total is negative on every example",
+      "One that outputs 1"
+    ],
+    "c": 2,
+    "why": "Its output and slope are zero for all data, so it gets no updates. A single zero weight does not cause that."
+  },
+  {
+    "q": "What does universal approximation promise?",
+    "a": [
+      "Training will find the best weights",
+      "Deep beats wide",
+      "Two neurons are enough",
+      "Suitable weights exist, with enough neurons"
+    ],
+    "c": 3,
+    "why": "It is a statement about what a network can represent. Finding the weights is a separate problem."
+  }
+]);
 </script>
 </body>
 </html>
