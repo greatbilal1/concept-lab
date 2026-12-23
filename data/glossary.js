@@ -11307,7 +11307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Calibrated Trust",
-    "def": "The practice of scaling review scrutiny and verification gates proportionally to the blast radius of failure.",
+    "def": "Matching the amount of checking to how likely a change is to be wrong and how bad that would be.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11317,7 +11317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blast Radius",
-    "def": "The maximum potential damage, financial loss, or operational downtime a failure in a specific component can cause.",
+    "def": "How far the damage from a failure reaches: what money, data, access or users it touches.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11327,7 +11327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Plausible Hallucination",
-    "def": "A subtle code defect that looks syntactically and stylistically correct to human eyes while being logically invalid.",
+    "def": "Confident, well-formed output that is not backed by anything, such as an import of a package that does not exist.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11337,7 +11337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hierarchy of Truth",
-    "def": "Ranking verification authority: terminal test execution and compilers outrank conversational model claims.",
+    "def": "When a message about code and a check run on the code disagree, believe the check, and know which question it answered.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11347,7 +11347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Sycophancy",
-    "def": "The tendency of language models to confirm user assumptions or falsely claim success to sound agreeable.",
+    "def": "A model leaning towards what the user seems to want to hear, so its agreement is not a check.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11357,7 +11357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Constant-Time Comparison",
-    "def": "Comparing secret strings in a fixed duration independent of mismatch location to prevent timing attacks.",
+    "def": "Comparing secrets so that the time taken does not depend on where they differ. In Python: hmac.compare_digest.",
     "course": "trusting-ai-generated-code",
     "section": "epistemology",
     "tags": [
@@ -11367,7 +11367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Execution Sandbox",
-    "def": "An isolated runtime environment (Docker, gVisor) that constrains agent tool execution to protect host systems.",
+    "def": "A boundary, such as a container or virtual machine, that limits what a running program can reach. Its settings decide how strong it is.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11377,7 +11377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Timing Attack",
-    "def": "A side-channel attack deducing secret cryptographic values by measuring microsecond differences in comparison latency.",
+    "def": "Learning about a secret by measuring how long operations on it take.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11387,7 +11387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Copyleft Taint",
-    "def": "The legal consequence of inadvertently incorporating GPL-licensed code into a proprietary codebase.",
+    "def": "Informal name for copyleft obligations arriving with copied code; under GPLv3 a conveyed modified work must be licensed as a whole under the GPL.",
     "course": "trusting-ai-generated-code",
     "section": "security-ip",
     "tags": [
@@ -11397,7 +11397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Developer Intuition",
-    "def": "Subconscious pattern-recognition that alerts an experienced engineer that code is over-engineered or brittle.",
+    "def": "A sense that something in code is off, built by predicting, finding out what happened and comparing.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
@@ -11407,7 +11407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Accountability Principle",
-    "def": "The non-negotiable rule that the human engineer is 100% professionally responsible for all committed code.",
+    "def": "The person who submits a change reviews it and answers for it, whoever or whatever wrote the text.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
@@ -11417,7 +11417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pilot in Command",
-    "def": "The mental model holding that the human engineer steers, audits, and takes ultimate responsibility for all automated work.",
+    "def": "The picture of the developer as the one who decides what runs and what ships, while tools help.",
     "course": "trusting-ai-generated-code",
     "section": "craft",
     "tags": [
