@@ -1,6 +1,6 @@
 # Quiz template & author checklist
 
-Every lesson quiz must have **exactly 4 questions**, each with **four options**.
+Every lesson quiz must have **exactly 4 questions**, normally with **four options** each.
 
 ---
 
@@ -47,6 +47,51 @@ The mount point must exist in the body:
 
 ---
 
+## Other question types
+
+They count as one question each, so a quiz still has 4.
+
+**Predict the output:** a normal question with `code`, a list of lines.
+
+```js
+{
+  q: "What does this code print?",
+  code: ["for i in range(3):", "    print(i, end=\" \")"],
+  a: ["1 2 3", "0 1 2", "0 1 2 3"],
+  c: 1,
+  why: "range(3) starts at 0 and stops before 3."
+}
+```
+
+**Find the bug:** `a` is the code, one line per entry, and `c` is the faulty line.
+The lines are not shuffled. Say in `q` what the code should do and what it does
+instead, and make sure only one line can be blamed.
+
+```js
+{
+  type: "bug",
+  q: "total([1, 2]) should return 3, but this code returns 1. Which line has the bug?",
+  a: ["def total(items):", "    t = 0", "    for x in items:", "        t = t + x", "        return t"],
+  c: 4,
+  why: "return is inside the loop, so it ends after the first item."
+}
+```
+
+**Put in order:** `a` is the steps in the right order; the page shuffles them.
+There is no `c`. All steps must be in the right place to score. Every step must be
+different, and only one order may be right.
+
+```js
+{
+  type: "order",
+  q: "Put the steps of a merge sort in order.",
+  a: ["Split the list in half", "Sort each half", "Merge the two halves"],
+  why: "The halves can only be merged once they are sorted."
+}
+```
+
+---
+
 ## Writing good options
 
 Keep the options plausible and parallel so the answer is not obvious:
@@ -66,8 +111,9 @@ Run through this before considering a lesson or course done.
 
 **Quiz**
 - [ ] Exactly 4 questions.
-- [ ] Each question has four options.
+- [ ] Each question has four options (find the bug and put in order can differ).
 - [ ] `c` points at the genuinely correct option.
+- [ ] Code in a question has been run, and does what the question says.
 - [ ] Every question has a `why`.
 - [ ] `<div id="quiz"></div>` exists in the body.
 

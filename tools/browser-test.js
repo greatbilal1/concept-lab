@@ -132,6 +132,40 @@ const TESTS = {
     assert.match(await tab.run("document.querySelector('.tq-score').textContent"), /^0 \//);
   },
 
+  "find the bug, predict the output and put in order can be answered and scored": async (tab) => {
+    const dir = "courses/algorithms-problem-solving/lessons/";
+    const why = (card) => tab.run(card + ".querySelector('.tq-why').textContent");
+    const pick = (card, text) => tab.run("[..." + card + ".querySelectorAll('.tq-opt')].find(b => b.textContent.includes(" + JSON.stringify(text) + ")).click()");
+    const first = "document.querySelectorAll('.tq-card')[0]";
+    const second = "document.querySelectorAll('.tq-card')[1]";
+
+    await tab.open(dir + "0002-linear-search.html");
+    await pick(first, "return i");
+    assert.match(await why(first), /^Not quite\./);
+
+    await tab.open(dir + "0003-binary-search.html");
+    assert.match(await tab.run(second + ".querySelector('pre code').textContent"), /^items = [\s\S]*\n    mid = /);
+    await pick(second, "4 8 15");
+    assert.match(await why(second), /^Not quite\./);
+
+    await tab.open(dir + "0001-what-an-algorithm-really-is.html");
+    const steps = "[..." + second + ".querySelectorAll('.tq-step')]";
+    assert.notStrictEqual(await tab.run(steps + ".map(r => r.dataset.step).join('')"), "01234", "the steps start in the right order");
+    for (let round = 0; round < 5; round++) {
+      await tab.run(steps + ".forEach(r => { const p = r.previousElementSibling; if (p && +p.dataset.step > +r.dataset.step) r.querySelector('.tq-move').click(); })");
+    }
+    assert.match(await tab.run("document.activeElement.getAttribute('aria-label')"), /^Move up: /, "moving a step lost the focus");
+    assert.match(await tab.run(second + ".querySelector('[role=status]').textContent"), /is now step \d of 5/);
+    await tab.run(second + ".querySelector('.tq-again').click()");
+    assert.match(await why(second), /^Correct\./);
+    await pick(first, "always stops");
+    await tab.run("document.querySelectorAll('.tq-card').forEach((c, i) => i > 1 && c.querySelector('.tq-opt').click())");
+    assert.match(await tab.run("document.querySelector('.tq-score').textContent"), /^[234] \/ 4/);
+    assert.match(await tab.run("localStorage.getItem('teachlab:algorithms-problem-solving:quiz:1')"), /^[234]$/);
+    await tab.run("document.querySelector('.tq > .tq-again').click()");
+    assert.strictEqual(await tab.run(steps + ".length"), 5);
+  },
+
   "a finished lesson is remembered and shown on My progress": async (tab) => {
     await tab.open(LESSON);
     await tab.run("document.getElementById('markDone').click()");

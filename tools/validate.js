@@ -22,7 +22,7 @@
      - concept entries have the required fields
      - live courses' href / lessons.href point at real files
      - every lesson's quiz has exactly 4 questions
-     - every quiz question has at least one option
+     - every quiz question has options and a real answer
      - every lesson's inline script parses
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
@@ -259,43 +259,28 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
 
 const QUIZ_QUESTIONS = 4;
 
-/* Extract the argument text of a call like TeachQuiz.mount("#quiz", [ … ])
-   by scanning balanced brackets from the opening "[" after the selector. */
-function extractArrayArg(src, callRe) {
-  const m = callRe.exec(src);
-  if (!m) return null;
-  const start = src.indexOf("[", m.index);
+/* The questions a lesson passes to TeachQuiz.mount, or null: run the page's
+   own call with a stand-in that keeps the list. */
+function readQuiz(html) {
+  const start = html.search(/TeachQuiz\.mount\s*\(/);
   if (start < 0) return null;
-  let depth = 0;
-  for (let i = start; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === "[") depth++;
-    else if (ch === "]") {
-      depth--;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
+  let items = null;
+  const code = html.slice(start, html.indexOf("</script>", start));
+  try { vm.runInNewContext(code, { TeachQuiz: { mount: (_, list) => { items = list; } } }); }
+  catch (e) { /* later code needs a browser; checkInlineScripts reports syntax errors */ }
+  return items;
 }
 
-/* Pull every `q: "…"` / `a: [ … ]` pair out of a quiz array literal.
-   The quiz data is plain object literals, so a light parse is enough. */
-function parseQuizItems(arraySrc) {
-  const items = [];
-  const qRe = /q\s*:\s*"((?:[^"\\]|\\.)*)"/g;
-  let qm;
-  while ((qm = qRe.exec(arraySrc))) {
-    const after = arraySrc.slice(qm.index);
-    const aRe = /a\s*:\s*\[([^\]]*)\]/;
-    const am = aRe.exec(after);
-    if (!am) continue;
-    const opts = [];
-    const optRe = /"((?:[^"\\]|\\.)*)"/g;
-    let om;
-    while ((om = optRe.exec(am[1]))) opts.push(om[1]);
-    items.push({ q: qm[1], a: opts });
-  }
-  return items;
+/* What is wrong with one question, or "". */
+function quizProblem(it) {
+  const filled = (v) => typeof v === "string" && v.trim() !== "";
+  if (!filled(it.q)) return "has no text";
+  if (it.type && it.type !== "bug" && it.type !== "order") return "has an unknown type \"" + it.type + "\"";
+  if (!Array.isArray(it.a) || it.a.length < 2 || !it.a.every(filled)) return "needs at least two options, none empty";
+  if (it.code && !(Array.isArray(it.code) && it.code.length)) return "needs `code` as a list of lines";
+  if (it.type === "order") return new Set(it.a).size < it.a.length ? "repeats a step" : "";
+  if (!Number.isInteger(it.c) || !it.a[it.c]) return "has no right answer: `c` is " + it.c;
+  return "";
 }
 
 /* One syntax error in a lesson's inline script removes its widgets and quiz. */
@@ -373,20 +358,17 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
     checkInlineScripts(where, html);
 
     /* quiz */
-    const quizSrc = extractArrayArg(html, /TeachQuiz\.mount\s*\(/);
-    if (!quizSrc) {
+    const items = readQuiz(html);
+    if (!items) {
       fail(where + ": no TeachQuiz.mount(…) call found");
       return;
     }
-    const items = parseQuizItems(quizSrc);
     if (items.length !== QUIZ_QUESTIONS) {
       fail(where + ": quiz has " + items.length + " question(s), expected " + QUIZ_QUESTIONS);
     }
     items.forEach((it, qi) => {
-      if (!it.a.length) {
-        fail(where + ": quiz question " + (qi + 1) + " has no options");
-        return;
-      }
+      const problem = quizProblem(it);
+      if (problem) fail(where + ": quiz question " + (qi + 1) + " " + problem);
     });
   });
 });
