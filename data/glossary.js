@@ -15147,7 +15147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OWASP Top 10",
-    "def": "The industry standard consensus ranking of the ten most critical web application security risks.",
+    "def": "OWASP's awareness list of the most critical web application security risks; the current edition is 2025.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15157,7 +15157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SQL Injection",
-    "def": "An attack where untrusted user input alters database query syntax, allowing data extraction or bypass.",
+    "def": "Untrusted text becoming part of a SQL command, so that it changes what the query does.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15167,7 +15167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parameterized Query",
-    "def": "A database query where structure is compiled first and data values are bound separately, preventing SQLi.",
+    "def": "A query written with placeholders, with the values passed separately so they stay values.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15177,7 +15177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Site Scripting",
-    "def": "A vulnerability allowing attackers to execute arbitrary JavaScript in victims' browsers (XSS).",
+    "def": "An attacker's script running in another person's browser as part of your site (XSS).",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15187,7 +15187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "DOMPurify",
-    "def": "A heavily audited open-source JavaScript library that sanitizes HTML strings to prevent XSS.",
+    "def": "A JavaScript HTML sanitizer, recommended by OWASP, that removes dangerous markup from user-written HTML.",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15197,7 +15197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Site Request Forgery",
-    "def": "An attack tricking an authenticated browser into sending unauthorized requests with cookies attached (CSRF).",
+    "def": "Another site making a logged-in browser send a request the user never meant, with cookies attached (CSRF).",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15207,7 +15207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Insecure Direct Object Reference",
-    "def": "A broken access control flaw where endpoints expose database IDs without verifying user ownership (IDOR).",
+    "def": "Serving an object named by the request without checking that the user may access it (IDOR).",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15217,7 +15217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Content Security Policy",
-    "def": "An HTTP header restricting which domains a browser is permitted to load scripts, styles, and assets from (CSP).",
+    "def": "A response header listing what a page may load and run, as a second layer against XSS (CSP).",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15227,7 +15227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HSTS",
-    "def": "HTTP Strict Transport Security header instructing browsers to strictly refuse unencrypted HTTP connections.",
+    "def": "HTTP Strict Transport Security: a header telling the browser to use only HTTPS for a host.",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15237,7 +15237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SameSite Cookie",
-    "def": "A cookie attribute (Lax/Strict) instructing browsers not to attach cookies on cross-origin requests.",
+    "def": "A cookie attribute (Strict, Lax or None) controlling whether the cookie goes with cross-site requests.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [
@@ -15247,7 +15247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OWASP ZAP",
-    "def": "Zed Attack Proxy — a leading open-source dynamic web application security testing (DAST) scanner.",
+    "def": "Zed Attack Proxy, a web application scanner with passive and active scanning.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [
@@ -15257,7 +15257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "DAST",
-    "def": "Dynamic Application Security Testing — probing a running application from the outside to find vulnerabilities.",
+    "def": "Dynamic Application Security Testing: testing a running application from the outside.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [

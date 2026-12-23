@@ -26,79 +26,112 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · API Security</span>
 
   <h1 class="lesson-title">Secure API Design: Rate Limiting, Input Validation, and JWT Security</h1>
-  <p class="lesson-lede">
-    Hardening application programming interfaces: input validation with Pydantic/Zod, rate limiting, and JSON Web Token (JWT) pitfalls.
-  </p>
+  <p class="lesson-lede">The notes app gets an API. A member opens their login token, changes <code>"sub": "alice"</code> to <code>"sub": "bob"</code>, and sends it back. Whether that works depends on a few lines of your code.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design secure APIs with schema validation, rate limits, and cryptographic JWT handling.</span>
-    <span><b>Mission link</b> Mastering secure api design: rate limiting, input validation, and jwt security across modern software engineering</span>
+    <span><b>Time</b> ~18 min</span>
+    <span><b>Win</b> Verify a signed token properly, and add limits and input checks to a request</span>
+    <span><b>Mission link</b> Trust nothing a client sends without checking</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Secure API Design: Rate Limiting, Input Validation, and JWT Security</h2>
-  <p>Modern web and mobile applications are driven by APIs. If your web frontend has robust security but your underlying REST API accepts unvalidated payloads, lacks rate limits, or misconfigures JWT tokens, <strong>your application is completely wide open</strong>.</p>
+  <h2><span class="n">1</span>Check the input and the pace</h2>
+<p>An API is called by programs, so assume any field can hold anything, at any speed. <b>Validate</b> on the server: expected type, length, range and content type, and reject what does not fit instead of repairing it. Validation narrows what arrives; it does not replace parameterized queries or output encoding.</p>
+<p><b>Rate limiting</b> caps how much one client can ask in a period. Without limits, repeated requests can exhaust your server or run up bills with services you pay per call. The usual reply is <code>429 Too Many Requests</code>. Limit more than the request count: body size, page size and execution time too.</p>
+  <pre><code data-lang="python">from collections import defaultdict
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Hardening application programming interfaces: input validation with Pydantic/Zod, rate limiting, and JSON Web Token (JWT) pitfalls.
-  </div>
+hits = defaultdict(list)
 
-  <div id="predict1"></div>
+def allow(client, now, limit=3, window=60):
+    recent = [t for t in hits[client] if now - t &lt; window]
+    hits[client] = recent
+    if len(recent) &gt;= limit:
+        return 429
+    recent.append(now)
+    return 200
 
-  <h2><span class="n">2</span>Secure API Architecture</h2>
-  <p>Three Pillars of <strong>Secure API Design</strong>:</p>
+print([allow("alice", t) for t in (0, 1, 2, 3, 61)])</code></pre>
+  <pre><code data-lang="text">[200, 200, 200, 429, 200]</code></pre>
+<p>The fourth request is refused; by second 61 the early ones have aged out. This keeps its memory in one process, so it shows the idea only. Several servers need a shared store or a limit at the gateway.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>A JWT is readable, and signed</h2>
+<p>Finally, set these rules down as tests you keep. For each protected route, send no token, an edited token, an expired one and a token for another service, and expect a refusal every time. Then send a good token for the wrong user's note and expect a refusal again. These requests are cheap to write, and they catch the day someone adds a route and forgets the check, or upgrades a library and changes a default.</p>
+<p>Where a browser keeps the token matters too. A cookie is attached automatically, so it needs the CSRF defences from Lesson 04. A value your script can read can also be read by injected script, so it depends on Lesson 03. Neither choice removes the need to defend the page itself.</p>
+<p>Errors deserve care. Tell the caller that the token was refused, but keep the detail, such as which check failed or a stack trace, in your own log. Do not log the whole token: whoever reads the log could use it until it expires. Count failed attempts, because a long run of refused tokens or logins is something a person should hear about.</p>
+<p>A <b>JSON Web Token</b> (JWT) carries claims in three base64url parts joined by dots: header, payload and signature. Base64url is an encoding, so anyone holding an ordinary signed token can read its payload. Keep secrets out of it. The signature is what stops changes.</p>
+  <pre><code data-lang="python">import base64, hashlib, hmac, json
 
-  <h2><span class="n">3</span>The Infamous 'none' Algorithm Attack</h2>
-  <ul><li><strong>1. Strict Schema Input Validation (Pydantic / Zod):</strong> Never accept raw dictionaries or unvalidated JSON. Enforce types, string length bounds, and regex patterns: <code>username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$")</code>.</li><li><strong>2. Distributed API Rate Limiting:</strong> Enforce strict per-IP and per-user Token Bucket rate limits in Redis on authentication endpoints (`/login`, `/reset-password`) to defeat brute-force and credential stuffing bots.</li><li><strong>3. JWT Security & The 'None' Algorithm Attack:</strong> Verify the cryptographic signature on every request! Explicitly specify allowed algorithms: <code>jwt.decode(token, SECRET, algorithms=["HS256"])</code> to prevent the infamous 'none' algorithm bypass attack!</li></ul><pre><code># The Secure JWT Verification Pattern in Python:
-ALLOWED_ALGORITHMS = ["HS256"] # Explicitly forbid 'none'!
+KEY = b"demo-key-only-do-not-reuse-0123456789"
 
-def verify_user_jwt(token: str) -> dict:
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+def unb64(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+def sign(claims):
+    head = b64(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    body = b64(json.dumps(claims).encode())
+    mac = hmac.new(KEY, f"{head}.{body}".encode(), hashlib.sha256).digest()
+    return f"{head}.{body}.{b64(mac)}"
+
+token = sign({"sub": "alice", "aud": "notes-api", "exp": 2000})
+head, body, sig = token.split(".")
+print(unb64(body).decode())
+forged = f"{head}.{b64(unb64(body).replace(b'alice', b'bob'))}.{sig}"
+
+def verify(token, now):
+    head, body, sig = token.split(".")
+    mac = hmac.new(KEY, f"{head}.{body}".encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(sig.encode(), b64(mac).encode()):
+        raise ValueError("bad signature")
+    claims = json.loads(unb64(body))
+    if claims["exp"] &lt;= now:
+        raise ValueError("expired")
+    if claims["aud"] != "notes-api":
+        raise ValueError("wrong audience")
+    return claims
+
+print(verify(token, now=1000)["sub"])
+for t, now in [(forged, 1000), (token, 3000)]:
     try:
-        # Cryptographically verifies signature, expiration (exp), and algorithm:
-        payload = jwt.decode(
-            token,
-            JWT_SECRET_KEY,
-            algorithms=ALLOWED_ALGORITHMS,
-            options={"require": ["exp", "sub", "tenant_id"]}
-        )
-        return payload
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(401, "Session expired. Please log in again.")
-    except jwt.InvalidTokenError:
-        raise HTTPException(401, "Invalid or tampered authentication token!")</code></pre><div class="callout"><p><strong>The JWT Rule:</strong> Always enforce token expiration (`exp`) and sign tokens using strong cryptographic secrets. Never transmit sensitive PII in unencrypted JWT payloads.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the API security sentence</p>
-
-  <div id="fill1"></div>
+        verify(t, now)
+    except ValueError as error:
+        print("refused:", error)</code></pre>
+  <pre><code data-lang="text">{"sub": "alice", "aud": "notes-api", "exp": 2000}
+alice
+refused: bad signature
+refused: expired</code></pre>
+<p>This is a teaching sketch; in a real service use a maintained JWT library and configure it. What matters is the list of checks. The server picks the algorithm itself. The header of an incoming token must never choose it: RFC 8725 describes attacks where it is changed to <code>none</code>, meaning unsigned, and requires callers to be able to restrict which algorithms are accepted. Above, the header is never read to decide anything.</p>
+<p>After the signature, check the claims. <code>exp</code> is the expiry time, <code>aud</code> names who the token is for, and <code>iss</code> names who issued it, which a real service also checks. A valid token made for another service must be refused. With HMAC, any service that can verify can also create tokens with the same key; public key signatures avoid that.</p>
+<p>A signed token stays valid until it expires, even after logout, unless you keep a list of revoked ones. Short lifetimes limit the harm.</p>
+  <div id="diagram1"></div>
+  <div id="predict2"></div>
+  <div id="fill3"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design secure APIs with schema validation, rate limits, and cryptographic JWT handling.</p>
+    <p>You can check tokens, size and rate</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where secure api design: rate limiting, input validation, and jwt security applies.</li>
-    <li>Author a unit test or verification script exercising secure api design: rate limiting, input validation, and jwt security.</li>
-    <li>Document team architectural conventions regarding secure api design: rate limiting, input validation, and jwt security.</li>
+    <li>Add a maximum note length and return a clear error when it is exceeded.</li>
+    <li>Go on to <a href="0008-penetration-testing-and-hardening.html">Lesson 08, Testing and Hardening</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Secure API Design: Rate Limiting, Input Validation, and JWT Security.
+    <a href="https://www.rfc-editor.org/rfc/rfc8725.html">RFC 8725, JSON Web Token Best Current Practices</a>, with the <a href="https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html">OWASP REST Security Cheat Sheet</a> and <a href="https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/">API4:2023 Unrestricted Resource Consumption</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I use sessions or JWTs?", "where do I store the key?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,130 +148,139 @@ def verify_user_jwt(token: str) -> dict:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What common security vulnerability occurs if an application fails to verify the signature of a JSON Web Token (JWT)?",
-    a: ["An attacker can forge arbitrary user identity claims (e.g. 'role': 'admin') and the server will blindly accept them","The JWT file becomes too large","The browser refuses to open","The computer restarts"],
-    c: 0,
-    why: "Without cryptographic signature verification, JWT payloads can be modified and forged by anyone."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Input Validation (Pydantic)",
-            "lines": [
-                  "Strict types, length caps, regex bounds",
-                  "Rejects malformed payloads at ingress"
-            ]
-      },
-      {
-            "title": "2. Redis Rate Limiting",
-            "lines": [
-                  "Throttles brute-force on /login to 5 RPM",
-                  "Stops automated credential stuffing"
-            ]
-      },
-      {
-            "title": "3. Cryptographic JWT Auth",
-            "lines": [
-                  "Verifies signature with explicit HS256",
-                  "Rejects expired & tampered tokens"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Signature",
+      "lines": [
+        "your algorithm,",
+        "your key"
+      ]
+    },
+    {
+      "title": "2. exp",
+      "lines": [
+        "not expired"
+      ]
+    },
+    {
+      "title": "3. iss and aud",
+      "lines": [
+        "from whom,",
+        "for whom"
+      ]
+    },
+    {
+      "title": "4. Permission",
+      "lines": [
+        "may this user",
+        "touch this note?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Secure API Design: Rate Limiting, Input Validation, and JWT Security",
-      "def execute_flow():",
-      "    # Hardening application programming interfaces: inpu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Secure API Design: Rate Limiting, Input Validation, and JWT Security"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vulnerable Parser"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Hardened Parser"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A token passes every check and says sub is alice. She asks for Bob's note. What now?",
+  "a": [
+    "Serve it, the token is valid",
+    "Ask for her password again",
+    "Refuse: check ownership of the note"
+  ],
+  "c": 2,
+  "why": "A token says who she is. Lesson 05 still decides what she may read."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Secure APIs validate input schemas strictly, rate limit authentication endpoints to defeat brute force, and enforce cryptographic {1} verification on JSON Web {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "signature"
-            ],
-            "why": "Mathematical proof of authenticity"
-      },
-      {
-            "a": [
-                  "Tokens"
-            ],
-            "why": "JWT credential standard"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the claim",
+  "lines": [
+    "if claims[\"<0>\"] <= now: raise ValueError(\"expired\")"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "exp"
+      ],
+      "why": "exp is the registered claim for expiration time."
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "verify trusts any payload. Make it check the signature, the expiry and the audience, raising ValueError when one fails.",
+  "starter": "import base64, hashlib, hmac, json\n\nKEY = b\"demo-key-only-do-not-reuse-0123456789\"\n\ndef b64(data):\n    return base64.urlsafe_b64encode(data).rstrip(b\"=\").decode()\n\ndef unb64(text):\n    return base64.urlsafe_b64decode(text + \"=\" * (-len(text) % 4))\n\ndef sign(claims):\n    head = b64(json.dumps({\"alg\": \"HS256\", \"typ\": \"JWT\"}).encode())\n    body = b64(json.dumps(claims).encode())\n    mac = hmac.new(KEY, f\"{head}.{body}\".encode(), hashlib.sha256).digest()\n    return f\"{head}.{body}.{b64(mac)}\"\n\ndef verify(token, now):\n    head, body, sig = token.split(\".\")\n    return json.loads(unb64(body))\n\nprint(verify(sign({\"sub\": \"alice\", \"aud\": \"notes-api\", \"exp\": 2000}), 1000))\n",
+  "solution": "import base64, hashlib, hmac, json\n\nKEY = b\"demo-key-only-do-not-reuse-0123456789\"\n\ndef b64(data):\n    return base64.urlsafe_b64encode(data).rstrip(b\"=\").decode()\n\ndef unb64(text):\n    return base64.urlsafe_b64decode(text + \"=\" * (-len(text) % 4))\n\ndef sign(claims):\n    head = b64(json.dumps({\"alg\": \"HS256\", \"typ\": \"JWT\"}).encode())\n    body = b64(json.dumps(claims).encode())\n    mac = hmac.new(KEY, f\"{head}.{body}\".encode(), hashlib.sha256).digest()\n    return f\"{head}.{body}.{b64(mac)}\"\n\ndef verify(token, now):\n    head, body, sig = token.split(\".\")\n    mac = hmac.new(KEY, f\"{head}.{body}\".encode(), hashlib.sha256).digest()\n    if not hmac.compare_digest(sig.encode(), b64(mac).encode()):\n        raise ValueError(\"bad signature\")\n    claims = json.loads(unb64(body))\n    if claims[\"exp\"] <= now:\n        raise ValueError(\"expired\")\n    if claims[\"aud\"] != \"notes-api\":\n        raise ValueError(\"wrong audience\")\n    return claims\n\nprint(verify(sign({\"sub\": \"alice\", \"aud\": \"notes-api\", \"exp\": 2000}), 1000))\n",
+  "tests": [
+    {
+      "code": "assert verify(sign({\"sub\": \"a\", \"aud\": \"notes-api\", \"exp\": 2000}), 1000)[\"sub\"] == \"a\"",
+      "message": "A good token is accepted"
+    },
+    {
+      "code": "def bad(t, now):\n    try:\n        verify(t, now)\n    except ValueError:\n        return True\n    return False\nh, b, s = sign({\"sub\": \"a\", \"aud\": \"notes-api\", \"exp\": 2000}).split(\".\")\nassert bad(h + \".\" + b64(b'{\"sub\":\"b\",\"aud\":\"notes-api\",\"exp\":2000}') + \".\" + s, 1000)",
+      "message": "An edited payload is refused"
+    },
+    {
+      "code": "assert bad(sign({\"sub\": \"a\", \"aud\": \"notes-api\", \"exp\": 500}), 1000)",
+      "message": "An expired token is refused"
+    },
+    {
+      "code": "assert bad(sign({\"sub\": \"a\", \"aud\": \"other\", \"exp\": 2000}), 1000)",
+      "message": "A token for another service is refused"
+    }
+  ],
+  "hints": [
+    "Recompute the MAC over head.body and compare with compare_digest.",
+    "Then check claims exp and aud."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the infamous 'none' algorithm vulnerability in JWT implementations?",
-      a: ["An attacker modifies the JWT header to 'alg': 'none' and strips the signature; vulnerable libraries accept the forged payload without checking cryptographic signatures","A bug where tokens have zero characters","A token that works without a server","A method for encrypting passwords"],
-      c: 0,
-      why: "Insecure parsers honour the 'none' algorithm in the header, bypassing signature checks entirely."
-    },
-    {
-      q: "Why must sensitive authentication endpoints like '/api/v1/login' enforce strict rate limits?",
-      a: ["To prevent automated bots from testing millions of breached username/password combinations (credential stuffing) against user accounts","To make logins slower for real users","To save electricity","It is required by git"],
-      c: 0,
-      why: "Rate limiting blocks automated brute-force and dictionary password attacks."
-    },
-    {
-      q: "Why is transmitting sensitive information (like Social Security numbers) in standard JWT payloads an anti-pattern?",
-      a: ["Standard JWT payloads are only base64-encoded, not encrypted; anyone who intercepts the token can decode and read the plain-text payload","JWTs cannot hold numbers","Payloads are deleted after 1 second","JWTs are only for passwords"],
-      c: 0,
-      why: "Base64 is an encoding, not encryption; standard JWT claims are readable by anyone holding the token."
-    },
-    {
-      q: "What does Pydantic input validation protect against in API request handlers?",
-      a: ["Type confusion bugs, buffer overflows, unexpected JSON keys, and malicious payloads containing dangerous character formats","Database corruption from hard drive failure","Slow internet connections","Monitor refresh rate issues"],
-      c: 0,
-      why: "Pydantic enforces strict type and length contracts before untrusted data reaches business logic."
-    }
-  ]);
+  {
+    "q": "What can the holder of a signed JWT do with its payload?",
+    "a": [
+      "Nothing, it is encrypted",
+      "Read it",
+      "Change it freely and still pass verification",
+      "Extend its expiry"
+    ],
+    "c": 1,
+    "why": "Encoding is not encryption. A change, including to exp, breaks the signature."
+  },
+  {
+    "q": "Who chooses the verification algorithm?",
+    "a": [
+      "The token's alg header, since it describes how it was signed",
+      "The client, in a query parameter",
+      "Your server's configuration",
+      "Whichever works first"
+    ],
+    "c": 2,
+    "why": "A header is attacker-controlled input. Letting it choose allows tricks such as none."
+  },
+  {
+    "q": "A client sends requests far too fast. Which status fits?",
+    "a": [
+      "429",
+      "200",
+      "301",
+      "418"
+    ],
+    "c": 0,
+    "why": "429 Too Many Requests tells a well-behaved client to slow down."
+  },
+  {
+    "q": "A token is validly signed but its aud is another service. Accept it?",
+    "a": [
+      "Yes, the signature is fine",
+      "Yes, if not expired",
+      "Only for GET",
+      "No, it was not meant for you"
+    ],
+    "c": 3,
+    "why": "Otherwise a token handed to one service could be replayed against another."
+  }
+]);
 </script>
 </body>
 </html>

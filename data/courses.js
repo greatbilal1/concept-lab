@@ -1507,7 +1507,7 @@ window.COURSES = [
     tag: "SECURITY", category: "security", level: "advanced", tier: 10,
     desc: "Injection, XSS, CSRF, broken access control and the OWASP risks that keep showing up in real apps.",
     chips: ["Injection", "XSS", "Access control"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/web-security/course.html",
+    status: "live", href: "courses/web-security/course.html",
     lessons: { href: "courses/web-security/course.html", label: "Guided lessons" },
     glossary: "courses/web-security/reference/web-security-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
