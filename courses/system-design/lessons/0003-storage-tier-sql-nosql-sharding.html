@@ -26,70 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Storage Tier</span>
 
   <h1 class="lesson-title">The Storage Tier: Relational, NoSQL, and Sharded Databases</h1>
-  <p class="lesson-lede">
-    Database selection and scaling: Relational (Postgres/MySQL) vs NoSQL (Document, Key-Value, Columnar), Read Replicas, and Horizontal Sharding.
-  </p>
+  <p class="lesson-lede">Two people create a link in the same second and both get the code <code>q7Zp</code>. The second write replaces the first, and one person's printed poster now sends visitors to a stranger's page.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to select, scale, and partition relational and NoSQL databases for high-throughput systems.</span>
-    <span><b>Mission link</b> Mastering the storage tier: relational, nosql, and sharded databases across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Choose a data model and a key from the way data is read and written</span>
+    <span><b>Mission link</b> Stored data is the hardest part of a design to change later</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Storage Tier: Relational, NoSQL, and Sharded Databases</h2>
-  <p>Choosing a database is one of the most consequential decisions in system design. Replacing a database in a live production system handling 100M users is like performing open-heart surgery on a marathon runner mid-race.</p>
+  <h2><span class="n">1</span>List the questions before picking a database</h2>
+<p>Do not start with a product name. Start with the questions the system asks its data. snip has two: "save this long address under a new code" and "what address belongs to this code?". Neither needs to join tables or search inside the address. Both name the code.</p>
+<p>A <b>relational database</b> gives you tables, a query language, transactions and constraints. A <b>key-value store</b> offers a narrower deal, get and put by key, and many of them are built to spread keys over several machines. Either can serve snip. Our estimate was about a dozen writes a second and under a terabyte over five years, which does not force the choice. So we pick the relational database: it is flexible when the next feature needs a new query. If your team already runs a key-value store well, that is a fair reason to go the other way. Write down the reason, whichever it is.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Database selection and scaling: Relational (Postgres/MySQL) vs NoSQL (Document, Key-Value, Columnar), Read Replicas, and Horizontal Sharding.
-  </div>
+  <h2><span class="n">2</span>Let the store refuse duplicates</h2>
+<p>The tempting fix for the duplicate code is to look first and insert if nothing is there. Between the look and the insert, another server can do the same, and both see an empty slot. A <b>primary key</b> or unique constraint closes that gap, because the database checks and writes as one step. Your program then handles the refusal by trying another code.</p>
+  <pre><code data-lang="python">import sqlite3
 
-  <div id="predict1"></div>
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE links (code TEXT PRIMARY KEY, url TEXT NOT NULL)")
 
-  <h2><span class="n">2</span>SQL vs NoSQL Comparison</h2>
-  <p>The Database Selection Spectrum:</p>
+def create(url, codes):
+    for code in codes:                 # candidate codes, tried in order
+        try:
+            db.execute("INSERT INTO links VALUES (?, ?)", (code, url))
+            return code
+        except sqlite3.IntegrityError:
+            print(f"{code} is taken, trying the next one")
 
-  <div id="diagram1"></div>
+print(create("https://example.com/poster", ["q7Zp"]))
+print(create("https://example.com/other", ["q7Zp", "M2ax"]))
+print(db.execute("SELECT url FROM links WHERE code = 'q7Zp'").fetchone()[0])</code></pre>
+  <pre><code data-lang="text">q7Zp
+q7Zp is taken, trying the next one
+M2ax
+https://example.com/poster</code></pre>
+  <div id="predict2"></div>
+<p>Think about code length here too, because it belongs to the data model. With 62 letters and digits, four characters give about 14.8 million codes, which our assumed million links a day would use up in about two weeks. Seven characters give about 3.5 trillion, far more than the 1.8 billion links of five years. Longer codes make a collision rarer, but the constraint is still what guarantees that two links never share one.</p>
 
-  <h2><span class="n">3</span>Database Horizontal Sharding</h2>
-  <ul><li><strong>1. Relational / SQL (PostgreSQL, MySQL):</strong> Structured schemas, relational JOINs, strict ACID transactions. Ideal for: <strong>Banking, user billing, e-commerce orders, and CRM systems</strong>. <em>Scaling Strategy:</em> Vertical scaling $\rightarrow$ Read Replicas (for 90% read traffic) $\rightarrow$ Horizontal Sharding.</li><li><strong>2. NoSQL Key-Value / Wide-Column (Cassandra, DynamoDB):</strong> Key-value lookups (`get(user_id)`). Massive write throughput, scales horizontally across hundreds of nodes with consistent hashing. Ideal for: <strong>High-volume telemetry, shopping carts, session stores, and IoT metrics</strong>.</li><li><strong>3. Document Stores (MongoDB):</strong> Flexible, semi-structured JSON documents. Ideal for: Content management systems, dynamic user profiles, catalog data.</li><li><strong>4. Horizontal Sharding:</strong> Partitioning a database across multiple machines based on a <strong>Shard Key</strong> (`user_id`). Shard 1 holds users 0-1M; Shard 2 holds users 1M-2M. Solves the physical write limit of single databases!</li></ul><pre><code># The Database Decision Flowchart:
-# 1. Do you need strict ACID transactions & complex relational JOINs?
-#    ├── YES -> Relational (PostgreSQL / MySQL)
-#    └── NO  -> Check data access patterns:
-#         ├── High-throughput key lookup (Millions QPS) -> DynamoDB / Cassandra
-#         ├── Fast in-memory caching / Sliding windows -> Redis
-#         ├── Full-text search & logs                   -> Elasticsearch / OpenSearch
-#         └── Vector similarity search                  -> Qdrant / pgvector</code></pre><div class="callout"><p><strong>The Shard Key Trap:</strong> Choosing a bad shard key (like `created_at` timestamp) routes all new writes to the single active shard, creating a catastrophic <strong>Hot Shard bottleneck</strong>. Always pick high-cardinality keys with uniform distribution (like `user_id`).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the storage tier sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Replicas first, shards only when needed</h2>
+<p>To survive a lost machine, keep <b>replicas</b>: copies of the same data. They can also answer reads. A copy that is updated after the fact can lag behind, so a link created a moment ago might be missing there. Decide which reads can tolerate that.</p>
+<p><b>Sharding</b>, or horizontal partitioning, is different: each machine holds only some of the rows, chosen by a <b>shard key</b>. It helps when data or write traffic no longer fits one machine. It costs you: a query that spans shards is slower and more complex, and moving rows later is real work. Microsoft's partitioning guidance warns about <b>hot partitions</b>, where one shard receives a disproportionate share of the load. Using the first letter of a name is its example of a key that spreads unevenly.</p>
+<p>For snip the code is a good candidate: every read names it, so each request goes to one shard. Generate codes randomly and hash them to choose the shard, and new rows spread evenly. A counter used with ranges would send every new link to the last shard. One warning remains: a single viral link is hot however you shard, because all its clicks ask for the same row. That problem is solved by caching, not by more shards.</p>
+  <div id="trace3"></div>
+<p>Splitting later is possible, so record what would make you do it: a measured limit on storage or writes, found by testing, not a feeling that the product is becoming important.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to select, scale, and partition relational and NoSQL databases for high-throughput systems.</p>
+    <p>You can list access patterns, enforce uniqueness in the store and judge a shard key.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the storage tier: relational, nosql, and sharded databases applies.</li>
-    <li>Author a unit test or verification script exercising the storage tier: relational, nosql, and sharded databases.</li>
-    <li>Document team architectural conventions regarding the storage tier: relational, nosql, and sharded databases.</li>
+    <li>Write the access patterns for click statistics, and see whether your choice still holds.</li>
+    <li>Go on to <a href="0004-caching-strategies-invalidation-patterns.html">Lesson 04</a>: keep popular links out of the database.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Storage Tier: Relational, NoSQL, and Sharded Databases.
+    <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/data-partitioning">Microsoft, Azure Architecture Center: Data partitioning guidance</a>, on shard keys, hot partitions and cross-partition queries.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should a code be?", "when is a key-value store clearly better?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,131 +110,130 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "When should an architecture choose a Relational (SQL) database over a NoSQL database?",
-    a: ["When the application requires strict ACID transactions, complex multi-table JOINs, and structured relational integrity (e.g. financial ledgers)","When storing petabytes of unstructured video files","When queries never use relationships","Relational databases should never be used"],
-    c: 0,
-    why: "Relational SQL databases excel at complex relationships, structured queries, and strict ACID transaction guarantees."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Create",
+      "body": "Insert code and address. The code must not already exist."
+    },
+    {
+      "title": "Follow",
+      "body": "Look up one row by code. This is nearly all the traffic."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Relational (PostgreSQL / MySQL)",
-            "lines": [
-                  "Structured tables, foreign keys, ACID",
-                  "Complex JOINs, strict data integrity",
-                  "Scales reads via replicas; writes via sharding"
-            ]
-      },
-      {
-            "title": "NoSQL (DynamoDB / Cassandra)",
-            "lines": [
-                  "Key-value / Wide-column, schemaless",
-                  "Zero JOINs; denormalized access patterns",
-                  "Linear horizontal write scaling across 100+ nodes"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The column is not unique and two servers each check, find nothing, then insert q7Zp. What is stored?",
+  "a": [
+    "One row, the first",
+    "One row, the second",
+    "Two rows with the same code"
+  ],
+  "c": 2,
+  "why": "Nothing told the database that codes are unique. The check in the program happened before either insert, so both passed."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Storage Tier: Relational, NoSQL, and Sharded Databases",
-      "def execute_flow():",
-      "    # Database selection and scaling: Relational (Postgr...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Storage Tier: Relational, NoSQL, and Sharded Databases"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Shard 1 (DB Node 1)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Shard 2 (DB Node 2)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Shard 3 (DB Node 3)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Two ways to choose a shard",
+  "code": [
+    "shards = 3",
+    "for number in [3001, 3002, 3003]:",
+    "    by_range = min(number // 1000, shards - 1)",
+    "    by_hash = (number * 7919) % shards"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "number": "3001"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Relational databases guarantee strict ACID transactions and relational JOINs, while distributed NoSQL databases scale horizontally by partitioning data across {1} based on a {2} key."
-],
-    blanks: [
-      {
-            "a": [
-                  "shards"
-            ],
-            "why": "Horizontal database partitions"
-      },
-      {
-            "a": [
-                  "shard"
-            ],
-            "why": "Partition routing key (e.g. user_id)"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "by_range": "2"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "by_hash": "2"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "number": "3002"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "by_hash": "1"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "number": "3003"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "by_hash": "0"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Hot Shard' in distributed database systems?",
-      a: ["A single shard that receives a disproportionate majority of traffic because of an unevenly distributed shard key, overwhelming that single database node","A database server that is overheating physically","A database running on an SSD","A fast database query"],
-      c: 0,
-      why: "Hot shards occur when poor partition keys concentrate traffic onto one specific node, degrading cluster performance."
-    },
-    {
-      q: "Why is sharding by a sequential timestamp (e.g. 'created_at') an anti-pattern for write-heavy systems?",
-      a: ["All current incoming writes have the current timestamp, routing 100% of write traffic to the single active shard holding the latest time window","Timestamps cannot be hashed","Databases cannot read dates","Timestamps are illegal in SQL"],
-      c: 0,
-      why: "Time-based keys route all active writes to the latest partition, negating horizontal load distribution."
-    },
-    {
-      q: "How do Database Read Replicas scale read-heavy applications?",
-      a: ["Read queries are distributed across multiple read-only replica nodes, freeing the primary leader database to focus exclusively on writes","Read replicas make writes faster","Read replicas encrypt the database","Read replicas run without RAM"],
-      c: 0,
-      why: "Read replicas offload read volume, allowing the primary database to handle write transactions without contention."
-    },
-    {
-      q: "When is an append-only distributed log (like Apache Kafka) used instead of a traditional database?",
-      a: ["For high-throughput, sequential event streaming (clickstreams, financial trades, audit logs) where events are immutable and ordered","For storing user passwords","For editing spreadsheets","For serving static HTML pages"],
-      c: 0,
-      why: "Kafka provides partitioned, append-only sequential log storage optimized for massive event streaming throughput."
-    }
-  ]);
+  {
+    "q": "Why is \"check, then insert\" not enough to keep codes unique?",
+    "a": [
+      "Checking is slow",
+      "Another request can insert between the two steps",
+      "An insert statement ignores whatever code the check has found",
+      "Databases cannot check"
+    ],
+    "c": 1,
+    "why": "Both requests can pass the check before either writes. A constraint makes check and write one step."
+  },
+  {
+    "q": "What should drive the choice of data model?",
+    "a": [
+      "Whichever database product is the newest and most talked about",
+      "The number of servers",
+      "The language of the app",
+      "The reads and writes the system needs"
+    ],
+    "c": 3,
+    "why": "Access patterns decide what the store must do well. The app language rarely matters."
+  },
+  {
+    "q": "What does a read replica hold?",
+    "a": [
+      "A copy of the data, which may lag behind",
+      "A different slice of the rows from the one the main database holds",
+      "Only the indexes",
+      "Only unsaved writes"
+    ],
+    "c": 0,
+    "why": "A replica is a copy. A different slice of the rows is a shard."
+  },
+  {
+    "q": "One link gets half of all traffic. Will more shards help?",
+    "a": [
+      "Yes, traffic splits evenly",
+      "Only with range keys",
+      "No, all those reads still go to one shard",
+      "Yes, if codes are longer"
+    ],
+    "c": 2,
+    "why": "One key lives in one place. Cache it or copy it. A longer code is still one key."
+  }
+]);
 </script>
 </body>
 </html>

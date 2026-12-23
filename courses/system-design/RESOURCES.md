@@ -1,5 +1,16 @@
-# Resources — System Design: From Idea to Production
+# Resources: System Design: From Idea to Production
 
-- Alex Xu, *System Design Interview – An Insider's Guide (Volumes 1 & 2)*
-- Martin Kleppmann, *Designing Data-Intensive Applications*
-- Google SRE Team, *Site Reliability Engineering: How Google Runs Production Systems*
+- [Google SRE Workbook: Non-Abstract Large System Design](https://sre.google/workbook/non-abstract-design/)
+- [The Twelve-Factor App: Processes](https://12factor.net/processes)
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html)
+- [Azure: Data partitioning guidance](https://learn.microsoft.com/en-us/azure/architecture/best-practices/data-partitioning)
+- [Azure: Cache-Aside pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside)
+- [Apache Kafka: Introduction](https://kafka.apache.org/intro)
+- [Amazon SQS: Standard queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html)
+- [Amazon Builders' Library: Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+- [Azure: Circuit Breaker pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker)
+- [Azure: Bulkhead pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead)
+- [Google SRE book: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
+- [Google SRE book: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/)
+- [Google SRE book: Managing Incidents](https://sre.google/sre-book/managing-incidents/)
+- [Azure: Architecture decision record](https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record)

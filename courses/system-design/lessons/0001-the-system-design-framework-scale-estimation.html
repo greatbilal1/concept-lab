@@ -26,74 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · System Design Framework</span>
 
   <h1 class="lesson-title">The System Design Framework: Requirements, Scale, and Estimation</h1>
-  <p class="lesson-lede">
-    The architectural process: clarifying functional/non-functional requirements, back-of-the-envelope estimation, and throughput/storage math.
-  </p>
+  <p class="lesson-lede">Someone says: "Build us a link shortener." You could open an editor now. You could also spend ten minutes finding out that this service reads far more than it writes, and design a different system.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to scope requirements and calculate back-of-the-envelope throughput and storage estimations.</span>
-    <span><b>Mission link</b> Mastering the system design framework: requirements, scale, and estimation across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Turn a one-line idea into requirements and rough numbers that a design can be checked against</span>
+    <span><b>Mission link</b> Every later choice in this course is judged against these numbers</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The System Design Framework: Requirements, Scale, and Estimation</h2>
-  <p>Welcome to <strong>Course 100: System Design: From Idea to Production</strong> — the capstone milestone of the entire Concept Lab curriculum. You have mastered computer science foundations, algorithms, databases, APIs, LLMs, AI agents, cybersecurity, containers, and distributed systems. Now, we bring every discipline together to architect <strong>planetary-scale software systems</strong>.</p>
+  <h2><span class="n">1</span>Ask what it must do, and how well</h2>
+<p>Our example for the whole course is <b>snip</b>, a service that turns a long web address into a short one. A person pastes a long address and gets back something like <code>snip.example/q7Zp</code>. Anyone who opens the short link is sent on to the long one. That is the whole idea, and it is still not enough to design from.</p>
+<p>Start with <b>functional requirements</b>: what the system does. For snip there are two: create a short link, and follow a short link. Then write down what you are leaving out. Custom names, click statistics, accounts and link expiry are all reasonable features. None of them is in version one, and saying so now stops them from quietly shaping the database later.</p>
+<p>Next come <b>non-functional requirements</b>: how well it must do those things. Make each one something you could measure. "Fast" cannot be tested. "99% of redirects answer within 100 ms, measured at our servers" can. For snip we will assume three: redirects are fast, a link that was created is never lost, and redirects keep working even when creating new links is broken. That last one is a decision about which half of the product matters more, and the person asking for the product should make it.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The architectural process: clarifying functional/non-functional requirements, back-of-the-envelope estimation, and throughput/storage math.
-  </div>
+  <h2><span class="n">2</span>Estimate, and write the assumptions down</h2>
+<p>An estimate is arithmetic on guesses. The guesses are fine as long as they are visible, because someone who knows better can correct one line and rerun the rest. Suppose we expect one million new links a day, each link is followed 100 times on average, a stored link takes about 500 bytes, we keep links for five years, and the busiest moment is five times the average. None of these is a fact. They are the inputs.</p>
+  <pre><code data-lang="python">links_per_day = 1_000_000   # assumption
+reads_per_link = 100        # assumption
+bytes_per_link = 500        # assumption
+years = 5                   # assumption
+peak_factor = 5             # assumption
+seconds_per_day = 24 * 60 * 60
 
-  <div id="predict1"></div>
+writes = links_per_day / seconds_per_day
+reads = writes * reads_per_link
+storage = links_per_day * 365 * years * bytes_per_link
 
-  <h2><span class="n">2</span>The 4-Step System Design Framework</h2>
-  <p>The Proven 4-Step System Design Framework:</p>
+print(f"writes per second: {writes:.0f} average, {writes * peak_factor:.0f} peak")
+print(f"reads per second:  {reads:.0f} average, {reads * peak_factor:.0f} peak")
+print(f"storage after {years} years: {storage / 1e12:.2f} TB")</code></pre>
+  <pre><code data-lang="text">writes per second: 12 average, 58 peak
+reads per second:  1157 average, 5787 peak
+storage after 5 years: 0.91 TB</code></pre>
+<p>Three lines of output already steer the design. Writes are tiny, about a dozen a second. Reads are a hundred times larger, so the redirect path deserves the effort. Storage is under a terabyte of raw data, before indexes and copies, so size alone does not force us to split the database.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Back-of-the-Envelope Constants</h2>
-  <ul><li><strong>1. Step 1: Requirements Clarification (Scoping):</strong><ul><li><em>Functional Requirements:</em> What must the system do? (e.g. Users post messages, view feeds, follow users).</li><li><em>Non-Functional Requirements:</em> High availability (99.99%), sub-200ms latency, read-heavy vs write-heavy ratio.</li></ul></li><li><strong>2. Step 2: Back-of-the-Envelope Estimation:</strong> Calculate the mathematical reality: <em>Throughput (QPS), Storage capacity per year, and Network bandwidth</em>.</li><li><strong>3. Step 3: High-Level Architecture Design:</strong> Sketch the core flow: Clients $\rightarrow$ CDN $\rightarrow$ API Gateway $\rightarrow$ Services $\rightarrow$ Databases $\rightarrow$ Caches.</li><li><strong>4. Step 4: Deep Dive & Bottleneck Resolution:</strong> Address single points of failure, database sharding, cache invalidation, and data replication.</li></ul><pre><code># Back-of-the-Envelope Estimation Math (The Power of 86,400):
-# Daily Active Users (DAU) = 100 Million
-# Requests per user per day = 5
-# Total Daily Requests = 500 Million requests / day
-#
-# Average Queries-Per-Second (QPS):
-# 500,000,000 / 86,400 seconds ≈ 5,800 QPS
-# Peak QPS (2x traffic surge) ≈ 11,600 QPS
-#
-# Storage Capacity per Year:
-# 500M posts/day x 2 KB per post = 1,000 GB/day = 1 TB / day
-# Annual Storage = 365 TB / year -> Requires distributed object storage (S3) & sharded DB!</code></pre><div class="callout"><p><strong>The Scale Rule:</strong> Always calculate Peak QPS and 5-Year Storage before choosing databases. Architecture without estimation is just fantasy.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the system design framework sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Let the numbers argue with the design</h2>
+<p>Google's site reliability engineers describe an iterative method they call Non-Abstract Large System Design. You first ask whether a design could work at all, and whether it can be better. Then you add real limits and ask whether it is feasible, and what happens when a component fails. The answers send you back to change the design. Notice the word <i>non-abstract</i>: a box labelled "database" is not finished until you can say roughly how much it stores and how often it is asked.</p>
+<p>You do not need precision for this. You need to know whether the answer is closer to ten, a thousand or a million, because those lead to different machines, different budgets and different failure modes. Round freely, keep units on every number, and check each result against something you understand.</p>
+  <div id="lab4"></div>
+<p>Finish the lesson's work by writing one page with four headings: what it does, what it leaves out, how well, and the assumed numbers. Show it to whoever asked for the product. A disagreement found on that page costs a sentence to fix. The same disagreement found after release can cost a new data model and a migration.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to scope requirements and calculate back-of-the-envelope throughput and storage estimations.</p>
+    <p>You can write requirements, state assumptions, and estimate traffic and storage.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the system design framework: requirements, scale, and estimation applies.</li>
-    <li>Author a unit test or verification script exercising the system design framework: requirements, scale, and estimation.</li>
-    <li>Document team architectural conventions regarding the system design framework: requirements, scale, and estimation.</li>
+    <li>Change one assumption in the script and see which decision would change.</li>
+    <li>Go on to <a href="0002-high-level-architecture-gateways-stateless.html">Lesson 02</a>: draw the first design that meets these numbers.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The System Design Framework: Requirements, Scale, and Estimation.
+    <a href="https://sre.google/workbook/non-abstract-design/">Google, The Site Reliability Workbook: Introducing Non-Abstract Large System Design</a>, for iterating a design against concrete limits and failures. The snip figures are assumptions made up for this course.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I choose a peak factor?", "what if nobody can tell me the traffic?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,135 +108,137 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the very first step an elite systems architect takes when designing a complex software system?",
-    a: ["Clarifying functional scope, non-functional requirements (SLAs, latency, availability), and calculating back-of-the-envelope scale estimations","Immediately writing code in Python","Choosing a database before knowing requirements","Drawing a random architecture diagram"],
-    c: 0,
-    why: "System design begins with scoping requirements and calculating back-of-the-envelope scale math."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Functional",
+      "body": "Create a short link. Follow a short link."
+    },
+    {
+      "title": "Not in version one",
+      "body": "Custom names, statistics, accounts, expiry."
+    },
+    {
+      "title": "Non-functional",
+      "body": "Fast redirects, no lost links, reads survive a write outage."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Scoping Requirements",
-            "lines": [
-                  "Functional: Core features & user actions",
-                  "Non-Functional: Availability, latency, consistency"
-            ]
-      },
-      {
-            "title": "2. Back-of-the-Envelope Math",
-            "lines": [
-                  "Calculate QPS, Peak Throughput, & Storage/Year",
-                  "Establishes physical hardware constraints"
-            ]
-      },
-      {
-            "title": "3. High-Level Blueprint",
-            "lines": [
-                  "APIs, gateways, microservices, databases, caches"
-            ]
-      },
-      {
-            "title": "4. Deep Dive & Trade-offs",
-            "lines": [
-                  "Sharding, circuit breakers, cache invalidation"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the estimate",
+  "code": [
+    "links_per_day = 1000000",
+    "writes = links_per_day // 86400",
+    "reads = writes * 100",
+    "peak_reads = reads * 5"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "links_per_day": "1000000"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "writes": "11"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "reads": "1100"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "peak_reads": "5500"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The System Design Framework: Requirements, Scale, and Estimation",
-      "def execute_flow():",
-      "    # The architectural process: clarifying functional/n...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The System Design Framework: Requirements, Scale, and Estimation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1 Day in Seconds"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "QPS Calculation"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Each link is now followed 1,000 times, not 100. Which number changes by ten times?",
+  "a": [
+    "Storage",
+    "Reads per second",
+    "Writes per second"
+  ],
+  "c": 1,
+  "why": "Following a link stores nothing and creates nothing. Only the read rate depends on it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "System design begins by scoping functional and non-functional requirements and calculating back-of-the-envelope {1} to estimate throughput and annual {2} capacity."
-],
-    blanks: [
-      {
-            "a": [
-                  "math"
-            ],
-            "why": "Calculations and numerical estimations"
-      },
-      {
-            "a": [
-                  "storage"
-            ],
-            "why": "Data capacity in gigabytes or terabytes"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Fix the estimate",
+  "task": "This estimate forgets that traffic has a peak and confuses a day with an hour. Fix estimate so it returns peak reads per second.",
+  "starter": "def estimate(links_per_day, reads_per_link, peak_factor):\n    writes = links_per_day / 3600\n    return writes * reads_per_link\n\nprint(estimate(864_000, 100, 5))\n",
+  "solution": "def estimate(links_per_day, reads_per_link, peak_factor):\n    writes = links_per_day / 86400\n    return writes * reads_per_link * peak_factor\n\nprint(estimate(864_000, 100, 5))\n",
+  "tests": [
+    {
+      "code": "assert estimate(86400, 1, 1) == 1",
+      "message": "A day has 86,400 seconds"
+    },
+    {
+      "code": "assert estimate(864000, 100, 5) == 5000",
+      "message": "The peak factor is applied"
+    }
+  ],
+  "hints": [
+    "24 hours times 60 minutes times 60 seconds.",
+    "Multiply the result by peak_factor."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the approximate number of seconds in one day used for quick back-of-the-envelope QPS calculations?",
-      a: ["86,400 seconds (often approximated as 100,000 for rapid mental estimates)","3,600 seconds","60,000 seconds","1,000,000 seconds"],
-      c: 0,
-      why: "24 hours x 60 mins x 60 secs = 86,400 seconds per day."
-    },
-    {
-      q: "What is the difference between Functional and Non-Functional requirements in system design?",
-      a: ["Functional requirements define WHAT the system does (features); Non-Functional requirements define HOW the system behaves (latency, availability, scale)","Functional is for frontends; non-functional is for backends","Functional is free; non-functional is paid","They are identical terms"],
-      c: 0,
-      why: "Functional covers features and behaviors; non-functional defines operational qualities like latency and uptime."
-    },
-    {
-      q: "Why is estimating the 'Read-to-Write Ratio' (e.g. 100:1 read-heavy vs 1:1 write-heavy) critical when choosing databases?",
-      a: ["Read-heavy systems heavily benefit from caching (Redis) and read replicas; write-heavy systems require partitioned sharded stores or append-only logs","It changes the color of the database","It determines the computer language used","It is required by copyright law"],
-      c: 0,
-      why: "Read-heavy architectures optimize for caching and replicas; write-heavy architectures optimize for sharding and write throughput."
-    },
-    {
-      q: "Why is jumping directly to drawing database boxes before clarifying requirements considered an interview and engineering anti-pattern?",
-      a: ["Without knowing scale, read/write patterns, and consistency needs, any technical choice is purely an ungrounded guess","Databases are obsolete","Drawing boxes is forbidden in architecture","It takes too long"],
-      c: 0,
-      why: "Architectural components must be chosen to satisfy specific, quantified requirements and constraints."
-    }
-  ]);
+  {
+    "q": "Which of these is a non-functional requirement?",
+    "a": [
+      "A user can create a short link",
+      "A short link redirects the visitor",
+      "99% of redirects take under 100 ms",
+      "Links may have custom names"
+    ],
+    "c": 2,
+    "why": "It says how well, with a number you can measure. The others say what the system does."
+  },
+  {
+    "q": "Why write assumptions next to an estimate?",
+    "a": [
+      "So others can correct them and recalculate",
+      "So that nobody is allowed to question the result later on",
+      "To make it exact",
+      "To skip load testing"
+    ],
+    "c": 0,
+    "why": "The inputs are guesses. Showing them lets someone replace one. It does not make the result exact or replace a test."
+  },
+  {
+    "q": "snip reads 100 times more than it writes. What does that suggest?",
+    "a": [
+      "Split the database into shards now, before any traffic arrives",
+      "Put design effort into the redirect path first",
+      "Drop link creation",
+      "Use more write servers"
+    ],
+    "c": 1,
+    "why": "Most load is redirects. Splitting the database answers a size or write problem we have not shown."
+  },
+  {
+    "q": "In the iterative method, what do you do when a design fails a limit?",
+    "a": [
+      "Ignore the limit",
+      "Start building anyway and fix the problem after the launch",
+      "Ask for a new product",
+      "Change the design and check it again"
+    ],
+    "c": 3,
+    "why": "The point of checking is to feed the next round. Building first makes the same change far more expensive."
+  }
+]);
 </script>
 </body>
 </html>

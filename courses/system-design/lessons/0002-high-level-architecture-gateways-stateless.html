@@ -26,79 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · High-Level Blueprint</span>
 
   <h1 class="lesson-title">High-Level Architecture: API Gateways, Load Balancers, and Stateless Services</h1>
-  <p class="lesson-lede">
-    Constructing the skeleton: Anycast DNS, CDN edges, Application Load Balancers (ALBs), API Gateways, and stateless microservices.
-  </p>
+  <p class="lesson-lede">snip runs on one server and people like it. You add a second server, and now half of the new links return "not found". Nothing crashed. The two servers just remember different things.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design decoupled, horizontally scalable high-level application architectures.</span>
-    <span><b>Mission link</b> Mastering high-level architecture: api gateways, load balancers, and stateless services across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Draw a first design in which any server can answer any request</span>
+    <span><b>Mission link</b> This is the frame that storage, caches and queues plug into</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of High-Level Architecture: API Gateways, Load Balancers, and Stateless Services</h2>
-  <p>Once requirements and scale are calculated, you construct the <strong>High-Level Architectural Blueprint</strong>. A planetary-scale system is structured like a funnel, shedding load and filtering traffic at each progressive layer.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Constructing the skeleton: Anycast DNS, CDN edges, Application Load Balancers (ALBs), API Gateways, and stateless microservices.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Architectural Ingress Funnel</h2>
-  <p>The Five Ingress & Application Tiers:</p>
-
+  <h2><span class="n">1</span>Start with the smallest design that works</h2>
+<p>From Lesson 01, snip has two operations. <code>POST /links</code> takes a long address and returns a short code. <code>GET /q7Zp</code> looks the code up and answers with a redirect. Writing the interface down first is useful: it is the promise to the outside world, and everything behind it can change.</p>
+<p>The simplest design is one program and one database. It is a real answer, and for a small audience it may be the right one. Its weakness is that there is exactly one of everything, so one stopped process or one bad deployment takes the whole product down. The usual next step is to run several copies of the program behind a <b>load balancer</b>, which receives every request and passes it to one of them.</p>
   <div id="diagram1"></div>
+<p>You may also meet the term <b>API gateway</b>. It is a front door that does shared jobs for many services, such as checking who is calling and limiting how often. snip has one service and no accounts, so a load balancer is enough for now. Add a gateway when you can name the job it will do.</p>
 
-  <h2><span class="n">3</span>Vertical vs Horizontal Scaling</h2>
-  <ul><li><strong>1. Global Edge (Anycast DNS & CDN):</strong> Route 53 routes to Cloudflare/CloudFront. Terminates TLS locally and serves cached static assets (HTML, CSS, images) from edge RAM. 80% of total web traffic is absorbed here!</li><li><strong>2. Load Balancing (ALB / NLB):</strong> Balances remaining dynamic traffic across multiple Availability Zones using least-connections scheduling.</li><li><strong>3. API Gateway Tier (Kong / Envoy / Traefik):</strong> Single entry point for microservices: handles JWT authentication, tenant rate limiting, request routing, telemetry tracing, and SSL termination.</li><li><strong>4. Stateless Application Services:</strong> Microservices executing business logic. <strong>Stores ZERO user session state in memory!</strong></li><li><strong>5. Centralized State Tier:</strong> All session tokens, shopping carts, and active state are stored in distributed Redis clusters or databases.</li></ul><pre><code># The High-Level System Architecture Funnel:
-[Global Clients: 100M Users]
-      │ (Anycast DNS)
-      ▼
-[CDN Edge Layer: CloudFront / Cloudflare] ──(80% Static Traffic Absorbed!)
-      │ (20% Dynamic API Traffic)
-      ▼
-[Application Load Balancers (ALB across Multi-AZ)]
-      │
-      ▼
-[API Gateway: Auth, Rate Limiting, OTel Tracing]
-      │ (Internal gRPC / HTTP)
-      ▼
-[Stateless Microservices: Service A, Service B, Service C]
-      │
-      ▼
-[Shared Distributed State: Redis Cluster & PostgreSQL Database]</code></pre><div class="callout"><p><strong>The Scale-Out Invariant:</strong> If you need to handle 10x more traffic, you simply spin up 10x more stateless app containers behind the load balancer. Statelessness enables horizontal scalability.</p></div>
+  <h2><span class="n">2</span>Where does the server keep things?</h2>
+<p>Here is the bug from the top of the page, in a few lines. Each server keeps its links in its own memory, and the load balancer takes turns between them.</p>
+  <pre><code data-lang="python">class Server:
+    def __init__(self, store):
+        self.store = store
+    def create(self, code, url):
+        self.store[code] = url
+    def follow(self, code):
+        return self.store.get(code, "404 not found")
 
-  <div id="trace1"></div>
+a, b = Server({}), Server({})          # each keeps its own links
+a.create("q7Zp", "https://example.com/a-very-long-page")
+print("own memory, asked b:  ", b.follow("q7Zp"))
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the high-level architecture sentence</p>
+database = {}                          # stands in for a shared database
+a, b = Server(database), Server(database)
+a.create("q7Zp", "https://example.com/a-very-long-page")
+print("shared store, asked b:", b.follow("q7Zp"))</code></pre>
+  <pre><code data-lang="text">own memory, asked b:   404 not found
+shared store, asked b: https://example.com/a-very-long-page</code></pre>
+<p>The second version works because the server is <b>stateless</b>: it keeps nothing between requests that another copy would need. The Twelve-Factor App states it directly: processes are stateless and share nothing, and data that must persist goes in a backing service such as a database. A process may still use memory as a brief cache, as long as losing it breaks nothing.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Which path does each request take?</h2>
+<p>With shared storage, servers become interchangeable. You can add one when traffic rises, remove one to save money, or restart them one at a time during a release. The load balancer should check each server's health and stop sending requests to one that does not answer.</p>
+<p>Be honest about what this did not solve. The database is still a single thing that everything depends on, and adding app servers sends it more queries. The load balancer needs a spare too, so ask your provider how it handles that. A diagram is a good moment to point at each box and ask: what happens when this one stops?</p>
+<p>One detail belongs to the redirect itself. HTTP has a permanent redirect, 301, and a temporary one, 302. A 301 may be cached by browsers without any instruction from you, so later clicks might never reach snip. That saves load, and it also means you may be unable to change or disable that link for those visitors. We choose 302 and keep control. It is a small decision with a real trade-off, which is exactly what a design is made of.</p>
+  <div id="trace3"></div>
+<p>Releases are a good test of the design. Take one server out of the balancer, update it, check its health and put it back, then repeat. Visitors should notice nothing. If they would be signed out or lose work, some state is still hiding in a server, and it is cheaper to find it now than during a failure at a busy hour.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design decoupled, horizontally scalable high-level application architectures.</p>
+    <p>You can sketch client, load balancer, stateless servers and shared store, and say why.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where high-level architecture: api gateways, load balancers, and stateless services applies.</li>
-    <li>Author a unit test or verification script exercising high-level architecture: api gateways, load balancers, and stateless services.</li>
-    <li>Document team architectural conventions regarding high-level architecture: api gateways, load balancers, and stateless services.</li>
+    <li>For each box in the diagram, write one sentence on what users see when it stops.</li>
+    <li>Go on to <a href="0003-storage-tier-sql-nosql-sharding.html">Lesson 03</a>: choose what sits in the database box.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for High-Level Architecture: API Gateways, Load Balancers, and Stateless Services.
+    <a href="https://12factor.net/processes">The Twelve-Factor App, VI. Processes</a>, on stateless processes and sticky sessions. Redirect caching is defined in <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, section 15.4.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where do login sessions go?", "how does a health check work?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,136 +109,153 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must application backend servers in high-scale architectures remain completely stateless?",
-    a: ["Stateless servers store zero session state in local memory, allowing load balancers to distribute requests to any server and scale pods elastically","Stateless servers use no electricity","Stateful servers cannot run code","Statelessness is required by Python"],
-    c: 0,
-    why: "Statelessness allows application instances to scale from 2 to 200 nodes dynamically, serving any request from any node."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. CDN Edge (80% Load Absorbed)",
-            "lines": [
-                  "Static assets, images, cached responses",
-                  "Terminates TLS in 10ms locally"
-            ]
-      },
-      {
-            "title": "2. API Gateway (Security & Routing)",
-            "lines": [
-                  "JWT verification, rate limiting, routing",
-                  "Prevents unauthorized requests"
-            ]
-      },
-      {
-            "title": "3. Stateless App Nodes",
-            "lines": [
-                  "Scales horizontally from 5 to 500 pods",
-                  "Zero local session memory"
-            ]
-      },
-      {
-            "title": "4. Distributed State Tier",
-            "lines": [
-                  "Redis Cluster & Database Shards"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Client",
+      "lines": [
+        "sends POST or GET"
+      ]
+    },
+    {
+      "title": "2. Load balancer",
+      "lines": [
+        "picks a server"
+      ]
+    },
+    {
+      "title": "3. App servers",
+      "lines": [
+        "several copies",
+        "hold no links"
+      ]
+    },
+    {
+      "title": "4. Database",
+      "lines": [
+        "the only owner",
+        "of the links"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing High-Level Architecture: API Gateways, Load Balancers, and Stateless Services",
-      "def execute_flow():",
-      "    # Constructing the skeleton: Anycast DNS, CDN edges,...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "High-Level Architecture: API Gateways, Load Balancers, and Stateless Services"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vertical Scaling (Scale-Up)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Horizontal Scaling (Scale-Out)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The load balancer is told to always send one visitor to the same server. Does that fix the own-memory design?",
+  "a": [
+    "Yes, completely",
+    "Only for the person who created the link, until that server stops",
+    "No request succeeds at all"
+  ],
+  "c": 1,
+  "why": "Friends who open the link are other visitors and may land elsewhere. A restart loses the memory anyway. Twelve-Factor advises against these sticky sessions."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "High-level system design funnels traffic through CDN edges, API gateways, and load balancers to {1} application services that scale {2} on demand."
-],
-    blanks: [
-      {
-            "a": [
-                  "stateless"
-            ],
-            "why": "Storing zero session state in local memory"
-      },
-      {
-            "a": [
-                  "horizontally"
-            ],
-            "why": "Adding more nodes (scale-out)"
+  TeachWidgets.trace("#trace3", {
+  "label": "Round robin over two servers",
+  "code": [
+    "servers = [\"a\", \"b\"]",
+    "for request in range(4):",
+    "    chosen = servers[request % len(servers)]"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "request": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "chosen": "'a'"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "request": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "chosen": "'b'"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "request": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "chosen": "'a'"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "request": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "chosen": "'b'"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary architectural responsibility of an API Gateway in microservice systems?",
-      a: ["Providing a centralized entry point handling authentication, rate limiting, SSL termination, request routing, and telemetry tracing","Storing all company files","Writing code automatically","Managing physical data center cables"],
-      c: 0,
-      why: "API gateways centralize cross-cutting concerns like auth, rate limiting, and routing."
-    },
-    {
-      q: "Why is Horizontal Scaling (Scale-Out) preferred over Vertical Scaling (Scale-Up) for enterprise architectures?",
-      a: ["Horizontal scaling has no physical hardware ceiling, costs less using commodity cloud instances, and provides high fault tolerance","Horizontal scaling uses no electricity","Vertical scaling is illegal in cloud computing","Vertical scaling runs without code"],
-      c: 0,
-      why: "Horizontal scaling distributes load across multiple machines, eliminating single points of failure."
-    },
-    {
-      q: "Where should a user's active login session state be stored in a horizontally scaled web architecture?",
-      a: ["In a distributed in-memory cache like Redis or an encrypted client-side JWT, accessible by any backend server node","In a local text file on Server A","In the CPU registers","On the developer's laptop"],
-      c: 0,
-      why: "Shared in-memory stores allow any stateless application instance to validate and hydrate user sessions."
-    },
-    {
-      q: "How does an Application Load Balancer distribute traffic evenly across healthy backend instances?",
-      a: ["Using scheduling algorithms like Round-Robin or Least Outstanding Requests, continuously removing instances that fail healthchecks","By picking random computers","By asking the user which server they prefer","By sending all traffic to Server 1"],
-      c: 0,
-      why: "ALBs use algorithms like least-connections while monitoring healthchecks to balance traffic smoothly."
-    }
-  ]);
+  {
+    "q": "What makes an app server stateless?",
+    "a": [
+      "It uses no memory",
+      "It never reads a database",
+      "It keeps nothing between requests that another copy would need",
+      "It can never be restarted without losing the requests it remembers"
+    ],
+    "c": 2,
+    "why": "Memory is fine for work in progress or a disposable cache. What matters is that no request depends on one particular copy."
+  },
+  {
+    "q": "After adding app servers, what still limits snip if the database stops?",
+    "a": [
+      "Everything that needs stored links fails",
+      "Nothing fails, because every app server keeps its own copy of the links",
+      "Only the load balancer fails",
+      "Only old links fail"
+    ],
+    "c": 0,
+    "why": "The servers hold no links by design. More servers do not remove the shared dependency."
+  },
+  {
+    "q": "Why would snip choose a 302 redirect over a 301?",
+    "a": [
+      "302 is encrypted",
+      "A 301 may be cached, so later clicks can bypass snip",
+      "A 301 cannot send a browser to a different web address",
+      "302 responses are smaller"
+    ],
+    "c": 1,
+    "why": "A 301 is cacheable by default. Neither code is about encryption or size."
+  },
+  {
+    "q": "When is an API gateway worth adding?",
+    "a": [
+      "Always, before anything else",
+      "Only when there is no database",
+      "When a server restarts",
+      "When you can name a shared job for it, such as limiting callers"
+    ],
+    "c": 3,
+    "why": "A box with no job is one more thing to run and one more thing that can fail."
+  }
+]);
 </script>
 </body>
 </html>

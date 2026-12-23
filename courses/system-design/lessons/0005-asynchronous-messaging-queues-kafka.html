@@ -23,76 +23,88 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Messaging & Streams</span>
+  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Messaging &amp; Streams</span>
 
   <h1 class="lesson-title">Asynchronous Messaging: Message Queues, Pub/Sub, and Event Streams (Kafka)</h1>
-  <p class="lesson-lede">
-    Asynchronous decoupling: Point-to-Point Message Queues (RabbitMQ/SQS), Publish/Subscribe (SNS), and Distributed Commit Logs (Apache Kafka).
-  </p>
+  <p class="lesson-lede">The product owner wants click counts. You add one database write to every redirect. Redirects get slower, and when the statistics database has a bad afternoon, links stop working.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to decouple microservices using Message Queues, Pub/Sub, and Apache Kafka event streams.</span>
-    <span><b>Mission link</b> Mastering asynchronous messaging: message queues, pub/sub, and event streams (kafka) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Move optional work behind a queue and make the consumer safe to repeat</span>
+    <span><b>Mission link</b> The redirect should not wait for, or fail because of, work the visitor does not need</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Asynchronous Messaging: Message Queues, Pub/Sub, and Event Streams (Kafka)</h2>
-  <p>If your `OrderService` synchronously calls the `PaymentService`, `EmailService`, `InventoryService`, and `AnalyticsService` over HTTP during checkout, the checkout takes 4 seconds and fails if <em>any single service</em> is down. <strong>Asynchronous Messaging decouples services</strong>, making systems resilient and fast.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Asynchronous decoupling: Point-to-Point Message Queues (RabbitMQ/SQS), Publish/Subscribe (SNS), and Distributed Commit Logs (Apache Kafka).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Messaging Paradigms</h2>
-  <p>The Three Messaging Paradigms:</p>
-
+  <h2><span class="n">1</span>Separate what the visitor is waiting for</h2>
+<p>A visitor who clicks a short link needs the address. They do not need your counter to be updated first. That is the test for <b>asynchronous</b> work: could the answer be sent before this is done, without lying to the caller? For click counts, yes. For "was my link saved?", no, because replying before saving would promise something that might not happen.</p>
+<p>So the redirect server writes a small <b>message</b>, "q7Zp was clicked", to a broker, and replies. A separate <b>consumer</b> reads messages and updates counts at its own speed. A burst becomes a longer line of waiting messages instead of a burst of database writes. If the consumer stops, redirects carry on and the counts fall behind. The price is that counts are a little old, so say that in the requirements and on the statistics page.</p>
   <div id="diagram1"></div>
+<p>This is not free. The broker is another component to run, watch and size, and it can be down too. Decide what the redirect does then: for click counts, drop the event and serve the visitor.</p>
+<p>Name the promise you are making about the event. "Every click is counted exactly" is a much stronger requirement than "counts are roughly right". If money depended on clicks, dropping events would not be acceptable, and you would need to store them durably before redirecting. The same feature can lead to a different design, so ask before choosing.</p>
 
-  <h2><span class="n">3</span>Dead Letter Queue (DLQ) Protection</h2>
-  <ul><li><strong>1. Point-to-Point Message Queues (RabbitMQ, AWS SQS):</strong> A producer sends a message to a queue. <strong>Exactly one worker</strong> consumes and processes the message, after which it is deleted. Ideal for: <strong>Task distribution, background video transcoding, PDF generation</strong>.</li><li><strong>2. Publish/Subscribe (Pub/Sub — AWS SNS, Google Pub/Sub):</strong> A producer publishes an event to a Topic (e.g. `OrderPlaced`). <strong>Multiple independent subscribers</strong> receive a copy of the event simultaneously! The Order service publishes once; Billing, Shipping, and Analytics all react independently!</li><li><strong>3. Distributed Event Streaming (Apache Kafka):</strong> An append-only, partitioned, immutable distributed log. Events are stored persistently for days or months. Multiple consumer groups read events at their own pace and can <strong>replay history</strong> from any offset! High throughput: millions of events/sec!</li></ul><pre><code># Synchronous Coupling vs Asynchronous Event-Driven Decoupling:
-# SYNCHRONOUS (Fragile): 
-# [Order Service] ──HTTP──> [Payment Svc] ──HTTP──> [Email Svc] ──HTTP──> [Analytics]
-# (If Email Service times out, the entire customer checkout fails!)
-#
-# ASYNCHRONOUS EVENT-DRIVEN (Resilient & Fast):
-# [Order Service] ──Publishes: "OrderPlaced"──> [Kafka Topic / SNS]
-#                                                    ├──> [Payment Worker] (Processes)
-#                                                    ├──> [Email Worker]   (Processes)
-#                                                    └──> [Analytics Svc]  (Ingests)
-# (Customer receives instant HTTP 200 checkout confirmation in 40ms!)</code></pre><div class="callout"><p><strong>The Dead Letter Queue (DLQ):</strong> Always attach a Dead Letter Queue (DLQ) to message queues. If a poison-pill message fails processing 3 times, move it to the DLQ so the worker queue is not blocked!</p></div>
+  <h2><span class="n">2</span>A queue or a log?</h2>
+<p>In a <b>work queue</b>, such as Amazon SQS, each message is a task. A worker takes it, does it and deletes it. Several workers share the load.</p>
+<p>In an <b>event log</b>, such as Apache Kafka, events are appended to a <b>topic</b> and are not removed when read. They stay for a configured time, so several independent consumers can read the same clicks: one counts them, another looks for abuse. A topic is split into <b>partitions</b>. Events with the same key go to the same partition, and order is kept within a partition, not across the whole topic.</p>
+  <pre><code data-lang="python">import zlib
 
-  <div id="trace1"></div>
+partitions = [[], [], []]
+for code, event in [("q7Zp", "click 1"), ("M2ax", "click 1"), ("q7Zp", "click 2"), ("q7Zp", "click 3")]:
+    number = zlib.crc32(code.encode()) % len(partitions)
+    partitions[number].append(f"{code} {event}")
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the asynchronous messaging sentence</p>
+for number, events in enumerate(partitions):
+    print(number, events)</code></pre>
+  <pre><code data-lang="text">0 ['q7Zp click 1', 'M2ax click 1', 'q7Zp click 2', 'q7Zp click 3']
+1 []
+2 []</code></pre>
+<p>This toy shows the idea only; Kafka's own partitioner uses a different hash. All events for one code stay in order in one place. It also shows the hot key again: a viral link fills one partition.</p>
+<p>For snip either would work for counting alone. A queue is the simpler choice with one consumer doing one job. A log earns its extra concepts when several independent readers need the same events, or when you want to replay past events after fixing a bug in how they were counted.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>The same message will arrive twice</h2>
+<p>Amazon documents that standard SQS queues deliver <b>at least once</b>: a copy of a message may arrive again, and messages may sometimes arrive out of order. Other systems can redeliver too, for example when a consumer does the work and crashes before recording that it did. So make the consumer <b>idempotent</b>: handling a message twice has the same effect as once. Give each event an id when it is created, and remember the ids already counted.</p>
+  <pre><code data-lang="python">counts, seen = {}, set()
+
+def handle(event):
+    if event["id"] in seen:
+        return "skipped duplicate"
+    seen.add(event["id"])
+    counts[event["code"]] = counts.get(event["code"], 0) + 1
+    return "counted"
+
+click = {"id": "e-1", "code": "q7Zp"}
+print(handle(click))
+print(handle(click))
+print(counts)</code></pre>
+  <pre><code data-lang="text">counted
+skipped duplicate
+{'q7Zp': 1}</code></pre>
+<p>In a real system the remembered id and the new count must be saved in the same transaction, or a crash between them brings the problem back.</p>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
+<p>Watch that number in production. A backlog that only grows means consumers are too slow, and a queue just delays the moment you notice.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to decouple microservices using Message Queues, Pub/Sub, and Apache Kafka event streams.</p>
+    <p>You can tell a queue from a log and handle a message that arrives twice.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where asynchronous messaging: message queues, pub/sub, and event streams (kafka) applies.</li>
-    <li>Author a unit test or verification script exercising asynchronous messaging: message queues, pub/sub, and event streams (kafka).</li>
-    <li>Document team architectural conventions regarding asynchronous messaging: message queues, pub/sub, and event streams (kafka).</li>
+    <li>Decide what snip does when the broker itself is down, and write it down.</li>
+    <li>Go on to <a href="0006-resilient-communication-circuit-breakers-bulkheads.html">Lesson 06</a>: protect snip from a dependency that is slow.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Asynchronous Messaging: Message Queues, Pub/Sub, and Event Streams (Kafka).
+    <a href="https://kafka.apache.org/intro">Apache Kafka: Introduction</a>, on topics, partitions, keys, ordering and retention. At-least-once delivery is from the <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html">Amazon SQS standard queues documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should event ids be remembered?", "what is a dead-letter queue?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,133 +121,148 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the fundamental architectural difference between a Message Queue (like SQS/RabbitMQ) and an Event Stream (like Apache Kafka)?",
-    a: ["Message queues delete messages once consumed by a worker; event streams retain immutable, ordered logs of events that multiple consumers can replay","Message queues are for text; event streams are for video","They are identical technologies","Kafka runs in the browser"],
-    c: 0,
-    why: "Queues delete messages upon processing; Kafka maintains persistent, replayable, ordered logs partitioned across consumers."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Message Queue (SQS / RabbitMQ)",
-            "lines": [
-                  "1 producer -> 1 consumer (Work queue)",
-                  "Message deleted upon successful processing",
-                  "Best for: Background task jobs & worker pools"
-            ]
-      },
-      {
-            "title": "Pub/Sub (SNS)",
-            "lines": [
-                  "1 publisher -> Multiple subscribers (Fan-out)",
-                  "Subscribers receive duplicate copies of event",
-                  "Best for: Event notifications & service decoupling"
-            ]
-      },
-      {
-            "title": "Event Stream (Apache Kafka)",
-            "lines": [
-                  "Partitioned, persistent, append-only log",
-                  "Events retained for days; consumers replay offsets",
-                  "Best for: High-throughput streaming & analytics"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Redirect",
+      "lines": [
+        "send click event",
+        "reply at once"
+      ]
+    },
+    {
+      "title": "2. Broker",
+      "lines": [
+        "holds events"
+      ]
+    },
+    {
+      "title": "3. Consumer",
+      "lines": [
+        "counts clicks"
+      ]
+    },
+    {
+      "title": "4. Stats store",
+      "lines": [
+        "a bit behind"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Asynchronous Messaging: Message Queues, Pub/Sub, and Event Streams (Kafka)",
-      "def execute_flow():",
-      "    # Asynchronous decoupling: Point-to-Point Message Qu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Asynchronous Messaging: Message Queues, Pub/Sub, and Event Streams (Kafka)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Worker Fails 3 Times"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Routed to DLQ"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The consumer stops for an hour. The broker keeps the events. What do visitors see?",
+  "a": [
+    "Redirects fail",
+    "Redirects work, counts are behind until it catches up",
+    "Every click is counted twice"
+  ],
+  "c": 1,
+  "why": "The redirect only needs the broker to accept the event. The waiting events are processed later."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Asynchronous architectures decouple services using point-to-point queues for worker tasks, pub/sub for event fan-out, and {1} for replayable, high-throughput event {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "Kafka"
-            ],
-            "why": "Distributed append-only event stream platform"
-      },
-      {
-            "a": [
-                  "streams"
-            ],
-            "why": "Ordered sequences of historical events"
+  TeachWidgets.trace("#trace3", {
+  "label": "A backlog grows and drains",
+  "code": [
+    "waiting = 0",
+    "for arrived, handled in [(5, 5), (20, 8), (20, 8), (0, 8)]:",
+    "    waiting = max(0, waiting + arrived - handled)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "waiting": "0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "arrived": "5",
+        "handled": "5"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "arrived": "20",
+        "handled": "8"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "waiting": "12"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "waiting": "24"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "arrived": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "waiting": "16"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Dead Letter Queue' (DLQ) in message processing architectures?",
-      a: ["A secondary queue where messages that fail processing repeatedly (poison-pill messages) are isolated for developer inspection without blocking the main queue","A queue for deleting emails","A broken network router","A queue for cancelled orders"],
-      c: 0,
-      why: "DLQs isolate unprocessable messages, preventing them from looping indefinitely and blocking workers."
-    },
-    {
-      q: "Why is Apache Kafka capable of handling millions of messages per second on modest hardware?",
-      a: ["Kafka writes sequentially to disk (which is as fast as sequential memory access) and uses OS zero-copy network transfer (sendfile)","Kafka runs in quantum memory","Kafka deletes messages immediately","Kafka is written in assembly"],
-      c: 0,
-      why: "Sequential disk I/O, page-cache utilization, and Linux zero-copy networking give Kafka extreme throughput."
-    },
-    {
-      q: "What is 'Consumer Lag' in Apache Kafka monitoring?",
-      a: ["The difference between the latest offset written to a Kafka partition and the offset currently being processed by a consumer group","A delay in the computer screen","A broken network cable","The time to boot Kafka"],
-      c: 0,
-      why: "Consumer lag measures how far behind workers are relative to incoming event production."
-    },
-    {
-      q: "How does asynchronous messaging improve user-perceived performance during checkout?",
-      a: ["The order is accepted immediately and background tasks (sending emails, updating analytics) execute asynchronously after the user response","It makes credit cards process faster","It eliminates taxes","It makes products free"],
-      c: 0,
-      why: "Decoupling secondary side effects allows the web server to respond immediately upon order creation."
-    }
-  ]);
+  {
+    "q": "Which work can safely move behind a queue in snip?",
+    "a": [
+      "Saving a new link before confirming it",
+      "Looking up the address",
+      "Counting a click",
+      "Checking that a code exists"
+    ],
+    "c": 2,
+    "why": "The visitor does not wait for the count. The other three decide what the reply says."
+  },
+  {
+    "q": "What does idempotent mean for a consumer?",
+    "a": [
+      "Handling a message twice has the same effect as once",
+      "It never receives duplicates",
+      "It is fast",
+      "It keeps order across topics"
+    ],
+    "c": 0,
+    "why": "Duplicates still arrive. The consumer makes them harmless."
+  },
+  {
+    "q": "Where does Kafka keep order?",
+    "a": [
+      "Across the whole cluster",
+      "Within a partition",
+      "Across all topics",
+      "Nowhere"
+    ],
+    "c": 1,
+    "why": "Events with the same key share a partition, and each partition is read in order."
+  },
+  {
+    "q": "What does a queue not fix?",
+    "a": [
+      "Short bursts",
+      "A slow consumer for a few minutes",
+      "Waiting on optional work",
+      "Arrivals that stay faster than processing"
+    ],
+    "c": 3,
+    "why": "A queue absorbs a temporary gap. A permanent one makes the backlog grow without end."
+  }
+]);
 </script>
 </body>
 </html>
