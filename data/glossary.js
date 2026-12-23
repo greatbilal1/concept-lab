@@ -11557,7 +11557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Feature Matrix",
-    "def": "A 2D matrix (X) where rows represent individual instances and columns represent measured input variables.",
+    "def": "The table of inputs, called X: one row per example, one column per feature.",
     "course": "machine-learning",
     "section": "problem",
     "tags": [
@@ -11567,7 +11567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Leakage",
-    "def": "A flaw where information from validation or test datasets inadvertently contaminates the training phase.",
+    "def": "Building a model with information that would not be available at prediction time, such as averages computed from test rows.",
     "course": "machine-learning",
     "section": "problem",
     "tags": [
@@ -11577,7 +11577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mean Squared Error",
-    "def": "A regression loss function computing the average of squared differences between predictions and targets.",
+    "def": "The average of the squared differences between predictions and labels, so large misses weigh heavily.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11587,7 +11587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Entropy Loss",
-    "def": "A classification loss function penalizing differences between predicted probabilities and ground-truth classes.",
+    "def": "Also called log loss: minus the logarithm of the probability given to what actually happened.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11597,7 +11597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Gradient Descent",
-    "def": "An optimization algorithm that iteratively adjusts model weights in the direction of steepest downward slope.",
+    "def": "Repeatedly measuring the slope of the loss and stepping the parameters against it.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11607,7 +11607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Overfitting",
-    "def": "A failure mode where a model memorizes training noise and fails to generalize to unseen test data.",
+    "def": "Matching the training set so closely that predictions on new data fail.",
     "course": "machine-learning",
     "section": "regularization",
     "tags": [
@@ -11627,7 +11627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Early Stopping",
-    "def": "Halting the training loop at the exact epoch where validation loss reaches its minimum before rising.",
+    "def": "Ending training before the model fully converges, typically when validation loss starts to rise.",
     "course": "machine-learning",
     "section": "regularization",
     "tags": [
@@ -11637,7 +11637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "F1-Score",
-    "def": "The harmonic mean of precision and recall, balancing false alarms against missed detections.",
+    "def": "The harmonic mean of precision and recall; it stays low if either one is low.",
     "course": "machine-learning",
     "section": "metrics-ops",
     "tags": [
@@ -11657,7 +11657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "XGBoost",
-    "def": "An optimized gradient boosted decision tree library that dominates machine learning on tabular data.",
+    "def": "A library that builds ensembles of decision trees whose scores are added together.",
     "course": "machine-learning",
     "section": "metrics-ops",
     "tags": [

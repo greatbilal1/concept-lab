@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "problem", title: "Problem & Splitting",
     terms: [
-      { term: "Function Approximation", def: "The mathematical framing of machine learning: learning parameters to approximate an unknown true relationship.", lesson: 1, tags: ["ml","math"] },
-      { term: "Feature Matrix", def: "A 2D matrix (X) where rows represent individual instances and columns represent measured input variables.", lesson: 2, tags: ["ml","data"] },
-      { term: "Data Leakage", def: "A flaw where information from validation or test datasets inadvertently contaminates the training phase.", lesson: 2, tags: ["ml","pitfalls"] }
+      { term: "Model", def: "A mathematical relationship derived from data that a system uses to make predictions, such as rent = w x size.", lesson: 1, tags: ["ml","math"] },
+      { term: "Feature Matrix", def: "The table of inputs, called X: one row per example, one column per feature.", lesson: 2, tags: ["ml","data"] },
+      { term: "Data Leakage", def: "Building a model with information that would not be available at prediction time, such as averages computed from test rows.", lesson: 2, tags: ["ml","pitfalls"] }
     ]
   },
   {
     id: "optimization", title: "Loss & Optimization",
     terms: [
-      { term: "Mean Squared Error", def: "A regression loss function computing the average of squared differences between predictions and targets.", lesson: 3, tags: ["loss","regression"] },
-      { term: "Cross-Entropy Loss", def: "A classification loss function penalizing differences between predicted probabilities and ground-truth classes.", lesson: 3, tags: ["loss","classification"] },
-      { term: "Gradient Descent", def: "An optimization algorithm that iteratively adjusts model weights in the direction of steepest downward slope.", lesson: 4, tags: ["optimization","math"] }
+      { term: "Mean Squared Error", def: "The average of the squared differences between predictions and labels, so large misses weigh heavily.", lesson: 3, tags: ["loss","regression"] },
+      { term: "Cross-Entropy Loss", def: "Also called log loss: minus the logarithm of the probability given to what actually happened.", lesson: 3, tags: ["loss","classification"] },
+      { term: "Gradient Descent", def: "Repeatedly measuring the slope of the loss and stepping the parameters against it.", lesson: 4, tags: ["optimization","math"] }
     ]
   },
   {
     id: "regularization", title: "Generalization & Regularization",
     terms: [
-      { term: "Overfitting", def: "A failure mode where a model memorizes training noise and fails to generalize to unseen test data.", lesson: 5, tags: ["ml","generalization"] },
-      { term: "Weight Decay", def: "L2 regularization adding a penalty proportional to squared weight magnitudes to prevent erratic parameters.", lesson: 5, tags: ["regularization","math"] },
-      { term: "Early Stopping", def: "Halting the training loop at the exact epoch where validation loss reaches its minimum before rising.", lesson: 5, tags: ["training","regularization"] }
+      { term: "Overfitting", def: "Matching the training set so closely that predictions on new data fail.", lesson: 5, tags: ["ml","generalization"] },
+      { term: "L2 Regularization", def: "Adding the sum of squared weights, times a rate, to the loss to keep weights small.", lesson: 5, tags: ["regularization","math"] },
+      { term: "Early Stopping", def: "Ending training before the model fully converges, typically when validation loss starts to rise.", lesson: 5, tags: ["training","regularization"] }
     ]
   },
   {
     id: "metrics-ops", title: "Metrics & Production",
     terms: [
-      { term: "F1-Score", def: "The harmonic mean of precision and recall, balancing false alarms against missed detections.", lesson: 6, tags: ["metrics","evaluation"] },
-      { term: "Concept Drift", def: "The statistical divergence of real-world production inputs from training distributions over time.", lesson: 7, tags: ["mlops","production"] },
-      { term: "XGBoost", def: "An optimized gradient boosted decision tree library that dominates machine learning on tabular data.", lesson: 8, tags: ["algorithms","tabular"] }
+      { term: "F1-Score", def: "The harmonic mean of precision and recall; it stays low if either one is low.", lesson: 6, tags: ["metrics","evaluation"] },
+      { term: "Training-Serving Skew", def: "A difference between the input data used in training and the input data the model receives when serving.", lesson: 7, tags: ["mlops","production"] },
+      { term: "XGBoost", def: "A library that builds ensembles of decision trees whose scores are added together.", lesson: 8, tags: ["algorithms","tabular"] }
     ]
   }
 ];

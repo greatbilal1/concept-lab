@@ -26,67 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Bias-Variance</span>
 
   <h1 class="lesson-title">Overfitting, Underfitting, and Regularization</h1>
-  <p class="lesson-lede">
-    Navigating the bias-variance trade-off: diagnosing overfitting, underfitting, and applying regularization (L2, Dropout).
-  </p>
+  <p class="lesson-lede">Here is a model with zero training error: look up the flat you have already seen. It is perfect on old data and poor on new. How would you have known before the landlord did?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to diagnose and prevent overfitting using regularization and early stopping.</span>
-    <span><b>Mission link</b> Mastering overfitting, underfitting, and regularization across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Diagnose underfitting and overfitting from two scores, and name two ways to hold a model back</span>
+    <span><b>Mission link</b> The aim is the next flat, not the ones already let</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Overfitting, Underfitting, and Regularization</h2>
-  <p>The central dilemma in all machine learning is the <strong>Bias-Variance Trade-off</strong>:</p>
+  <h2><span class="n">1</span>Two ways to fail</h2>
+<p><b>Overfitting</b> means matching the training set so closely, in effect memorising it, that predictions on new data fail. <b>Underfitting</b> is the opposite: the model is too simple to capture the pattern even on the rows it trained on. You tell them apart by comparing the error on training data with the error on validation data.</p>
+<p>Three models make this visible. One always answers 1000 euros. One is our straight line. One copies the rent of the nearest size it has seen, which is pure memory. The training rents include a little noise: flats of similar size do not rent for exactly the same amount.</p>
+  <pre><code data-lang="python">train = [(30, 700), (40, 760), (50, 1080), (60, 1130), (80, 1590)]
+val = [(33, 660), (43, 860), (53, 1050), (73, 1470)]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Navigating the bias-variance trade-off: diagnosing overfitting, underfitting, and applying regularization (L2, Dropout).
-  </div>
+w = sum(x * y for x, y in train) / sum(x * x for x, _ in train)
+models = {
+    "constant": lambda x: 1000,
+    "line": lambda x: w * x,
+    "memory": lambda x: min(train, key=lambda r: abs(r[0] - x))[1],
+}
+for name, f in models.items():
+    miss = lambda rows: round(sum(abs(f(x) - y) for x, y in rows) / len(rows))
+    print(name, "train", miss(train), "val", miss(val))</code></pre>
+  <pre><code data-lang="text">constant train 268 val 250
+line train 61 val 5
+memory train 0 val 72</code></pre>
+  <div id="cards1"></div>
+<p>The memory model has no error on training data and still loses to the line on validation. Had you judged by the training score, you would have shipped the worst choice of the two.</p>
+  <div id="predict2"></div>
 
-  <div id="predict1"></div>
+  <h2><span class="n">2</span>Holding a model back</h2>
+<p>Common causes of overfitting are a model that is too complex and training data that does not represent what comes later. More and better data helps. You can also <b>regularise</b>: add a pressure towards simpler models.</p>
+<p><b>L2 regularisation</b> adds to the loss the sum of the squared weights, multiplied by a rate often called lambda. Training now has to balance fitting the data against keeping weights small. A larger lambda gives a simpler model. It pushes weights towards zero but not all the way to it.</p>
+  <pre><code data-lang="python">train = [(3, 700), (4, 760), (5, 1080), (6, 1130), (8, 1590)]
 
-  <h2><span class="n">2</span>Underfitting vs Overfitting vs Good Fit</h2>
-  <ul><li><strong>Underfitting (High Bias):</strong> The model is too simple to capture the underlying pattern. It performs poorly on both training and test data (e.g. fitting a straight line to quadratic data).</li><li><strong>Overfitting (High Variance):</strong> The model is too complex and expressive. It memorizes the training data—including noise, typos, and outliers. It scores 99% on training data, but crashes to 60% on validation data!</li><li><strong>Good Fit:</strong> The sweet spot where the model captures generalizable underlying patterns while ignoring random training noise.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Early Stopping Sentinel</h2>
-  <p>To combat overfitting, machine learning engineers use <strong>Regularization</strong> techniques:</p><ul><li><strong>L2 Regularization (Weight Decay):</strong> Adds a penalty proportional to the square of the weights to the loss function ($L_{total} = L + \lambda \sum w^2$). This discourages large, erratic weights.</li><li><strong>Dropout (in Deep Learning):</strong> Randomly turns off 20-50% of neurons during each training step, forcing the network to learn redundant, robust representations.</li><li><strong>Early Stopping:</strong> Monitor validation loss and halt training the moment validation loss starts creeping upward!</li></ul><pre><code># Detecting Overfitting in Training Logs:
-# Epoch 10: Train Loss: 0.45 | Val Loss: 0.48 (Good progress)
-# Epoch 20: Train Loss: 0.25 | Val Loss: 0.29 (Still improving)
-# Epoch 30: Train Loss: 0.08 | Val Loss: 0.38 (OVERFITTING! Val loss is rising!)
-# Action: Halt training at Epoch 20 with Early Stopping!</code></pre><div class="callout"><p><strong>Occam's Razor for ML:</strong> All else being equal, simpler models generalize better. Always prefer the simplest model that achieves satisfactory validation performance.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the regularization sentence</p>
-
-  <div id="fill1"></div>
+for lam in [0, 1, 10, 100]:
+    w = sum(x * y for x, y in train) / (sum(x * x for x, _ in train) + lam)
+    print("lambda", lam, "-&gt; w", round(w, 1))</code></pre>
+  <pre><code data-lang="text">lambda 0 -&gt; w 200.3
+lambda 1 -&gt; w 198.9
+lambda 10 -&gt; w 187.8
+lambda 100 -&gt; w 120.2</code></pre>
+<p>Watch how little happens at first, and how hard the penalty bites at 100. With one weight and five flats, this mostly makes things worse as lambda grows. The benefit appears when a model has many weights and can bend itself around noise. Lambda is a hyperparameter: choose it with the validation set.</p>
+<p><b>Early stopping</b> is the other simple tool. Training loss usually keeps falling, but at some point validation loss turns upward. Stop there. It costs nothing extra to compute, though Google's course describes it as quick and rarely optimal.</p>
+<p>To use it, you record the validation loss as training runs and keep the parameters from the lowest point. A single bumpy step upward is not always the turning point, so people often wait a few more steps before giving up.</p>
+  <div id="diagram3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to diagnose and prevent overfitting using regularization and early stopping.</p>
+    <p>Compare training and validation error; penalise large weights or stop early when they split apart.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where overfitting, underfitting, and regularization applies.</li>
-    <li>Author a unit test or verification script exercising overfitting, underfitting, and regularization.</li>
-    <li>Document team architectural conventions regarding overfitting, underfitting, and regularization.</li>
+    <li>Add more flats to the training list and see whether the memory model catches up.</li>
+    <li>Go on to <a href="0006-evaluation-metrics-precision-recall-f1.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Overfitting, Underfitting, and Regularization.
+    <a href="https://developers.google.com/machine-learning/crash-course/overfitting/overfitting">Google: Overfitting</a> and its page on <a href="https://developers.google.com/machine-learning/crash-course/overfitting/regularization">L2 regularization</a> and early stopping.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what does L1 regularisation do differently?", "how does dropout fit in?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,136 +112,106 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Overfitting' in machine learning?",
-    a: ["When a model learns the random noise and idiosyncrasies of the training data so well that it fails to generalize to unseen test data","When a model is too small to learn anything","When a computer processor overheats","When a dataset contains too many rows"],
-    c: 0,
-    why: "Overfitting is memorization over generalization: high training accuracy with poor validation accuracy."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Underfit",
+      "body": "Bad on training and on validation."
+    },
+    {
+      "title": "Good fit",
+      "body": "Low on both, and close together."
+    },
+    {
+      "title": "Overfit",
+      "body": "Very low on training, clearly worse on validation."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Underfitting (High Bias)",
-            "lines": [
-                  "Model too simple (Straight line)",
-                  "High Train Error, High Val Error"
-            ]
-      },
-      {
-            "title": "Good Fit (Optimal)",
-            "lines": [
-                  "Balanced complexity",
-                  "Low Train Error, Low Val Error"
-            ]
-      },
-      {
-            "title": "Overfitting (High Variance)",
-            "lines": [
-                  "Model memorizes noise (Wiggly curve)",
-                  "Zero Train Error, Massive Val Error"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A model has training error 200 and validation error 205. Rents are about 1000. What is the most likely problem?",
+  "a": [
+    "Overfitting",
+    "Underfitting",
+    "Data leakage"
+  ],
+  "c": 1,
+  "why": "Both errors are large and nearly equal, so the model is not even capturing the training pattern. A gap would suggest overfitting."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Overfitting, Underfitting, and Regularization",
-      "def execute_flow():",
-      "    # Navigating the bias-variance trade-off: diagnosing...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Overfitting, Underfitting, and Regularization"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Training Loss Curve"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Validation Loss Curve"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Early Stop Point"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Overfitting occurs when a model memorizes training noise, which can be mitigated using early stopping and {1} techniques like weight {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "regularization"
-            ],
-            "why": "Techniques that constrain model complexity"
-      },
-      {
-            "a": [
-                  "decay"
-            ],
-            "why": "L2 penalty on large weights"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Early",
+      "lines": [
+        "train loss falls",
+        "val loss falls"
+      ]
+    },
+    {
+      "title": "2. Turning point",
+      "lines": [
+        "val loss is lowest",
+        "stop here"
+      ]
+    },
+    {
+      "title": "3. Too long",
+      "lines": [
+        "train loss falls",
+        "val loss rises"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the definitive indicator of overfitting in training metrics?",
-      a: ["Training loss continues to decrease while validation loss begins to increase","Both training and validation loss reach zero","Training loss increases while validation loss decreases","The model runs out of tokens"],
-      c: 0,
-      why: "Divergence between falling training loss and rising validation loss is the classic signal of overfitting."
-    },
-    {
-      q: "How does Dropout prevent overfitting in neural networks?",
-      a: ["By randomly disabling a fraction of neurons during training, preventing individual neurons from co-adapting and memorizing noise","By deleting random files from disk","By dropping internet packets","By dropping the learning rate to zero"],
-      c: 0,
-      why: "Dropout forces neurons to learn robust independent features rather than relying on brittle co-adaptations."
-    },
-    {
-      q: "What does L2 Regularization (Weight Decay) penalize in the loss function?",
-      a: ["Large weight magnitudes, encouraging the model to keep parameters small and smooth","The number of lines of code","The size of the training dataset","The speed of the training loop"],
-      c: 0,
-      why: "Penalizing squared weight magnitudes prevents erratic, spiky parameter values."
-    },
-    {
-      q: "What is 'Early Stopping'?",
-      a: ["Halting the training loop when validation performance stops improving, saving the model from the best epoch","Stopping the training run after 5 seconds","Stopping training when the computer fan starts","Turning off the monitor during training"],
-      c: 0,
-      why: "Early stopping catches the model at peak generalization before overfitting begins."
-    }
-  ]);
+  {
+    "q": "Training error is 0 and validation error is high. What is this?",
+    "a": [
+      "Underfitting",
+      "A perfect model",
+      "Overfitting",
+      "Too much regularisation"
+    ],
+    "c": 2,
+    "why": "A wide gap is the mark of memorising. Too much regularisation would raise the training error too."
+  },
+  {
+    "q": "What does L2 regularisation penalise?",
+    "a": [
+      "Large weights",
+      "Large training sets",
+      "Slow training",
+      "The number of validation rows used"
+    ],
+    "c": 0,
+    "why": "It adds the squared weights to the loss. The amount of data is not part of the penalty."
+  },
+  {
+    "q": "Lambda is set far too high. What happens?",
+    "a": [
+      "The model memorises every training row",
+      "The model is likely to underfit",
+      "Validation error must become zero",
+      "The weights grow very large"
+    ],
+    "c": 1,
+    "why": "Weights are squeezed towards zero, so the model can no longer follow the pattern."
+  },
+  {
+    "q": "In early stopping, which curve tells you when to stop?",
+    "a": [
+      "The training loss",
+      "The test loss",
+      "The learning rate",
+      "The validation loss"
+    ],
+    "c": 3,
+    "why": "Training loss usually keeps falling and gives no warning. The test set must stay untouched until the end."
+  }
+]);
 </script>
 </body>
 </html>

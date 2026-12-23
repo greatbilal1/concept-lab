@@ -1,3 +1,4 @@
 # Notes — Machine Learning Explained
 
-Real-world machine learning is 90% data quality, feature engineering, and validation discipline. Simpler models that generalize beat over-parameterized neural nets on tabular data.
+- One example runs through the course: rent for five flats, plus scam listings in Lesson 06. All numbers are made up.
+- Code uses the standard library; scikit-learn and XGBoost samples are marked "# Needs:" and are not run.

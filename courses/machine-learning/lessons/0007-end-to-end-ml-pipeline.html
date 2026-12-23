@@ -26,65 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · MLOps Pipeline</span>
 
   <h1 class="lesson-title">The End-to-End Machine Learning Pipeline</h1>
-  <p class="lesson-lede">
-    The engineering lifecycle of machine learning: data ingestion, feature engineering, training, deployment, and monitoring.
-  </p>
+  <p class="lesson-lede">The model did well in your notebook. On the website it gives nonsense: the form sends sizes in square feet, and you trained on square metres. Nothing crashed. Who would notice?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the complete end-to-end engineering pipeline behind production machine learning.</span>
-    <span><b>Mission link</b> Mastering the end-to-end machine learning pipeline across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Order the steps from raw data to a monitored model and keep training and live inputs identical</span>
+    <span><b>Mission link</b> A model is one part of a program that has to keep working</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The End-to-End Machine Learning Pipeline</h2>
-  <p>In academic courses, machine learning looks like 10 lines of PyTorch code: import a model, call `model.fit()`, and celebrate. In commercial production engineering, the model code is less than 5% of the total codebase. The remaining 95% is <strong>Data and Infrastructure Engineering (MLOps)</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The engineering lifecycle of machine learning: data ingestion, feature engineering, training, deployment, and monitoring.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Complete MLOps Lifecycle</h2>
-  <p>The real-world end-to-end ML pipeline spans five continuous stages:</p>
-
+  <h2><span class="n">1</span>The steps, in order</h2>
+<p>So far you have built the parts one at a time. In a real project they run as a chain, and the order protects you from the mistakes of earlier lessons. Split before you compute anything from the data. Prepare the features using training rows only. Train, compare choices on validation data, measure once on test data, then release and keep watching.</p>
   <div id="diagram1"></div>
+<p>A <b>pipeline</b> in code is narrower: the preparation steps and the model joined into one object, so that whatever was done to training rows is done the same way to every later row. Here the preparation fills a missing size with the training average. The average is stored in the object, not recomputed when a request arrives.</p>
+  <pre><code data-lang="python">class RentModel:
+    def fit(self, sizes, rents):
+        known = [s for s in sizes if s is not None]
+        self.fill = sum(known) / len(known)
+        x = [self.prepare(s) for s in sizes]
+        self.w = sum(a * b for a, b in zip(x, rents)) / sum(a * a for a in x)
 
-  <h2><span class="n">3</span>Concept Drift in Production</h2>
-  <ul><li><strong>1. Ingestion & Cleaning:</strong> Collecting raw telemetry, deduplicating records, handling missing values, and validating data schemas.</li><li><strong>2. Feature Engineering & Store:</strong> Transforming raw timestamps into day-of-week, normalizing numerical distributions, and computing embedding vectors.</li><li><strong>3. Model Training & Versioning:</strong> Tracking training runs, hyperparameter sweeps, and artifact checkpoints using tools like MLflow or Weights & Biases.</li><li><strong>4. Serving & Deployment:</strong> Exporting models to ONNX or TensorRT, containerizing endpoints, and providing low-latency inference APIs.</li><li><strong>5. Monitoring & Drift Detection:</strong> Tracking input data drift and accuracy degradation in production as real-world distributions change.</li></ul><pre><code># The End-to-End MLOps Pipeline:
-# Raw Data -> Feature Pipeline -> Train / Evaluate -> Model Registry -> Serving API -> Drift Monitor
-# When production data distribution shifts (Drift) -> Trigger automated retraining pipeline!</code></pre><div class="callout"><p><strong>Data Quality Truth:</strong> Garbage in, garbage out. Improving training data quality by 10% improves production accuracy far more than tuning neural network hyperparameters for a month.</p></div>
+    def prepare(self, size):
+        return self.fill if size is None else size
 
-  <div id="trace1"></div>
+    def predict(self, size):
+        return round(self.w * self.prepare(size))
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the ML pipeline sentence</p>
+model = RentModel()
+model.fit([30, 50, None, 80], [600, 1000, 1100, 1600])
+print(model.fill, model.predict(60), model.predict(None))</code></pre>
+  <pre><code data-lang="text">53.333333333333336 1208 1074</code></pre>
+<p>scikit-learn provides this as <code>Pipeline</code>. It also helps avoid leaking test statistics during cross-validation, because the preparation and the model are fitted on the same rows each time.</p>
+  <pre><code data-lang="python"># Needs: pip install scikit-learn
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
 
-  <div id="fill1"></div>
+model = make_pipeline(SimpleImputer(), LinearRegression())
+model.fit(X_train, y_train)
+print(model.predict(X_new))</code></pre>
+
+  <h2><span class="n">2</span>When the live data differs</h2>
+<p><b>Training-serving skew</b> means the input data during training differs from the input data when the model is serving. Feet instead of metres is one case. Another is feature code written twice, once for training and once for the website, that slowly drifts apart. A third is a feature you had while training but do not have at prediction time, such as the final agreed rent of a similar flat that is not yet signed.</p>
+<p>A cheap defence is a <b>data schema</b>: written rules that every input must satisfy. A size must be a number between 10 and 500. A floor must be a whole number. Check live requests against the rules and count the failures.</p>
+  <div id="predict2"></div>
+<p>Even with identical code, the world moves. Rents rise, a new tram line changes which districts are popular, and a model trained on last year's flats ages. So keep recording real outcomes, compare them with what was predicted, and retrain when the error grows. Save which data and which code made each version, so you can go back.</p>
+<p>Monitoring needs someone to look. Decide what number raises an alarm and who receives it. A dashboard that nobody opens catches the problem at the same moment the landlord does.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the complete end-to-end engineering pipeline behind production machine learning.</p>
+    <p>Bundle the preparation with the model, check inputs, and keep measuring after release.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the end-to-end machine learning pipeline applies.</li>
-    <li>Author a unit test or verification script exercising the end-to-end machine learning pipeline.</li>
-    <li>Document team architectural conventions regarding the end-to-end machine learning pipeline.</li>
+    <li>Add a range check to predict that rejects sizes outside 10 to 500.</li>
+    <li>Go on to <a href="0008-classical-ml-to-deep-learning.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The End-to-End Machine Learning Pipeline.
+    <a href="https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring">Google: Production ML systems, monitoring</a>, on schemas and training-serving skew. Pipelines: <a href="https://scikit-learn.org/stable/modules/compose.html">scikit-learn user guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how often should a model be retrained?", "what should I log for each prediction?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -101,136 +111,96 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What component of real-world machine learning systems typically requires the most engineering effort?",
-    a: ["Data collection, cleaning, feature engineering, and pipeline infrastructure (over 80% of total project effort)","Writing the gradient descent mathematical formulas by hand","Picking the color of the application icon","Reading machine learning research papers"],
-    c: 0,
-    why: "Real-world ML is dominated by data engineering, cleaning, feature pipelines, and operational monitoring."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Data Engineering",
-            "lines": [
-                  "Ingest, clean, normalize",
-                  "Feature store transformations"
-            ]
-      },
-      {
-            "title": "2. Training & Validation",
-            "lines": [
-                  "Hyperparameter search",
-                  "Version weights in registry"
-            ]
-      },
-      {
-            "title": "3. Serving & Monitoring",
-            "lines": [
-                  "Containerized REST/gRPC API",
-                  "Track latency & data drift in prod"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Data",
+      "lines": [
+        "collect, check",
+        "split"
+      ]
+    },
+    {
+      "title": "2. Train",
+      "lines": [
+        "prepare, fit",
+        "choose on val"
+      ]
+    },
+    {
+      "title": "3. Test",
+      "lines": [
+        "measure once",
+        "decide to ship"
+      ]
+    },
+    {
+      "title": "4. Watch",
+      "lines": [
+        "inputs, errors",
+        "retrain"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The End-to-End Machine Learning Pipeline",
-      "def execute_flow():",
-      "    # The engineering lifecycle of machine learning: dat...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The End-to-End Machine Learning Pipeline"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Trained Distribution"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Distribution Shift"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Automated Retrain"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Real-world machine learning systems require continuous {1} to detect data distribution shifts and trigger automated model {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "monitoring"
-            ],
-            "why": "Tracking metrics in production"
-      },
-      {
-            "a": [
-                  "retraining"
-            ],
-            "why": "Updating weights on fresh data"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The site starts sending sizes as 600 (square feet) for small flats. The model was trained on 30 to 80. What does a plain model do?",
+  "a": [
+    "Raises an error",
+    "Converts the unit itself",
+    "Returns a much too high rent without complaint"
+  ],
+  "c": 2,
+  "why": "It only multiplies numbers. Units are your knowledge, so a range check has to catch this."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Concept Drift' (or Data Drift) in production machine learning?",
-      a: ["The statistical distribution of real-world input data changing over time, causing a previously trained model's accuracy to degrade","A bug in the hard drive motor","The model changing its own code","Developers drifting away from coding"],
-      c: 0,
-      why: "Real-world environments evolve; models trained on historical data lose accuracy as conditions change."
-    },
-    {
-      q: "What is a 'Feature Store' in enterprise machine learning architecture?",
-      a: ["A centralized system that computes, stores, and serves standardized feature transformations for both training and real-time inference","A store where you buy software licenses","A shopping cart on an e-commerce website","A folder on a desktop"],
-      c: 0,
-      why: "Feature stores ensure training pipelines and real-time inference APIs use identical feature calculations."
-    },
-    {
-      q: "Why is model versioning in a Model Registry (like MLflow) critical for operations?",
-      a: ["It allows teams to track which dataset and code generated which model weights, enabling instant production rollbacks if a model fails","It makes the model file 10x smaller","It compiles Python into C++","It turns off logging"],
-      c: 0,
-      why: "Model registries track provenance, metrics, and checkpoints for reproducible deployments and rollbacks."
-    },
-    {
-      q: "What format is commonly used to export models for high-performance, cross-platform inference deployment?",
-      a: ["ONNX (Open Neural Network Exchange)","HTML5","Microsoft Word (.docx)","MP3 audio"],
-      c: 0,
-      why: "ONNX provides an open standard format representing machine learning models across frameworks and runtimes."
-    }
-  ]);
+  {
+    "q": "Why store the fill value inside the model object?",
+    "a": [
+      "So live rows are prepared like training rows",
+      "So the model trains in fewer steps",
+      "So the test set can change it later",
+      "So missing values are removed from the table"
+    ],
+    "c": 0,
+    "why": "Recomputing it from live requests would give the same input a different meaning on different days."
+  },
+  {
+    "q": "Which is an example of training-serving skew?",
+    "a": [
+      "A validation error higher than training error",
+      "The website computes a feature differently",
+      "A large learning rate",
+      "A rare positive class"
+    ],
+    "c": 1,
+    "why": "The inputs differ between the two places. The first option is a sign of overfitting instead."
+  },
+  {
+    "q": "What does a data schema catch?",
+    "a": [
+      "A weight that is slightly too large",
+      "Every possible wrong prediction",
+      "Inputs that break the written rules",
+      "A leak in the split"
+    ],
+    "c": 2,
+    "why": "It checks inputs, such as ranges and types. A valid input can still get a poor prediction."
+  },
+  {
+    "q": "Nothing in your code changed, but errors have grown over a year. What is a likely reason?",
+    "a": [
+      "Python multiplies less precisely over time",
+      "The test set was used too often last year",
+      "The weights changed on their own",
+      "Rents and habits have changed"
+    ],
+    "c": 3,
+    "why": "The stored weights are fixed, the world is not. Retraining on recent data is the usual response."
+  }
+]);
 </script>
 </body>
 </html>
