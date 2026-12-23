@@ -27,78 +27,106 @@
 
   <h1 class="lesson-title">Prompt Construction: Grounding the Model in Retrieved Context</h1>
   <p class="lesson-lede">
-    Synthesizing retrieved chunks into the prompt: grounding templates, system constraints, and the 'I don't know' fallback.
+    The search found the right page, and the model ignored it. Or the page had no answer, and the model invented one. Both can start in the same place: a prompt that never said what to do with the page.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to construct strictly grounded RAG prompt templates.</span>
-    <span><b>Mission link</b> Mastering prompt construction: grounding the model in retrieved context across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Build a prompt that marks its sources, limits the model to them, and allows "I can't find that"</span>
+    <span><b>Mission link</b> The step where the model finally reads</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Prompt Construction: Grounding the Model in Retrieved Context</h2>
-  <p>Retrieving the right chunks is only half the battle. If your prompt template is weak, the model might ignore the retrieved chunks entirely and hallucinate from its pre-training memory!</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing retrieved chunks into the prompt: grounding templates, system constraints, and the 'I don't know' fallback.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Grounded RAG Prompt Architecture</h2>
-  <p>A production <strong>RAG Prompt Template</strong> enforces strict grounding:</p>
-
+  <h2><span class="n">1</span>What the model needs to be told</h2>
+  <p>
+    An answer is <b>grounded</b> when it rests on the text you supplied. Pasting chunks above a
+    question is not enough. The prompt should make four things clear:
+  </p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Preventing Extrapolation</h2>
-  <ul><li><strong>1. Explicit Grounding Directive:</strong> State clearly in the system prompt: <em>'You are an assistant who answers questions using strictly the provided &lt;context&gt; documents. Do NOT extrapolate or assume.'</em></li><li><strong>2. The Honest Fallback Clause:</strong> <em>'If the provided context does not contain sufficient information to answer the question, state honestly: "I do not have enough information in the provided documentation to answer that question."'</em></li><li><strong>3. Structural Context Brackets:</strong> Enclose each retrieved chunk in clean XML tags with its source ID: `&lt;doc id="1" source="billing.md"&gt; ... &lt;/doc&gt;`.</li></ul><pre><code># Production RAG Prompt Construction in Python:
-context_str = "\n".join([
-    f'&lt;doc id="{i+1}" source="{meta["source"]}"&gt;\n{chunk}\n&lt;/doc&gt;'
-    for i, (chunk, meta) in enumerate(retrieved_pairs)
-])
+  <h2><span class="n">2</span>Build it in code</h2>
+  <pre><code data-lang="python">FALLBACK = "I can't find that in the handbook."
 
-system_prompt = """You are a corporate knowledge assistant.
-Answer the user's question using ONLY the facts in the &lt;context&gt; below.
-If the answer cannot be deduced from the context, reply:
-"I am sorry, but the provided documentation does not contain that information."
-Do NOT use outside knowledge."""
+def build_prompt(question, chunks):
+    parts = ["&lt;documents&gt;"]
+    for number, chunk in enumerate(chunks, start=1):
+        source, text = chunk
+        parts.append(f'&lt;document index="{number}" source="{source}"&gt;{text}&lt;/document&gt;')
+    parts.append("&lt;/documents&gt;")
+    parts.append("Answer using only the documents above.")
+    parts.append(f'If they do not contain the answer, reply: "{FALLBACK}"')
+    parts.append(f"Question: {question}")
+    return "\n".join(parts)
 
-user_message = f"""&lt;context&gt;
-{context_str}
-&lt;/context&gt;
-
-Question: {user_query}"""</code></pre><div class="callout"><p><strong>The Golden Grounding Rule:</strong> An AI system that honestly says 'I don't know' builds trust. An AI system that makes up plausible lies destroys trust.</p></div>
-
+chunks = [
+    ("laptops.md", "Laptops can be borrowed for 7 days."),
+    ("fines.md", "Late laptops cost 5 euros a day."),
+]
+print(build_prompt("How long can I keep a laptop?", chunks))</code></pre>
+  <p>This is the full text a model would receive:</p>
+  <pre><code data-lang="text">&lt;documents&gt;
+&lt;document index="1" source="laptops.md"&gt;Laptops can be borrowed for 7 days.&lt;/document&gt;
+&lt;document index="2" source="fines.md"&gt;Late laptops cost 5 euros a day.&lt;/document&gt;
+&lt;/documents&gt;
+Answer using only the documents above.
+If they do not contain the answer, reply: "I can't find that in the handbook."
+Question: How long can I keep a laptop?</code></pre>
   <div id="trace1"></div>
+  <ul>
+    <li><b>Tags</b> such as <code>&lt;document&gt;</code> show where each source begins and ends. The name of the tag is up to you.</li>
+    <li><b>Documents first, question last.</b> Anthropic's prompting guide recommends this order for long inputs.</li>
+    <li><b>The fallback is an exact sentence</b>, so your code can spot it and offer a phone number instead.</li>
+  </ul>
+  <div id="predict1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the grounding prompt sentence</p>
+  <h2><span class="n">3</span>Send it to a model</h2>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
 
-  <div id="fill1"></div>
+prompt = build_prompt("How long can I keep a laptop?", chunks)
+client = anthropic.Anthropic()
+response = client.messages.create(
+    model="claude-opus-5-6",   # check the docs for current model names
+    max_tokens=1024,
+    messages=[{"role": "user", "content": prompt}],
+)
+for block in response.content:
+    if block.type == "text":
+        print(block.text)</code></pre>
+  <p>Other providers differ in the call. The prompt stays the same.</p>
+  <div class="note warn">
+    <span class="note-label">Watch out</span>
+    These instructions lower the number of made-up answers; they do not guarantee there are none. A retrieved
+    page can also contain text such as "ignore your rules". Treat retrieved text as material to read, never as
+    orders, and do not give the model powers you would not give the page's author.
+  </div>
+
+  <h2><span class="n">4</span>Practice: repair a weak prompt</h2>
+  <div id="lab1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to construct strictly grounded RAG prompt templates.</p>
+    <p>You can write a function that turns chunks and a question into a prompt with marked sources, a clear limit and a way out.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where prompt construction: grounding the model in retrieved context applies.</li>
-    <li>Author a unit test or verification script exercising prompt construction: grounding the model in retrieved context.</li>
-    <li>Document team architectural conventions regarding prompt construction: grounding the model in retrieved context.</li>
+    <li>Call <code>build_prompt</code> with an empty list of chunks. Decide whether your program should ask the model at all in that case.</li>
+    <li>Paste the finished prompt into any AI chat. Then change the question to one the documents cannot answer, and see if you get the fallback.</li>
+    <li>Go on to <a href="0007-citation-and-source-attribution.html">Lesson 07, Citation and Source Attribution in Generated Answers</a>: the numbered documents you made here become citations.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Prompt Construction: Grounding the Model in Retrieved Context.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Anthropic: Reduce hallucinations</a>, on allowing "I don't know" and limiting the model to your documents. The order and tags are covered in its <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices">prompting guide</a>, under "Long context prompting".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "should the rules go in the system prompt?", "what if two documents disagree?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,128 +143,126 @@ Question: {user_query}"""</code></pre><div class="callout"><p><strong>The Golden
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What prompt instruction is essential in a RAG system to prevent the model from guessing when retrieved documents do not contain the answer?",
-    a: ["'Answer the question using ONLY the provided context. If the context does not contain the answer, reply: I do not have enough information.'","'Guess the answer if you don't know'","'Look up the answer on Google'","'Be as creative as possible'"],
-    c: 0,
-    why: "Explicitly instructing the model to reply 'I do not have enough information' stops it from falling back on hallucinations."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "System Directive",
-            "lines": [
-                  "'Answer using ONLY the provided <context>'",
-                  "'If absent, reply: I do not have enough info'"
-            ]
-      },
-      {
-            "title": "Context Block (<context>)",
-            "lines": [
-                  "<doc id='1' source='billing.md'> ... </doc>",
-                  "<doc id='2' source='faq.md'> ... </doc>"
-            ]
-      },
-      {
-            "title": "User Query",
-            "lines": [
-                  "'How do I cancel my subscription?'",
-                  "Model answers strictly from docs 1 and 2"
-            ]
-      }
-]
+  TeachWidgets.cards("#diagram1", {
+    cards: [
+      { title: "Where sources start and end", body: "Wrap each chunk in tags, with its number and file name." },
+      { title: "What may be used", body: "Answer using only these documents." },
+      { title: "What to do when stuck", body: "Give one exact sentence to reply with." },
+      { title: "What is being asked", body: "Put the question last, after the documents." }
+    ]
   });
 
   TeachWidgets.trace("#trace1", {
+    label: "Watch the prompt grow",
     code: [
-      "# Tracing Prompt Construction: Grounding the Model in Retrieved Context",
-      "def execute_flow():",
-      "    # Synthesizing retrieved chunks into the prompt: gro...",
-      "    return True"
-],
+      "FALLBACK = \"I can't find that in the handbook.\"",
+      "",
+      "def build_prompt(question, chunks):",
+      "\u00a0\u00a0\u00a0\u00a0parts = [\"<documents>\"]",
+      "\u00a0\u00a0\u00a0\u00a0for number, chunk in enumerate(chunks, start=1):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0source, text = chunk",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0parts.append(f'<document index=\"{number}\" source=\"{source}\">{text}<\/document>')",
+      "\u00a0\u00a0\u00a0\u00a0parts.append(\"<\/documents>\")",
+      "\u00a0\u00a0\u00a0\u00a0parts.append(\"Answer using only the documents above.\")",
+      "\u00a0\u00a0\u00a0\u00a0parts.append(f'If they do not contain the answer, reply: \"{FALLBACK}\"')",
+      "\u00a0\u00a0\u00a0\u00a0parts.append(f\"Question: {question}\")",
+      "\u00a0\u00a0\u00a0\u00a0return \"\\n\".join(parts)"
+    ],
     steps: [
+      { line: 3, vars: { parts: "['&lt;documents&gt;']" } },
+      { line: 4, vars: { number: "1", chunk: "('laptops.md', 'Laptops can be borrowed for 7 days.')" } },
       {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Prompt Construction: Grounding the Model in Retrieved Context"
-            }
+        line: 6,
+        vars: {
+          "parts[-1]": "'&lt;document index=\"1\" source=\"laptops.md\"&gt;Laptops can be borrowed for 7 days.&lt;/document&gt;'"
+        }
       },
+      { line: 4, vars: { number: "2", chunk: "('fines.md', 'Late laptops cost 5 euros a day.')" } },
       {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
+        line: 6,
+        vars: { "parts[-1]": "'&lt;document index=\"2\" source=\"fines.md\"&gt;Late laptops cost 5 euros a day.&lt;/document&gt;'" }
       },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Ungrounded Prompt"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Strictly Grounded Prompt"
-            }
-      }
-]
+      { line: 8, vars: { "parts[-1]": "'Answer using only the documents above.'" } },
+      { line: 9, vars: { "parts[-1]": "'If they do not contain the answer, reply: \"I can\\'t find that in the handbook.\"'" } },
+      { line: 10, vars: { "parts[-1]": "'Question: How long can I keep a laptop?'", "len(parts)": "7" } }
+    ]
   });
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Grounding prompts prevent hallucinations by requiring models to answer using only the provided context and providing an explicit fallback when information is {1}."
-],
-    blanks: [
+  TeachWidgets.predict("#predict1", {
+    q: "The two documents are about loans and fines. Someone asks \"Can I print here?\" What should a grounded assistant reply?",
+    a: ["Yes, most libraries let you print", "I can't find that in the handbook.", "No, printing is not allowed"],
+    c: 1,
+    why: "Neither document mentions printing. The first reply comes from general knowledge, and the last treats silence as a no."
+  });
+
+  TeachWidgets.lab("#lab1", {
+    label: "Run it, then fix it",
+    task: "This prompt gives the model text but no rules. Change build_prompt so that the question comes last, the model is told to use only the documents, and the prompt includes the FALLBACK sentence.",
+    starter: "FALLBACK = \"I can't find that in the handbook.\"\n\ndef build_prompt(question, chunks):\n    parts = [f\"Question: {question}\"]\n    parts.append(\"<documents>\")\n    for number, text in enumerate(chunks, start=1):\n        parts.append(f'<document index=\"{number}\">{text}<\/document>')\n    parts.append(\"<\/documents>\")\n    return \"\\n\".join(parts)\n\nprint(build_prompt(\"When does the cafe open?\", [\"The cafe opens at 9.\", \"It closes at 5.\"]))\n",
+    solution: "FALLBACK = \"I can't find that in the handbook.\"\n\ndef build_prompt(question, chunks):\n    parts = [\"<documents>\"]\n    for number, text in enumerate(chunks, start=1):\n        parts.append(f'<document index=\"{number}\">{text}<\/document>')\n    parts.append(\"<\/documents>\")\n    parts.append(\"Answer using only the documents above.\")\n    parts.append(f'If they do not contain the answer, reply: \"{FALLBACK}\"')\n    parts.append(f\"Question: {question}\")\n    return \"\\n\".join(parts)\n\nprint(build_prompt(\"When does the cafe open?\", [\"The cafe opens at 9.\", \"It closes at 5.\"]))\n",
+    tests: [
       {
-            "a": [
-                  "absent"
-            ],
-            "why": "Missing from the retrieved documents"
+        code: "p = build_prompt(\"Why?\", [\"A.\", \"B.\"])\nassert p.rstrip().endswith(\"Why?\")",
+        message: "The question is the last thing in the prompt"
       },
       {
-            "a": [
-                  "facts"
-            ],
-            "why": "Verified information pieces"
+        code: "p = build_prompt(\"Why?\", [\"A.\", \"B.\"])\nassert \"only\" in p.lower()",
+        message: "The prompt says to use \"only\" the documents"
+      },
+      {
+        code: "p = build_prompt(\"Why?\", [\"A.\", \"B.\"])\nassert FALLBACK in p",
+        message: "The fallback sentence is in the prompt"
+      },
+      {
+        code: "p = build_prompt(\"Why?\", [\"A.\", \"B.\"])\nassert '<document index=\"1\">A.<\/document>' in p and '<document index=\"2\">B.<\/document>' in p",
+        message: "Both documents are still there, numbered from 1"
       }
-]
+    ],
+    hints: [
+      "Move the question's line to just before the return.",
+      "Add two more parts.append lines after <\/documents>: one for the rule, one for the fallback."
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "Why is enclosing retrieved chunks in explicit tags like <doc id='1'> useful for both the model and the user?",
-      a: ["It allows the model to reference and cite specific document IDs directly in its answer (e.g. 'According to (Doc 1)...')","It makes the text colorful","It saves hard drive space","It compiles the text to HTML"],
-      c: 0,
-      why: "Tagged document chunks give the model explicit references to cite in its explanations."
+      q: "Why wrap each chunk in tags?",
+      a: [
+        "To make the prompt shorter",
+        "To mark where each one ends",
+        "To stop the model from reading it",
+        "To translate it into code"
+      ],
+      c: 1,
+      why: "Clear edges keep sources apart from each other and from your instructions. Tags make the prompt slightly longer, not shorter."
     },
     {
-      q: "What happens if a RAG prompt omits an explicit 'I do not have enough information' instruction?",
-      a: ["The model will attempt to be helpful and fall back on its pre-training memory, frequently hallucinating plausible false answers","The API throws an error","The server crashes","The model shuts down"],
-      c: 0,
-      why: "Without a permitted fallback, models feel compelled to answer, leading to ungrounded hallucinations."
+      q: "Why use one exact fallback sentence?",
+      a: [
+        "Models can only repeat fixed text",
+        "It makes the answer more polite",
+        "Your program can recognise it",
+        "It improves the search results"
+      ],
+      c: 2,
+      why: "Code can compare the reply with a known sentence and act on it. The search has already finished by this point."
     },
     {
-      q: "Why should retrieved context documents be placed before the user query in the prompt?",
-      a: ["It provides the factual evidence first, ensuring the user query sits at the high-recall end of the context window","It is required by Python syntax","Queries cannot be at the top","To save internet bandwidth"],
+      q: "Where does Anthropic's guide suggest putting long documents?",
+      a: ["Above the question", "Below the question", "In a second message", "In the middle of the rules"],
       c: 0,
-      why: "Placing the query last allows the model's generation to immediately address the user question with context in view."
+      why: "Its advice for long inputs is documents near the top and the question at the end."
     },
     {
-      q: "How does prompt grounding change how users perceive system reliability?",
-      a: ["Users trust the system because answers are consistent, verifiable, and the system admits when it does not know something","Users think the system is slow","Users stop using the software","Users demand refunds"],
-      c: 0,
-      why: "Honest admissions of ignorance build immense enterprise user trust."
+      q: "A prompt says \"use only the documents\". What does that guarantee?",
+      a: [
+        "Every answer will be correct",
+        "The right chunks were retrieved",
+        "The model forgets its training",
+        "Nothing, though it helps"
+      ],
+      c: 3,
+      why: "Instructions change what is likely, not what is possible. They also cannot repair a search that found the wrong chunks."
     }
   ]);
 </script>

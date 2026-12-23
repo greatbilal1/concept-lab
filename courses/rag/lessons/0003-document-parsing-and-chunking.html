@@ -27,70 +27,146 @@
 
   <h1 class="lesson-title">Document Parsing and Chunking Strategies</h1>
   <p class="lesson-lede">
-    Chunking text effectively: fixed-size chunking, recursive character splitting, markdown-aware splitting, and semantic boundary chunking.
+    A program cuts a handbook into pieces. One piece ends with "Laptops, Loan period:" and the next one begins "7 days." The rule and its value are now apart, and a search may find only one of them. Where you cut decides what can be found.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to select and tune document chunking strategies for diverse data types.</span>
-    <span><b>Mission link</b> Mastering document parsing and chunking strategies across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Split a document so every chunk makes sense on its own</span>
+    <span><b>Mission link</b> Good answers start with good chunks</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Document Parsing and Chunking Strategies</h2>
-  <p>The single most underestimated component of RAG performance is <strong>Chunking</strong>. If you chunk poorly, your retrieval will fail: split in the middle of a sentence, and you cut the subject from its verb; make chunks too large, and you dilute semantic specificity.</p>
+  <h2><span class="n">1</span>First get clean text</h2>
+  <p>
+    <b>Parsing</b> means pulling the useful text out of a file. A web page also holds menus and
+    buttons, and if you keep them they end up in your chunks. This parser skips the menu:
+  </p>
+  <pre><code data-lang="python">from html.parser import HTMLParser
 
+page = """&lt;nav&gt;Home | Events | Login&lt;/nav&gt;
+&lt;h1&gt;Laptops&lt;/h1&gt;
+&lt;p&gt;Loan period: 7 days.&lt;/p&gt;"""
+
+class PageText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_nav = False
+        self.lines = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "nav":
+            self.in_nav = True
+
+    def handle_endtag(self, tag):
+        if tag == "nav":
+            self.in_nav = False
+
+    def handle_data(self, data):
+        if data.strip() and not self.in_nav:
+            self.lines.append(data.strip())
+
+parser = PageText()
+parser.feed(page)
+print(parser.lines)</code></pre>
+  <pre><code data-lang="text">['Laptops', 'Loan period: 7 days.']</code></pre>
+  <p>
+    PDFs are harder, because columns and tables can come out in the wrong order. Whatever
+    tool you use, <b>print the parsed text and read some of it</b> before going on.
+  </p>
+
+  <h2><span class="n">2</span>One handbook, cut three ways</h2>
+  <p><b>Every 50 characters.</b> Simple, and blind to what the text says:</p>
+  <pre><code data-lang="python">handbook = """# Books
+Loan period: 21 days. You can renew twice.
+Late fee: 20 cents a day.
+
+# Laptops
+Loan period: 7 days. You cannot renew.
+Late fee: 5 euros a day."""
+
+size = 50
+chunks = []
+for start in range(0, len(handbook), size):
+    piece = handbook[start:start + size]
+    chunks.append(piece)
+for piece in chunks:
+    print(repr(piece))</code></pre>
+  <pre><code data-lang="text">'# Books\nLoan period: 21 days. You can renew twice.'
+'\nLate fee: 20 cents a day.\n\n# Laptops\nLoan period:'
+' 7 days. You cannot renew.\nLate fee: 5 euros a day'
+'.'</code></pre>
+  <div id="trace1"></div>
+  <p>
+    <b>Every line.</b> Nothing is cut in half now. The loop uses the same <code>handbook</code>:
+  </p>
+  <pre><code data-lang="python">for piece in handbook.splitlines():
+    if piece:
+        print(repr(piece))</code></pre>
+  <pre><code data-lang="text">'# Books'
+'Loan period: 21 days. You can renew twice.'
+'Late fee: 20 cents a day.'
+'# Laptops'
+'Loan period: 7 days. You cannot renew.'
+'Late fee: 5 euros a day.'</code></pre>
+  <div id="predict1"></div>
+  <p><b>Every section.</b> Cut at the blank lines, so each heading stays with its rules:</p>
+  <pre><code data-lang="python">for piece in handbook.split("\n\n"):
+    print(repr(piece))</code></pre>
+  <pre><code data-lang="text">'# Books\nLoan period: 21 days. You can renew twice.\nLate fee: 20 cents a day.'
+'# Laptops\nLoan period: 7 days. You cannot renew.\nLate fee: 5 euros a day.'</code></pre>
   <div class="note">
     <span class="note-label">Key idea</span>
-    Chunking text effectively: fixed-size chunking, recursive character splitting, markdown-aware splitting, and semantic boundary chunking.
+    Read a chunk with no other text around it. If you cannot tell what it is about, neither
+    can the search or the model.
   </div>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Chunking Strategies Compared</h2>
-  <p>The three dominant chunking strategies in production engineering:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Structure Hierarchy</h2>
-  <ul><li><strong>1. Fixed-Size Chunking (Naive):</strong> Slicing text into fixed token blocks (e.g. 500 tokens). Simple, but chops sentences in half and ignores document structure.</li><li><strong>2. Recursive Character Splitting (Industry Standard):</strong> Splits on a prioritized list of separators: first trying double newlines (`\n\n` - paragraphs), then single newlines (`\n` - lines), then sentence endings (`. `), and finally spaces. Keeps complete thoughts intact!</li><li><strong>3. Document-Aware / Markdown Splitting:</strong> Splits on semantic markdown headers (`#`, `##`, `###`). Keeps code blocks, tables, and sections intact as self-contained units.</li><li><strong>4. Semantic Chunking (Advanced):</strong> Calculates embedding similarity between consecutive sentences; inserts a chunk break whenever similarity drops significantly (indicating a topic shift!).</li></ul><pre><code># Recursive Character Splitting with LangChain in Python:
+  <h2><span class="n">3</span>What libraries do</h2>
+  <p>
+    Real sections come in all sizes, so a common method is to try big cuts first and smaller ones only
+    when a piece is still too long. LangChain's <code>RecursiveCharacterTextSplitter</code> tries blank lines, then
+    line breaks, then spaces, then single characters.
+  </p>
+  <pre><code data-lang="python"># Needs: pip install langchain-text-splitters
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,        # Target chunk size in characters
-    chunk_overlap=50,      # Overlap between consecutive chunks
-    separators=["\n\n", "\n", ". ", " ", ""]  # Priority hierarchy!
-)
-chunks = splitter.split_text(raw_document)</code></pre><div class="callout"><p><strong>The Markdown Rule:</strong> For technical documentation and codebases, always use Markdown-aware splitters that preserve code blocks and header hierarchies intact!</p></div>
+splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=0)
+chunks = splitter.split_text(handbook)</code></pre>
+  <p>
+    By default <code>chunk_size</code> counts <b>characters</b>, not words or tokens. There is no best size for every
+    document. Small chunks are precise but lose context; large ones keep context but mix topics.
+  </p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the chunking sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: keep the heading</h2>
+  <p>
+    Sections that are too long still have to be split, and then the heading is lost again.
+    Fix that in the lab.
+  </p>
+  <div id="lab1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to select and tune document chunking strategies for diverse data types.</p>
+    <p>You can split a document at its natural breaks, and check each chunk by reading it alone.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where document parsing and chunking strategies applies.</li>
-    <li>Author a unit test or verification script exercising document parsing and chunking strategies.</li>
-    <li>Document team architectural conventions regarding document parsing and chunking strategies.</li>
+    <li>Change <code>size</code> from 50 to 80 in the first program. The cuts look almost perfect, by luck. Add the word "local" to the first line of the handbook, run it again and watch the luck run out.</li>
+    <li>Take one page you use often and mark where you would cut it. Read each piece alone and fix any that make no sense.</li>
+    <li>Go on to <a href="0004-chunk-overlap-and-metadata-tagging.html">Lesson 04, Chunk Overlap and Metadata Tagging</a> for documents with no neat breaks to cut at.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Document Parsing and Chunking Strategies.
+    <a href="https://docs.langchain.com/oss/python/integrations/splitters/recursive_text_splitter">LangChain: Splitting recursively</a>. It lists the default separators in order and explains <code>chunk_size</code> and <code>length_function</code>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "how do I chunk a table?", "should code be split differently?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,134 +183,97 @@ chunks = splitter.split_text(raw_document)</code></pre><div class="callout"><p><
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is 'Recursive Character Text Splitting' superior to naive fixed-character chunking (e.g. slicing every 500 characters)?",
-    a: ["It attempts to split on natural document boundaries (paragraphs, then sentences, then words) rather than slicing in the middle of a sentence","It compiles text into WebAssembly","It uses no RAM","It runs 10x faster"],
-    c: 0,
-    why: "Recursive splitters prioritize structural boundaries (newlines, periods), keeping coherent thoughts intact."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Fixed Slicing (Naive)",
-            "lines": [
-                  "Chops every 500 chars",
-                  "Cuts sentences in half: 'The price is $... [CHUNK END]'"
-            ]
-      },
-      {
-            "title": "Recursive Splitting (Standard)",
-            "lines": [
-                  "Splits on \\n\\n, then \\n, then period",
-                  "Preserves complete paragraphs & sentences"
-            ]
-      },
-      {
-            "title": "Markdown Aware (Technical)",
-            "lines": [
-                  "Splits on # Header 1 and ## Header 2",
-                  "Preserves code blocks and tables intact"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
+    label: "Watch the 50-character cuts",
     code: [
-      "# Tracing Document Parsing and Chunking Strategies",
-      "def execute_flow():",
-      "    # Chunking text effectively: fixed-size chunking, re...",
-      "    return True"
-],
+      "size = 50",
+      "chunks = []",
+      "for start in range(0, len(handbook), size):",
+      "\u00a0\u00a0\u00a0\u00a0piece = handbook[start:start + size]",
+      "\u00a0\u00a0\u00a0\u00a0chunks.append(piece)",
+      "for piece in chunks:",
+      "\u00a0\u00a0\u00a0\u00a0print(repr(piece))"
+    ],
     steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Document Parsing and Chunking Strategies"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Priority 1: Paragraph (\\n\\n)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Priority 2: Sentence ('. ')"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Priority 3: Word (' ')"
-            }
-      }
-]
+      { line: 2, vars: { start: "0" } },
+      { line: 3, vars: { piece: "'# Books\\nLoan period: 21 days. You can renew twice.'" } },
+      { line: 2, vars: { start: "50" } },
+      { line: 3, vars: { piece: "'\\nLate fee: 20 cents a day.\\n\\n# Laptops\\nLoan period:'" } },
+      { line: 2, vars: { start: "100" } },
+      { line: 3, vars: { piece: "' 7 days. You cannot renew.\\nLate fee: 5 euros a day'" } },
+      { line: 2, vars: { start: "150" } },
+      { line: 3, vars: { piece: "'.'" } }
+    ]
   });
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Recursive text splitters prioritize natural linguistic boundaries like {1} and sentences to prevent cutting coherent {2} in half."
-],
-    blanks: [
+  TeachWidgets.predict("#predict1", {
+    q: "A visitor asks for the laptop late fee. Which line-sized chunk answers it on its own?",
+    a: ["Late fee: 5 euros a day.", "# Laptops", "Neither one does"],
+    c: 2,
+    why: "\"Late fee: 5 euros a day.\" never says what it is for, and the books section has a line that looks almost the same. \"# Laptops\" has no fee."
+  });
+
+  TeachWidgets.lab("#lab1", {
+    label: "Run it, then fix it",
+    task: "split_sections keeps a section whole when it fits the limit. When it does not fit, it cuts the section into lines, but the lines lose their heading. Make every line start with its section's heading.",
+    files: {
+      "handbook.py": "handbook = \"\"\"# Books\nLoan period: 21 days. You can renew twice.\nLate fee: 20 cents a day.\n\n# Laptops\nLoan period: 7 days. You cannot renew.\nLate fee: 5 euros a day.\"\"\"\n"
+    },
+    starter: "from handbook import handbook\n\ndef split_sections(text, limit):\n    chunks = []\n    for section in text.split(\"\\n\\n\"):\n        if len(section) <= limit:\n            chunks.append(section)\n            continue\n        heading, *lines = section.split(\"\\n\")\n        for line in lines:\n            chunks.append(line)\n    return chunks\n\nfor chunk in split_sections(handbook, limit=60):\n    print(repr(chunk))\n",
+    solution: "from handbook import handbook\n\ndef split_sections(text, limit):\n    chunks = []\n    for section in text.split(\"\\n\\n\"):\n        if len(section) <= limit:\n            chunks.append(section)\n            continue\n        heading, *lines = section.split(\"\\n\")\n        for line in lines:\n            chunks.append(heading + \"\\n\" + line)\n    return chunks\n\nfor chunk in split_sections(handbook, limit=60):\n    print(repr(chunk))\n",
+    tests: [
       {
-            "a": [
-                  "paragraphs"
-            ],
-            "why": "Double newline breaks \\n\\n"
+        code: "got = split_sections(\"# Tea\\nHot.\\nGreen.\", 5)\nassert len(got) == 2 and all(c.startswith(\"# Tea\") for c in got)",
+        message: "Every piece of a long section starts with its heading"
       },
       {
-            "a": [
-                  "thoughts"
-            ],
-            "why": "Semantic concepts and statements"
-      }
-]
+        code: "got = split_sections(\"# Tea\\nHot.\\nGreen.\", 5)\nassert \"Hot.\" in got[0] and \"Green.\" in got[1]",
+        message: "Each line is still there, in order"
+      },
+      { code: "assert split_sections(\"# Tea\\nHot.\", 100) == [\"# Tea\\nHot.\"]", message: "A section that fits stays whole" }
+    ],
+    hints: ["The variable heading already holds the first line of the section.", "Join the two with a line break before you append."]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "What happens when fixed-character chunking slices a sentence like 'The system must NEVER allow unauthorized access' right after 'NEVER'?",
-      a: ["The negative constraint is separated from the predicate, creating two confusing and contradictory chunk fragments","The text turns into numbers","The computer crashes","The model fixes it automatically"],
-      c: 0,
-      why: "Chopping sentences across chunk boundaries severs context and inverts semantic meaning."
+      q: "Why did cutting every 50 characters fail here?",
+      a: [
+        "The chunks were too large to search",
+        "It separated a label from its value",
+        "Python cannot slice long strings",
+        "It removed the headings from the text"
+      ],
+      c: 1,
+      why: "\"Loan period:\" and \"7 days\" landed in different chunks. No text was removed; it was only cut in a bad place."
     },
     {
-      q: "What chunk size (in tokens) is generally considered the sweet spot for dense semantic retrieval?",
-      a: ["250 to 512 tokens (roughly 1 to 2 paragraphs)","Exactly 1 token","50,000 tokens","10,000 tokens"],
+      q: "What is wrong with the chunk \"Late fee: 5 euros a day.\"?",
+      a: [
+        "It does not say what the fee is for",
+        "It has been cut in the middle of a word",
+        "It contains a number",
+        "It is longer than the limit"
+      ],
       c: 0,
-      why: "250-512 tokens provides sufficient contextual depth while maintaining high semantic specificity."
+      why: "The line is whole, but its subject was in the heading. Numbers are fine and often the very thing people want."
     },
     {
-      q: "Why is preserving code blocks (```python ... ```) inside a single chunk essential when chunking documentation?",
-      a: ["Slicing a code block in half produces syntactically broken code that an agent cannot compile or understand","Code blocks cannot be vectorized","Markdown code blocks are illegal in RAG","Code blocks use too many tokens"],
-      c: 0,
-      why: "Partial code snippets lack imports, definitions, and syntax closure, breaking downstream agent reasoning."
+      q: "In what order does the recursive splitter try its cuts?",
+      a: [
+        "Characters, spaces, line breaks, blank lines",
+        "Spaces, characters, blank lines, line breaks",
+        "Line breaks only, however long they are",
+        "Blank lines, line breaks, spaces, characters"
+      ],
+      c: 3,
+      why: "It starts with the largest natural break and moves to a smaller one only if a piece is still too long."
     },
     {
-      q: "How does Semantic Chunking determine where to split text?",
-      a: ["It monitors embedding vector similarity between adjacent sentences, splitting whenever similarity drops below a threshold","By counting words","By using a timer","By checking punctuation marks"],
-      c: 0,
-      why: "Significant drops in sentence embedding similarity signal natural shifts in topic."
+      q: "Your answers mention a page's menu. Where do you look first?",
+      a: ["The model's training data", "The number of chunks retrieved", "The parsed text", "The wording of the question"],
+      c: 2,
+      why: "The menu became part of the text during parsing. Later stages only pass along what the parser kept."
     }
   ]);
 </script>

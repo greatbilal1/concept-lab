@@ -27,68 +27,103 @@
 
   <h1 class="lesson-title">Common RAG Failure Modes: Irrelevant Retrieval and Lost Context</h1>
   <p class="lesson-lede">
-    Diagnosing RAG failures: retrieval misses, chunk boundary fragmentation, prompt dilution, and semantic drift.
+    The assistant gives a wrong answer, and someone starts rewording the prompt. An hour later it is still wrong, because the right page never reached the model. Before you fix anything, find the stage that broke.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Retrieval-Augmented Generation (RAG) course.</span>
-    <span><b>Mission link</b> Mastering common rag failure modes: irrelevant retrieval and lost context across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Trace a wrong answer to the stage that caused it, and pick the matching fix</span>
+    <span><b>Mission link</b> Fix causes, not symptoms</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Common RAG Failure Modes: Irrelevant Retrieval and Lost Context</h2>
-  <p>When a RAG system answers poorly, naive developers tweak the system prompt randomly. An expert RAG engineer performs <strong>Systematic Root Cause Triage</strong> by bifurcating the problem into two halves:</p>
+  <h2><span class="n">1</span>Follow the fact</h2>
+  <p>
+    Take one wrong answer and write down the <b>fact</b> it should have contained. Then ask, in order,
+    where that fact was last seen:
+  </p>
+  <div id="diagram1"></div>
+  <p>The first "no" is your problem. In code, it is three checks:</p>
+  <pre><code data-lang="python">def diagnose(fact, documents, retrieved, answer):
+    if not any(fact in text for text in documents):
+        return "missing content"
+    if not any(fact in text for text in retrieved):
+        return "retrieval missed it"
+    if fact not in answer:
+        return "model did not use it"
+    return "fact reached the answer"
 
+loans = "Laptops can be borrowed for 7 days."
+fines = "Late laptops cost 5 euros a day."
+cafe = "The cafe opens at 9 in the morning."
+documents = [loans, fines, cafe]
+
+print(diagnose("2 euros", documents, [cafe], "Printing costs 1 euro a page."))
+print(diagnose("5 euros", documents, [loans, cafe], "Late laptops are free."))
+print(diagnose("7 days", documents, [loans, fines], "You can keep it for 21 days."))</code></pre>
+  <div id="predict1"></div>
+  <div id="trace1"></div>
+  <pre><code data-lang="text">missing content
+retrieval missed it
+model did not use it</code></pre>
+  <p>
+    Matching exact text is enough for test questions you write yourself. To use this on a real system, save the
+    retrieved chunks along with every answer. Without them you cannot tell the last two cases apart.
+  </p>
+
+  <h2><span class="n">2</span>Match the fix to the stage</h2>
+  <p><b>Missing content.</b> Add the document, or make sure the fallback from Lesson 06 is used. Better search cannot find what is not there.</p>
+  <p><b>Retrieval missed it.</b> Print the chunks it chose instead, then look for one of these:</p>
+  <ul>
+    <li><b>The chunk lost its subject</b>, like "Late fee: 5 euros a day." Put the heading back (Lesson 03).</li>
+    <li><b>The question has an exact code</b>, such as <code>TS-999</code>. Search by meaning can return pages about errors in general.
+      <b>Hybrid search</b> runs a keyword search as well and combines the two lists.</li>
+    <li><b>The right chunk came just below the cut.</b> Raise k and see whether it appears.</li>
+  </ul>
+  <p><b>Model did not use it.</b> The fact was in the prompt, so look at what surrounded it:</p>
+  <ul>
+    <li><b>Too much else.</b> Liu and colleagues found in 2023 that the models they tested used facts best at the start or end of a long
+      input, and worst in the middle. Send fewer chunks, or put the best ones at the edges.
+      Newer models may differ, so test yours.</li>
+    <li><b>Conflicting chunks.</b> An old and a new version of a rule were both retrieved. Filter by date (Lesson 04).</li>
+  </ul>
   <div class="note">
     <span class="note-label">Key idea</span>
-    Diagnosing RAG failures: retrieval misses, chunk boundary fragmentation, prompt dilution, and semantic drift.
+    Do not touch the prompt until you have read the retrieved chunks. If the fact is not in them,
+    no wording can bring it back.
   </div>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The RAG Triage Decision Tree</h2>
-  <ul><li><strong>1. Retrieval Failures (Did we get the right data?):</strong> Inspect the retrieved chunks directly! Did the vector search fetch the wrong documents? (Cause: poor embedding model, bad chunk size, lack of hybrid keyword search). If the right chunk was never retrieved, no prompt will fix it!</li><li><strong>2. Generation Failures (Did the model reason correctly?):</strong> If the retrieved chunks <em>do</em> contain the right answer, why did the model fail? (Cause: attention degradation from too many chunks, ambiguous prompt instructions, or confusing chunk formatting).</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Common RAG Pitfalls and Solutions</h2>
-  <pre><code># The RAG Triage Decision Tree:
-Question: "What is the cancellation fee?"
-Inspect Retrieved Chunks:
-├── Case A: Chunks talk about "Billing addresses" (Wrong chunks!)
-│   └── Root Cause: RETRIEVAL FAILURE -> Fix chunking, add hybrid BM25 search.
-└── Case B: Chunk 2 explicitly states: "Cancellation fee is $50"
-    └── Root Cause: GENERATION FAILURE -> Fix prompt, reduce K from 10 to 3!</code></pre><p>Common RAG Failure Modes and Fixes:</p><ul><li><strong>Problem: Out-of-Context Chunks:</strong> A chunk says <em>'It costs $50'</em>, but lacks the subject! <em>Fix: Prepend document title and section headers to chunk text before embedding.</em></li><li><strong>Problem: Keyword Mismatch:</strong> User searches for exact error code <code>ERR_849</code>; vector search returns generic error articles. <em>Fix: Use Hybrid Search (combining BM25 keyword matching with vector search).</em></li></ul><div class="callout"><p><strong>The Final Synthesis:</strong> You have mastered Retrieval-Augmented Generation: from ingestion and chunking to vector similarity, strict grounding, citations, and systematic failure triage.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the RAG triage sentence</p>
-
+  <h2><span class="n">3</span>Practice: three support tickets</h2>
+  <p>For each ticket, type the broken stage: <b>content</b>, <b>retrieval</b> or <b>model</b>.</p>
   <div id="fill1"></div>
+  <p>
+    Keep every ticket you solve as a test: the question, the fact, and where it should be found. Run them all after each
+    change, so that fixing one answer does not quietly break another.
+  </p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Retrieval-Augmented Generation (RAG) course.</p>
+    <p>You can take a wrong answer, find the stage where the fact was lost, and choose a fix that suits it. That completes the course: you can now build, check and repair a small RAG system.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where common rag failure modes: irrelevant retrieval and lost context applies.</li>
-    <li>Author a unit test or verification script exercising common rag failure modes: irrelevant retrieval and lost context.</li>
-    <li>Document team architectural conventions regarding common rag failure modes: irrelevant retrieval and lost context.</li>
+    <li>Return to the program in <a href="0002-rag-pipeline-architecture.html">Lesson 02, The RAG Pipeline Architecture</a>. Ask it <code>How long can I keep a notebook?</code> and use the three checks to name what went wrong.</li>
+    <li>Write five test questions for a document you know well, each with the fact its answer must contain.</li>
+    <li>Carry on with <a href="../../rag-evaluation/course.html">RAG Evaluation</a> to measure quality across many questions, or <a href="../../vector-databases/course.html">Vector Databases</a> for hybrid search.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Common RAG Failure Modes: Irrelevant Retrieval and Lost Context.
+    <a href="https://arxiv.org/abs/2401.05856">Seven Failure Points When Engineering a Retrieval Augmented Generation System</a> (Barnett and others, 2024), which splits these three stages into seven. The middle-of-the-input result is from <a href="https://arxiv.org/abs/2307.03172">Lost in the Middle</a> (Liu and others, 2023), and the <code>TS-999</code> example from <a href="https://www.anthropic.com/engineering/contextual-retrieval">Anthropic's article on contextual retrieval</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "what if more than one stage is broken?", "how many test questions are enough?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,128 +140,95 @@ Inspect Retrieved Chunks:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "When a RAG system provides an incorrect or unhelpful answer, what are the two distinct failure categories to diagnose?",
-    a: ["Retrieval Failure (did the system fetch the wrong chunks?) vs Generation Failure (did the LLM receive the right chunks but misinterpret them?)","Hardware Failure vs Internet Failure","Python Failure vs C Failure","Database Failure vs Monitor Failure"],
-    c: 0,
-    why: "Debugging RAG requires diagnosing whether the failure happened during Retrieval (bad chunks) or Generation (bad reasoning)."
-  });
-
   TeachWidgets.diagram("#diagram1", {
     boxes: [
-      {
-            "title": "Inspect Retrieved Chunks First",
-            "lines": [
-                  "Never tweak prompts blindly!",
-                  "Verify if right facts are present in context"
-            ]
-      },
-      {
-            "title": "Retrieval Failure (Bad Chunks)",
-            "lines": [
-                  "Right facts missing from Top-K",
-                  "Fix: Chunking, hybrid BM25, embedding model"
-            ]
-      },
-      {
-            "title": "Generation Failure (Right Chunks)",
-            "lines": [
-                  "Right facts present, model misinterprets",
-                  "Fix: Prompt grounding, reduce K, CoT reasoning"
-            ]
-      }
-]
+      { title: "In the documents?", lines: ["no: missing content"] },
+      { title: "In the retrieved chunks?", lines: ["no: retrieval missed it"] },
+      { title: "In the answer?", lines: ["no: model did not use it"] }
+    ]
+  });
+
+  TeachWidgets.predict("#predict1", {
+    q: "In the second call the fines rule exists, but the search returned the loans and cafe chunks. What will diagnose return?",
+    a: ["missing content", "retrieval missed it", "model did not use it"],
+    c: 1,
+    why: "\"5 euros\" is in the documents but not in the retrieved chunks. The model never had a chance to use it."
   });
 
   TeachWidgets.trace("#trace1", {
+    label: "The third call: right chunk, wrong answer",
     code: [
-      "# Tracing Common RAG Failure Modes: Irrelevant Retrieval and Lost Context",
-      "def execute_flow():",
-      "    # Diagnosing RAG failures: retrieval misses, chunk b...",
-      "    return True"
-],
+      "def diagnose(fact, documents, retrieved, answer):",
+      "\u00a0\u00a0\u00a0\u00a0if not any(fact in text for text in documents):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0return \"missing content\"",
+      "\u00a0\u00a0\u00a0\u00a0if not any(fact in text for text in retrieved):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0return \"retrieval missed it\"",
+      "\u00a0\u00a0\u00a0\u00a0if fact not in answer:",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0return \"model did not use it\"",
+      "\u00a0\u00a0\u00a0\u00a0return \"fact reached the answer\""
+    ],
     steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Common RAG Failure Modes: Irrelevant Retrieval and Lost Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Pitfall: Exact Keyword Miss"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pitfall: Context Amnesia"
-            }
-      }
-]
+      { line: 0, vars: { fact: "'7 days'", answer: "'You can keep it for 21 days.'" } },
+      { line: 1, vars: { "in documents": "True" } },
+      { line: 3, vars: { "in retrieved": "True" } },
+      { line: 5, vars: { "in answer": "False" } },
+      { line: 6, vars: { returned: "'model did not use it'" } }
+    ]
   });
 
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
+    label: "Name the broken stage",
     lines: [
-      "Debugging RAG failures begins by determining whether the root cause is a {1} failure in finding documents or a {2} failure in synthesizing the answer."
-],
+      "Nobody ever wrote down the parking rules. <0>",
+      "The right chunk was first in the prompt; the reply gave a different number. <1>",
+      "The page on error TS-999 exists; three other error pages were fetched. <2>"
+    ],
     blanks: [
-      {
-            "a": [
-                  "retrieval"
-            ],
-            "why": "Finding the right chunks"
-      },
-      {
-            "a": [
-                  "generation"
-            ],
-            "why": "LLM reasoning and output synthesis"
-      }
-]
+      { a: ["content", "missing content"], why: "No document holds the fact." },
+      { a: ["model"], why: "It had the fact and did not use it." },
+      { a: ["retrieval"], why: "The page exists but was not fetched." }
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "Why does vector search sometimes fail when a user queries an exact error code like 'ERR_4092'?",
-      a: ["Embedding models focus on broad semantic meaning and often treat specific alphanumeric serial codes as obscure rare tokens","Vector search is broken","Error codes are encrypted","Computers cannot read numbers"],
-      c: 0,
-      why: "Vector embeddings represent semantic concepts; exact serial strings require lexical BM25 keyword matching."
+      q: "An answer is wrong. What should you look at first?",
+      a: ["The wording of the prompt", "The size of the model", "The chunks that were retrieved", "The date the model was released"],
+      c: 2,
+      why: "They tell you which half of the system to work on. Changing the prompt or model first is guessing."
     },
     {
-      q: "What is 'Hybrid Search' in modern retrieval architecture?",
-      a: ["Combining sparse lexical keyword search (BM25) with dense semantic vector search to capture both exact keywords and concepts","Searching on two different computers","Searching in two languages","Using Google and Yahoo together"],
-      c: 0,
-      why: "Hybrid search combines the exact keyword precision of BM25 with the conceptual understanding of vectors."
+      q: "The right chunk is in your documents but was not retrieved. Which fix fits?",
+      a: [
+        "Tell the model to try harder",
+        "Restore the missing heading",
+        "Lower the model's temperature",
+        "Ask for citations in the answer"
+      ],
+      c: 1,
+      why: "A chunk without its subject is hard to find. The other three act on the model, which never saw the chunk."
     },
     {
-      q: "What is 'Chunk Fragmentation' in RAG?",
-      a: ["When a critical multi-step explanation is severed across two different chunks, leaving neither chunk with sufficient context to answer","When a hard drive breaks","When a file is deleted","When text has spelling errors"],
+      q: "Why add keyword search to search by meaning?",
+      a: [
+        "It finds exact codes and names",
+        "It makes the chunks shorter",
+        "It removes the need for an index",
+        "It translates the question"
+      ],
       c: 0,
-      why: "Poor chunking divides explanations, preventing the retriever from capturing the complete thought."
+      why: "A code such as TS-999 has little meaning to compare, but it matches exactly as a keyword."
     },
     {
-      q: "What should an engineer do if a RAG system retrieves the correct chunks but the LLM still ignores them?",
-      a: ["Reduce Top-K to eliminate distracting noise, place the user query at the very bottom, and enforce strict grounding instructions","Delete all documents","Switch to an older model","Write the prompt in uppercase"],
-      c: 0,
-      why: "Reducing noise and positioning the query last eliminates attention dilution over the retrieved facts."
+      q: "In the Lost in the Middle tests, where were facts used worst?",
+      a: [
+        "At the very start of the input",
+        "At the very end of the input",
+        "In the question itself",
+        "In the middle of a long input"
+      ],
+      c: 3,
+      why: "Results were usually best when the fact was at the start or the end of the input."
     }
   ]);
 </script>

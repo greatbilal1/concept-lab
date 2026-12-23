@@ -1262,7 +1262,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Retrieve relevant text, put it in the prompt, and ground the answer in sources you control.",
     chips: ["Retrieval", "Grounding", "Chunks"], colors: { c1: "#a855f7", c2: "#14b8a6" }, stageArt: "flow",
-    status: "live", draft: true, href: "courses/rag/course.html",
+    status: "live", href: "courses/rag/course.html",
     lessons: { href: "courses/rag/course.html", label: "Guided lessons" },
     glossary: "courses/rag/reference/rag-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

@@ -33,57 +33,104 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Minimal RAG Ingestion Pipeline</a>
-    <a href="#sec-2">Grounded RAG Prompt Template</a>
-    <a href="#sec-3">Metadata Filtered Query</a>
-    <a href="#sec-4">Inline Citation Prompt Directive</a>
+    <a href="#sec-1">Split by section</a>
+    <a href="#sec-2">Overlapping chunks</a>
+    <a href="#sec-3">Filter, then rank</a>
+    <a href="#sec-4">Cosine similarity</a>
+    <a href="#sec-5">Grounded prompt</a>
+    <a href="#sec-6">Find the citations in a sentence</a>
+    <a href="#sec-7">Which stage broke?</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Minimal RAG Ingestion Pipeline</h2>
+  <h2 id="sec-1"><span class="n">1</span>Split by section</h2>
   <div class="snippet">
-    <div class="lbl">Chunking and vectorizing</div>
-    <pre><code>from langchain_text_splitters import RecursiveCharacterTextSplitter
-# 1. Chunk document:
-splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
-chunks = splitter.split_text(raw_document)
-# 2. Vectorize and insert into database:
-vector_db.add(documents=chunks, ids=[f'doc_{i}' for i in range(len(chunks))])</code></pre>
+    <div class="lbl">Keep each heading with its text</div>
+    <pre><code data-lang="python">chunks = handbook.split("\n\n")   # cut at blank lines</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-document-parsing-and-chunking.html">Lesson 03 — Document Parsing and Chunking Strategies</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Grounded RAG Prompt Template</h2>
+  <h2 id="sec-2"><span class="n">2</span>Overlapping chunks</h2>
   <div class="snippet">
-    <div class="lbl">Defeating hallucinations</div>
-    <pre><code>prompt = f"""Answer using ONLY the provided &lt;context&gt;.
-If the context does not contain the answer, reply: 'Information not found.'
-
-&lt;context&gt;
-{retrieved_context_chunks}
-&lt;/context&gt;
-
-Question: {user_query}"""</code></pre>
+    <div class="lbl">For text with no natural breaks</div>
+    <pre><code data-lang="python">def chunk_words(text, size, overlap):
+    words = text.split()
+    step = size - overlap
+    last = max(len(words) - overlap, 1)
+    chunks = []
+    for start in range(0, last, step):
+        piece = " ".join(words[start:start + size])
+        chunks.append(piece)
+    return chunks</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-prompt-construction-grounding-context.html">Lesson 06 — Prompt Construction: Grounding the Model in Retrieved Context</a>.</p>
+  <p class="see">See <a href="../lessons/0004-chunk-overlap-and-metadata-tagging.html">Lesson 04 — Chunk Overlap and Metadata Tagging</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Metadata Filtered Query</h2>
+  <h2 id="sec-3"><span class="n">3</span>Filter, then rank</h2>
   <div class="snippet">
-    <div class="lbl">Multi-tenant tenant isolation</div>
-    <pre><code># Enforce tenant boundary during vector query:
+    <div class="lbl">Permission is an exact check, not a similarity score</div>
+    <pre><code data-lang="python">public = [row for row in records if row["audience"] == "public"]
+
+# The same in Chroma (needs chromadb)
 results = collection.query(
-    query_texts=["company vacation policy"],
+    query_texts=[question],
     n_results=3,
-    where={"tenant_id": current_user.tenant_id} # Hard security boundary!
+    where={"audience": "public"},
 )</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-chunk-overlap-and-metadata-tagging.html">Lesson 04 — Chunk Overlap and Metadata Tagging</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Inline Citation Prompt Directive</h2>
+  <h2 id="sec-4"><span class="n">4</span>Cosine similarity</h2>
   <div class="snippet">
-    <div class="lbl">Source attribution enforcement</div>
-    <pre><code>"Every claim must cite its source using bracketed IDs (e.g. [Doc 1]).
-Do NOT make any claim that cannot be attributed to a specific doc ID."</code></pre>
+    <div class="lbl">1 = same direction, 0 = right angles</div>
+    <pre><code data-lang="python">from math import sqrt
+
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    length_a = sqrt(sum(x * x for x in a))
+    length_b = sqrt(sum(y * y for y in b))
+    return dot / (length_a * length_b)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-retrieving-top-k-chunks.html">Lesson 05 — Retrieving the Top-K Chunks with Vector Similarity</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Grounded prompt</h2>
+  <div class="snippet">
+    <div class="lbl">Sources first, question last, one exact fallback</div>
+    <pre><code data-lang="python">FALLBACK = "I can't find that in the handbook."
+
+def build_prompt(question, chunks):
+    parts = ["&lt;documents&gt;"]
+    for number, chunk in enumerate(chunks, start=1):
+        source, text = chunk
+        parts.append(f'&lt;document index="{number}" source="{source}"&gt;{text}&lt;/document&gt;')
+    parts.append("&lt;/documents&gt;")
+    parts.append("Answer using only the documents above.")
+    parts.append(f'If they do not contain the answer, reply: "{FALLBACK}"')
+    parts.append(f"Question: {question}")
+    return "\n".join(parts)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-prompt-construction-grounding-context.html">Lesson 06 — Prompt Construction: Grounding the Model in Retrieved Context</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Find the citations in a sentence</h2>
+  <div class="snippet">
+    <div class="lbl">Then check that each source exists and supports the claim</div>
+    <pre><code data-lang="python">import re
+
+cited = [int(n) for n in re.findall(r"\[(\d+)\]", sentence)]</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0007-citation-and-source-attribution.html">Lesson 07 — Citation and Source Attribution in Generated Answers</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Which stage broke?</h2>
+  <div class="snippet">
+    <div class="lbl">Find the fact, in this order</div>
+    <pre><code data-lang="python">def diagnose(fact, documents, retrieved, answer):
+    if not any(fact in text for text in documents):
+        return "missing content"
+    if not any(fact in text for text in retrieved):
+        return "retrieval missed it"
+    if fact not in answer:
+        return "model did not use it"
+    return "fact reached the answer"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-common-rag-failure-modes.html">Lesson 08 — Common RAG Failure Modes: Irrelevant Retrieval and Lost Context</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
