@@ -871,7 +871,7 @@ window.COURSES = [
     tag: "TESTING", category: "testing", level: "intermediate", tier: 5,
     desc: "Isolating units, mocking boundaries and testing the seams where components actually meet.",
     chips: ["Units", "Mocks", "Integration"], stageArt: "pulse-nodes",
-    status: "live", draft: true, href: "courses/unit-integration-testing/course.html",
+    status: "live", href: "courses/unit-integration-testing/course.html",
     lessons: { href: "courses/unit-integration-testing/course.html", label: "Guided lessons" },
     glossary: "courses/unit-integration-testing/reference/unit-integration-testing-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

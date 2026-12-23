@@ -26,73 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Test Performance</span>
 
   <h1 class="lesson-title">Fast In-Memory Unit Tests</h1>
-  <p class="lesson-lede">
-    Designing lightning-fast unit tests that provide immediate feedback during active coding.
-  </p>
+  <p class="lesson-lede">The overdue test passed all week and failed on Monday. Nobody had touched the code. The function asked the computer for today's date, so the test was really a test of the calendar.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to keep unit tests running in milliseconds.</span>
-    <span><b>Mission link</b> Mastering fast in-memory unit tests across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Make a slow or changing function testable by passing in the clock and the storage</span>
+    <span><b>Mission link</b> Tests you can run after every edit must be fast and give the same answer each time</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Fast In-Memory Unit Tests</h2>
-  <p>A test suite's value is directly proportional to how often developers run it. If your unit tests run in 2 seconds, you will run them after every two lines of code you change. If they take 45 seconds, you will run them once before opening a pull request.</p>
+  <h2><span class="n">1</span>Find what the test cannot control</h2>
+<p>A test is useful when a red result means the code is wrong. That breaks as soon as the result depends on something the test did not set: today's date, a file left over from yesterday, a network that happens to be slow. Speed suffers from the same things. Arithmetic in memory is over almost at once. Waiting for a disk or another computer is not.</p>
+<p>Google's testing team described this with test sizes, in a 2010 post. Their <b>small</b> tests may not use the network, a database, the file system, or sleep statements. You do not have to adopt their names, but the list is a good check. If your unit test needs any of these, something in the code is holding on to the outside world.</p>
+<p>Look at the library's overdue check. The first version reads the real date inside the function.</p>
+  <pre><code data-lang="python">import datetime
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Designing lightning-fast unit tests that provide immediate feedback during active coding.
-  </div>
+def is_overdue(due):
+    return datetime.date.today() &gt; due
 
+due = datetime.date(2030, 1, 1)
+print("answer depends on the day you run it:", is_overdue(due) in (True, False))
+
+def is_overdue_on(due, today):
+    return today &gt; due
+
+print(is_overdue_on(due, datetime.date(2029, 12, 31)))
+print(is_overdue_on(due, datetime.date(2030, 1, 1)))
+print(is_overdue_on(due, datetime.date(2030, 1, 2)))</code></pre>
+  <pre><code data-lang="text">answer depends on the day you run it: True
+False
+False
+True</code></pre>
+<p>The second version takes <code>today</code> as an argument. In the real program the caller passes <code>datetime.date.today()</code>. In a test you pass any day you like, including the awkward ones. The three lines cover the day before, the due day itself and the day after. The middle one is where mistakes hide: writing <code>&gt;=</code> instead of <code>&gt;</code> would charge people who return the book on time, and only a test on the exact due day would notice.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Feedback Loop Speed</h2>
-  <p>To keep unit tests fast:</p>
+  <h2><span class="n">2</span>Pass in the storage too</h2>
+<p>The same move works for data. The library has to remember who borrowed what. If the code that applies the rules opens a database itself, every test needs that database. Instead, give the service an object with the few operations it needs, and let the caller choose which object. Giving code its dependencies from outside is often called <b>dependency injection</b>. It sounds grand and is mostly an extra argument.</p>
+<p>For tests you then write a <b>fake</b>: a small working version that keeps everything in a dictionary. It really stores and returns values, so the code under test behaves as it normally would.</p>
+  <pre><code data-lang="python">class MemoryLoans:
+    def __init__(self):
+        self.rows = {}
+    def add(self, book, member, due):
+        self.rows[book] = (member, due)
+    def all(self):
+        return [(book, member, due) for book, (member, due) in self.rows.items()]
 
-  <div id="diagram1"></div>
+def overdue_books(loans, today):
+    return [book for book, member, due in loans.all() if today &gt; due]
 
-  <h2><span class="n">3</span>In-Memory Streaming</h2>
-  <ul><li><strong>No Network:</strong> Never make HTTP calls or DNS lookups in unit tests.</li><li><strong>No Disk I/O:</strong> Avoid writing physical files; use `io.StringIO` or in-memory virtual filesystems.</li><li><strong>No Sleeps:</strong> Replace `time.sleep()` with deterministic logic or mock clocks.</li><li><strong>Pure Functions:</strong> Isolate core domain calculations into pure functions that take data and return data.</li></ul><pre><code># Fast in-memory testing with StringIO
-import io
-
-def parse_config_stream(stream):
-    return {line.split("=")[0]: line.split("=")[1].strip() for line in stream if "=" in line}
-
-def test_parse_config_fast():
-    # No disk access needed! Pure memory buffer
-    sample_data = io.StringIO("HOST=localhost\nPORT=8080\n")
-    config = parse_config_stream(sample_data)
-    assert config == {"HOST": "localhost", "PORT": "8080"}</code></pre><div class="callout"><p><strong>Target Metric:</strong> Individual unit tests should complete in under 5 milliseconds. A suite of 500 unit tests should finish in under 2 seconds.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the test performance sentence</p>
-
-  <div id="fill1"></div>
+loans = MemoryLoans()
+loans.add("Dune", "ana", due=10)
+loans.add("Emma", "bo", due=20)
+print(overdue_books(loans, today=15))
+print(overdue_books(loans, today=25))</code></pre>
+  <pre><code data-lang="text">['Dune']
+['Dune', 'Emma']</code></pre>
+<p>Days are plain numbers here to keep the sample short. Nothing was installed, opened or cleaned up, and the two questions about day 15 and day 25 took one line each.</p>
+  <div id="diagram2"></div>
+<p>Notice the price. The fake is your own idea of how storage behaves. A dictionary happily overwrites a book that is already on loan; a real table might refuse. Fast tests tell you the rule is right. They cannot tell you the storage agrees. Lesson 4 catches exactly that case, so keep it in mind.</p>
+<p>Where should the real date and the real storage be chosen, then? At the outer edge of the program: the command line entry point, the request handler, the scheduled job. That edge stays thin, with few decisions in it, and the decisions live in functions that receive what they need. You can read the rule without knowing where the data came from, and you can test it the same way.</p>
+<p>Two habits keep these tests honest. Build a new fake inside each test, so that one test never sees another test's loans. And assert on what the caller can observe, such as the returned list, not on how the dictionary is laid out. If you later swap the dictionary for a list, a good test should not care.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to keep unit tests running in milliseconds.</p>
+    <p>You can pass time and storage into your code, so a test controls both and runs entirely in memory</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where fast in-memory unit tests applies.</li>
-    <li>Author a unit test or verification script exercising fast in-memory unit tests.</li>
-    <li>Document team architectural conventions regarding fast in-memory unit tests.</li>
+    <li>Find a function that calls today's date or now inside itself. Move that call to the caller and write the boundary test.</li>
+    <li>Go on to <a href="0003-mocking-external-boundaries.html">Lesson 03, Mocking External I/O and Network Boundaries</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Fast In-Memory Unit Tests.
+    <a href="https://testing.googleblog.com/2010/12/test-sizes.html">Google Testing Blog: Test Sizes</a> (2010), what a small test may not touch.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is dependency injection always worth it?", "how is a fake different from a mock?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,135 +127,110 @@ def test_parse_config_fast():
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why must unit test suites run in under 5 to 10 seconds?",
-    a: ["If tests take longer, developers stop running them frequently on every local edit","The test runner crashes after 10 seconds","Continuous integration servers reject long runs","Python garbage collection freezes execution"],
-    c: 0,
-    why: "Fast execution keeps developers in flow state; slow suites destroy feedback frequency."
-  });
+  "q": "Someone changes the comparison to today >= due. Which of the three checks gives a different answer?",
+  "a": [
+    "The day before the due date",
+    "The due date itself",
+    "The day after the due date"
+  ],
+  "c": 1,
+  "why": "Before and after give the same answer with either operator. Only equality separates > from >=."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "< 3 Seconds",
-            "lines": [
-                  "Run on every file save",
-                  "Instant defect discovery"
-            ]
-      },
-      {
-            "title": "10 - 30 Seconds",
-            "lines": [
-                  "Run before git commit",
-                  "Context switching begins"
-            ]
-      },
-      {
-            "title": "> 2 Minutes",
-            "lines": [
-                  "Run only in CI",
-                  "High regression triage cost"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Test",
+      "lines": [
+        "picks the day",
+        "fills the fake"
+      ]
+    },
+    {
+      "title": "2. Rule",
+      "lines": [
+        "overdue_books",
+        "no I/O inside"
+      ]
+    },
+    {
+      "title": "3. Result",
+      "lines": [
+        "a list you can",
+        "compare"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Fast In-Memory Unit Tests",
-      "def execute_flow():",
-      "    # Designing lightning-fast unit tests that provide i...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Fast In-Memory Unit Tests"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Physical Disk"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Virtual Buffer"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Outcome"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To keep unit tests fast, avoid physical disk I/O by using {1} and eliminate network calls by using {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "memory buffers"
-            ],
-            "why": "In-memory data structures like StringIO"
-      },
-      {
-            "a": [
-                  "mocks"
-            ],
-            "why": "Test doubles for external services"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the testable version",
+  "lines": [
+    "def overdue_books(loans, <0>):",
+    "    return [b for b, m, due in loans.all() if today > <1>]"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "today"
+      ],
+      "why": "The test must be able to choose the day."
+    },
+    {
+      "a": [
+        "due"
+      ],
+      "why": "Each loan is compared with its own due day."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does using io.StringIO improve test execution speed?",
-      a: ["It avoids filesystem I/O system calls by operating entirely within process memory","It compresses text into binary format","It encrypts file contents","It caches files across git branches"],
-      c: 0,
-      why: "In-memory string buffers avoid filesystem overhead, speeding up tests significantly."
-    },
-    {
-      q: "What is the psychological consequence of a test suite that takes over 5 minutes to run?",
-      a: ["Developers abandon local test runs and rely on CI, slowing down the development cycle","Developers write more tests to compensate","Developers switch from Python to C","Code coverage increases automatically"],
-      c: 0,
-      why: "Slow feedback discourages frequent local execution, leading to delayed defect detection."
-    },
-    {
-      q: "What is a pure function and why is it ideal for unit testing?",
-      a: ["A function that depends only on its inputs and has no side effects, making it trivial to test deterministically","A function that has no return value","A function written in assembly","A function decorated with @pure"],
-      c: 0,
-      why: "Pure functions have zero side effects and produce predictable outputs for given inputs."
-    },
-    {
-      q: "How can you profile slow tests in pytest?",
-      a: ["Run pytest with the --durations flag to report the slowest tests","Measure test speed using a stopwatch","Check git commit timestamps","Inspect the CPU fan speed"],
-      c: 0,
-      why: "pytest --durations=10 displays the 10 slowest tests and their setup times."
-    }
-  ]);
+  {
+    "q": "Why did the first overdue test change its result without a code change?",
+    "a": [
+      "It read the real date",
+      "Python caches old results",
+      "The assertion was written twice by mistake",
+      "The fake lost its data"
+    ],
+    "c": 0,
+    "why": "The answer depended on the day of the run. There was no fake yet, and Python does not cache ordinary function results."
+  },
+  {
+    "q": "Which of these is allowed in a small test, in Google's 2010 description?",
+    "a": [
+      "A network call to a shared test server",
+      "A read from a local file",
+      "A calculation in memory",
+      "A short sleep"
+    ],
+    "c": 2,
+    "why": "The post rules out network, database, file system and sleep for small tests. A short sleep is still a sleep."
+  },
+  {
+    "q": "What is a fake?",
+    "a": [
+      "A test that always passes",
+      "A simple working stand-in",
+      "A copy of the production database",
+      "A decorator that skips slow tests in a run"
+    ],
+    "c": 1,
+    "why": "A fake does the job in a simpler way, such as a dictionary instead of a table. It is not a copy of real data."
+  },
+  {
+    "q": "What can the in-memory fake not tell you?",
+    "a": [
+      "Whether the rule handles the due day",
+      "Whether the real storage behaves the same",
+      "Whether the returned list is correct",
+      "Whether the function takes a date"
+    ],
+    "c": 1,
+    "why": "The fake only reflects your assumptions about storage. The rule's own behaviour is exactly what it can test."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,71 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Unit Boundaries</span>
 
   <h1 class="lesson-title">What Is a Unit? Defining Boundaries</h1>
-  <p class="lesson-lede">
-    Understanding what constitutes a 'unit' in unit testing: from individual functions to cohesive modules and classes.
-  </p>
+  <p class="lesson-lede">A library charges the wrong late fee. The test for the loan class passed, because it replaced the fee rule with a stand-in that always answered what the test wanted.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define clear, resilient unit test boundaries.</span>
-    <span><b>Mission link</b> Mastering what is a unit? defining boundaries across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Choose what one unit test covers, and say whether it is solitary or sociable</span>
+    <span><b>Mission link</b> Every later choice about test speed and realism starts with where you draw the edge</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of What Is a Unit? Defining Boundaries</h2>
-  <p>A common misconception in software engineering is that a <strong>unit</strong> must strictly be a single class or a single function. This rigid definition often leads developers to test private methods and internal variables, resulting in brittle tests that break upon refactoring.</p>
+  <h2><span class="n">1</span>One small library</h2>
+<p>The whole course uses one example: a small library that lends books. A book returned late costs 50 cents per day, and the fee never goes above 500 cents. Those two sentences are the rule. Everything else in the code exists to apply it.</p>
+<p>A <b>unit test</b> checks a small part of a program on its own, quickly, and is written by the programmers who write the code. The argument starts with the word <i>small</i>. Is the part one function, one class, or several classes that work together? Martin Fowler's article on the term says that teams answer this differently. An object-oriented team tends to treat a class as the unit, a functional team tends to pick a single function, and some treat a few closely related classes as one unit. No committee decides it for you.</p>
+<p>A useful way to decide is to ask what a user of the code would call one behaviour. "A loan knows what it costs when it comes back late" is a behaviour. It happens to need two pieces of code: a function that holds the rate and the cap, and a loan that counts the days. Testing them together checks the sentence a librarian would say.</p>
+  <pre><code data-lang="python">def fee_for(days_late):
+    return min(max(days_late, 0) * 50, 500)
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Understanding what constitutes a 'unit' in unit testing: from individual functions to cohesive modules and classes.
-  </div>
+class Loan:
+    def __init__(self, due_day, rule=fee_for):
+        self.due_day = due_day
+        self.rule = rule
 
-  <div id="predict1"></div>
+    def fee(self, returned_day):
+        return self.rule(returned_day - self.due_day)
 
-  <h2><span class="n">2</span>Solitary vs Sociable Units</h2>
-  <p>Martin Fowler and Kent Beck define a unit as a <strong>unit of behavior</strong>. A unit test may exercise a single pure function, or it may exercise a small cluster of classes working together entirely in memory.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Memory Boundary Boundary</h2>
-  <pre><code># Testing a cohesive unit of behavior (PricingEngine)
-def test_pricing_engine_applies_tax_and_volume_discount():
-    engine = PricingEngine(tax_rate=0.08)
-    cart = Cart([Item(name="Widget", price=10.0, qty=10)])
-
-    # The unit under test is the PricingEngine interacting with Cart and Item
-    total = engine.calculate_total(cart)
-
-    assert total == 97.20  # 10% volume discount on $100 = $90 + 8% tax</code></pre><p>The boundary of a unit test is <strong>in-memory execution</strong>. As soon as a test reaches over a network socket, touches a physical disk, or spawns an operating system process, it crosses the boundary from a unit test into an integration test.</p><div class="callout"><p><strong>Solitary vs Sociable:</strong> Solitary unit tests isolate the class using mocks for all collaborators. Sociable unit tests use real collaborator objects as long as they stay in memory. Sociable tests are generally more resilient to refactoring.</p></div>
-
+loan = Loan(due_day=10)
+for day in (8, 10, 13, 40):
+    print(day, loan.fee(day))</code></pre>
+  <pre><code data-lang="text">8 0
+10 0
+13 150
+40 500</code></pre>
+<p>Read the four lines of output against the rule. Early and on time cost nothing, three days late costs 150, and thirty days late stops at the cap. Each line is a case that could become a test.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the unit testing concept</p>
+  <h2><span class="n">2</span>Solitary or sociable</h2>
+<p>A <b>collaborator</b> is anything your unit calls to get its job done. Here the loan's collaborator is the fee rule. You have two choices. A <b>sociable</b> test lets the loan call the real rule. A <b>solitary</b> test swaps the rule for a <b>test double</b>, an object that stands in for the real thing during a test. Fowler credits these two words to Jay Fields.</p>
+<p>A solitary test has a real benefit. If the rule is broken, only the rule's own tests fail, so the failure points straight at the cause. The cost is that the loan's test now describes what you believe the rule does, and nothing checks that belief. A sociable test has the opposite trade: a broken rule can make several tests fail at once, but none of them can pass while the two pieces disagree.</p>
+<p>Here is that disagreement. Someone changes the rule so that it expects the two dates, not the number of days. The loan was never updated.</p>
+  <pre><code data-lang="python">def fee_for(due_day, returned_day):      # changed signature
+    return min(max(returned_day - due_day, 0) * 50, 500)
 
-  <div id="fill1"></div>
+def loan_fee(due_day, returned_day, rule):
+    return rule(returned_day - due_day)    # still passes one number
+
+fake_rule = lambda days_late: days_late * 50
+print("solitary:", loan_fee(10, 13, fake_rule) == 150)
+
+try:
+    print("sociable:", loan_fee(10, 13, fee_for) == 150)
+except TypeError as error:
+    print("sociable:", error)</code></pre>
+  <pre><code data-lang="text">solitary: True
+sociable: fee_for() missing 1 required positional argument: 'returned_day'</code></pre>
+<p>The solitary check still says True. The real program would crash on the first late return. The sociable check fails at once and names the missing argument.</p>
+  <div id="predict2"></div>
+<p>Neither style is the correct one. Fowler writes that both exist in practice and that early xUnit users often kept tests sociable unless talking to the collaborator was awkward, such as when it lived on a remote system. That is a sensible starting point: keep collaborators real while they are fast and predictable, and use a double when they are slow, random or far away. Lesson 3 is about those.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define clear, resilient unit test boundaries.</p>
+    <p>You can draw the edge of a unit around a behaviour and decide which collaborators stay real</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where what is a unit? defining boundaries applies.</li>
-    <li>Author a unit test or verification script exercising what is a unit? defining boundaries.</li>
-    <li>Document team architectural conventions regarding what is a unit? defining boundaries.</li>
+    <li>Take one function from your own project and write down, in one sentence, the behaviour it takes part in. List the code that sentence touches.</li>
+    <li>Go on to <a href="0002-fast-in-memory-unit-tests.html">Lesson 02, Fast In-Memory Unit Tests</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for What Is a Unit? Defining Boundaries.
+    <a href="https://martinfowler.com/bliki/UnitTest.html">Martin Fowler: UnitTest</a>, on what a unit is and on solitary and sociable tests.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a sociable test still a unit test?", "what counts as a test double?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,136 +122,119 @@ def test_pricing_engine_applies_tax_and_volume_discount():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a common misconception about the definition of a 'unit' in unit testing?",
-    a: ["A unit must strictly be a single private function or class method","A unit can encompass a cohesive module or class cluster","Units should execute quickly in memory","Units should have deterministic outcomes"],
-    c: 0,
-    why: "A unit represents a unit of behavior, which can be a single function, class, or small cohesive cluster of cooperating objects."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Solitary Unit Test",
-            "lines": [
-                  "Class A -> Mock Collaborator B",
-                  "Tests Class A in total isolation"
-            ]
-      },
-      {
-            "title": "Sociable Unit Test",
-            "lines": [
-                  "Class A -> Real Collaborator B",
-                  "Both execute in pure memory"
-            ]
-      },
-      {
-            "title": "Integration Test",
-            "lines": [
-                  "Class A -> Database / HTTP API",
-                  "Crosses I/O process boundary"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing What Is a Unit? Defining Boundaries",
-      "def execute_flow():",
-      "    # Understanding what constitutes a 'unit' in unit te...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "What Is a Unit? Defining Boundaries"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unit Scope (RAM)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Boundary Line"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Integration Scope"
-            }
+  "label": "Follow one late return",
+  "code": [
+    "due_day = 10",
+    "returned_day = 13",
+    "days_late = returned_day - due_day",
+    "raw = max(days_late, 0) * 50",
+    "fee = min(raw, 500)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "days_late": "3"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "raw": "150"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "fee": "150"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A solitary unit test replaces all collaborators with {1}, while a sociable unit test uses {2} collaborators in memory."
-],
-    blanks: [
-      {
-            "a": [
-                  "mocks"
-            ],
-            "why": "Simulated collaborator objects"
-      },
-      {
-            "a": [
-                  "real"
-            ],
-            "why": "Actual production class instances"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The fee rule has a bug: the cap is 5000 instead of 500. A solitary loan test uses a fake rule. What does that loan test report for a book 30 days late?",
+  "a": [
+    "It fails, because the fee is too high",
+    "It passes, because it never runs the real rule",
+    "It raises an error inside the fake"
+  ],
+  "c": 1,
+  "why": "The fake replaces the code that holds the bug. Only a test that runs the real rule, whether the rule's own or a sociable loan test, can see it."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "The loan should charge 50 cents per late day, never more than 500, and never less than 0. The rule below is wrong at both ends. Fix fee_for without changing Loan. The tests are sociable: they go through Loan.",
+  "starter": "def fee_for(days_late):\n    return days_late * 50\n\nclass Loan:\n    def __init__(self, due_day):\n        self.due_day = due_day\n\n    def fee(self, returned_day):\n        return fee_for(returned_day - self.due_day)\n\nprint(Loan(10).fee(8), Loan(10).fee(40))\n",
+  "solution": "def fee_for(days_late):\n    return min(max(days_late, 0) * 50, 500)\n\nclass Loan:\n    def __init__(self, due_day):\n        self.due_day = due_day\n\n    def fee(self, returned_day):\n        return fee_for(returned_day - self.due_day)\n\nprint(Loan(10).fee(8), Loan(10).fee(40))\n",
+  "tests": [
+    {
+      "code": "assert Loan(10).fee(13) == 150",
+      "message": "Three days late costs 150"
+    },
+    {
+      "code": "assert Loan(10).fee(8) == 0",
+      "message": "An early return costs nothing"
+    },
+    {
+      "code": "assert Loan(10).fee(40) == 500",
+      "message": "The fee stops at 500"
+    }
+  ],
+  "hints": [
+    "max(days_late, 0) removes negative days.",
+    "Wrap the result in min(..., 500)."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the key characteristic of a sociable unit test?",
-      a: ["It uses real in-memory collaborator classes rather than mocking every dependency","It connects to social media networks","It requires multiple developers to pair program","It runs exclusively on frontend browsers"],
-      c: 0,
-      why: "Sociable unit tests allow real collaborator objects to interact as long as execution stays in memory."
-    },
-    {
-      q: "Why is testing private methods directly usually an anti-pattern?",
-      a: ["Private methods are implementation details; testing them couples tests to internal code that should be free to refactor","Python prevents calling private methods at runtime","Private methods cannot use assert statements","Private methods do not consume memory"],
-      c: 0,
-      why: "Tests should verify observable public behavior, allowing private implementation to evolve."
-    },
-    {
-      q: "When does a test cease to be a unit test?",
-      a: ["When it requires external process I/O such as databases, file systems, or network sockets","When it contains more than three lines of code","When it uses helper functions","When it runs inside a Docker container"],
-      c: 0,
-      why: "I/O boundaries introduce latency and non-determinism, turning unit tests into integration tests."
-    },
-    {
-      q: "What is the primary speed advantage of genuine unit tests?",
-      a: ["They execute thousands of assertions per second because they operate entirely in RAM","They run on the GPU","They bypass the Python interpreter","They do not compile code"],
-      c: 0,
-      why: "In-memory operations have microsecond latencies, allowing sub-second test suite runs."
-    }
-  ]);
+  {
+    "q": "What does Fowler's article say about the size of a unit?",
+    "a": [
+      "It is always one method",
+      "It is always one class",
+      "The team decides what counts",
+      "It is one source file"
+    ],
+    "c": 2,
+    "why": "Teams draw it differently: a function, a class or a few related classes. Saying it is always one class is a habit of some teams, not a definition."
+  },
+  {
+    "q": "What makes a unit test sociable?",
+    "a": [
+      "It uses real collaborators",
+      "It shares its data with the other tests in the run",
+      "Several people wrote it",
+      "It calls a live server"
+    ],
+    "c": 0,
+    "why": "Sociable refers to the code under test working with its real collaborators. Tests sharing data is a different thing, and a problem."
+  },
+  {
+    "q": "What is the main risk of replacing a collaborator with a double?",
+    "a": [
+      "The test becomes slower",
+      "The double can disagree with the real code",
+      "The test cannot make any assertions about results",
+      "Python will not allow it"
+    ],
+    "c": 1,
+    "why": "The double encodes your belief about the collaborator. If the real code changes, the double does not. Doubles usually make tests faster, not slower."
+  },
+  {
+    "q": "When is a double the easier choice?",
+    "a": [
+      "Whenever two classes are involved",
+      "When the rule is one line",
+      "When the collaborator is remote or unpredictable",
+      "Never, in any test"
+    ],
+    "c": 2,
+    "why": "Something slow, random or far away makes a test slow or flaky. Two ordinary classes in memory have neither problem."
+  }
+]);
 </script>
 </body>
 </html>

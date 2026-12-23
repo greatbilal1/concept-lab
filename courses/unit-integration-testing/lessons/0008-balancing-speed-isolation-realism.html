@@ -26,66 +26,88 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Engineering Practice</span>
 
   <h1 class="lesson-title">Balancing Speed, Isolation, and Realism</h1>
-  <p class="lesson-lede">
-    Synthesizing unit and integration testing into a cohesive, sustainable engineering workflow.
-  </p>
+  <p class="lesson-lede">The build is red. Someone runs it again and it is green. A month later everyone reruns red builds without reading them, and one of those red builds was a real bug.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Unit Testing & Integration Testing course.</span>
-    <span><b>Mission link</b> Mastering balancing speed, isolation, and realism across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Recognise why a test is flaky and fix the cause, not rerun it</span>
+    <span><b>Mission link</b> A suite is only worth its running time while people believe its results</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Balancing Speed, Isolation, and Realism</h2>
-  <p>Testing is not an academic exercise; it is an engineering investment. A good test suite pays dividends in development velocity, peaceful on-call rotations, and confident refactoring. A bad test suite bankrupts the team with flaky builds, slow CI queues, and brittle test maintenance.</p>
+  <h2><span class="n">1</span>Three wants that pull apart</h2>
+<p>You want tests to be <b>fast</b>, so people run them often. You want them <b>isolated</b>, so a failure means one thing. You want them <b>realistic</b>, so a pass means the program works. Each lesson so far has traded between them. A fake is fast and isolated and less real. A real database is more real and slower. An end-to-end test is the most real and the hardest to keep steady.</p>
+  <div id="cards1"></div>
+<p>A test that sometimes passes and sometimes fails on the same code is called <b>non-deterministic</b>, or flaky. Fowler's article on the subject says such tests are useless as regression tests and that they infect the rest: once people expect red to mean nothing, they stop reading the good failures too. He lists causes, including lack of isolation, asynchronous behaviour, remote services, time and resource leaks.</p>
+<p>Lack of isolation is the easiest to show. Two tests share one list. Run in one order they pass, in the other one fails.</p>
+  <pre><code data-lang="python">loans = []
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing unit and integration testing into a cohesive, sustainable engineering workflow.
-  </div>
+def test_lend():
+    loans.append("Dune")
+    assert len(loans) == 1
 
-  <div id="predict1"></div>
+def test_starts_empty():
+    assert loans == []
 
-  <h2><span class="n">2</span>The Three Pillars</h2>
-  <p>To achieve the right balance across your codebase:</p>
+for order in ([test_starts_empty, test_lend], [test_lend, test_starts_empty]):
+    loans.clear()
+    results = []
+    for test in order:
+        try:
+            test()
+            results.append("pass")
+        except AssertionError:
+            results.append("FAIL")
+    print([t.__name__ for t in order], results)</code></pre>
+  <pre><code data-lang="text">['test_starts_empty', 'test_lend'] ['pass', 'pass']
+['test_lend', 'test_starts_empty'] ['pass', 'FAIL']</code></pre>
+<p>Fowler names two ways out: rebuild the starting state from scratch for each test, or have each test clean up after itself. He generally prefers rebuilding, because it is easier and makes the source of a problem easier to find. That is why Lesson 5 created a new database per test.</p>
+  <div id="trace2"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>Time, waiting and what to keep</h2>
+<p>The system clock gives a new answer every time you read it. Fowler's advice is to wrap it, so that a test can put a fixed value in its place. You did that in Lesson 2 by passing <code>today</code> as an argument.</p>
+<p>Waiting is the other classic. A test starts some background work, sleeps two seconds and checks the result. On a busy machine two seconds is not enough and the test fails; raise it to ten and every run is slow. Fowler's advice is blunt: never use bare sleeps to wait for asynchronous responses. Use a callback, or poll: check repeatedly, with a time limit.</p>
+  <pre><code data-lang="python">import threading
 
-  <h2><span class="n">3</span>Continuous Delivery Workflow</h2>
-  <ul><li><strong>Keep the local feedback loop under 5 seconds:</strong> Run focused unit tests automatically on file save using watchers (`pytest-watch` or `vitest`).</li><li><strong>Run full integration tests pre-commit or in CI:</strong> Test with Docker Testcontainers and ephemeral databases before merging.</li><li><strong>Treat test code with the same respect as production code:</strong> Refactor tests, eliminate duplication with fixtures, and choose descriptive test names.</li></ul><pre><code># The Three Pillars of a Healthy Test Suite
-# 1. SPEED:     Unit tests in < 2 seconds, full suite in < 5 minutes
-# 2. ISOLATION: Tests run in any order, in parallel, with zero state leaks
-# 3. REALISM:   Integration tests verify real PostgreSQL, Redis, and HTTP schemas</code></pre><div class="callout"><p><strong>Final Takeaway:</strong> Tests are the specification of your system. When written well, they free you to innovate boldly, knowing that the safety net has your back.</p></div>
+done = threading.Event()
+sent = []
 
-  <div id="trace1"></div>
+def send_reminder():
+    sent.append("ana")
+    done.set()
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the test balance statement</p>
-
-  <div id="fill1"></div>
+threading.Thread(target=send_reminder).start()
+print("finished in time:", done.wait(timeout=5))
+print(sent)</code></pre>
+  <pre><code data-lang="text">finished in time: True
+['ana']</code></pre>
+<p><code>done.wait</code> returns as soon as the work signals, and gives up after five seconds if it never does. The limit can be generous because a passing run does not pay for it.</p>
+  <div id="predict3"></div>
+<p>For a flaky test you cannot fix today, Fowler suggests <b>quarantine</b>: move it out of the main pipeline so the rest stays trustworthy, then fix it quickly. A quarantine with no time limit is a slow way to delete tests. He mentions a limit such as one week.</p>
+<p>Finally, remove what no longer pays. If a high-level test checks the same thing as lower ones and adds nothing, the pyramid article's author deletes it. Every test you keep should be able to answer: which failure do you catch that nothing cheaper does?</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Unit Testing & Integration Testing course.</p>
+    <p>You can spot shared state, clocks and fixed sleeps in a test, and choose how real each test needs to be</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where balancing speed, isolation, and realism applies.</li>
-    <li>Author a unit test or verification script exercising balancing speed, isolation, and realism.</li>
-    <li>Document team architectural conventions regarding balancing speed, isolation, and realism.</li>
+    <li>Run your suite ten times in a row, or in reverse order, and write down every test whose result changes.</li>
+    <li>Open the course cheat sheet and pick the one change you will make this week.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Balancing Speed, Isolation, and Realism.
+    <a href="https://martinfowler.com/articles/nonDeterminism.html">Martin Fowler: Eradicating Non-Determinism in Tests</a> (2011), on isolation, sleeps, clocks and quarantine.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should CI retry failed tests?", "how do I find which test leaks state?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,136 +124,123 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the ultimate measure of a test suite's success?",
-    a: ["It allows teams to deploy changes rapidly with high confidence and minimal maintenance friction","It achieves 100% line coverage regardless of run time","It runs exclusively on local laptops without CI","It contains more lines of test code than production code"],
-    c: 0,
-    why: "A great test suite empowers developers to ship features quickly without fear of regressions."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Fake in memory",
+      "body": "Fast and isolated. Trusts your idea of the storage."
+    },
+    {
+      "title": "Real engine, fresh each test",
+      "body": "Sees constraints and SQL. Slower."
+    },
+    {
+      "title": "Whole app, live services",
+      "body": "Closest to users. Slowest and most fragile."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Speed",
-            "lines": [
-                  "Microsecond execution",
-                  "Sub-second feedback loops in editor"
-            ]
-      },
-      {
-            "title": "Isolation",
-            "lines": [
-                  "No shared mutable state",
-                  "Parallel execution across CPU cores"
-            ]
-      },
-      {
-            "title": "Realism",
-            "lines": [
-                  "Real PostgreSQL & Redis seams",
-                  "Confidence in production behavior"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Watch the shared list carry over",
+  "code": [
+    "loans = []",
+    "loans.append(\"Dune\")",
+    "starts_empty = loans == []",
+    "loans = []",
+    "starts_empty = loans == []"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "loans": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "loans": "['Dune']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "starts_empty": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "loans": "[]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "starts_empty": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Balancing Speed, Isolation, and Realism",
-      "def execute_flow():",
-      "    # Synthesizing unit and integration testing into a c...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Balancing Speed, Isolation, and Realism"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Local Edit (Dev)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pre-Merge (CI)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Production Deploy"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A balanced testing system combines rapid in-editor {1} tests for speed with containerized {2} tests for production realism."
-],
-    blanks: [
-      {
-            "a": [
-                  "unit"
-            ],
-            "why": "Fast in-memory checks"
-      },
-      {
-            "a": [
-                  "integration"
-            ],
-            "why": "Cross-boundary tests against real dependencies"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "In the sample, the work finishes almost at once. About how long does done.wait(timeout=5) block?",
+  "a": [
+    "Five seconds",
+    "Only until the event is set",
+    "It does not block at all, even if the work is unfinished"
+  ],
+  "c": 1,
+  "why": "wait returns when the event is set. The five seconds is only the upper limit."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of running tests in parallel across CPU cores (e.g. pytest -n auto)?",
-      a: ["It slashes total test suite execution time by distributing tests across multiple worker processes","It allows tests to share global variables","It automatically fixes flaky tests","It converts integration tests into unit tests"],
-      c: 0,
-      why: "Parallel execution leverages multi-core CPUs to drastically reduce CI and local runtimes."
-    },
-    {
-      q: "Why must test code be refactored and maintained with the same standards as production code?",
-      a: ["Poorly written tests become brittle, slow down refactoring, and are eventually deleted by frustrated developers","Test code is compiled into the production binary","Linters refuse to run on test files","Test files count toward user billing"],
-      c: 0,
-      why: "High-quality test code remains maintainable and reliable as production code evolves."
-    },
-    {
-      q: "What is the recommended practice when a bug slips into production?",
-      a: ["First write a failing test that reproduces the bug, then fix the code until the test passes","Immediately push a quick untracked patch to production","Delete the test suite and start over","Blame the QA team in public channels"],
-      c: 0,
-      why: "Writing a reproducing test guarantees that the defect will never regress in future releases."
-    },
-    {
-      q: "How does test isolation enable running tests with pytest-xdist?",
-      a: ["Independent tests do not collide on shared database records or global state when run simultaneously","It forces tests to run in alphabetical order","It turns off database connections","It encrypts test output files"],
-      c: 0,
-      why: "Strict isolation ensures tests do not step on each other's data during parallel execution."
-    }
-  ]);
+  {
+    "q": "What is a non-deterministic test?",
+    "a": [
+      "One that fails after every code change",
+      "One that passes or fails on the same code",
+      "One that uses random data",
+      "One that has no assertions and therefore cannot fail"
+    ],
+    "c": 1,
+    "why": "The defining sign is a changing result without a change in code. Random data with a fixed seed can be perfectly repeatable."
+  },
+  {
+    "q": "Which fix does Fowler generally prefer for shared state?",
+    "a": [
+      "Run tests in a fixed order",
+      "Rerun on failure",
+      "Rebuild the starting state for each test",
+      "Share one carefully prepared database across every test"
+    ],
+    "c": 2,
+    "why": "A fresh start removes the dependency. A fixed order hides it until someone adds or removes a test."
+  },
+  {
+    "q": "Why is a fixed sleep a bad way to wait?",
+    "a": [
+      "Python cannot sleep in a test",
+      "It is either too short sometimes or slow always",
+      "It hides assertion errors",
+      "It changes the system clock"
+    ],
+    "c": 1,
+    "why": "No fixed number suits both a slow and a fast machine. A callback or polling with a limit returns as soon as it can."
+  },
+  {
+    "q": "What is the point of quarantine?",
+    "a": [
+      "Keep the main run trusted while the test gets fixed",
+      "Delete flaky tests permanently without anyone noticing",
+      "Make flaky tests pass",
+      "Run them twice as often"
+    ],
+    "c": 0,
+    "why": "It isolates the noise temporarily. Without a time limit and a fix it only hides the test."
+  }
+]);
 </script>
 </body>
 </html>

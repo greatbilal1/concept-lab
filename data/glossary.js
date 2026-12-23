@@ -9867,7 +9867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unit of Behavior",
-    "def": "A cohesive block of functionality under test, which may comprise a single function or collaborating in-memory classes.",
+    "def": "One thing the code does that a user of it could name. It may take one function or a few classes.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9877,7 +9877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sociable Unit Test",
-    "def": "A unit test that uses real in-memory collaborator classes instead of replacing every dependency with a mock.",
+    "def": "A unit test that lets the code call its real collaborators.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9887,7 +9887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "In-Memory Testing",
-    "def": "Executing tests entirely within RAM to achieve microsecond feedback loops without disk or network I/O.",
+    "def": "Testing with no network, database or file access, using values and fakes held in memory.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9897,7 +9897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Transport Interception",
-    "def": "Mocking HTTP requests at the adapter level to test serialization and error handling without opening real sockets.",
+    "def": "Replacing the part that would send a request, so a test can inspect it or make it fail without reaching the network.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9907,7 +9907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Seam",
-    "def": "An interface boundary where two software modules or systems connect and can be isolated for testing.",
+    "def": "A place where two parts of a system meet, and where one can be swapped or the pair tested together.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9917,7 +9917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fake",
-    "def": "A working in-memory implementation of a dependency (such as an in-memory repository) used during testing.",
+    "def": "A simple working stand-in for a dependency, such as a dictionary in place of a table.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9927,7 +9927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Testcontainers",
-    "def": "A testing library that provisions disposable Docker containers for databases and message brokers during integration tests.",
+    "def": "A library that starts real services in Docker containers for tests and removes them afterwards.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9937,7 +9937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ephemeral Database",
-    "def": "A temporary database instance spun up strictly for the duration of a test run and discarded immediately after.",
+    "def": "A database created for a test and discarded afterwards, so nothing carries over.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9947,7 +9947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "In-Process Test Client",
-    "def": "A simulated HTTP client (like Starlette TestClient) that invokes web application handlers in memory.",
+    "def": "A client that sends requests to a web application directly, without a network connection.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9957,7 +9957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Testing Trophy",
-    "def": "A testing model emphasizing integration tests as the primary source of confidence and return on investment.",
+    "def": "Kent C. Dodds's shape for a test suite: static, unit, integration and end-to-end, with integration largest.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9967,7 +9967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Static Analysis",
-    "def": "Verifying code quality, types, and syntax rules without executing the program using linters and type checkers.",
+    "def": "Checking code without running it, as linters and type checkers do.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9977,7 +9977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test Isolation",
-    "def": "The principle that each test executes independently without relying on or mutating shared global state.",
+    "def": "No test depends on what another test did.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
