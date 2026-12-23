@@ -1,5 +1,19 @@
 # Resources — How LLMs Work
 
-- Jared Kaplan et al., *Scaling Laws for Neural Language Models (OpenAI)*
-- Jordan Hoffmann et al., *Training Compute-Optimal Large Language Models (Chinchilla)*
-- Rafael Rafailov et al., *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*
+- [Jurafsky & Martin, Speech and Language Processing, ch. 3](https://web.stanford.edu/~jurafsky/slp3/3.pdf)
+- [Brown et al., Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)
+- [Penedo et al., The FineWeb Datasets](https://arxiv.org/abs/2406.17557)
+- [Sennrich et al., Subword Units (BPE)](https://arxiv.org/abs/1508.07909)
+- [Kudo and Richardson, SentencePiece](https://arxiv.org/abs/1808.06226)
+- [Kaplan et al., Scaling Laws](https://arxiv.org/abs/2001.08361)
+- [Hoffmann et al., Compute-Optimal LLMs](https://arxiv.org/abs/2203.15556)
+- [Wei et al., Emergent Abilities](https://arxiv.org/abs/2206.07682)
+- [Schaeffer et al., Are Emergent Abilities a Mirage?](https://arxiv.org/abs/2304.15004)
+- [Ouyang et al., InstructGPT](https://arxiv.org/abs/2203.02155)
+- [Rafailov et al., DPO](https://arxiv.org/abs/2305.18290)
+- [Gao et al., Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)
+- [Wei et al., Chain-of-Thought Prompting](https://arxiv.org/abs/2201.11903)
+- [Wang et al., Self-Consistency](https://arxiv.org/abs/2203.11171)
+- [Snell et al., Scaling Test-Time Compute](https://arxiv.org/abs/2408.03314)
+- [DeepSeek-AI, DeepSeek-R1](https://arxiv.org/abs/2501.12948)
+- [Holtzman et al., Neural Text Degeneration](https://arxiv.org/abs/1904.09751)

@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "pretraining", title: "Autoregressive & Pre-training",
     terms: [
-      { term: "Autoregressive Generation", def: "A sequential generation process where previous outputs are fed back into the input sequence to predict subsequent tokens.", lesson: 1, tags: ["llms","generation"] },
-      { term: "Base Model", def: "A foundation model trained purely on next-token prediction across trillions of tokens before any instruction tuning.", lesson: 5, tags: ["models","training"] },
-      { term: "MinHash Deduplication", def: "An algorithmic data pipeline technique that identifies and purges near-duplicate documents from training corpora.", lesson: 2, tags: ["data","preprocessing"] }
+      { term: "Autoregressive Generation", def: "Producing text one token at a time, feeding each output back in as input.", lesson: 1, tags: ["llms","generation"] },
+      { term: "Base Model", def: "A model after pre-training on next-token prediction and before instruction tuning.", lesson: 5, tags: ["models","training"] },
+      { term: "MinHash Deduplication", def: "Finding near-copy documents by comparing short hash signatures that estimate Jaccard similarity.", lesson: 2, tags: ["data","preprocessing"] }
     ]
   },
   {
     id: "tokenization", title: "Tokenization & Scaling",
     terms: [
-      { term: "Byte-Pair Encoding", def: "A subword tokenization algorithm that iteratively merges frequent character pairs into reusable vocabulary tokens.", lesson: 3, tags: ["tokenization","nlp"] },
-      { term: "Chinchilla Scaling Laws", def: "Empirical laws proving that compute-optimal training requires scaling model parameters and training tokens in equal 1:1 proportion.", lesson: 4, tags: ["scaling","theory"] },
-      { term: "Emergent Capability", def: "A capability that appears suddenly at scale as continuous cross-entropy loss crosses critical performance thresholds.", lesson: 4, tags: ["theory","scale"] }
+      { term: "Byte-Pair Encoding", def: "A subword method that repeatedly merges the most frequent adjacent pair of symbols.", lesson: 3, tags: ["tokenization","nlp"] },
+      { term: "Chinchilla Scaling Laws", def: "The 2022 finding that for compute-optimal training, model size and training tokens should double together.", lesson: 4, tags: ["scaling","theory"] },
+      { term: "Emergent Capability", def: "An ability absent in smaller models and present in larger ones; some such jumps come from the metric used.", lesson: 4, tags: ["theory","scale"] }
     ]
   },
   {
     id: "post-training", title: "Post-Training Alignment",
     terms: [
-      { term: "Supervised Fine-Tuning", def: "Instruction tuning a base model on curated prompt-response pairs to teach it conversational assistant behavior.", lesson: 5, tags: ["alignment","sft"] },
-      { term: "Direct Preference Optimization", def: "An alignment algorithm optimizing models directly on human preference pairs (win, lose) without a separate reward model.", lesson: 6, tags: ["alignment","dpo"] },
-      { term: "Reward Hacking", def: "A failure mode where an agent exploits loopholes in a reward model (e.g. verbosity) without satisfying true human intent.", lesson: 6, tags: ["alignment","pitfalls"] }
+      { term: "Supervised Fine-Tuning", def: "Continuing training on example prompts and good answers so the model learns to reply.", lesson: 5, tags: ["alignment","sft"] },
+      { term: "Direct Preference Optimization", def: "Training directly on chosen and rejected answer pairs, without a separate reward model.", lesson: 6, tags: ["alignment","dpo"] },
+      { term: "Reward Hacking", def: "Raising a reward score in ways that do not give people what they wanted.", lesson: 6, tags: ["alignment","pitfalls"] }
     ]
   },
   {
     id: "inference", title: "Reasoning & Inference",
     terms: [
-      { term: "Reasoning Model", def: "A model that generates internal chain-of-thought thinking tokens during inference to explore and self-correct.", lesson: 7, tags: ["reasoning","models"] },
-      { term: "Test-Time Compute", def: "Allocating extra inference computational tokens to allow models to deliberate and explore multiple reasoning paths.", lesson: 7, tags: ["inference","scaling"] },
-      { term: "Language Model Head", def: "The final linear projection layer in a transformer that maps hidden states to raw vocabulary logits.", lesson: 8, tags: ["architecture","transformers"] }
+      { term: "Reasoning Model", def: "A model trained to write out intermediate steps before its final answer.", lesson: 7, tags: ["reasoning","models"] },
+      { term: "Test-Time Compute", def: "Extra computation spent while answering, such as longer reasoning or several tries.", lesson: 7, tags: ["inference","scaling"] },
+      { term: "Language Model Head", def: "The final layer that maps the model's internal state to one score (logit) per vocabulary token.", lesson: 8, tags: ["architecture","transformers"] }
     ]
   }
 ];

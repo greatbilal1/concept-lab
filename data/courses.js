@@ -1132,7 +1132,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "Pretraining, next-token prediction and instruction tuning — what a language model is actually doing.",
     chips: ["Pretraining", "Next token", "Tuning"], colors: { c1: "#14b8a6", c2: "#8b5cf6" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/llms/course.html",
+    status: "live", href: "courses/llms/course.html",
     lessons: { href: "courses/llms/course.html", label: "Guided lessons" },
     glossary: "courses/llms/reference/llms-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

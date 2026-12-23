@@ -26,73 +26,88 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Generation Mechanics</span>
 
   <h1 class="lesson-title">What Happens During Generation: Probability Distributions</h1>
-  <p class="lesson-lede">
-    Inside the final milliseconds of generation: logits, Softmax, temperature, top-p filtering, and token emission.
-  </p>
+  <p class="lesson-lede">Send the same prompt twice and get two different answers. Turn one setting down and you get the same answer every time. What is being turned?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the How LLMs Work course.</span>
-    <span><b>Mission link</b> Mastering what happens during generation: probability distributions across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Turn scores into probabilities and apply temperature and top-p</span>
+    <span><b>Mission link</b> These settings control how varied a model's output is</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of What Happens During Generation: Probability Distributions</h2>
-  <p>We have traced the full life cycle of Large Language Models: from web crawling and pre-training, to subword BPE tokenization, transformer attention blocks, and SFT/RLHF alignment. Now, let us look at the final milliseconds: <strong>What happens when a model generates a single token?</strong></p>
+  <h2><span class="n">1</span>From scores to probabilities</h2>
+<p>The last layer of the model produces one raw score, a <b>logit</b>, for every token in the vocabulary. <b>Softmax</b> turns these into probabilities: take e to the power of each score, then divide by the sum. <b>Temperature</b> divides the scores before that step.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Inside the final milliseconds of generation: logits, Softmax, temperature, top-p filtering, and token emission.
-  </div>
+logits = {"mat": 3.0, "rug": 2.0, "fish": 1.0, "moon": -1.0}   # made-up scores after "the cat sat on the"
 
+def softmax(scores, temperature=1.0):
+    top = {w: math.exp(s / temperature) for w, s in scores.items()}
+    total = sum(top.values())
+    return {w: v / total for w, v in top.items()}
+
+for t in (0.5, 1.0, 2.0):
+    print(t, {w: round(p, 2) for w, p in softmax(logits, t).items()})</code></pre>
+  <pre><code data-lang="text">0.5 {'mat': 0.87, 'rug': 0.12, 'fish': 0.02, 'moon': 0.0}
+1.0 {'mat': 0.66, 'rug': 0.24, 'fish': 0.09, 'moon': 0.01}
+2.0 {'mat': 0.47, 'rug': 0.29, 'fish': 0.17, 'moon': 0.06}</code></pre>
+<p>At temperature 0.5 the leader takes most of the probability. At 2.0 the others catch up, and even <code>moon</code> gets a real chance. The order of the words never changes. Temperature near zero behaves like always taking the top token, called <b>greedy</b> decoding.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Final Milliseconds of Generation</h2>
-  <ol><li><strong>Final Hidden State ($h_{final}$):</strong> The last token passes through all 80 transformer layers, emerging as an enriched 4,096-dimensional vector representing the full context.</li><li><strong>The Language Model Head ($W_{LM}$):</strong> A linear matrix multiplication projects this 4,096D vector across the entire 128,000-word vocabulary: $\text{logits} = h_{final} @ W_{LM}$.</li><li><strong>Temperature Scaling:</strong> Logits are scaled: $\text{logits} / T$. Low temperature sharpens differences; high temperature flattens them.</li><li><strong>Filtering (Top-K / Top-P):</strong> Truncates the long tail of bizarre tokens, keeping only plausible candidates.</li><li><strong>Softmax Normalization:</strong> Exponentiates and normalizes remaining logits into a probability distribution summing to $1.0$.</li><li><strong>Sampling:</strong> A pseudo-random number generator samples the next token according to the distribution!</li></ol>
+  <h2><span class="n">2</span>Trim the tail, then draw</h2>
+<p>A real vocabulary has many thousands of tokens, each with some small probability. Added together, that long tail can be large enough to produce nonsense. <b>Top-k</b> keeps only the k most likely tokens. <b>Top-p</b>, or nucleus sampling, keeps the smallest set whose probabilities reach p, so the set grows when the model is unsure and shrinks when it is confident. The kept values are rescaled to add up to 1.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="diagram1"></div>
+logits = {"mat": 3.0, "rug": 2.0, "fish": 1.0, "moon": -1.0}   # made-up scores after "the cat sat on the"
 
-  <h2><span class="n">3</span>The Generation Cycle Completes</h2>
-  <pre><code># The Complete Final Mile of Token Generation in Python:
-def sample_next_token(hidden_state, W_vocab, temperature=0.7, top_p=0.9):
-    # 1. Compute Logits across 128k vocabulary
-    logits = np.dot(hidden_state, W_vocab)
-    # 2. Scale by Temperature
-    scaled_logits = logits / temperature
-    # 3. Softmax to Probabilities
-    probs = np.exp(scaled_logits) / np.sum(np.exp(scaled_logits))
-    # 4. Top-P (Nucleus) filter & sample!
-    sampled_token_id = np.random.choice(len(probs), p=probs)
-    return sampled_token_id</code></pre><div class="callout"><p><strong>The Full Picture:</strong> You now understand how modern LLMs work from the physics of transformers and data pipelines down to the exact math of the final emitted token.</p></div>
+def softmax(scores, temperature=1.0):
+    top = {w: math.exp(s / temperature) for w, s in scores.items()}
+    total = sum(top.values())
+    return {w: v / total for w, v in top.items()}
 
-  <div id="trace1"></div>
+def top_p(probs, limit):
+    kept, total = {}, 0.0
+    for w, p in sorted(probs.items(), key=lambda x: -x[1]):
+        kept[w] = p
+        total += p
+        if total &gt;= limit:
+            break
+    return {w: round(p / total, 2) for w, p in kept.items()}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the generation mechanics sentence</p>
+probs = softmax(logits)
+print("top-p 0.9:", top_p(probs, 0.9))
+print("top-p 0.5:", top_p(probs, 0.5))</code></pre>
+  <pre><code data-lang="text">top-p 0.9: {'mat': 0.67, 'rug': 0.24, 'fish': 0.09}
+top-p 0.5: {'mat': 1.0}</code></pre>
+<p>Holtzman and colleagues introduced nucleus sampling after finding that always chasing the most likely text often gives bland, repetitive output, as our bigram model did in Lesson 01.</p>
+  <div id="diagram2"></div>
+<p>Box 4 closes the course's loop. The chosen token is added to the text and the model runs again. None of these settings changes what the model knows: a confident wrong answer stays confident at any temperature. Services differ in which settings they expose, so check the documentation of the one you use.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: write the filter</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the How LLMs Work course.</p>
+    <p>The model gives a score per token, softmax makes probabilities, temperature reshapes them, top-p trims the tail, and one token is drawn.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where what happens during generation: probability distributions applies.</li>
-    <li>Author a unit test or verification script exercising what happens during generation: probability distributions.</li>
-    <li>Document team architectural conventions regarding what happens during generation: probability distributions.</li>
+    <li>Draw 20 words with <code>random.choices</code> at temperature 0.5 and at 2.0 and compare.</li>
+    <li>Go back to the course map and rebuild the loop from Lesson 01 using softmax and top-p.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for What Happens During Generation: Probability Distributions.
+    <a href="https://arxiv.org/abs/1904.09751">Holtzman et al., The Curious Case of Neural Text Degeneration</a> (2019), nucleus sampling and why greedy text degrades.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is it called temperature?", "which should I change first, temperature or top-p?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,136 +125,114 @@ def sample_next_token(hidden_state, W_vocab, temperature=0.7, top_p=0.9):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the final mathematical layer of a transformer decoder before a token is sampled?",
-    a: ["A linear Language Model Head projecting hidden states to vocabulary logits, followed by Softmax normalization","A database query","A regular expression filter","A git commit hook"],
-    c: 0,
-    why: "The LM Head projects the final hidden state across all vocabulary tokens, producing logits normalized by Softmax."
-  });
+  "q": "You want the same label back every time from a classifier prompt. Which setting?",
+  "a": [
+    "Low temperature",
+    "High temperature",
+    "Temperature does not matter"
+  ],
+  "c": 0,
+  "why": "Low temperature concentrates probability on the top token. Some services can still vary slightly, so check the label in code."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Hidden State (4,096D)",
-            "lines": [
-                  "Enriched representation of all context",
-                  "Output of final transformer layer"
-            ]
-      },
-      {
-            "title": "2. LM Head (128k Logits)",
-            "lines": [
-                  "Projects vector across full vocabulary",
-                  "Raw unnormalized scores"
-            ]
-      },
-      {
-            "title": "3. Temperature & Top-P",
-            "lines": [
-                  "Scales and filters the distribution",
-                  "Eliminates low-probability noise"
-            ]
-      },
-      {
-            "title": "4. Sample & Emit",
-            "lines": [
-                  "Random sampling selects Token ID",
-                  "Decoded by BPE into text!"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Logits",
+      "lines": [
+        "mat 3, rug 2"
+      ]
+    },
+    {
+      "title": "2. Temperature",
+      "lines": [
+        "sharpen or",
+        "flatten"
+      ]
+    },
+    {
+      "title": "3. Top-p",
+      "lines": [
+        "drop the tail"
+      ]
+    },
+    {
+      "title": "4. Draw one",
+      "lines": [
+        "append and",
+        "repeat"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing What Happens During Generation: Probability Distributions",
-      "def execute_flow():",
-      "    # Inside the final milliseconds of generation: logit...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "What Happens During Generation: Probability Distributions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Emitted Token ID"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "KV-Cache Acceleration"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The final hidden state is projected by the Language Model Head into vocabulary {1}, scaled by temperature, and normalized by {2} for sampling."
-],
-    blanks: [
-      {
-            "a": [
-                  "logits"
-            ],
-            "why": "Raw unnormalized scores"
-      },
-      {
-            "a": [
-                  "Softmax"
-            ],
-            "why": "Probability normalization function"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "top_k should keep the k most likely words and rescale them to add up to 1. It keeps them but forgets to rescale.",
+  "starter": "def top_k(probs, k):\n    best = sorted(probs, key=probs.get, reverse=True)[:k]\n    return {w: probs[w] for w in best}\n\nprint(top_k({\"mat\": 0.5, \"rug\": 0.3, \"fish\": 0.2}, 2))\n",
+  "solution": "def top_k(probs, k):\n    best = sorted(probs, key=probs.get, reverse=True)[:k]\n    total = sum(probs[w] for w in best)\n    return {w: probs[w] / total for w in best}\n\nprint(top_k({\"mat\": 0.5, \"rug\": 0.3, \"fish\": 0.2}, 2))\n",
+  "tests": [
+    {
+      "code": "r = top_k({\"mat\": 0.5, \"rug\": 0.3, \"fish\": 0.2}, 2)\nassert set(r) == {\"mat\", \"rug\"}",
+      "message": "Only the two most likely words remain"
+    },
+    {
+      "code": "r = top_k({\"mat\": 0.5, \"rug\": 0.3, \"fish\": 0.2}, 2)\nassert abs(sum(r.values()) - 1) < 1e-9",
+      "message": "The kept probabilities add up to 1"
+    }
+  ],
+  "hints": [
+    "Add up the probabilities you kept.",
+    "Divide each kept value by that total."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What are 'logits' in a language model?",
-      a: ["The unnormalized raw output scores produced by multiplying the final hidden state by the vocabulary projection matrix","Log files written to disk","The mathematical logarithm of numbers","Login session cookies"],
-      c: 0,
-      why: "Logits are raw real numbers that Softmax transforms into probabilities."
-    },
-    {
-      q: "How does KV-Caching optimize subsequent token generation in autoregressive LLMs?",
-      a: ["It caches the Key and Value matrices of all previous tokens in GPU RAM so only the single new token needs to be computed on each step","It caches HTML web pages","It turns off model weights","It eliminates the need for GPUs"],
-      c: 0,
-      why: "KV-caching avoids recomputing QKV projections for existing prompt tokens during generation."
-    },
-    {
-      q: "What happens when temperature is set to 0.0 during sampling?",
-      a: ["Greedy decoding: the model deterministically selects the single token with the highest logit score (argmax)","The model stops generating text","The model outputs random numbers","The computer processor freezes"],
-      c: 0,
-      why: "Temperature 0 collapses the sampling distribution to the argmax maximum probability token."
-    },
-    {
-      q: "What is the role of Top-P (Nucleus) sampling?",
-      a: ["It dynamically limits candidate tokens to the smallest set whose cumulative probability exceeds P (e.g. 0.90), cutting off the long tail of gibberish","It filters words starting with the letter P","It speeds up network latency","It forces models to write Python"],
-      c: 0,
-      why: "Nucleus sampling dynamically truncates low-probability tail tokens based on distribution confidence."
-    }
-  ]);
+  {
+    "q": "What does softmax do?",
+    "a": [
+      "Turns scores into probabilities",
+      "Picks the single best token",
+      "Splits words into subwords",
+      "Removes the unlikely tokens"
+    ],
+    "c": 0,
+    "why": "It only converts and normalises. Picking and trimming are separate steps."
+  },
+  {
+    "q": "What happens when temperature is raised?",
+    "a": [
+      "The model learns new facts",
+      "Probabilities become more even",
+      "The top token gains more share",
+      "The vocabulary gets smaller"
+    ],
+    "c": 1,
+    "why": "Dividing scores by a larger number shrinks the gaps between them. Lowering temperature does the opposite."
+  },
+  {
+    "q": "How does top-p differ from top-k?",
+    "a": [
+      "It keeps a fixed number of tokens",
+      "It runs before the model does",
+      "Its number of kept tokens can vary",
+      "It can never remove any token"
+    ],
+    "c": 2,
+    "why": "Top-p stops once enough probability is covered, which may take one token or hundreds. Top-k always keeps k."
+  },
+  {
+    "q": "A model is confidently wrong. What does lowering temperature do?",
+    "a": [
+      "Makes it check the fact first",
+      "Makes it admit it is unsure",
+      "Makes the answer become right",
+      "Makes it repeat that answer"
+    ],
+    "c": 3,
+    "why": "Settings reshape the probabilities the model already has. They add no knowledge."
+  }
+]);
 </script>
 </body>
 </html>
