@@ -129,6 +129,15 @@ write_json(transform(rows), "out/rows.json")</code></pre>
     you can build the rest.
   </div>
 
+  <p>
+    Your turn to build one. This pipeline reads <code>stock.csv</code>, which has the columns
+    <code>item</code> and <code>qty</code>, and writes one total per item to a JSON file. The starting code
+    has the two faults this lesson warns about: running it twice changes the
+    answer, and a bad row goes unnoticed.
+  </p>
+
+  <div id="lab1"></div>
+
   <h2><span class="n">5</span>Check yourself</h2>
 
   <p>
@@ -235,6 +244,28 @@ write_json(transform(rows), "out/rows.json")</code></pre>
       { title: "Run again", lines: ["same input", "same output"] },
       { title: "Breaks if", lines: ["you append", "or accumulate"] }
     ]
+  });
+
+  /* write it: real Python, checked */
+  TeachWidgets.lab("#lab1", {
+    label: "Run it — a stock pipeline you can run twice",
+    task: "Finish the three functions. read_rows(path) returns the rows as dictionaries, and raises ValueError if there are none. transform(rows) returns a dictionary of item to total qty as an int. If a qty is not a whole number, it raises ValueError with a message that includes the item name. run(in_path, out_path) reads, transforms and writes the totals as JSON. Running it twice must give the same file, and a bad input must leave the old output file as it was.",
+    files: {
+      "stock.csv": "item,qty\npen,3\ncup,2\npen,4\n"
+    },
+    starter: "import csv\nimport json\n\ntotals = {}\n\ndef read_rows(path):\n    with open(path, newline=\"\") as f:\n        return list(csv.DictReader(f))\n\ndef transform(rows):\n    for row in rows:\n        if row[\"qty\"].isdigit():\n            totals[row[\"item\"]] = totals.get(row[\"item\"], 0) + int(row[\"qty\"])\n    return totals\n\ndef run(in_path, out_path):\n    with open(out_path, \"w\") as f:\n        json.dump(transform(read_rows(in_path)), f, indent=2)\n\nrun(\"stock.csv\", \"stock.json\")\nrun(\"stock.csv\", \"stock.json\")\nwith open(\"stock.json\") as f:\n    print(f.read())",
+    tests: [
+      { code: "import json\nwith open(\"stock.json\") as f:\n    assert json.load(f) == {\"pen\": 7, \"cup\": 2}", message: "After two runs, stock.json holds pen 7 and cup 2" },
+      { code: "transform([{\"item\": \"pen\", \"qty\": \"3\"}])\nassert transform([{\"item\": \"pen\", \"qty\": \"3\"}]) == {\"pen\": 3}", message: "transform() gives the same answer when it is called twice" },
+      { code: "try:\n    transform([{\"item\": \"lamp\", \"qty\": \"two\"}])\nexcept ValueError as e:\n    assert \"lamp\" in str(e)\nelse:\n    raise AssertionError", message: "A qty of \"two\" raises ValueError, and the message names the item" },
+      { code: "with open(\"t.csv\", \"w\") as f:\n    f.write(\"item,qty\\n\")\ntry:\n    read_rows(\"t.csv\")\nexcept ValueError as e:\n    pass\nelse:\n    raise AssertionError", message: "read_rows() raises ValueError when there is only a header" },
+      { code: "with open(\"t.csv\", \"w\") as f:\n    f.write(\"item,qty\\nlamp,two\\n\")\nwith open(\"t.json\", \"w\") as f:\n    f.write(\"old\")\ntry:\n    run(\"t.csv\", \"t.json\")\nexcept ValueError:\n    pass\nwith open(\"t.json\") as f:\n    assert f.read() == \"old\"", message: "A bad input leaves the old output file as it was" }
+    ],
+    hints: [
+      "The global totals remembers the last run. Create the dictionary inside transform() instead.",
+      "Opening a file with \"w\" empties it at once. In run(), finish reading and transforming before you open the output. In transform(), wrap int() in a try and raise a clearer ValueError."
+    ],
+    solution: "import csv\nimport json\n\ndef read_rows(path):\n    with open(path, newline=\"\") as f:\n        rows = list(csv.DictReader(f))\n    if not rows:\n        raise ValueError(f\"{path} has no data rows\")\n    return rows\n\ndef transform(rows):\n    totals = {}\n    for row in rows:\n        item = row[\"item\"]\n        try:\n            qty = int(row[\"qty\"])\n        except ValueError as error:\n            raise ValueError(f\"{item}: qty must be a whole number, not {row['qty']!r}\") from error\n        totals[item] = totals.get(item, 0) + qty\n    return totals\n\ndef run(in_path, out_path):\n    totals = transform(read_rows(in_path))\n    with open(out_path, \"w\") as f:\n        json.dump(totals, f, indent=2)\n\nrun(\"stock.csv\", \"stock.json\")\nrun(\"stock.csv\", \"stock.json\")\nwith open(\"stock.json\") as f:\n    print(f.read())"
   });
 
   /* recall from memory */
