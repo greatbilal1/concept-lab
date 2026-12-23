@@ -26,75 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · AI Chaos</span>
 
   <h1 class="lesson-title">Chaos Engineering for AI: Simulating Degradation and Outages</h1>
-  <p class="lesson-lede">
-    Chaos testing for AI: simulating provider rate limits, network latency spikes, corrupted JSON payloads, and testing system recovery.
-  </p>
+  <p class="lesson-lede">You built a fallback for when the model is down. It has never run. Will it work the first time it is needed, at three in the morning?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design and execute chaos engineering experiments to harden AI platforms against failure.</span>
-    <span><b>Mission link</b> Mastering chaos engineering for ai: simulating degradation and outages across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Plan one fault experiment with a steady state, a hypothesis and a stop rule, and run it in code</span>
+    <span><b>Mission link</b> A defence that was never exercised is a guess</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Chaos Engineering for AI: Simulating Degradation and Outages</h2>
-  <p>You cannot claim your AI system is reliable just because you wrote a circuit breaker. How do you know the circuit breaker actually trips under real load? How do you know your fallback provider activates within 200ms? <strong>You don't hope; you inject chaos</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Chaos testing for AI: simulating provider rate limits, network latency spikes, corrupted JSON payloads, and testing system recovery.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The 4 AI Chaos Experiments</h2>
-  <p>The Four AI Chaos Experiments:</p>
-
+  <h2><span class="n">1</span>An experiment, not vandalism</h2>
+<p>The principles of chaos engineering define it as the discipline of experimenting on a system, to build confidence that it can withstand harsh conditions in production. The method has four steps. Define a <b>steady state</b>: a measurable output that shows normal behaviour. Suppose it will continue in both a control group and an experimental group. Introduce events like those in real life. Then try to disprove your supposition by looking for a difference between the groups.</p>
+<p>For the shop bot, the steady state might be: the share of questions that get a useful answer. The hypothesis: if the model starts timing out, that share stays high for policy questions, because saved answers take over.</p>
+<p>Choose a measure that a customer would care about. Processor load can look alarming while every answer is fine, and can look calm while every answer is wrong. Measure the control at the same time as the experiment, not last week, so that a busy afternoon or a policy change affects both groups equally and does not get blamed on your fault.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Proving the Hypotheses</h2>
-  <ul><li><strong>Experiment 1: Injected Provider Rate Limits (HTTP 429):</strong> Mock your primary model API to return HTTP 429 on 100% of requests. <em>Hypothesis:</em> Circuit breaker must trip to OPEN in &lt; 5 seconds, and 100% of traffic must failover to Secondary Provider with zero dropped user requests!</li><li><strong>Experiment 2: Artificial Network Latency Spike:</strong> Inject a 15-second latency delay on upstream API calls. <em>Hypothesis:</em> Client-facing timeout gates must abort upstream calls at 3.0s and engage Level 3 cached fallback!</li><li><strong>Experiment 3: Corrupted Output Payloads:</strong> Inject malformed JSON missing closing brackets into 20% of responses. <em>Hypothesis:</em> Automated Pydantic repair loop must heal syntax with 100% success!</li><li><strong>Experiment 4: Sudden Context Overflow:</strong> Inject an unexpected 150,000-token prompt. <em>Hypothesis:</em> Gateway must reject request with clean 413 Payload Too Large rather than crashing.</li></ul><pre><code># The Chaos Injection Interceptor Pattern in Python:
-class ChaosTestingMiddleware:
-    def __init__(self, failure_rate=0.0, latency_ms=0):
-        self.failure_rate = failure_rate
-        self.latency_ms = latency_ms
+  <h2><span class="n">2</span>Inject faults the way AI fails</h2>
+<p>Servers that disappear are only part of it. Ask what has hurt you before and what you merely hope works. For a model-backed system, try the faults from earlier lessons: a timeout, a rate limit, an overloaded response, a reply that is cut off half way, a reply that is not the JSON you asked for, and a confident wrong answer. The last two return success, so they test your content checks and not your error handling.</p>
+<p>You do not need special tools to begin. Wrap the model call in a function that misbehaves on purpose.</p>
+  <pre><code data-lang="python">def model(q):
+    return "You have 30 days."
 
-    async def intercept_model_call(self, prompt):
-        if random.random() < self.failure_rate:
-            logger.warning("CHAOS INJECTION: Simulating HTTP 429 RateLimit!")
-            raise openai.RateLimitError("Simulated Chaos Outage", response=None, body=None)
-            
-        if self.latency_ms > 0:
-            await asyncio.sleep(self.latency_ms / 1000.0)</code></pre><div class="callout"><p><strong>The Chaos Rule:</strong> Run chaos experiments automatically in staging every week. The best time to discover a broken fallback is in your test pipeline on Tuesday, not during a real cloud outage on Black Friday.</p></div>
+def times_out(q):
+    raise TimeoutError
 
-  <div id="trace1"></div>
+def garbled(q):
+    return "You have 3"
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the chaos engineering sentence</p>
+def bot(q, call):
+    try:
+        reply = call(q)
+    except TimeoutError:
+        return "Saved answer: 30 days."
+    return reply
 
-  <div id="fill1"></div>
+for fault in [model, times_out, garbled]:
+    reply = bot("How long to return?", fault)
+    print(fault.__name__, "30 days" in reply, reply)</code></pre>
+  <pre><code data-lang="text">model True You have 30 days.
+times_out True Saved answer: 30 days.
+garbled False You have 3</code></pre>
+<p>The hypothesis held for timeouts and failed for a cut-off reply: the bot passed half a sentence to the customer. That is a finding, and you got it at your desk, with no customer involved and no night call to answer. The fix is a content check before returning, using the saved answer when it fails.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
+
+  <h2><span class="n">3</span>Keep the blast small</h2>
+<p>The principles prefer experiments in production, because real traffic shows real behaviour, and in the same breath require you to <b>minimise the blast radius</b>: contain the harm to customers. Work up to it. Start in a test copy. Then try a tiny share of real traffic, at a quiet hour, with people watching.</p>
+<p>Before you start, write down a stop rule and how to switch the fault off, for instance: stop if more than a few customers in a row get no useful answer. Tell the people who carry the pager. Write down what happened, fix it, and run the same experiment again. The principles also recommend automating experiments so they keep running as the system changes.</p>
+<p>If the stop rule triggers, stop at once and study what you saw afterwards. An experiment that keeps running to collect more data has turned into an outage.</p>
+<p>Keep the first experiments dull. One fault, one question type, one measure and a short run are enough to learn something. A plan that injects five faults at once produces a confusing result that nobody can act on. Once a fault is handled, keep it as an automated test, so that a later change cannot quietly remove the defence you just proved.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design and execute chaos engineering experiments to harden AI platforms against failure.</p>
+    <p>You can inject a fault on purpose and check whether customers would notice.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where chaos engineering for ai: simulating degradation and outages applies.</li>
-    <li>Author a unit test or verification script exercising chaos engineering for ai: simulating degradation and outages.</li>
-    <li>Document team architectural conventions regarding chaos engineering for ai: simulating degradation and outages.</li>
+    <li>Pick one fallback you have never seen run and force it to run in a test copy.</li>
+    <li>Go on to <a href="0008-engineering-five-nines-reliability.html">Lesson 08</a>, to decide how reliable is reliable enough.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Chaos Engineering for AI: Simulating Degradation and Outages.
+    <a href="https://principlesofchaos.org/">Principles of Chaos Engineering</a>, on steady state, hypotheses, real-world events and blast radius.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I do this without a test environment?", "which fault should I try first?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,137 +115,188 @@ class ChaosTestingMiddleware:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Chaos Engineering' in modern AI systems architecture?",
-    a: ["The discipline of intentionally injecting synthetic failures (timeouts, rate limits, corrupt JSON) into staging environments to verify system resilience","Breaking physical computer hardware with hammers","Typing random letters into production","Turning off the office lights"],
-    c: 0,
-    why: "Chaos engineering proactively injects realistic failure modes into test systems to prove that defenses work before outages strike."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. 100% HTTP 429 Rate Limit",
-            "lines": [
-                  "Simulates primary vendor throttling",
-                  "Verifies instant failover to secondary provider"
-            ]
-      },
-      {
-            "title": "2. 15s Latency Hang",
-            "lines": [
-                  "Simulates degraded network transit",
-                  "Verifies timeout cancellation & cache fallback"
-            ]
-      },
-      {
-            "title": "3. Corrupted JSON Injection",
-            "lines": [
-                  "Simulates malformed model output",
-                  "Verifies automated self-healing schema repair"
-            ]
-      },
-      {
-            "title": "4. Massive Token Flood",
-            "lines": [
-                  "Simulates context overflow attack",
-                  "Verifies clean 413 rejection at gateway"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Steady state",
+      "lines": [
+        "share of useful",
+        "answers"
+      ]
+    },
+    {
+      "title": "2. Hypothesis",
+      "lines": [
+        "fallback keeps",
+        "it high"
+      ]
+    },
+    {
+      "title": "3. Inject fault",
+      "lines": [
+        "model times",
+        "out"
+      ]
+    },
+    {
+      "title": "4. Compare",
+      "lines": [
+        "against the",
+        "control"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Chaos Engineering for AI: Simulating Degradation and Outages",
-      "def execute_flow():",
-      "    # Chaos testing for AI: simulating provider rate lim...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Chaos Engineering for AI: Simulating Degradation and Outages"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Untested System"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Chaos-Hardened System"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Every third call fails",
+  "code": [
+    "useful = 0",
+    "for call in range(1, 4):",
+    "    if call % 3 == 0:",
+    "        reply = \"saved\"",
+    "    else:",
+    "        reply = \"live\"",
+    "    useful = useful + 1",
+    "print(useful)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "useful": "0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "call": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "reply": "'live'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "useful": "1"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "call": "2"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "useful": "2"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "call": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "reply": "'saved'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "useful": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Chaos engineering for AI proactively injects simulated rate limits, latency hangs, and corrupted {1} payloads to prove system {2} before real outages strike."
-],
-    blanks: [
-      {
-            "a": [
-                  "JSON"
-            ],
-            "why": "Data formatting syntax"
-      },
-      {
-            "a": [
-                  "resilience"
-            ],
-            "why": "Ability to recover and survive"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The injected fault is a fluent, wrong answer with status 200. Which defence can catch it?",
+  "a": [
+    "The retry loop",
+    "A content check",
+    "The circuit breaker counting errors"
+  ],
+  "c": 1,
+  "why": "No exception and no error status exist, so only something that reads the text can object."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the plan",
+  "lines": [
+    "The measure of normal behaviour is the <0> state",
+    "Limiting who can be harmed keeps the <1> radius small"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "steady"
+      ],
+      "why": "You compare against it."
+    },
+    {
+      "a": [
+        "blast"
+      ],
+      "why": "Contain the experiment."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary goal of running chaos experiments on AI applications?",
-      a: ["To uncover hidden failure modes, race conditions, and broken fallback configurations under simulated stress before they impact real customers","To break the computers permanently","To delete company data","To slow down the internet"],
-      c: 0,
-      why: "Proactive fault injection reveals architectural weaknesses in controlled environments."
-    },
-    {
-      q: "What should happen during a simulated 100% failure rate chaos test against the primary model provider?",
-      a: ["The circuit breaker should trip immediately and reroute all traffic to the secondary fallback provider with zero failed user requests","The entire application should crash","The database should shut down","Users should see HTTP 500 error screens"],
-      c: 0,
-      why: "A healthy resilient system fails over seamlessly to alternative providers under primary outage."
-    },
-    {
-      q: "Why is testing corrupted JSON output injection valuable?",
-      a: ["It verifies that downstream parsers and automated self-healing repair loops gracefully recover from syntax anomalies without crashing","It makes JSON files smaller","It compiles Python to C","It removes the need for schemas"],
-      c: 0,
-      why: "Injecting malformed payloads validates that defensive parsers and repair prompts operate reliably."
-    },
-    {
-      q: "Where should automated chaos experiments be executed regularly?",
-      a: ["In automated staging and pre-production integration test environments","On production servers during peak business hours without warning","On developer laptops only","Chaos testing should never be executed"],
-      c: 0,
-      why: "Staging environments allow teams to safely validate resilience mechanisms without customer disruption."
-    }
-  ]);
+  {
+    "q": "What comes before injecting a fault?",
+    "a": [
+      "Telling customers the system is down",
+      "Defining what normal looks like",
+      "Removing the fallback",
+      "Upgrading the model"
+    ],
+    "c": 1,
+    "why": "Without a steady state you cannot say whether the fault made a difference."
+  },
+  {
+    "q": "Your hypothesis turns out false. What is that?",
+    "a": [
+      "Waste",
+      "Proof that chaos testing is unsafe to do",
+      "A weakness found before a real outage found it",
+      "A sign to widen the fault to all traffic"
+    ],
+    "c": 2,
+    "why": "Finding the gap is the purpose. Widening the fault would hurt more people."
+  },
+  {
+    "q": "Which fault tests content checks rather than error handling?",
+    "a": [
+      "A cut-off reply",
+      "A connection timeout",
+      "A 429 response",
+      "A refused connection"
+    ],
+    "c": 0,
+    "why": "The others raise errors your code already sees."
+  },
+  {
+    "q": "What does minimising the blast radius mean?",
+    "a": [
+      "Running the faults only at weekends, when fewer engineers are at work",
+      "Injecting only one kind of fault ever",
+      "Never using real traffic",
+      "Limiting how many customers a failed experiment can hurt"
+    ],
+    "c": 3,
+    "why": "The principles accept production experiments but require the harm to be contained."
+  }
+]);
 </script>
 </body>
 </html>

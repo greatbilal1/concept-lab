@@ -26,74 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Idempotency</span>
 
   <h1 class="lesson-title">Designing Idempotent AI Workflows and Deduplication</h1>
-  <p class="lesson-lede">
-    Stateful safety: idempotency keys, duplicate request prevention, safe retry loops, and preventing double-billing in agent actions.
-  </p>
+  <p class="lesson-lede">The bot issued a refund, the reply got lost on the way back, and your code tried again. The customer now has two refunds. Nothing crashed, and every line did what it was told.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design idempotent tools and deduplication workflows for safe AI retries.</span>
-    <span><b>Mission link</b> Mastering designing idempotent ai workflows and deduplication across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Make a refund safe to repeat with an idempotency key</span>
+    <span><b>Mission link</b> Retries are only safe when a repeat does no extra harm</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Designing Idempotent AI Workflows and Deduplication</h2>
-  <p>Network requests fail. If an agent calls a payment tool to charge a customer $50, and the network drops during the response, the agent might say: <em>'The tool timed out. Let me retry the charge!'</em> Without idempotency, <strong>the customer gets billed $100</strong>.</p>
+  <h2><span class="n">1</span>The reply got lost, not the request</h2>
+<p>Our shop bot can now do more than talk. When a customer asks for money back on a damaged kettle, the model calls a tool named <code>refund</code>, and your code carries it out. The awkward case is a timeout. Your code sent the request and heard nothing. Did the refund happen? You cannot tell. The message may have been lost before it arrived, or the work may be done and only the answer was lost.</p>
+<p>An action is <b>idempotent</b> when doing it twice leaves the same result as doing it once. Setting an order's status to <code>refunded</code> is idempotent. Adding 20 euros to a balance is not. Reading a record changes nothing, so it is safe to repeat.</p>
+  <pre><code data-lang="python">balance = 0
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Stateful safety: idempotency keys, duplicate request prevention, safe retry loops, and preventing double-billing in agent actions.
-  </div>
+def refund(amount):
+    global balance
+    balance += amount
 
-  <div id="predict1"></div>
+refund(20)      # succeeds, but the reply is lost
+refund(20)      # the client tries again
+print(balance)</code></pre>
+  <pre><code data-lang="text">40</code></pre>
+<p>The customer received twice the price of the kettle. Telling the model to be careful will not fix this, because the repeat usually comes from the network layer or your own retry loop, not from the model.</p>
 
-  <h2><span class="n">2</span>The Idempotency Key Shield</h2>
-  <p><strong>Idempotent Workflow Design</strong> prevents catastrophic duplicate actions:</p>
-
+  <h2><span class="n">2</span>Give each intention a key</h2>
+<p>The fix is to name the <i>intention</i>. Before the first attempt, create one key for this refund and send it with every attempt. The server remembers what it did for each key. Stripe's API works this way: it saves the status code and body of the first request made with a key once execution begins, and returns that saved result to later requests with the same key, errors included. It also compares the parameters and raises an error if they differ, to prevent misuse. Keys are removed once they are at least 24 hours old, after which a reuse counts as new.</p>
   <div id="diagram1"></div>
+  <div id="trace2"></div>
+<p>Where the key comes from matters. It must be the same for every attempt at one intention and different for different intentions. Stripe suggests random version 4 UUIDs, created by the client and kept while it retries, and advises against putting personal data such as an email address in a key. In our bot you could store the key with the conversation when the refund is first proposed. Do not let the model invent it: a model asked twice may produce two different keys.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">3</span>Dangerous Non-Idempotent vs Idempotent</h2>
-  <ul><li><strong>1. Idempotency Keys:</strong> Every side-effect action generates a deterministic UUID based on session and step: <code>key = hash(session_id, step_number, tool_name)</code>.</li><li><strong>2. Atomic Check-and-Set:</strong> Before executing a tool, store the idempotency key in Redis with status `PENDING`. If another thread or retry attempts the same key, reject it or return the previous result!</li><li><strong>3. Transactional Outbox Pattern:</strong> In multi-step agent chains, record database mutations and outbound API events in an atomic database transaction before dispatching them.</li><li><strong>4. Safe Retry Semantics:</strong> Retrying an idempotent tool 5 times is completely safe because the payment gateway or email server sees the same key and returns the original transaction receipt!</li></ul><pre><code># Enforcing Idempotency in Agent Tools (Stripe Pattern):
-async def execute_agent_refund(order_id: str, amount_cents: int, step_id: str):
-    # Generate deterministic idempotency key for this exact agent step:
-    idempotency_key = f"refund_{order_id}_{step_id}"
-    
-    # Send request with idempotency key
-    response = await payment_gateway.refund(
-        order_id=order_id,
-        amount=amount_cents,
-        idempotency_key=idempotency_key # Gateway guarantees single execution!
-    )
-    return response</code></pre><div class="callout"><p><strong>The Agent Financial Rule:</strong> Any agent tool that mutates state, charges money, or sends external communications must require an <code>idempotency_key</code> parameter.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the idempotency sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: deduplicate the refund</h2>
+<p>The version below ignores its key. Make it pay once per key, and refuse a key that comes back with a different amount. A dictionary stands in for a database here. A real service needs shared storage, and it must record the key and do the work together, for instance with a unique constraint on the key, or two requests arriving at once can both find it missing.</p>
+<p>Also decide what a saved entry should hold while the work is still running. A common choice is a marker meaning "in progress", so a second request is told to wait instead of starting again. And give entries an age limit that is longer than your longest retry, or a late retry will be treated as new.</p>
+<p>The same idea covers more than money. Sending an email, creating a support ticket and booking a courier all change the world, and each deserves a key. Before you add a tool to an agent, ask what happens if it runs twice. If the answer is bad and the service behind it offers no keys, keep your own record of what you have already sent.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design idempotent tools and deduplication workflows for safe AI retries.</p>
+    <p>You can store results by key so that a repeated request replays the answer instead of repeating the action.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where designing idempotent ai workflows and deduplication applies.</li>
-    <li>Author a unit test or verification script exercising designing idempotent ai workflows and deduplication.</li>
-    <li>Document team architectural conventions regarding designing idempotent ai workflows and deduplication.</li>
+    <li>List the tools your agent can call and mark which ones change something.</li>
+    <li>Go on to <a href="0003-circuit-breakers-graceful-degradation.html">Lesson 03</a>, for when the provider stays down.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Designing Idempotent AI Workflows and Deduplication.
+    <a href="https://docs.stripe.com/api/idempotent_requests">Stripe API: Idempotent requests</a>, on keys, saved results, parameter checks and expiry.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if two requests with one key arrive at the same moment?", "where should the key be stored?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,130 +101,167 @@ async def execute_agent_refund(order_id: str, amount_cents: int, step_id: str):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What does it mean for an AI agent tool action (e.g. 'charge_credit_card' or 'send_email') to be 'Idempotent'?",
-    a: ["Executing the action multiple times with the same idempotency key produces the exact same result as executing it once, preventing duplicate side effects","The action runs twice as fast","The action uses no electricity","The action cannot be reversed"],
-    c: 0,
-    why: "Idempotency guarantees that retrying an operation will not trigger dangerous duplicate side effects like double charges."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Agent Calls Action",
-            "lines": [
-                  "refund(order='102', key='ref_102_s4')",
-                  "Payment gateway executes refund"
-            ]
-      },
-      {
-            "title": "2. Network Drops Timeout",
-            "lines": [
-                  "Agent does not receive receipt",
-                  "Agent initiates automatic retry"
-            ]
-      },
-      {
-            "title": "3. Gateway Detects Key",
-            "lines": [
-                  "Key 'ref_102_s4' already executed!",
-                  "Returns original receipt, ZERO double charge!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Make a key",
+      "lines": [
+        "once per refund",
+        "not per attempt"
+      ]
+    },
+    {
+      "title": "2. Look it up",
+      "lines": [
+        "seen before?",
+        "same details?"
+      ]
+    },
+    {
+      "title": "3. Act or replay",
+      "lines": [
+        "new: do the work",
+        "old: return result"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Designing Idempotent AI Workflows and Deduplication",
-      "def execute_flow():",
-      "    # Stateful safety: idempotency keys, duplicate reque...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Designing Idempotent AI Workflows and Deduplication"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Non-Idempotent Tool"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Idempotent Tool"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "The second attempt replays",
+  "code": [
+    "done = {}",
+    "balance = 0",
+    "for attempt in [1, 2]:",
+    "    key = \"refund-order-811\"",
+    "    if key not in done:",
+    "        balance = balance + 20",
+    "        done[key] = \"refunded 20\"",
+    "    print(done[key])",
+    "print(balance)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "done": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "balance": "0"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "balance": "20"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "done": "{'refund-order-811': 'refunded 20'}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "2"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Idempotent agent actions use deterministic {1} keys to guarantee that automated retries cannot cause duplicate {2} or double charges."
-],
-    blanks: [
-      {
-            "a": [
-                  "idempotency"
-            ],
-            "why": "Unique deduplication keys"
-      },
-      {
-            "a": [
-                  "side-effects"
-            ],
-            "why": "Unintended secondary mutations"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Your code creates a new random key inside the retry loop. What happens on the second attempt?",
+  "a": [
+    "The saved result is replayed",
+    "The refund is paid again",
+    "The server rejects the request"
+  ],
+  "c": 1,
+  "why": "A new key looks like a new intention. Create the key before the loop and reuse it."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Make refund(key, amount) pay once per key, return the same message on a repeat, and raise ValueError when the key is reused with a different amount.",
+  "starter": "done = {}\npaid = []\n\ndef refund(key, amount):\n    paid.append(amount)\n    return f\"refunded {amount}\"\n\nrefund(\"a\", 20)\nrefund(\"a\", 20)\nprint(paid)\n",
+  "solution": "done = {}\npaid = []\n\ndef refund(key, amount):\n    if key in done:\n        if done[key] != amount:\n            raise ValueError(\"key reused with a different amount\")\n        return f\"refunded {amount}\"\n    paid.append(amount)\n    done[key] = amount\n    return f\"refunded {amount}\"\n\nrefund(\"a\", 20)\nrefund(\"a\", 20)\nprint(paid)\n",
+  "tests": [
+    {
+      "code": "done.clear(); paid.clear()\nassert refund(\"k\", 5) == refund(\"k\", 5) == \"refunded 5\"\nassert paid == [5]",
+      "message": "A repeat returns the same message and pays once"
+    },
+    {
+      "code": "done.clear(); paid.clear()\nrefund(\"x\", 5); refund(\"y\", 5)\nassert paid == [5, 5]",
+      "message": "Different keys are different refunds"
+    },
+    {
+      "code": "done.clear(); paid.clear()\nrefund(\"k\", 5)\ntry:\n    refund(\"k\", 9)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"no error\")\nassert paid == [5]",
+      "message": "A reused key with another amount raises ValueError"
+    }
+  ],
+  "hints": [
+    "Check whether the key is in done before appending.",
+    "Store the amount under the key, then compare it next time."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a non-idempotent tool for sending customer emails is called within an automated retry loop?",
-      a: ["If a network timeout occurs during response delivery, the retry will cause the customer to receive multiple duplicate emails","The email is deleted","The server runs faster","The internet disconnects"],
-      c: 0,
-      why: "Without idempotency, retries re-trigger the external side effect, sending duplicate emails."
-    },
-    {
-      q: "How is a deterministic idempotency key standardly constructed for an agent step?",
-      a: ["By hashing the session identifier, the step sequence number, and the tool name (e.g. hash(session_id, step_num))","By generating a random number every time","By using the current second on the clock","By asking the user for their name"],
-      c: 0,
-      why: "Deterministic keys stay identical on retry of the same step, enabling duplicate detection."
-    },
-    {
-      q: "Where should active idempotency keys be cached for fast atomic deduplication in high-throughput backends?",
-      a: ["Redis (using SETNX or atomic key expiration)","A local text file","Browser cookies","A PDF document"],
-      c: 0,
-      why: "Redis SETNX provides atomic test-and-set operations ideal for deduplicating in-flight requests."
-    },
-    {
-      q: "Why is idempotency a prerequisite for building reliable autonomous self-healing agent loops?",
-      a: ["It allows agents to safely retry failed operations without fear of corrupting databases or charging customers twice","It makes models smarter","It compiles Python into C","It eliminates the need for software engineering"],
-      c: 0,
-      why: "Safe retries require that repeating an operation causes zero unintended side effects."
-    }
-  ]);
+  {
+    "q": "When should the idempotency key be created?",
+    "a": [
+      "Inside each attempt, so keys stay fresh",
+      "After the first success",
+      "Once, before the first attempt",
+      "By the server, after the work"
+    ],
+    "c": 2,
+    "why": "All attempts at one intention must share the key. A key made per attempt protects nothing."
+  },
+  {
+    "q": "A request timed out. What do you know about the refund?",
+    "a": [
+      "It may or may not have happened",
+      "It failed, so it is safe to send it again without a key",
+      "It succeeded",
+      "It will be undone automatically"
+    ],
+    "c": 0,
+    "why": "A lost reply and a lost request look identical to the caller."
+  },
+  {
+    "q": "Which operation is idempotent as written?",
+    "a": [
+      "Append a line saying refunded to the order log",
+      "Set the order status to refunded",
+      "Add 20 to the balance",
+      "Send a confirmation email"
+    ],
+    "c": 1,
+    "why": "Setting a value twice ends in the same state. The other three add something each time."
+  },
+  {
+    "q": "The same key arrives with a different amount. What should happen?",
+    "a": [
+      "Pay the new amount",
+      "Replay the old result and say nothing about it",
+      "Pay both",
+      "Reject it, because the caller has a bug"
+    ],
+    "c": 3,
+    "why": "Replaying would hide that the caller asked for something else. Stripe errors on mismatched parameters."
+  }
+]);
 </script>
 </body>
 </html>

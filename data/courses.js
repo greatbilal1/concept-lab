@@ -1475,7 +1475,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Designing for failure, drift and change — the habits that keep an AI feature trustworthy over time.",
     chips: ["Failure", "Drift", "Trust"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/reliable-ai-systems/course.html",
+    status: "live", href: "courses/reliable-ai-systems/course.html",
     lessons: { href: "courses/reliable-ai-systems/course.html", label: "Guided lessons" },
     glossary: "courses/reliable-ai-systems/reference/reliable-ai-systems-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

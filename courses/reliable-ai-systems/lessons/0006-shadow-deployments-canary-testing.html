@@ -26,73 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Canary Deployments</span>
 
   <h1 class="lesson-title">Shadow Deployments and Canary Testing for AI</h1>
-  <p class="lesson-lede">
-    Safe release engineering: Shadow Deployments (mirroring live traffic with zero user impact), Canary rollouts (1% -> 5% -> 100%), and metric diffing.
-  </p>
+  <p class="lesson-lede">A newer model scores well on your tests. You switch every customer to it on Friday afternoon. On Monday you learn it promises free return postage, which the shop does not offer.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to execute shadow deployments and canary rollouts for safe AI release engineering.</span>
-    <span><b>Mission link</b> Mastering shadow deployments and canary testing for ai across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Try a new model in shadow, then give it a small share of users with a stated rule for rolling back</span>
+    <span><b>Mission link</b> Change is the riskiest thing you do to a working system</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Shadow Deployments and Canary Testing for AI</h2>
-  <p>Never deploy a prompt update or a new model version directly to 100% of production users based on offline tests alone. Real users type unpredictable edge cases that no benchmark can fully anticipate. Production release engineering uses <strong>Shadowing and Canaries</strong>.</p>
+  <h2><span class="n">1</span>Shadow first: no customer sees it</h2>
+<p>Tests you wrote cover questions you imagined. Real customers ask other things. In a <b>shadow test</b>, each live request is copied to the candidate as well as the current model. The customer gets only the current model's answer; the candidate's is logged or thrown away. Amazon SageMaker's shadow testing works this way, and its documentation says it helps catch errors and performance problems before they reach users.</p>
+<p>Two cautions. The shadow must not act: if the candidate calls <code>refund</code>, replace the tool with one that only records the call. And it costs money and capacity, because you are paying for two answers, so shadow a sample if traffic is large.</p>
+  <pre><code data-lang="python">questions = ["Can I return a kettle?", "Who pays return postage?", "How long do I have?"]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Safe release engineering: Shadow Deployments (mirroring live traffic with zero user impact), Canary rollouts (1% -> 5% -> 100%), and metric diffing.
-  </div>
+def current(q):
+    return "You pay the postage." if "postage" in q else "Yes, within 30 days."
 
-  <div id="predict1"></div>
+def candidate(q):
+    return "Postage is free." if "postage" in q else "Sure, within 30 days."
 
-  <h2><span class="n">2</span>Progressive Release Lifecycle</h2>
-  <p>The Progressive AI Release Pipeline:</p>
+def bad(reply):
+    return "free" in reply.lower()
 
+for q in questions:
+    shown, hidden = current(q), candidate(q)
+    print(shown, "|", hidden, "|", bad(hidden))</code></pre>
+  <pre><code data-lang="text">Yes, within 30 days. | Sure, within 30 days. | False
+You pay the postage. | Postage is free. | True
+Yes, within 30 days. | Sure, within 30 days. | False</code></pre>
+<p>All three pairs differ in wording, so comparing strings tells you little. The check for a forbidden claim finds the one that matters. Read a sample of the other differences by hand too.</p>
+
+  <h2><span class="n">2</span>Then a canary: a few real users</h2>
+<p>Shadow testing cannot show how people react, or what happens when the candidate's tools really run. A <b>canary release</b> does. The Google SRE workbook describes canarying as a partial and time-limited deployment of a change, followed by an evaluation that decides whether to continue. The users on the old version are the <b>control</b>.</p>
+<p>Compare more than the text. Record how long each model took, how long its replies were, which tools it tried to call and how often its output failed to parse. A candidate can give better sentences while being too slow for a chat window, or too long for the space on a phone. Log the version of the prompt with each result, so you know what you compared.</p>
   <div id="diagram1"></div>
+<p>Assign users by a stable value so that one person does not flip between models in a single conversation. Hashing the user's id does this.</p>
+  <div id="trace2"></div>
+<p>That trace uses the remainder of a number for clarity. With text ids, use a stable hash such as <code>hashlib.sha256</code>; Python's built-in <code>hash</code> of a string changes between runs.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">3</span>Automated Rollback Circuit</h2>
-  <ul><li><strong>1. Phase 1: Shadow Deployment (Dark Traffic Mirroring):</strong> The API Gateway duplicates 100% of incoming live user requests. The primary model answers the user. Simultaneously, a background thread sends the same prompt to the candidate model! Compare candidate latency, schema adherence, and output quality with <strong>zero risk to real users</strong>!</li><li><strong>2. Phase 2: Canary Rollout (1% $\rightarrow$ 5% $\rightarrow$ 25%):</strong> Route 1% of live user traffic to the candidate model. Monitor error rates, user thumbs-down signals, and latency.</li><li><strong>3. Automated Rollback Trigger:</strong> If candidate error rate exceeds 1.0% or thumbs-down feedback spikes by 20%, <strong>the canary automatically rolls back to 0% in under 5 seconds!</strong></li><li><strong>4. Phase 3: Full 100% Promotion:</strong> Once metrics prove superior or equal to the baseline over 24 hours, promote candidate to 100%.</li></ul><pre><code># Shadow Deployment Traffic Mirroring Pattern (Gateway):
-async def handle_user_query(user_query: str) -> str:
-    # 1. Primary Model serves real user:
-    primary_response = await primary_model.generate(user_query)
-    
-    # 2. Shadow Candidate executes asynchronously in background (Zero user impact!):
-    asyncio.create_task(
-        run_and_log_shadow_candidate(candidate_model, user_query, primary_response)
-    )
-    
-    return primary_response # User receives fast, tested baseline response!</code></pre><div class="callout"><p><strong>The Safe Release Law:</strong> In mission-critical systems, every major model upgrade must survive a 48-hour shadow deployment before touching a single real customer.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the release engineering sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Decide the rule before you look</h2>
+<p>Write down what will make you stop: for example, more forbidden claims than the control, a higher error rate, or slower replies than you accept. The workbook advises a small set of the most meaningful metrics, perhaps no more than a dozen, and a canary large enough and long enough to be representative. It also advises running one canary at a time, so that their signals do not mix.</p>
+<p>Small numbers mislead. One bad reply out of 20 is 5 percent, and it may be luck. Keep the canary running until both groups have enough requests that the difference is not one or two cases.</p>
+<p>Keep the old model configured and switching back to it a one line change. Check too that the provider will keep serving the old version for as long as you need it.</p>
+<p>A release is not only a new model. A changed prompt, a new tool description or a different search index can alter answers just as much, and each can be released the same way. Change one thing at a time. If the candidate differs from the control in three ways and does worse, you will not know which of the three to undo.</p>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to execute shadow deployments and canary rollouts for safe AI release engineering.</p>
+    <p>You can compare a candidate with the current model before and during a gradual release.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where shadow deployments and canary testing for ai applies.</li>
-    <li>Author a unit test or verification script exercising shadow deployments and canary testing for ai.</li>
-    <li>Document team architectural conventions regarding shadow deployments and canary testing for ai.</li>
+    <li>Write three claims your bot must never make and turn them into checks.</li>
+    <li>Go on to <a href="0007-chaos-engineering-simulating-outages.html">Lesson 07</a>, where you break things deliberately.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Shadow Deployments and Canary Testing for AI.
+    <a href="https://sre.google/workbook/canarying-releases/">Canarying Releases</a> (Google SRE workbook). Shadow mode: <a href="https://docs.aws.amazon.com/sagemaker/latest/dg/shadow-tests.html">SageMaker AI shadow tests</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many requests does a canary need?", "can I shadow a model with tools?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,124 +111,200 @@ async def handle_user_query(user_query: str) -> str:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Shadow Deployment' (Dark Traffic Mirroring) in AI systems?",
-    a: ["Duplicating live user traffic to test a new candidate model in the background without returning its results to the user, comparing outputs safely","Deploying models in dark mode","Deploying code at night","Deploying without source code"],
-    c: 0,
-    why: "Shadow deployments replicate live traffic to candidate models in the background to verify performance without user risk."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Phase 1: Shadow Traffic (0% User Exposure)",
-            "lines": [
-                  "Mirrors live prompts to candidate in background",
-                  "Compares latency, token spend, & quality safely"
-            ]
-      },
-      {
-            "title": "Phase 2: Canary Rollout (1% -> 5% -> 25%)",
-            "lines": [
-                  "Small percentage of real users routed to candidate",
-                  "Monitors error spikes & user thumbs-down"
-            ]
-      },
-      {
-            "title": "Phase 3: 100% Full Promotion",
-            "lines": [
-                  "Candidate proven superior -> Promoted to default",
-                  "Automated instant rollback if regressions occur!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Shadow",
+      "lines": [
+        "copy requests",
+        "users see old"
+      ]
+    },
+    {
+      "title": "2. Small canary",
+      "lines": [
+        "a few users",
+        "compare rates"
+      ]
+    },
+    {
+      "title": "3. Widen",
+      "lines": [
+        "more users",
+        "keep a way back"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Shadow Deployments and Canary Testing for AI",
-      "def execute_flow():",
-      "    # Safe release engineering: Shadow Deployments (mirr...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Shadow Deployments and Canary Testing for AI"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Canary Anomaly Detected"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Who gets the canary at 10 percent",
+  "code": [
+    "percent = 10",
+    "canary = []",
+    "for user_id in [3, 17, 105, 208]:",
+    "    bucket = user_id % 100",
+    "    if bucket < percent:",
+    "        canary.append(user_id)",
+    "print(canary)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "canary": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "user_id": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "bucket": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "canary": "[3]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "user_id": "17"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "bucket": "17"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "user_id": "105"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "bucket": "5"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "canary": "[3, 105]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "user_id": "208"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "bucket": "8"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "canary": "[3, 105, 208]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Progressive release engineering tests AI updates using {1} deployments to mirror live traffic without user risk, followed by gradual {2} rollouts."
-],
-    blanks: [
-      {
-            "a": [
-                  "shadow"
-            ],
-            "why": "Dark traffic mirroring in background"
-      },
-      {
-            "a": [
-                  "canary"
-            ],
-            "why": "Small incremental percentage rollout"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "You raise the share from 10 to 20 percent using the same buckets. What happens to users already in the canary?",
+  "a": [
+    "They stay in it",
+    "They are reshuffled",
+    "They move back to the old model"
+  ],
+  "c": 0,
+  "why": "A bucket below 10 is also below 20, so the group only grows."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Name the stage",
+  "lines": [
+    "Customers never see the candidate's answer: <0>",
+    "The group still on the old model is the <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "shadow",
+        "shadow test",
+        "shadow testing"
+      ],
+      "why": "The reply is logged, not returned."
+    },
+    {
+      "a": [
+        "control"
+      ],
+      "why": "It is the baseline the canary is compared with."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary safety benefit of a Shadow Deployment for AI models?",
-      a: ["It tests the new model's latency, cost, and output quality against real-world production traffic with absolutely zero risk of delivering bad answers to users","It costs zero money","It eliminates the need for software code","It runs without internet"],
-      c: 0,
-      why: "Shadow responses are logged for evaluation but never shown to end users, eliminating risk."
-    },
-    {
-      q: "What automated metric should immediately trigger a Canary rollback?",
-      a: ["A statistically significant spike in schema validation errors, HTTP 500s, or user thumbs-down ratings compared to the control group","The time of day reaching midnight","A user typing in lowercase","The computer monitor refreshing"],
-      c: 0,
-      why: "Error and dissatisfaction spikes indicate the candidate release is regressing customer experience."
-    },
-    {
-      q: "Why is Canary testing superior to big-bang (0% to 100%) deployments?",
-      a: ["If a catastrophic bug exists in the new prompt, it only affects 1% of users for a few minutes before rolling back rather than impacting all customers","Canary testing uses no servers","Canary testing is required by law","Big-bang deployments are illegal"],
-      c: 0,
-      why: "Canary rollouts limit the blast radius of unforeseen defects to a tiny fraction of users."
-    },
-    {
-      q: "How does comparing the candidate model's outputs against the baseline model in a shadow run help engineers?",
-      a: ["Engineers can run automated semantic diffs to identify specific prompts where the new model's answer diverges significantly from the established baseline","It translates text to German","It deletes slow queries","It reduces GPU temperature"],
-      c: 0,
-      why: "Output divergence analysis highlights edge cases where the candidate model behaves unexpectedly."
-    }
-  ]);
+  {
+    "q": "What does a customer see during a shadow test?",
+    "a": [
+      "The current model's answer",
+      "Both answers side by side",
+      "Whichever answer arrives first",
+      "The candidate's answer"
+    ],
+    "c": 0,
+    "why": "The candidate only receives a copy of the request."
+  },
+  {
+    "q": "The candidate can call a refund tool. What must the shadow do?",
+    "a": [
+      "Call it, to make the test realistic for everyone",
+      "Record the call without carrying it out",
+      "Call it twice and compare the results",
+      "Skip every question that mentions money"
+    ],
+    "c": 1,
+    "why": "A real call would refund customers twice. Skipping the questions would hide the riskiest behaviour."
+  },
+  {
+    "q": "Why assign canary users by a stable hash?",
+    "a": [
+      "It makes the model faster",
+      "It picks only friendly users",
+      "Each user keeps seeing the same version",
+      "It removes the need for a control"
+    ],
+    "c": 2,
+    "why": "Flipping between models confuses people and muddies the comparison."
+  },
+  {
+    "q": "When should the rollback rule be written?",
+    "a": [
+      "After the first complaint",
+      "Once the canary reaches everyone",
+      "After reading the results",
+      "Before the canary starts"
+    ],
+    "c": 3,
+    "why": "Deciding afterwards invites you to excuse whatever you see."
+  }
+]);
 </script>
 </body>
 </html>
