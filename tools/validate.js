@@ -69,13 +69,20 @@ const STATUS = new Set(["live", "in-progress", "planned", "soon"]);
 /* ---------- courses ---------- */
 
 const ids = new Set();
+const icons = new Map();
+const SPRITE = fs.readFileSync(path.join(ROOT, "assets/js/icons.js"), "utf8");
+const SUBJECTS = new Set(
+  (fs.readFileSync(path.join(ROOT, "assets/js/render.js"), "utf8")
+    .match(/\["#[0-9a-f]{6}", "([a-z -]+)"\]/g) || [])
+    .flatMap((row) => row.split('"')[3].split(" "))
+);
 const nums = [];
 const byId = {};
 
 COURSES.forEach((c, i) => {
   const where = "courses[" + i + "] " + (c.id || "(no id)");
 
-  ["id", "title", "emoji", "tag", "desc", "colors", "status"].forEach((f) => {
+  ["id", "title", "icon", "tag", "category", "desc", "status"].forEach((f) => {
     if (c[f] == null) fail(where + ": missing required field `" + f + "`");
   });
 
@@ -96,8 +103,15 @@ COURSES.forEach((c, i) => {
     fail(where + ": unknown stage art `" + art + "`");
   }
 
-  if (c.colors && (!c.colors.c1 || !c.colors.c2)) {
-    fail(where + ": colors must have c1 and c2");
+  if (c.icon) {
+    if (icons.has(c.icon)) fail(where + ": icon `" + c.icon + "` is already used by " + icons.get(c.icon));
+    icons.set(c.icon, c.id);
+    if (!SPRITE.includes("id=\"tb-" + c.icon + "\"")) {
+      fail(where + ": icon `" + c.icon + "` is not in assets/js/icons.js");
+    }
+  }
+  if (c.category && !SUBJECTS.has(c.category)) {
+    fail(where + ": category `" + c.category + "` has no colour in render.js");
   }
 
   /* the catalogue flag and the notice on the course page must agree */
