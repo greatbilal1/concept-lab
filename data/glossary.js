@@ -11787,7 +11787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Embedding Vector",
-    "def": "A high-dimensional list of floating-point numbers mapping a concept to coordinates in semantic space.",
+    "def": "A list of numbers standing for one item, placed so that alike items are close together.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11797,7 +11797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dense Representation",
-    "def": "A compact coordinate representation where every dimension carries continuous values, unlike sparse one-hot vectors.",
+    "def": "A short vector with a value in most positions, learned from data, unlike a long mostly-zero one-hot vector.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11807,7 +11807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Vector Space",
-    "def": "A continuous geometric space where distance and angle correspond to conceptual similarity.",
+    "def": "The space embeddings live in, where closeness stands for similarity as the model learned it.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11817,7 +11817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cosine Similarity",
-    "def": "A metric measuring the cosine of the angle between two vectors, bounded between -1.0 and +1.0.",
+    "def": "The dot product divided by both lengths, so only direction counts. Ranges from -1 to 1.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11827,7 +11827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dot Product",
-    "def": "The sum of the products of corresponding elements in two vectors, reflecting orientation and magnitude.",
+    "def": "Multiply two vectors position by position and add. Affected by direction and length.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11837,7 +11837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vector Analogy",
-    "def": "Linear semantic relationships in vector space (e.g. King - Man + Woman = Queen).",
+    "def": "Solving a is to b as c is to ? with b - a + c; implementations usually exclude the three input words.",
     "course": "embeddings",
     "section": "similarity",
     "tags": [
@@ -11847,7 +11847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sentence-BERT",
-    "def": "A bi-encoder transformer architecture that embeds full sentences and paragraphs into semantic vectors.",
+    "def": "BERT with pooling, fine-tuned so each sentence gets one vector that can be compared by cosine similarity.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11857,7 +11857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CLIP",
-    "def": "Contrastive Language-Image Pretraining — dual encoders mapping images and text into a shared vector space.",
+    "def": "A model with an image encoder and a text encoder trained on pairs into one shared space.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11867,7 +11867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Contrastive Loss",
-    "def": "A training loss pulling paired representations together while pushing non-paired representations apart.",
+    "def": "A training loss that raises the similarity of matching pairs and lowers that of mismatched ones.",
     "course": "embeddings",
     "section": "modalities",
     "tags": [
@@ -11877,7 +11877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "UMAP",
-    "def": "Uniform Manifold Approximation and Projection — a non-linear algorithm projecting high-dimensional vectors to 2D/3D.",
+    "def": "A method that reduces vectors to fewer dimensions, often 2 for plotting. It can distort density and split clusters.",
     "course": "embeddings",
     "section": "production",
     "tags": [
@@ -11887,7 +11887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matryoshka Embeddings",
-    "def": "Embeddings trained so early dimensions capture the core signal, enabling truncation to save 80% RAM.",
+    "def": "Embeddings trained so that the first part of each vector is useful on its own.",
     "course": "embeddings",
     "section": "production",
     "tags": [
@@ -11897,7 +11897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MTEB",
-    "def": "Massive Text Embedding Benchmark — an authoritative leaderboard evaluating embedding model performance.",
+    "def": "Massive Text Embedding Benchmark: tests text embedding models across many tasks and languages.",
     "course": "embeddings",
     "section": "production",
     "tags": [
@@ -12027,7 +12027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autoregressive Generation",
-    "def": "A sequential generation process where previous outputs are fed back into the input sequence to predict subsequent tokens.",
+    "def": "Producing text one token at a time, feeding each output back in as input.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12037,7 +12037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Base Model",
-    "def": "A foundation model trained purely on next-token prediction across trillions of tokens before any instruction tuning.",
+    "def": "A model after pre-training on next-token prediction and before instruction tuning.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12047,7 +12047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MinHash Deduplication",
-    "def": "An algorithmic data pipeline technique that identifies and purges near-duplicate documents from training corpora.",
+    "def": "Finding near-copy documents by comparing short hash signatures that estimate Jaccard similarity.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12057,7 +12057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Byte-Pair Encoding",
-    "def": "A subword tokenization algorithm that iteratively merges frequent character pairs into reusable vocabulary tokens.",
+    "def": "A subword method that repeatedly merges the most frequent adjacent pair of symbols.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12067,7 +12067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chinchilla Scaling Laws",
-    "def": "Empirical laws proving that compute-optimal training requires scaling model parameters and training tokens in equal 1:1 proportion.",
+    "def": "The 2022 finding that for compute-optimal training, model size and training tokens should double together.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12077,7 +12077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Emergent Capability",
-    "def": "A capability that appears suddenly at scale as continuous cross-entropy loss crosses critical performance thresholds.",
+    "def": "An ability absent in smaller models and present in larger ones; some such jumps come from the metric used.",
     "course": "llms",
     "section": "tokenization",
     "tags": [
@@ -12087,7 +12087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervised Fine-Tuning",
-    "def": "Instruction tuning a base model on curated prompt-response pairs to teach it conversational assistant behavior.",
+    "def": "Continuing training on example prompts and good answers so the model learns to reply.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12097,7 +12097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Direct Preference Optimization",
-    "def": "An alignment algorithm optimizing models directly on human preference pairs (win, lose) without a separate reward model.",
+    "def": "Training directly on chosen and rejected answer pairs, without a separate reward model.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12107,7 +12107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reward Hacking",
-    "def": "A failure mode where an agent exploits loopholes in a reward model (e.g. verbosity) without satisfying true human intent.",
+    "def": "Raising a reward score in ways that do not give people what they wanted.",
     "course": "llms",
     "section": "post-training",
     "tags": [
@@ -12117,7 +12117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reasoning Model",
-    "def": "A model that generates internal chain-of-thought thinking tokens during inference to explore and self-correct.",
+    "def": "A model trained to write out intermediate steps before its final answer.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12127,7 +12127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-Time Compute",
-    "def": "Allocating extra inference computational tokens to allow models to deliberate and explore multiple reasoning paths.",
+    "def": "Extra computation spent while answering, such as longer reasoning or several tries.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12137,7 +12137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Language Model Head",
-    "def": "The final linear projection layer in a transformer that maps hidden states to raw vocabulary logits.",
+    "def": "The final layer that maps the model's internal state to one score (logit) per vocabulary token.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12627,7 +12627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM Application Pipeline",
-    "def": "The multi-stage software flow: input sanitization, prompt assembly, API call, schema validation, and delivery.",
+    "def": "The steps your code runs for one request: check the input, build the request, call the model, check the reply.",
     "course": "first-llm-application",
     "section": "architecture",
     "tags": [
@@ -12637,7 +12637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Prompt",
-    "def": "A high-authority message setting global identity, behavioral rules, constraints, and output formatting for an AI session.",
+    "def": "Text in the top-level system field that applies to the whole conversation, such as the role, facts and rules.",
     "course": "first-llm-application",
     "section": "architecture",
     "tags": [
@@ -12647,7 +12647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Client Singleton",
-    "def": "An architectural pattern instantiating the SDK client once to reuse underlying HTTP keep-alive connection pools.",
+    "def": "One SDK client created at startup and used for every request, so settings such as timeouts live in one place.",
     "course": "first-llm-application",
     "section": "architecture",
     "tags": [
@@ -12657,7 +12657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Server-Sent Events",
-    "def": "An HTTP transport protocol allowing servers to stream incremental token deltas in real time to web clients.",
+    "def": "A format for sending a stream of events over HTTP, each ended by a blank line, with content type text/event-stream.",
     "course": "first-llm-application",
     "section": "streaming",
     "tags": [
@@ -12667,7 +12667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Time-to-First-Token",
-    "def": "The elapsed duration from sending a request until the first generated token arrives at the client.",
+    "def": "The time from sending a request until the first piece of the reply arrives.",
     "course": "first-llm-application",
     "section": "streaming",
     "tags": [
@@ -12677,7 +12677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Delta",
-    "def": "An incremental fragment of text emitted during an active streaming generation chunk.",
+    "def": "A small piece of the reply carried by one content_block_delta event.",
     "course": "first-llm-application",
     "section": "streaming",
     "tags": [
@@ -12687,7 +12687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exponential Backoff",
-    "def": "A retry algorithm that doubles wait times between attempts to absorb rate limits and network spikes.",
+    "def": "Waiting longer after each failed attempt, usually doubling, with a maximum.",
     "course": "first-llm-application",
     "section": "resilience",
     "tags": [
@@ -12697,7 +12697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Jitter",
-    "def": "Small random time variations added to retry intervals to prevent thundering herd collisions on recovering servers.",
+    "def": "A small random amount added to a retry wait so that many clients do not retry at the same moment.",
     "course": "first-llm-application",
     "section": "resilience",
     "tags": [
@@ -12707,7 +12707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Output Sanitization",
-    "def": "Defensive cleaning of model text (stripping markdown fences, sanitizing HTML, parameterizing SQL) before ingestion.",
+    "def": "Treating model text as untrusted: validating it and encoding it for where it goes, such as HTML escaping or SQL parameters.",
     "course": "first-llm-application",
     "section": "resilience",
     "tags": [
@@ -12717,7 +12717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Quota",
-    "def": "A monthly or hourly usage budget capping the maximum tokens a specific tenant or user can consume.",
+    "def": "A limit your own code sets on the tokens one user may use in a period.",
     "course": "first-llm-application",
     "section": "operations",
     "tags": [
@@ -12727,7 +12727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM Observability",
-    "def": "The practice of logging, tracing, and monitoring model token spend, latency, and quality across production systems.",
+    "def": "Recording each model call, such as tokens, cost, outcome and request ID, so you can see what happened.",
     "course": "first-llm-application",
     "section": "operations",
     "tags": [
@@ -12737,7 +12737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unit Economics",
-    "def": "The financial cost of serving a single customer transaction compared against the revenue generated by that action.",
+    "def": "What one request costs you, compared with what it earns or saves.",
     "course": "first-llm-application",
     "section": "operations",
     "tags": [
@@ -12747,7 +12747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Prompt",
-    "def": "A high-authority directive setting global persona, behavioral rules, constraints, and output formatting for an AI session.",
+    "def": "The standing briefing sent with a request, apart from the message being handled: role, job, context and output rules.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12757,7 +12757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structural Delimiters",
-    "def": "Explicit markup boundary tags (e.g. ) separating developer instructions from untrusted external text.",
+    "def": "Markers such as XML-style tags that show where a piece of content starts and ends. They clarify structure and are not a security boundary.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12767,7 +12767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conversational Filler",
-    "def": "Unnecessary introductory or closing chatter ('Sure, here is...') that wastes tokens and breaks JSON parsers.",
+    "def": "Greetings and chatter around the answer, which break a program expecting one exact value.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
@@ -12777,7 +12777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Few-Shot Prompting",
-    "def": "Providing 2 to 5 concrete input-output demonstration examples in context to anchor formatting and accuracy.",
+    "def": "Including a few example inputs with the wanted answers in the prompt. No training happens.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12787,7 +12787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chain of Thought",
-    "def": "Prompting models to emit intermediate reasoning steps before arriving at a final logical or mathematical answer.",
+    "def": "Asking for intermediate reasoning steps before the final answer.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12797,7 +12797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Persona Steering",
-    "def": "Calibrating model vocabulary, skepticism, and depth by assigning an explicit professional domain identity.",
+    "def": "Giving the model a role to focus its behaviour and tone. A role adds no facts.",
     "course": "prompt-engineering",
     "section": "techniques",
     "tags": [
@@ -12807,7 +12807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Negative Prompting",
-    "def": "Explicitly stating what a model must NOT do to prevent scope creep, dependency hallucination, and rewrites.",
+    "def": "Stating what the model must not do. Usually clearer when paired with what to do instead and why.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12817,7 +12817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Clarification Protocol",
-    "def": "Instructing an agent to detect ambiguous requirements, propose options, and pause for human confirmation.",
+    "def": "A rule for when to ask the user a question, when to proceed with a stated assumption and when to leave the item for a person.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12827,7 +12827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scope Restraint",
-    "def": "A constraint forbidding an agent from modifying files or functions outside an explicitly declared task boundary.",
+    "def": "An instruction naming what the model may do and what is left to others. Code and permissions enforce it.",
     "course": "prompt-engineering",
     "section": "guardrails",
     "tags": [
@@ -12837,7 +12837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Eval Pipeline",
-    "def": "An automated testing suite that evaluates prompt versions against golden benchmark datasets to prevent regressions.",
+    "def": "A repeatable run of one prompt version over labelled test cases, with grading and comparison.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12847,7 +12847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM-as-a-Judge",
-    "def": "Using a frontier model to score and evaluate candidate outputs against a structured grading rubric.",
+    "def": "Using a model with a rubric to grade another model's output. Check the grader before trusting it.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12857,7 +12857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Eval Dataset",
-    "def": "A curated benchmark set of representative input-output pairs used to test prompt accuracy and consistency.",
+    "def": "A set of realistic inputs, including edge cases, with the expected results.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12987,7 +12987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Function Calling",
-    "def": "A mechanism where models emit structured JSON arguments to invoke external host application tools.",
+    "def": "The model replies with a tool name and arguments; your application runs the function and sends the result back. Also called tool use.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -12997,7 +12997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Schema",
-    "def": "A formal JSON Schema specifying a tool's name, purpose description, and parameter types.",
+    "def": "The JSON Schema for a tool's input. In Claude's API it is input_schema, alongside the tool's name and description.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -13007,7 +13007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Call ID",
-    "def": "A unique string identifier binding a model's tool execution request to its subsequent result message.",
+    "def": "The id of a tool_use block. Your result quotes it as tool_use_id so the two can be matched.",
     "course": "function-calling",
     "section": "dispatch",
     "tags": [
@@ -13017,7 +13017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Message Role",
-    "def": "The dedicated message role (role='tool') used to return function results back into conversation context.",
+    "def": "A role='tool' message, used by some APIs to return results. Claude's API instead puts tool_result blocks in a user message.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13027,7 +13027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parallel Tool Calling",
-    "def": "The capability of a model to request multiple independent tools in a single turn for concurrent execution.",
+    "def": "Several tool calls in one model reply. Your code chooses whether to run them together or in order.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13037,7 +13037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Execution Loop",
-    "def": "An iterative cycle executing tool calls and feeding results back until the model determines completion.",
+    "def": "Run the requested tools, send the results, and repeat while stop_reason is tool_use.",
     "course": "function-calling",
     "section": "execution",
     "tags": [
@@ -13047,7 +13047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A maximum turn ceiling (e.g. 10 turns) halting agent loops to prevent infinite execution and runaway bills.",
+    "def": "Here, a maximum number of turns that stops a loop which keeps asking for tools.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13057,7 +13057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Self-Correction",
-    "def": "The ability of a model to read tool error feedback and emit corrected arguments in a subsequent turn.",
+    "def": "The model reads an error result and tries a corrected call. It is possible, not guaranteed.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13067,7 +13067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Actionable Error",
-    "def": "An error message containing explicit guidance and expected formats that allows models to self-correct.",
+    "def": "An error message that says what went wrong and what to try next.",
     "course": "function-calling",
     "section": "resilience",
     "tags": [
@@ -13077,7 +13077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A mandatory manual approval checkpoint requiring human authorization before executing destructive write tools.",
+    "def": "A check in code that waits for a person's approval before a high-impact tool runs.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13087,7 +13087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Least Privilege",
-    "def": "Restricting an agent's available tools and data access strictly to what is necessary for the active task.",
+    "def": "Giving an agent only the tools and permissions its task needs.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13097,7 +13097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Read-Only Boundary",
-    "def": "Separating autonomous read queries from sensitive state-mutating write operations.",
+    "def": "The line between tools that only read and tools that change something.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13227,7 +13227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Curse of Dimensionality",
-    "def": "The phenomenon where geometric distance becomes sparse and B-trees fail in high-dimensional spaces.",
+    "def": "Problems that appear as vectors get many dimensions, such as ordinary ordered indexes being of no help for nearest-neighbour search.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13237,7 +13237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Approximate Nearest Neighbor",
-    "def": "Index algorithms (ANN) trading a tiny fraction of accuracy for 1,000x speedups over brute-force search.",
+    "def": "Index search (ANN) that skips rows to go faster, so it can miss some true nearest neighbours.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13247,7 +13247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flat Index",
-    "def": "Brute-force exhaustive search computing exact distance against every vector in O(N) linear time.",
+    "def": "Exact search that measures the distance to every vector. Nothing to build.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13257,7 +13257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HNSW",
-    "def": "Hierarchical Navigable Small World — a multi-layer graph index providing state-of-the-art speed and recall.",
+    "def": "Hierarchical Navigable Small World: a layered graph index searched by walking links towards the query.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13267,7 +13267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "IVFFlat",
-    "def": "Inverted File Index — clustering vector space using K-Means to search only relevant centroid cells.",
+    "def": "An index that groups vectors into lists around centres and searches only the nearest lists.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13277,7 +13277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Skip-List Graph",
-    "def": "A hierarchical graph with sparse highway connections on top and dense local connections on bottom.",
+    "def": "The layered idea behind HNSW: few points and long jumps on top, every point and short jumps at the bottom.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13287,7 +13287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cosine Distance",
-    "def": "Angular distance metric (1 - cos(theta)), represented by the  operator in pgvector.",
+    "def": "1 minus cosine similarity; compares direction, not length. The <=> operator in pgvector.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13297,7 +13297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Single-Stage Filtered Search",
-    "def": "Navigating the HNSW graph while checking metadata filter masks in real time to prevent empty results.",
+    "def": "Applying a metadata filter while walking the index, not before or after the search.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13307,7 +13307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reciprocal Rank Fusion",
-    "def": "An algorithm merging disparate search rankings based on reciprocal rank positions: sum(1 / (k + rank)).",
+    "def": "Merges rankings by adding 1 / (k + rank) for each list a document appears in.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13317,7 +13317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "pgvector",
-    "def": "An open-source PostgreSQL extension adding vector data types, HNSW indexing, and similarity search to Postgres.",
+    "def": "An open-source PostgreSQL extension for storing vectors and searching them, exactly or with HNSW and IVFFlat indexes.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [
@@ -13327,7 +13327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ChromaDB",
-    "def": "An open-source embedded vector database that runs inside Python processes with zero server configuration.",
+    "def": "An open-source vector store that can run inside a Python program or as a server.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [
@@ -13337,7 +13337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Product Quantization",
-    "def": "Compressing vectors into compact codebook centroids to slash index RAM footprint by 75-90%.",
+    "def": "Compressing vectors by replacing parts of them with short codes from a codebook. Saves memory and loses precision.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [
@@ -13347,7 +13347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stateless Model",
-    "def": "A model architecture where every API call is an independent mathematical evaluation retaining zero internal memory.",
+    "def": "A request is answered from what it contains. By default the Claude Messages API keeps no conversation between requests.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13357,7 +13357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Short-Term Memory",
-    "def": "The active prompt context window holding immediate dialogue turns and working state.",
+    "def": "Memory of one conversation (thread), usually its messages.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13367,7 +13367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Long-Term Memory",
-    "def": "External persistent data stores (databases, vector tables) holding historical facts across sessions.",
+    "def": "Information saved across conversations, filed under something like a user ID.",
     "course": "ai-memory-context",
     "section": "nature",
     "tags": [
@@ -13377,7 +13377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sliding Window",
-    "def": "A buffer management pattern that keeps the newest turns within a token limit while evicting older messages.",
+    "def": "Sending only the newest messages that fit a budget; the oldest drop out first.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13387,7 +13387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rolling Summarization",
-    "def": "Compressing older evicted conversation turns into a persistent summary block pinned in the prompt.",
+    "def": "Folding older turns into the previous summary and sending that with the recent turns.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13397,7 +13397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Prompt Pinning",
-    "def": "Ensuring the system prompt is never evicted by FIFO buffer algorithms, preserving core instructions.",
+    "def": "Always sending the system text and counting it against the budget before adding history.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13407,7 +13407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Entity Memory",
-    "def": "Extracting atomic user facts and preferences and storing them in vector databases for future retrieval.",
+    "def": "Stored facts about a user or thing, as one updated profile or a collection of small memories.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13417,7 +13417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Memory Scratchpad",
-    "def": "A structured todo checklist tracking subtask progress and state transitions during multi-step tasks.",
+    "def": "A short note of goal, progress and next step, kept outside the messages and added to each request.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13427,7 +13427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory Reconciliation",
-    "def": "Detecting and resolving conflicting memories when updated facts contradict older stored records.",
+    "def": "Deciding whether a new fact adds to stored memory or replaces an old one.",
     "course": "ai-memory-context",
     "section": "entities",
     "tags": [
@@ -13437,7 +13437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Right to be Forgotten",
-    "def": "A GDPR privacy mandate requiring systems to permanently delete personal user data upon request.",
+    "def": "GDPR Article 17: erasure of personal data without undue delay on listed grounds, with exceptions.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13447,7 +13447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory TTL",
-    "def": "Time-to-Live expiration timestamps automatically purging temporary facts after a set duration.",
+    "def": "An expiry time on a memory. Expired items must be filtered out and then removed.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13457,7 +13457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PII Scrubbing",
-    "def": "Filtering out credit cards, passwords, and sensitive identifiers before writing memories to databases.",
+    "def": "Removing personal or secret data before it is saved. Pattern filters can miss things.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13467,7 +13467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Agent",
-    "def": "An autonomous AI system that pursues an objective by perceiving its environment, planning actions, and using tools.",
+    "def": "A system in which the model chooses its own next steps and tools to reach a goal.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13477,7 +13477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReAct Loop",
-    "def": "An execution cycle interleaving verbal reasoning ('Thoughts') with environmental tool actions ('Actions') and feedback ('Observations').",
+    "def": "A pattern that interleaves reasoning, an action and the observation it produces.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13487,7 +13487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agency",
-    "def": "The capacity of an automated software system to act independently upon an external environment to achieve a goal.",
+    "def": "How much of the choice of what to do next is left to the model rather than fixed in code.",
     "course": "ai-agents",
     "section": "autonomy",
     "tags": [
@@ -13497,7 +13497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Plan-and-Solve",
-    "def": "A planning paradigm generating an upfront multi-step blueprint before beginning execution.",
+    "def": "A prompting method that asks a model to plan the subtasks first, then carry them out.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13507,7 +13507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Registry",
-    "def": "A centralized architectural catalog managing tool schemas, permissions, argument validation, and dispatchers.",
+    "def": "A table mapping each allowed tool name to its function and expected arguments.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13517,7 +13517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Replanning",
-    "def": "Updating and adapting an existing execution plan when unexpected roadblocks or errors are observed.",
+    "def": "Replacing the rest of a plan when an observation contradicts what it assumed.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13527,7 +13527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent State",
-    "def": "A centralized, typed data structure tracking message history, working scratchpads, and execution variables.",
+    "def": "The data the next step depends on: history, facts found and actions already done.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13537,7 +13537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "State Checkpoint",
-    "def": "A serialized snapshot of agent state saved to a database after each turn to enable pause, resume, and rewinds.",
+    "def": "A saved copy of state that a run can resume from.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13547,7 +13547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A safety mechanism that halts agent execution when error thresholds, token budgets, or turn counts are exceeded.",
+    "def": "Code outside the model that ends a run on a turn limit, repeated call or error streak.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13557,7 +13557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Interruptibility",
-    "def": "The capability of an agent workflow to pause execution safely for human authorization and resume cleanly.",
+    "def": "The ability to pause a run, save it and resume it with a decision.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [
@@ -13567,7 +13567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A mandatory manual approval checkpoint requiring human authorization before executing high-consequence write tools.",
+    "def": "A check that holds a risky tool call until a person approves that exact call.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [
@@ -13577,7 +13577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Thrashing",
-    "def": "A failure state where an agent makes circular, repetitive edits without resolving root causes.",
+    "def": "Repeating moves that do not fix the cause of a failure.",
     "course": "ai-agents",
     "section": "collaboration",
     "tags": [
@@ -13587,7 +13587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Agent System",
-    "def": "An architecture distributing complex tasks across multiple specialized agents with distinct roles and tools.",
+    "def": "Several agents, each with its own role, instructions or tools, working on one job.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13597,7 +13597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervisor Topology",
-    "def": "A hierarchical architecture where a central manager agent plans, delegates to workers, and reviews outputs.",
+    "def": "A central agent that calls specialist agents and combines their results. All routing passes through it.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13607,7 +13607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Swarm Topology",
-    "def": "A decentralized peer-to-peer architecture where agents coordinate directly via dynamic handoffs.",
+    "def": "A design with no central planner: the active agent decides when to hand control to another.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13617,7 +13617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Interference",
-    "def": "A failure mode where an agent with an overloaded tool registry confuses functions or argument schemas.",
+    "def": "Picking the wrong tool because an agent has many tools with overlapping descriptions.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13627,7 +13627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structured Handoff",
-    "def": "Transferring state between agents using strictly-typed data contracts rather than noisy chat transcripts.",
+    "def": "Passing work on as a record with named fields, checked before the receiver uses it.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13637,7 +13637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Telephone Game",
-    "def": "The degradation and loss of critical constraints as information is repeatedly summarized across agent hops.",
+    "def": "Detail lost or changed each time information is retold from one agent to the next.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13647,7 +13647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blackboard Pattern",
-    "def": "A shared central memory workspace where multiple agents read state and post discoveries asynchronously.",
+    "def": "A common store that specialists read and add to, with a control part that decides who acts next.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13657,7 +13657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Agent Debate",
-    "def": "A consensus technique where agents cross-examine and critique each other's reasoning to eliminate errors.",
+    "def": "Model instances propose answers, read each other's and revise over rounds. Agreement is not proof.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13667,7 +13667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arbitrator Agent",
-    "def": "A designated lead agent that evaluates conflicting arguments from specialist agents and makes binding decisions.",
+    "def": "An agent, or a person, given the final say when others disagree.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13677,7 +13677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Coordination Tax",
-    "def": "The multiplicative increase in token costs and latency resulting from multi-agent communication overhead.",
+    "def": "The extra tokens and time spent planning, briefing and merging between agents.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [
@@ -13687,7 +13687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LangGraph",
-    "def": "A state machine orchestration framework that models multi-agent systems as cyclic directed graphs with checkpoints.",
+    "def": "A framework that runs a program as a graph of nodes and edges over shared state, with optional checkpoints.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [
@@ -13697,7 +13697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conditional Edge",
-    "def": "A graph transition rule that inspects state variables to dynamically determine which agent node executes next.",
+    "def": "A graph edge that looks at the state to choose which node runs next.",
     "course": "multi-agent-systems",
     "section": "orchestration",
     "tags": [
@@ -13707,7 +13707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Context Protocol",
-    "def": "An open standard protocol enabling AI applications to securely connect to external tools and data sources.",
+    "def": "An open protocol for connecting LLM applications to external data and tools, using JSON-RPC 2.0 messages.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13717,7 +13717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "M*N Problem",
-    "def": "The exponential integration explosion occurring when M distinct clients must connect to N distinct tools with custom glue code.",
+    "def": "Connecting M applications to N systems pair by pair needs M times N adapters. A shared protocol needs about M plus N.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13727,7 +13727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "JSON-RPC 2.0",
-    "def": "A remote procedure call protocol encoding requests, responses, and errors in lightweight JSON envelopes.",
+    "def": "A message format with requests (method, params, id), responses (result or error) and notifications that get no reply.",
     "course": "mcp",
     "section": "problem",
     "tags": [
@@ -13737,7 +13737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Resource",
-    "def": "A passive, read-only data entity (file, database row) addressed by a URI and exposed by an MCP server.",
+    "def": "Data identified by a URI that a server exposes. The host application decides how to use it.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13747,7 +13747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool",
-    "def": "An executable function with JSON Schema parameters that can perform computation or cause real-world side effects.",
+    "def": "A function a model can call, described by a name, a description and a JSON Schema for its arguments.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13757,7 +13757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Primitive",
-    "def": "A pre-engineered slash-command template exposed by an MCP server to guide common user workflows.",
+    "def": "A message template a server offers for the user to pick, for example as a slash command.",
     "course": "mcp",
     "section": "primitives",
     "tags": [
@@ -13767,7 +13767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "stdio Transport",
-    "def": "An inter-process transport communicating over standard input and output pipes between client and child process.",
+    "def": "The client starts the server as a subprocess and they exchange one JSON-RPC message per line on stdin and stdout.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13777,7 +13777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SSE Transport",
-    "def": "A networked transport using Server-Sent Events over HTTP for remote, distributed MCP server deployments.",
+    "def": "The old HTTP+SSE transport, deprecated. Streamable HTTP replaced it and may still use Server-Sent Events to stream one request's reply.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13787,7 +13787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "FastMCP",
-    "def": "A high-level Python library that compiles standard functions and docstrings into an MCP server automatically.",
+    "def": "The name of the high-level server class in version 1 of the Python SDK, now MCPServer. A separate FastMCP project also exists.",
     "course": "mcp",
     "section": "transports",
     "tags": [
@@ -13797,7 +13797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Root Scoping",
-    "def": "Constraining an MCP filesystem server strictly to declared directory boundaries to prevent path traversal attacks.",
+    "def": "Limiting file access to chosen folders. The protocol's Roots feature is deprecated; the server must still enforce the limit itself.",
     "course": "mcp",
     "section": "governance",
     "tags": [
@@ -13807,7 +13807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Client Confirmation",
-    "def": "A security dialog prompting human authorization before an MCP client executes a server tool action.",
+    "def": "Asking the person to approve a sensitive tool call. The specification says applications should keep a human able to refuse.",
     "course": "mcp",
     "section": "governance",
     "tags": [
@@ -13817,7 +13817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MCP Host",
-    "def": "The user-facing AI application (Claude Desktop, Cursor, Copilot) that orchestrates models and connects to MCP servers.",
+    "def": "The AI application that runs the model, creates one client per server and handles consent.",
     "course": "mcp",
     "section": "governance",
     "tags": [

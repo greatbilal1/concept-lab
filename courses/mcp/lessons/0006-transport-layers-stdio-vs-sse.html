@@ -26,71 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Transports</span>
 
   <h1 class="lesson-title">Transport Layers: stdio vs Server-Sent Events (SSE)</h1>
-  <p class="lesson-lede">
-    Transport protocols: local standard I/O (stdio) vs remote HTTP Server-Sent Events (SSE) for distributed deployments.
-  </p>
+  <p class="lesson-lede">The shop server should now serve every staff laptop, not just yours. A tutorial says "use SSE". That advice is out of date.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the architectural differences and trade-offs between stdio and SSE transport layers.</span>
-    <span><b>Mission link</b> Mastering transport layers: stdio vs server-sent events (sse) across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Pick stdio or Streamable HTTP and build the headers an HTTP request needs</span>
+    <span><b>Mission link</b> The transport decides who can reach your server</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Transport Layers: stdio vs Server-Sent Events (SSE)</h2>
-  <p>The Model Context Protocol defines a clean separation between the <strong>message format</strong> (JSON-RPC 2.0) and the <strong>transport mechanism</strong> that delivers those bytes. The MCP specification defines two official transport standards:</p>
+  <h2><span class="n">1</span>Two standard transports</h2>
+<p>The messages are the same JSON-RPC either way. Only the delivery differs.</p>
+  <div id="cards1"></div>
+<p>The reply to a POST is either one JSON object or a <b>Server-Sent Events</b> (SSE) stream for that request, which can carry progress notifications before the final response. So SSE is still used, inside Streamable HTTP.</p>
+<p>The old <b>HTTP+SSE transport</b> from 2024 is a different thing. It was replaced in revision <code>2025-03-26</code> and is now formally deprecated. Use Streamable HTTP for new servers.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Transport protocols: local standard I/O (stdio) vs remote HTTP Server-Sent Events (SSE) for distributed deployments.
-  </div>
+  <h2><span class="n">2</span>What goes on the wire</h2>
+<p>On stdio a newline ends a message, so a message must not contain one. JSON encoding handles that:</p>
+  <pre><code data-lang="python">import json
+wire = json.dumps({"note": "two\nlines"})
+print(wire)
+print("newline characters in the message:", wire.count("\n"))</code></pre>
+  <pre><code data-lang="text">{"note": "two\nlines"}
+newline characters in the message: 0</code></pre>
+<p>Over HTTP, parts of the body are repeated as headers, so that proxies can route without reading JSON. A tool call looks like this (the body is shortened):</p>
+  <pre><code data-lang="http">POST /mcp HTTP/1.1
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: check_stock
 
-  <div id="predict1"></div>
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+ "params": {"name": "check_stock", "arguments": {"item": "inner tube"}}}</code></pre>
+<p>If a header and the body disagree, a server that reads the body rejects the request with <code>400</code> and error <code>-32020</code>.</p>
+  <div id="trace2"></div>
+<p>An HTTP server is reachable by more than you may intend. It must check the <code>Origin</code> header to block DNS rebinding and answer <code>403</code> to an invalid one. When running locally it should listen on <code>127.0.0.1</code> only.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">2</span>stdio vs SSE Transport Comparison</h2>
-  <ul><li><strong>1. `stdio` (Standard Input/Output):</strong> The client launches the server as a local child subprocess on the same machine. Messages are exchanged over stdin/stdout pipes. <em>Best for:</em> Desktop apps, local development, extreme speed, zero network ports, maximum security.</li><li><strong>2. `SSE` (Server-Sent Events over HTTP):</strong> The server runs as a standalone HTTP web server (often in a Docker container or cloud Kubernetes cluster). The client connects over HTTP: the server streams events via an SSE endpoint (`/sse`), and the client sends requests via HTTP POST (`/messages`). <em>Best for:</em> Enterprise shared microservices, cloud deployments, and multi-user systems.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>SSE Communication Flow</h2>
-  <pre><code># The Transport Architecture Comparison:
-# STDIO (Local Subprocess):
-# [Client Host] === stdin/stdout pipes ===> [Local Server Process]
-# (Fast, secure, same machine, zero open network ports!)
-#
-# SSE (Remote HTTP Network):
-# [Client Host] --- HTTP POST (/messages) ---> [Remote Web Server]
-# [Client Host] <--- text/event-stream (/sse) - [Remote Web Server]
-# (Networked, distributed, cross-machine, cloud-hosted!)</code></pre><div class="callout"><p><strong>The Transport Rule:</strong> Use `stdio` for personal tools and desktop IDEs. Use `SSE` when hosting a shared enterprise tool (like internal corporate databases) across a remote network.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the transport layers sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the architectural differences and trade-offs between stdio and SSE transport layers.</p>
+    <p>You can choose a transport and write a correct Streamable HTTP request.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where transport layers: stdio vs server-sent events (sse) applies.</li>
-    <li>Author a unit test or verification script exercising transport layers: stdio vs server-sent events (sse).</li>
-    <li>Document team architectural conventions regarding transport layers: stdio vs server-sent events (sse).</li>
+    <li>Add the MCP-Protocol-Version check: compare the header with _meta.</li>
+    <li>Go on to <a href="0007-mcp-security-authentication-permissions.html">Lesson 07</a>: security.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Transport Layers: stdio vs Server-Sent Events (SSE).
+    <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http">MCP specification 2026-07-28: Streamable HTTP</a>, with <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio">stdio</a> and the <a href="https://modelcontextprotocol.io/specification/2026-07-28/deprecated">deprecated features</a> list.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I move a stdio server to HTTP?", "what happens if the stream drops halfway?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,125 +105,142 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "When should an MCP architecture use the HTTP with Server-Sent Events (SSE) transport instead of the default stdio transport?",
-    a: ["When the MCP Server runs on a remote cloud server or separate host machine across a network from the client","When the client runs on a laptop","When the server has no internet access","stdio is obsolete and should never be used"],
-    c: 0,
-    why: "SSE enables distributed networking across machines; stdio is strictly for local same-machine subprocesses."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "stdio",
+      "body": "The client launches the server as a subprocess. One message per line. Suits a local server used by one app."
+    },
+    {
+      "title": "Streamable HTTP",
+      "body": "The server runs on its own and serves many clients. Each message is its own POST to one endpoint, such as https://example.com/mcp."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "stdio Transport (Local Pipes)",
-            "lines": [
-                  "Client launches child process directly",
-                  "stdin / stdout pipe communication",
-                  "Ultra-fast, zero ports, 100% private to laptop"
-            ]
-      },
-      {
-            "title": "SSE Transport (Remote HTTP)",
-            "lines": [
-                  "Runs as independent web service",
-                  "text/event-stream + HTTP POST endpoints",
-                  "Distributed across cloud networks & VPCs"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the check",
+  "code": [
+    "header_name = \"check_stock\"",
+    "body_name = \"delete_stock\"",
+    "status = 200",
+    "if header_name != body_name:",
+    "    status = 400"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "header_name": "'check_stock'"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "body_name": "'delete_stock'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "status": "200"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "status": "400"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Transport Layers: stdio vs Server-Sent Events (SSE)",
-      "def execute_flow():",
-      "    # Transport protocols: local standard I/O (stdio) vs...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Transport Layers: stdio vs Server-Sent Events (SSE)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Client connects to /sse"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Client sends HTTP POST"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A server on your own machine listens on 0.0.0.0 with no authentication. Who can call its tools?",
+  "a": [
+    "Only programs you start",
+    "Anyone who can reach that port on your network",
+    "Nobody until you approve them"
+  ],
+  "c": 1,
+  "why": "0.0.0.0 means every network interface. Binding to 127.0.0.1 keeps other machines out, though local programs can still connect."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While stdio transport connects local subprocesses over standard I/O pipes, {1} transport enables distributed networking across remote {2} servers."
-],
-    blanks: [
-      {
-            "a": [
-                  "SSE"
-            ],
-            "why": "Server-Sent Events over HTTP"
-      },
-      {
-            "a": [
-                  "cloud"
-            ],
-            "why": "Remote hosted web infrastructure"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "headers_for(req) sends too little. Add Accept (both content types), Mcp-Method, and Mcp-Name for tools/call, prompts/get (params name) and resources/read (params uri).",
+  "starter": "def headers_for(req):\n    return {\"MCP-Protocol-Version\": \"2026-07-28\"}\n\nprint(headers_for({\"method\": \"tools/call\", \"params\": {\"name\": \"check_stock\"}}))\n",
+  "solution": "def headers_for(req):\n    headers = {\"MCP-Protocol-Version\": \"2026-07-28\",\n               \"Accept\": \"application/json, text/event-stream\",\n               \"Mcp-Method\": req[\"method\"]}\n    if req[\"method\"] in (\"tools/call\", \"prompts/get\"):\n        headers[\"Mcp-Name\"] = req[\"params\"][\"name\"]\n    elif req[\"method\"] == \"resources/read\":\n        headers[\"Mcp-Name\"] = req[\"params\"][\"uri\"]\n    return headers\n\nprint(headers_for({\"method\": \"tools/call\", \"params\": {\"name\": \"check_stock\"}}))\n",
+  "tests": [
+    {
+      "code": "h = headers_for({\"method\": \"tools/call\", \"params\": {\"name\": \"check_stock\"}})\nassert h[\"Mcp-Method\"] == \"tools/call\" and h[\"Mcp-Name\"] == \"check_stock\"",
+      "message": "A tool call names its method and tool"
+    },
+    {
+      "code": "h = headers_for({\"method\": \"resources/read\", \"params\": {\"uri\": \"shop://hours\"}})\nassert h[\"Mcp-Name\"] == \"shop://hours\"",
+      "message": "A resource read uses the URI"
+    },
+    {
+      "code": "h = headers_for({\"method\": \"tools/list\", \"params\": {}})\nassert \"Mcp-Name\" not in h",
+      "message": "Listing has no Mcp-Name"
+    },
+    {
+      "code": "h = headers_for({\"method\": \"tools/list\", \"params\": {}})\nassert \"application/json\" in h[\"Accept\"] and \"text/event-stream\" in h[\"Accept\"]",
+      "message": "Accept lists both content types"
+    }
+  ],
+  "hints": [
+    "Mcp-Method is req[\"method\"].",
+    "resources/read uses params[\"uri\"], not params[\"name\"]."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What two HTTP endpoints are typically provided by an MCP server running on SSE transport?",
-      a: ["An SSE streaming endpoint (e.g. /sse) for server-to-client events, and an HTTP POST endpoint (e.g. /messages) for client requests","A login page and a logout page","An image gallery and a video player","An FTP server and a DNS server"],
-      c: 0,
-      why: "SSE streams responses to the client, while POST delivers client requests to the server."
-    },
-    {
-      q: "Why is stdio transport considered naturally more secure for local desktop tools?",
-      a: ["It does not bind to any network ports or IP addresses, making it completely inaccessible to external network attackers","It encrypts the computer screen","It runs without a CPU","It deletes all network cards"],
-      c: 0,
-      why: "stdio uses local OS process pipes, eliminating network exposure and port sniffing."
-    },
-    {
-      q: "What happens if a network interruption drops an active SSE transport connection?",
-      a: ["The client attempts to reconnect using standard HTTP/SSE reconnection protocols and resumes event streaming","The computer hard drive is formatted","The database is deleted","The server must be reinstalled"],
-      c: 0,
-      why: "SSE includes built-in HTTP reconnection semantics to recover from transient network drops."
-    },
-    {
-      q: "How does Docker facilitate deploying remote MCP servers with SSE transport?",
-      a: ["It packages the server, dependencies, and environment into a portable container that can be deployed to AWS or Kubernetes","It turns off the internet","It converts Python to HTML","It makes servers run on batteries"],
-      c: 0,
-      why: "Containers package dependencies and expose clean HTTP/SSE endpoints for remote deployment."
-    }
-  ]);
+  {
+    "q": "A local server used only by your editor. Which transport fits?",
+    "a": [
+      "HTTP+SSE",
+      "stdio",
+      "Email",
+      "Streamable HTTP on 0.0.0.0"
+    ],
+    "c": 1,
+    "why": "stdio needs no open port, and the editor starts and stops the process. HTTP+SSE is deprecated."
+  },
+  {
+    "q": "How does a client send a message in Streamable HTTP?",
+    "a": [
+      "A new POST each time",
+      "One long-lived GET connection",
+      "A line on stdin",
+      "A WebSocket frame"
+    ],
+    "c": 0,
+    "why": "The 2026-07-28 revision removed the GET stream. WebSocket is not one of the standard transports."
+  },
+  {
+    "q": "What is SSE's role in Streamable HTTP?",
+    "a": [
+      "None at all",
+      "Optional reply stream",
+      "The way clients send requests",
+      "A login method"
+    ],
+    "c": 1,
+    "why": "A server may answer with a stream or a single JSON object. Requests travel by POST."
+  },
+  {
+    "q": "Why validate the Origin header?",
+    "a": [
+      "To speed up routing",
+      "To pick a protocol version",
+      "To stop DNS rebinding",
+      "To compress replies"
+    ],
+    "c": 2,
+    "why": "Without the check, a remote web page could reach a server running on your machine."
+  }
+]);
 </script>
 </body>
 </html>

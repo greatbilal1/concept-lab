@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "curse", title: "Curse of Dimensionality",
     terms: [
-      { term: "Curse of Dimensionality", def: "The phenomenon where geometric distance becomes sparse and B-trees fail in high-dimensional spaces.", lesson: 1, tags: ["math","vectors"] },
-      { term: "Approximate Nearest Neighbor", def: "Index algorithms (ANN) trading a tiny fraction of accuracy for 1,000x speedups over brute-force search.", lesson: 1, tags: ["search","algorithms"] },
-      { term: "Flat Index", def: "Brute-force exhaustive search computing exact distance against every vector in O(N) linear time.", lesson: 1, tags: ["search","indexing"] }
+      { term: "Curse of Dimensionality", def: "Problems that appear as vectors get many dimensions, such as ordinary ordered indexes being of no help for nearest-neighbour search.", lesson: 1, tags: ["math","vectors"] },
+      { term: "Approximate Nearest Neighbor", def: "Index search (ANN) that skips rows to go faster, so it can miss some true nearest neighbours.", lesson: 1, tags: ["search","algorithms"] },
+      { term: "Flat Index", def: "Exact search that measures the distance to every vector. Nothing to build.", lesson: 1, tags: ["search","indexing"] }
     ]
   },
   {
     id: "algorithms", title: "Index Algorithms",
     terms: [
-      { term: "HNSW", def: "Hierarchical Navigable Small World — a multi-layer graph index providing state-of-the-art speed and recall.", lesson: 2, tags: ["algorithms","hnsw"] },
-      { term: "IVFFlat", def: "Inverted File Index — clustering vector space using K-Means to search only relevant centroid cells.", lesson: 2, tags: ["algorithms","clustering"] },
-      { term: "Skip-List Graph", def: "A hierarchical graph with sparse highway connections on top and dense local connections on bottom.", lesson: 2, tags: ["data-structures","hnsw"] }
+      { term: "HNSW", def: "Hierarchical Navigable Small World: a layered graph index searched by walking links towards the query.", lesson: 2, tags: ["algorithms","hnsw"] },
+      { term: "IVFFlat", def: "An index that groups vectors into lists around centres and searches only the nearest lists.", lesson: 2, tags: ["algorithms","clustering"] },
+      { term: "Skip-List Graph", def: "The layered idea behind HNSW: few points and long jumps on top, every point and short jumps at the bottom.", lesson: 2, tags: ["data-structures","hnsw"] }
     ]
   },
   {
     id: "metrics-search", title: "Metrics & Hybrid Search",
     terms: [
-      { term: "Cosine Distance", def: "Angular distance metric (1 - cos(theta)), represented by the <=> operator in pgvector.", lesson: 3, tags: ["metrics","pgvector"] },
-      { term: "Single-Stage Filtered Search", def: "Navigating the HNSW graph while checking metadata filter masks in real time to prevent empty results.", lesson: 4, tags: ["search","filtering"] },
-      { term: "Reciprocal Rank Fusion", def: "An algorithm merging disparate search rankings based on reciprocal rank positions: sum(1 / (k + rank)).", lesson: 6, tags: ["algorithms","hybrid"] }
+      { term: "Cosine Distance", def: "1 minus cosine similarity; compares direction, not length. The <=> operator in pgvector.", lesson: 3, tags: ["metrics","pgvector"] },
+      { term: "Single-Stage Filtered Search", def: "Applying a metadata filter while walking the index, not before or after the search.", lesson: 4, tags: ["search","filtering"] },
+      { term: "Reciprocal Rank Fusion", def: "Merges rankings by adding 1 / (k + rank) for each list a document appears in.", lesson: 6, tags: ["algorithms","hybrid"] }
     ]
   },
   {
     id: "operations", title: "Stores & Operations",
     terms: [
-      { term: "pgvector", def: "An open-source PostgreSQL extension adding vector data types, HNSW indexing, and similarity search to Postgres.", lesson: 7, tags: ["databases","postgres"] },
-      { term: "ChromaDB", def: "An open-source embedded vector database that runs inside Python processes with zero server configuration.", lesson: 7, tags: ["databases","embedded"] },
-      { term: "Product Quantization", def: "Compressing vectors into compact codebook centroids to slash index RAM footprint by 75-90%.", lesson: 8, tags: ["compression","memory"] }
+      { term: "pgvector", def: "An open-source PostgreSQL extension for storing vectors and searching them, exactly or with HNSW and IVFFlat indexes.", lesson: 7, tags: ["databases","postgres"] },
+      { term: "ChromaDB", def: "An open-source vector store that can run inside a Python program or as a server.", lesson: 7, tags: ["databases","embedded"] },
+      { term: "Product Quantization", def: "Compressing vectors by replacing parts of them with short codes from a codebook. Saves memory and loses precision.", lesson: 8, tags: ["compression","memory"] }
     ]
   }
 ];

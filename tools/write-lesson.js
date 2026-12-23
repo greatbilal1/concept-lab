@@ -95,7 +95,7 @@ function checkQuiz(quiz) {
   if (!Array.isArray(quiz) || quiz.length < 4) fail("need at least 4 quiz questions");
   const choice = quiz.filter((q) => !q.type);
   const longest = choice.filter((q) => q.a[q.c].length > Math.max(...q.a.filter((_, i) => i !== q.c).map((a) => a.length)));
-  if (longest.length > choice.length / 2) fail("the right answer is the longest in most questions");
+  if (longest.length > choice.length / 2) fail("the right answer is the longest in most questions: " + longest.map((q) => q.q).join(" | "));
   if (choice.length > 2 && new Set(choice.map((q) => q.c)).size < 2) fail("the right answer is always in the same place");
 }
 

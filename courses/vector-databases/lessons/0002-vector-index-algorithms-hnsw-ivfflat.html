@@ -26,66 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Index Algorithms</span>
 
   <h1 class="lesson-title">Vector Index Algorithms: Flat vs HNSW vs IVFFlat</h1>
-  <p class="lesson-lede">
-    The workhorses of vector search: Inverted File Index (IVFFlat) and Hierarchical Navigable Small World (HNSW).
-  </p>
+  <p class="lesson-lede">You add an index, searches get faster, and one day the best note stops appearing. Nothing errored. The index simply never looked at it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mechanics, trade-offs, and graph topology of HNSW and IVFFlat indexes.</span>
-    <span><b>Mission link</b> Mastering vector index algorithms: flat vs hnsw vs ivfflat across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Explain flat, IVFFlat and HNSW search, and fix a missed result by searching more</span>
+    <span><b>Mission link</b> Choose an index knowing what it can miss</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Vector Index Algorithms: Flat vs HNSW vs IVFFlat</h2>
-  <p>Vector databases do not use magic to search millions of vectors in 2 milliseconds. They use sophisticated <strong>Approximate Nearest Neighbor (ANN) Index Algorithms</strong>. The two most important algorithms in production are <strong>IVFFlat</strong> and <strong>HNSW</strong>.</p>
+  <h2><span class="n">1</span>Three ways to search</h2>
+  <div id="cards1"></div>
+<p>The last two are <b>approximate nearest neighbour</b> (ANN) indexes. <b>Recall</b> is the share of the true nearest neighbours they still return.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The workhorses of vector search: Inverted File Index (IVFFlat) and Hierarchical Navigable Small World (HNSW).
-  </div>
+  <h2><span class="n">2</span>IVFFlat misses at a border</h2>
+<p>Our shop now has a note about disc brake rotors rubbing, which sits halfway between brakes and tyres. We make two lists, each with a centre. <code>probes</code> is how many lists a search opens.</p>
+  <pre><code data-lang="python">import math
 
-  <div id="predict1"></div>
+centres = {"brake list": (0.9, 0.1), "tyre list": (0.1, 0.9)}
+notes = {"rim brakes": (0.9, 0.1), "wheel rubs brake": (0.52, 0.48),
+         "flat tyre": (0.1, 0.9), "tyre pressure": (0.2, 0.8)}
 
-  <h2><span class="n">2</span>HNSW Multi-Layer Skip Graph</h2>
-  <p><strong>1. IVFFlat (Inverted File Flat Index):</strong></p>
+lists = {name: [] for name in centres}
+for note, v in notes.items():
+    closest = min(centres, key=lambda c: math.dist(v, centres[c]))
+    lists[closest].append(note)
 
-  <div id="diagram1"></div>
+def search(q, probes):
+    opened = sorted(centres, key=lambda c: math.dist(q, centres[c]))[:probes]
+    rows = [note for c in opened for note in lists[c]]
+    return min(rows, key=lambda n: math.dist(q, notes[n]))
 
-  <h2><span class="n">3</span>IVFFlat Voronoi Clustering</h2>
-  <ul><li><strong>Clustering:</strong> Partitions vector space into $C$ clusters (Voronoi cells) using K-Means.</li><li><strong>Querying:</strong> When a query arrives, find the nearest cluster centroids, and search only the vectors inside those specific clusters!</li><li><strong>Trade-off:</strong> Very fast build times and low memory usage, but lower recall if the query falls near cluster boundaries.</li></ul><p><strong>2. HNSW (Hierarchical Navigable Small World):</strong></p><ul><li><strong>Skip-List Graph:</strong> Builds a multi-layer graph inspired by skip-lists. Top layers have long-range connections between distant hubs; bottom layers have dense local connections.</li><li><strong>Greedy Graph Navigation:</strong> The search starts at the top layer, takes giant leaps toward the target region, drops down a layer, and zooms in with local fine-grained hops!</li><li><strong>Trade-off:</strong> <strong>Supreme query speed and 99%+ recall</strong>, but consumes more RAM to store graph edges and takes longer to build.</li></ul><pre><code># HNSW Navigation Metaphor:
-# Layer 2 (Expressway): San Francisco ----------> New York
-# Layer 1 (Highway):    New York ------> Manhattan
-# Layer 0 (Local St):   Manhattan -> 5th Avenue -> Exact Address (Found in 2ms!)</code></pre><div class="callout"><p><strong>The Production Standard:</strong> Default to <strong>HNSW</strong> for high-throughput, low-latency applications. Use <strong>IVFFlat</strong> when RAM is severely constrained and slow build times cannot be tolerated.</p></div>
+query = (0.45, 0.55)
+print("probes=1:", search(query, 1))
+print("probes=2:", search(query, 2))</code></pre>
+  <pre><code data-lang="text">probes=1: tyre pressure
+probes=2: wheel rubs brake</code></pre>
+<p>The question is just on the tyre side. The best note is just on the brake side. With one probe it is never measured.</p>
+  <div id="predict2"></div>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>HNSW walks a graph</h2>
+  <div id="diagram3"></div>
+<p>A search enters at the top, moves to whichever neighbour is closer to the question, then drops a layer and repeats. The paper compares this to a skip list. It keeps a list of candidates while walking; a longer list explores more and misses less, and takes longer.</p>
+<p>In pgvector that list size is <code>hnsw.ef_search</code> (default 40). Two settings apply when building: <code>m</code>, the links per layer (default 16), and <code>ef_construction</code> (default 64).</p>
+  <pre><code data-lang="sql">-- pgvector: pick one kind of index
+CREATE INDEX ON notes USING hnsw (embedding vector_l2_ops);
+CREATE INDEX ON notes USING ivfflat (embedding vector_l2_ops) WITH (lists = 100);
+
+-- search harder, at the cost of speed
+SET hnsw.ef_search = 100;
+SET ivfflat.probes = 10;</code></pre>
+<p>The pgvector README says HNSW has the better speed-recall tradeoff. IVFFlat builds faster and uses less memory. An IVFFlat index should be created <b>after</b> the table has data, because its centres come from that data. HNSW needs no such training step.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the vector index sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mechanics, trade-offs, and graph topology of HNSW and IVFFlat indexes.</p>
+    <p>Approximate indexes skip rows. A search-time setting lets you skip fewer.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where vector index algorithms: flat vs hnsw vs ivfflat applies.</li>
-    <li>Author a unit test or verification script exercising vector index algorithms: flat vs hnsw vs ivfflat.</li>
-    <li>Document team architectural conventions regarding vector index algorithms: flat vs hnsw vs ivfflat.</li>
+    <li>Change the query to (0.55, 0.45) and predict which probes value is needed.</li>
+    <li>Go on to <a href="0003-vector-database-distance-metrics.html">Lesson 03</a>: what "near" means.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Vector Index Algorithms: Flat vs HNSW vs IVFFlat.
+    <a href="https://arxiv.org/abs/1603.09320">Malkov &amp; Yashunin, HNSW</a> (2016), for the layered graph. Settings and tradeoffs: <a href="https://github.com/pgvector/pgvector#indexing">pgvector README</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why are the upper layers so sparse?", "how do I measure recall on my data?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,130 +119,127 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the dominant, state-of-the-art vector indexing algorithm used by modern vector databases?",
-    a: ["HNSW (Hierarchical Navigable Small World)","B-Tree","Binary Search Tree","Linked List"],
-    c: 0,
-    why: "HNSW is the industry standard for fast, high-recall approximate nearest neighbor search."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Flat",
+      "body": "Measure every row. Exact, nothing to build, slower as the table grows."
+    },
+    {
+      "title": "IVFFlat",
+      "body": "Group vectors into lists around centre points. Search only the lists nearest the question."
+    },
+    {
+      "title": "HNSW",
+      "body": "Link each vector to neighbours in a layered graph. Walk the links towards the question."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Layer 2: Expressway (Sparse)",
-            "lines": [
-                  "Distant long-range connections",
-                  "Takes giant macro hops across space"
-            ]
-      },
-      {
-            "title": "Layer 1: Arterial (Medium)",
-            "lines": [
-                  "Regional neighborhood edges",
-                  "Zooms into target cluster"
-            ]
-      },
-      {
-            "title": "Layer 0: Local Street (Dense)",
-            "lines": [
-                  "Fine-grained nearest neighbors",
-                  "Pinpoints exact semantic matches in 2ms!"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With two lists and <code>probes=2<\/code>, how does the search compare with flat search?",
+  "a": [
+    "It measures the same rows",
+    "It measures half the rows",
+    "It can still miss the best"
+  ],
+  "c": 0,
+  "why": "Opening every list measures every note, so it is exact and saves nothing. pgvector says the same about setting probes to the number of lists."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Vector Index Algorithms: Flat vs HNSW vs IVFFlat",
-      "def execute_flow():",
-      "    # The workhorses of vector search: Inverted File Ind...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Vector Index Algorithms: Flat vs HNSW vs IVFFlat"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "K-Means Centroids"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Low RAM Footprint"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "Top layer",
+      "lines": [
+        "few points",
+        "long jumps"
+      ]
+    },
+    {
+      "title": "Middle layer",
+      "lines": [
+        "more points",
+        "shorter jumps"
+      ]
+    },
+    {
+      "title": "Bottom layer",
+      "lines": [
+        "every point",
+        "close neighbours"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "HNSW navigates multi-layer {1} graphs to achieve 99% recall in milliseconds, while IVFFlat partitions space using K-Means {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "skip"
-            ],
-            "why": "Multi-tiered highway graph structure"
-      },
-      {
-            "a": [
-                  "clusters"
-            ],
-            "why": "Centroid-based spatial cells"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Add probes",
+  "task": "This search always opens one list. Make it open the <code>probes<\/code> nearest lists.",
+  "starter": "import math\n\ncentres = [(0.9, 0.1), (0.1, 0.9)]\nlists = [[(0.9, 0.1), (0.52, 0.48)], [(0.1, 0.9), (0.2, 0.8)]]\n\ndef search(q, probes):\n    order = sorted(range(len(centres)), key=lambda i: math.dist(q, centres[i]))\n    rows = lists[order[0]]\n    return min(rows, key=lambda v: math.dist(q, v))\n\nprint(search((0.45, 0.55), 2))\n",
+  "solution": "import math\n\ncentres = [(0.9, 0.1), (0.1, 0.9)]\nlists = [[(0.9, 0.1), (0.52, 0.48)], [(0.1, 0.9), (0.2, 0.8)]]\n\ndef search(q, probes):\n    order = sorted(range(len(centres)), key=lambda i: math.dist(q, centres[i]))\n    rows = [v for i in order[:probes] for v in lists[i]]\n    return min(rows, key=lambda v: math.dist(q, v))\n\nprint(search((0.45, 0.55), 2))\n",
+  "tests": [
+    {
+      "code": "assert search((0.45, 0.55), 1) == (0.2, 0.8)",
+      "message": "One probe still looks only in the nearest list"
+    },
+    {
+      "code": "assert search((0.45, 0.55), 2) == (0.52, 0.48)",
+      "message": "Two probes find the note across the border"
+    }
+  ],
+  "hints": [
+    "order[:probes] is the lists to open.",
+    "Gather the vectors from all of them before taking the minimum."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does HNSW consume more RAM than IVFFlat?",
-      a: ["HNSW must store millions of graph edge connections (pointers between neighboring nodes) in memory alongside the vectors","HNSW uses uncompressed images","HNSW is written in Python","HNSW stores duplicate vectors"],
-      c: 0,
-      why: "Maintaining multi-layer graph topology requires storing bidirectional edge pointer arrays in RAM."
-    },
-    {
-      q: "What parameter in HNSW controls the trade-off between index build time and search accuracy?",
-      a: ["M (number of bi-directional links per node) and efSearch / efConstruction","The screen brightness","The database password","The room temperature"],
-      c: 0,
-      why: "M governs graph density; ef parameters dictate how many candidates to explore during construction and search."
-    },
-    {
-      q: "What happens if a query in IVFFlat falls directly on the boundary between two Voronoi cluster cells?",
-      a: ["It may miss the true nearest neighbor if that neighbor sits just across the boundary in an adjacent unsearched cluster","The query crashes","The database deletes the cell","The vectors turn into text"],
-      c: 0,
-      why: "Searching only one centroid cell risks boundary misses; increasing nprobe checks neighboring centroids to compensate."
-    },
-    {
-      q: "Why is HNSW considered the gold standard for real-time semantic search?",
-      a: ["It consistently delivers single-digit millisecond query latency with over 98-99% recall on multi-million vector collections","It is free on all cloud providers","It runs on paper","It was invented by Google in 1990"],
-      c: 0,
-      why: "HNSW provides the best empirical speed-recall Pareto frontier in modern vector search benchmarks."
-    }
-  ]);
+  {
+    "q": "What can an approximate index do that flat search cannot?",
+    "a": [
+      "Store more dimensions",
+      "Miss a true neighbour",
+      "Handle new words",
+      "Return exact distances"
+    ],
+    "c": 1,
+    "why": "It skips rows to save time, so a skipped row can be the best one. That is the price of the speed."
+  },
+  {
+    "q": "IVFFlat recall is too low. What do you try first?",
+    "a": [
+      "Lower probes",
+      "Drop the centres",
+      "Raise probes",
+      "Shorten the query"
+    ],
+    "c": 2,
+    "why": "More probes open more lists. Fewer probes would skip even more rows."
+  },
+  {
+    "q": "Why build IVFFlat after loading data?",
+    "a": [
+      "Its centres are learned from data",
+      "Empty tables reject indexes",
+      "Loading deletes indexes",
+      "It needs a primary key"
+    ],
+    "c": 0,
+    "why": "pgvector lists data as the first key to good recall. HNSW has no training step, so it can be created on an empty table."
+  },
+  {
+    "q": "What does raising <code>hnsw.ef_search<\/code> do?",
+    "a": [
+      "Adds links to the graph",
+      "Returns more columns",
+      "Rebuilds the index",
+      "Explores more candidates"
+    ],
+    "c": 3,
+    "why": "It is a query-time setting. Links are set by m, at build time."
+  }
+]);
 </script>
 </body>
 </html>

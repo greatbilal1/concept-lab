@@ -26,80 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Shared State</span>
 
   <h1 class="lesson-title">Shared State, Blackboard Architecture, and Isolated State</h1>
-  <p class="lesson-lede">
-    State architectures: The Blackboard Pattern (shared central workspace), Message Passing, and Isolated Memory silos.
-  </p>
+  <p class="lesson-lede">The courier agent writes "status: shipped" on the case. The stock agent writes "status: in stock". Which status does the supervisor read?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect shared blackboard memory and isolated state patterns for multi-agent teams.</span>
-    <span><b>Mission link</b> Mastering shared state, blackboard architecture, and isolated state across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Choose shared or isolated state for a piece of data, and merge parallel writes without losing any</span>
+    <span><b>Mission link</b> Decide who can see and change what</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Shared State, Blackboard Architecture, and Isolated State</h2>
-  <p>When multiple agents collaborate on a complex system, how should they access and mutate shared data? Machine learning architectures rely on two primary state models:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    State architectures: The Blackboard Pattern (shared central workspace), Message Passing, and Isolated Memory silos.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Blackboard vs Message Passing</h2>
-  <ul><li><strong>1. Isolated State (Message Passing):</strong> Each agent has private memory and zero access to other agents' internals. Data is transferred strictly through explicit messages (like microservices over gRPC). <em>Advantages:</em> Clean boundaries, zero concurrency race conditions. <em>Disadvantage:</em> Heavy synchronization overhead.</li><li><strong>2. Blackboard Architecture (Shared Workspace):</strong> A centralized, shared memory blackboard (e.g. a Redis store, a PostgreSQL state table, or a shared `PROJECT_STATE.md` file). Any agent can read the current state of the world, post discoveries, and inspect other agents' outputs.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Decoupled Agent Coordination</h2>
-  <pre><code># The Blackboard State Architecture:
-# Shared Blackboard (PostgreSQL / Redis / StateGraph):
-{
-  "goal": "Add multi-tenant billing support",
-  "shared_knowledge": {
-    "schema_file": "src/db/schemas.py",
-    "tenant_column": "tenant_uuid",
-    "active_migration": "0014_add_tenant.py"
-  },
-  "subsystem_status": {
-    "database": "MIGRATED",
-    "api_routes": "IN_PROGRESS",
-    "test_suite": "PENDING"
-  }
-}
-# Architect Agent reads -> posts schema_file.
-# Coder Agent reads schema_file -> implements routes -> updates api_routes status!
-# QA Agent watches for 'COMPLETED' status -> triggers test runner!</code></pre><div class="callout"><p><strong>The Golden Compromise:</strong> Use a shared Blackboard for global project state, but keep each agent's active conversational working context completely isolated.</p></div>
-
+  <h2><span class="n">1</span>The blackboard</h2>
+<p>A <b>blackboard system</b> is an older AI design: a common knowledge base that specialists update step by step. Each contributes when the board holds something it can work on, and a <b>control</b> part decides who goes next, so they do not all grab the chalk at once.</p>
   <div id="trace1"></div>
+<p>The courier's finding is gone without a warning. The second write replaced the first.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the shared state sentence</p>
+  <h2><span class="n">2</span>Keep every finding</h2>
+<p>Either give each writer its own key, or append entries that say who wrote them.</p>
+  <pre><code data-lang="python">board = []
 
-  <div id="fill1"></div>
+def post(who, fact):
+    board.append((who, fact))
+
+post("courier", "order 17 shipped")
+post("stock", "bell in stock")
+for who, fact in board:
+    print(who + ": " + fact)</code></pre>
+  <pre><code data-lang="text">courier: order 17 shipped
+stock: bell in stock</code></pre>
+<p>LangGraph uses the same idea. By default a node's update overwrites a state key. A <b>reducer</b> is a function that says how to merge instead, for example joining two lists.</p>
+  <pre><code data-lang="python">def append(old, new):
+    return old + new
+
+state = ["order 17 shipped"]
+state = append(state, ["bell in stock"])
+print(state)</code></pre>
+  <pre><code data-lang="text">['order 17 shipped', 'bell in stock']</code></pre>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Or keep them apart</h2>
+<p><b>Isolated state</b> means each agent has its own context and returns only a result. In LangChain's subagent pattern the subagents start fresh each time, while the main agent keeps the conversation. That keeps one worker's clutter away from another, at the price of telling each one what it needs.</p>
+  <div id="cards3"></div>
+  <div id="diagram4"></div>
+  <div id="fill5"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect shared blackboard memory and isolated state patterns for multi-agent teams.</p>
+    <p>You can keep private work private, share findings on purpose, and combine writes instead of overwriting.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where shared state, blackboard architecture, and isolated state applies.</li>
-    <li>Author a unit test or verification script exercising shared state, blackboard architecture, and isolated state.</li>
-    <li>Document team architectural conventions regarding shared state, blackboard architecture, and isolated state.</li>
+    <li>For your own idea, list three facts to share and three to keep private.</li>
+    <li>Go on to <a href="0006-conflict-resolution-voting-consensus.html">Lesson 06, Conflicts and voting</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Shared State, Blackboard Architecture, and Isolated State.
+    <a href="https://docs.langchain.com/oss/python/langgraph/graph-api">LangGraph: Graph API</a>, on state and reducers. The blackboard model is described in <a href="https://en.wikipedia.org/wiki/Blackboard_system">Wikipedia: Blackboard system</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can the board be a database?", "how do I stop the board growing forever?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,125 +107,151 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the classic 'Blackboard Pattern' in multi-agent systems?",
-    a: ["A shared central repository or workspace where multiple specialized agents read problem state, post contributions, and inspect others' work","A physical chalkboard in an office","A dark-mode text editor","A database that only stores black text"],
-    c: 0,
-    why: "The Blackboard pattern provides a centralized shared problem space where agents collaborate asynchronously."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Blackboard Pattern (Shared Pool)",
-            "lines": [
-                  "Central shared state (Postgres / Redis)",
-                  "Agents read & post discoveries asynchronously",
-                  "High visibility, loose coupling"
-            ]
-      },
-      {
-            "title": "Message Passing (Actor Model)",
-            "lines": [
-                  "Private memory silos",
-                  "Data exchanged strictly via direct messages",
-                  "Strict isolation, higher message overhead"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Shared State, Blackboard Architecture, and Isolated State",
-      "def execute_flow():",
-      "    # State architectures: The Blackboard Pattern (share...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Shared State, Blackboard Architecture, and Isolated State"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "DB Agent updates state"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "API Agent triggers"
-            }
+  "label": "Two agents, one key",
+  "code": [
+    "board = {}",
+    "board[\"status\"] = \"shipped\"",
+    "board[\"status\"] = \"in stock\"",
+    "print(board[\"status\"])"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "board": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "board": "{'status': 'shipped'}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "board": "{'status': 'in stock'}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Blackboard pattern coordinates multi-agent squads by providing a central {1} workspace where agents read state and post {2} asynchronously."
-],
-    blanks: [
-      {
-            "a": [
-                  "shared"
-            ],
-            "why": "Central collaborative memory pool"
-      },
-      {
-            "a": [
-                  "discoveries"
-            ],
-            "why": "Outputs, facts, and artifacts"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Two parallel workers each return one finding for a key with an appending reducer. What is stored?",
+  "a": [
+    "Only the faster worker's finding",
+    "Both findings",
+    "An empty list"
+  ],
+  "c": 1,
+  "why": "The reducer combines the updates. Without one, the default is to replace."
+});
+
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "Share it",
+      "body": "Facts others must act on: the order number, a rule such as no cash refunds."
+    },
+    {
+      "title": "Keep it private",
+      "body": "Scratch notes, raw search results, failed attempts."
+    },
+    {
+      "title": "Guard it",
+      "body": "Anything written by outside text. A shared board spreads a bad entry to every reader."
+    }
+  ]
+});
+
+  TeachWidgets.diagram("#diagram4", {
+  "boxes": [
+    {
+      "title": "Courier",
+      "lines": [
+        "private: raw",
+        "tracking log"
+      ]
+    },
+    {
+      "title": "Board",
+      "lines": [
+        "shipped, with",
+        "who wrote it"
+      ]
+    },
+    {
+      "title": "Stock",
+      "lines": [
+        "private: shelf",
+        "queries"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.fill("#fill5", {
+  "label": "Fill the gap",
+  "lines": [
+    "A function that says how to merge updates to a state key is a <0>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "reducer"
+      ],
+      "why": "With no reducer, the new value replaces the old one."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary risk of a shared blackboard architecture if concurrent agents write to the same key simultaneously?",
-      a: ["Race conditions and state overwrites, requiring atomic database transactions or lock mechanisms","The computer hard drive is deleted","The blackboard turns white","Python shuts down"],
-      c: 0,
-      why: "Concurrent writes to shared state require locking or atomic reducer updates to prevent data corruption."
-    },
-    {
-      q: "Why is keeping individual conversational contexts isolated even when using a shared blackboard essential?",
-      a: ["To prevent individual agent prompts from bloating with irrelevant conversational logs from other agents","Because models cannot read words written by other models","It is required by git","To save monitor electricity"],
-      c: 0,
-      why: "Context isolation preserves token budgets while the blackboard provides shared factual truth."
-    },
-    {
-      q: "What role does a 'State Reducer' function play in frameworks like LangGraph?",
-      a: ["It specifies how new updates from nodes are merged into the central state object (e.g. appending to a list vs overwriting a value)","It reduces the model's intelligence","It compresses files into zip format","It reduces GPU clock speed"],
-      c: 0,
-      why: "Reducers define deterministic rules for merging concurrent node outputs into shared state."
-    },
-    {
-      q: "What is an example of a simple, effective blackboard for an AI coding team in a git repository?",
-      a: ["A committed markdown file like STATE.md or ARCHITECTURE.md that agents read and update","A private chat room","The git commit author email","An encrypted binary blob"],
-      c: 0,
-      why: "Version-controlled markdown files act as transparent, auditable blackboards across agent runs."
-    }
-  ]);
+  {
+    "q": "Two agents write to board[\"status\"] in turn. What remains?",
+    "a": [
+      "The second value",
+      "The first value",
+      "Both values as a list",
+      "A Python error"
+    ],
+    "c": 0,
+    "why": "Assigning to a key replaces it. Keeping both needs a list or separate keys."
+  },
+  {
+    "q": "What does the control part of a blackboard system do?",
+    "a": [
+      "Stores every agent's private notes",
+      "Organises which specialist acts",
+      "Trains the specialists on new data",
+      "Deletes the board after each step"
+    ],
+    "c": 1,
+    "why": "It manages the flow of problem solving. The board itself holds the shared findings."
+  },
+  {
+    "q": "What is the main benefit of isolated state?",
+    "a": [
+      "Agents never need instructions",
+      "Total token use is always zero",
+      "One agent's clutter stays out of another's",
+      "Every agent sees every fact"
+    ],
+    "c": 2,
+    "why": "Separate contexts stay focused. The cost is that you must pass in what each needs."
+  },
+  {
+    "q": "In LangGraph, a key has no reducer. A node returns a new value. What happens?",
+    "a": [
+      "The values are added together",
+      "The run stops with an error",
+      "The new value is ignored",
+      "It overwrites the old value"
+    ],
+    "c": 3,
+    "why": "Overwriting is the default behaviour."
+  }
+]);
 </script>
 </body>
 </html>

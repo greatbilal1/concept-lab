@@ -26,69 +26,87 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Multimodal</span>
 
   <h1 class="lesson-title">Multimodal Embeddings: Aligning Text and Images</h1>
-  <p class="lesson-lede">
-    Bridging modalities: how CLIP (Contrastive Language-Image Pretraining) maps images and text into a shared vector space.
-  </p>
+  <p class="lesson-lede">Show a model a photo and two captions, <i>a king</i> and <i>a queen</i>, and ask which fits. Now show it a photo of an apple. It will still pick one, possibly with confidence.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how multimodal embeddings align text and images into a unified space.</span>
-    <span><b>Mission link</b> Mastering multimodal embeddings: aligning text and images across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Classify with captions, and explain why a softmax score cannot say "neither"</span>
+    <span><b>Mission link</b> Embeddings can compare things of different kinds, if they are trained into one space</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Multimodal Embeddings: Aligning Text and Images</h2>
-  <p>For decades, computer vision and natural language processing were separate disciplines with incompatible mathematical representations. In 2021, OpenAI published <strong>CLIP (Contrastive Language-Image Pretraining)</strong>, creating a unified <strong>Multimodal Vector Space</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Bridging modalities: how CLIP (Contrastive Language-Image Pretraining) maps images and text into a shared vector space.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The CLIP Contrastive Architecture</h2>
-  <p>CLIP consists of two cooperating neural networks:</p>
-
+  <h2><span class="n">1</span>Two encoders, one space</h2>
+<p>A <b>multimodal</b> embedding puts different kinds of data into the same space. <b>CLIP</b> has an image encoder and a text encoder. It was trained on 400 million image and text pairs to predict which caption goes with which image.</p>
+<p>The training uses a <b>contrastive loss</b>: matching pairs are pushed to be similar, and mismatched pairs in the batch dissimilar. Afterwards an image vector and a caption vector can be compared directly.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Zero-Shot Image Classification</h2>
-  <ul><li><strong>1. Vision Encoder (ViT or CNN):</strong> Takes an image and compresses its visual features into a 512-dimensional vector: $\vec{v}_{image}$.</li><li><strong>2. Text Encoder (Transformer):</strong> Takes a text caption and compresses its semantic meaning into a 512-dimensional vector: $\vec{v}_{text}$.</li></ul><p>During training on 400 million internet image-caption pairs, CLIP uses <strong>Contrastive Loss</strong>: it pulls the vector of a picture of a golden retriever and the vector of the text <em>'a cute golden retriever puppy'</em> close together, while pushing unrelated text and images far apart.</p><pre><code># The Multimodal Miracle (Zero-Shot Image Search):
-# Query (Text): "A golden retriever running on the beach"
-text_vector = clip.encode_text("A golden retriever running on the beach")
+  <h2><span class="n">2</span>Zero-shot classification</h2>
+<p>To classify without training a classifier, write one caption per class and pick the most similar. This is called <b>zero-shot</b>. Below, the three-number vectors stand in for what the encoders would return: we made them up.</p>
+  <pre><code data-lang="python">import math
 
-# Database of 1,000,000 photo vectors (Image Embeddings):
-# Compute cosine similarity between text_vector and all image_vectors!
-# The top match is the exact photo of the dog on the beach—with ZERO manual tags!</code></pre><div class="callout"><p><strong>The Multimodal Power:</strong> Once images and text share a vector space, text-to-image search, zero-shot image classification, and image clustering become simple nearest-neighbor vector queries!</p></div>
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (math.hypot(*a) * math.hypot(*b))
 
-  <div id="trace1"></div>
+captions = {"a king": [0.9, 0.1, 0.9], "a queen": [0.9, 0.9, 0.7]}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the multimodal embedding sentence</p>
+def classify(image):
+    scores = [math.exp(10 * cosine(image, v)) for v in captions.values()]
+    for name, s in zip(captions, scores):
+        print(f"  {name}: {s / sum(scores):.0%}")
 
-  <div id="fill1"></div>
+for name, image in [("crown photo", [0.8, 0.8, 0.8]),
+                    ("apple photo", [0.1, 0.2, 0.1])]:
+    print(name)
+    classify(image)</code></pre>
+  <pre><code data-lang="text">crown photo
+  a king: 21%
+  a queen: 79%
+apple photo
+  a king: 4%
+  a queen: 96%</code></pre>
+<p>The apple gets a confident-looking split between two wrong answers. <b>Softmax</b> turns any list of scores into shares that total 100%, so it only ranks the captions you offered. It cannot say that none of them fits.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
+<p>Add a caption such as <i>something else</i> as one defence, or set a minimum similarity measured on your own examples.</p>
+
+  <h2><span class="n">3</span>The real thing</h2>
+<p>This follows the usage on the model card:</p>
+  <pre><code data-lang="python"># Needs: pip install transformers torch pillow (downloads the model)
+from PIL import Image
+from transformers import CLIPModel, CLIPProcessor
+
+name = "openai/clip-vit-base-patch32"
+model = CLIPModel.from_pretrained(name)
+processor = CLIPProcessor.from_pretrained(name)
+inputs = processor(text=["a photo of a cat", "a photo of a dog"],
+                   images=Image.open("pet.jpg"),
+                   return_tensors="pt", padding=True)
+print(model(**inputs).logits_per_image.softmax(dim=1))</code></pre>
+<p>OpenAI lists limits: CLIP struggles with counting objects and with very fine distinctions such as car models. The model card also puts deployed use out of scope without careful study of your setting. Treat it as something to test, not to trust.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how multimodal embeddings align text and images into a unified space.</p>
+    <p>You can describe how CLIP shares a space between text and images, and where zero-shot classification misleads.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where multimodal embeddings: aligning text and images applies.</li>
-    <li>Author a unit test or verification script exercising multimodal embeddings: aligning text and images.</li>
-    <li>Document team architectural conventions regarding multimodal embeddings: aligning text and images.</li>
+    <li>Add a third caption vector <code>"something else": [0.1, 0.1, 0.1]</code> and rerun the apple photo.</li>
+    <li>Go on to <a href="0007-visualizing-high-dimensions-tsne-umap.html">Lesson 07, Visualizing High Dimensions</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Multimodal Embeddings: Aligning Text and Images.
+    <a href="https://openai.com/index/clip/">OpenAI: CLIP, connecting text and images</a>, on training, zero-shot use and limitations. See also the <a href="https://huggingface.co/openai/clip-vit-base-patch32">model card</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I search my photos with text?", "what other modalities can share a space?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +123,146 @@ text_vector = clip.encode_text("A golden retriever running on the beach")
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does OpenAI's CLIP align images and text into the exact same vector space?",
-    a: ["By training an image encoder and text encoder with contrastive loss so that matching image-text pairs have high cosine similarity","By converting images into ASCII text art","By translating text into audio waves","By running both on a graphics card"],
-    c: 0,
-    why: "CLIP trains dual encoders using contrastive learning to maximize cosine similarity for matching image-text pairs."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Vision Encoder",
-            "lines": [
-                  "Photo of a dog -> Image Vector (512D)",
-                  "Captures visual features & shapes"
-            ]
-      },
-      {
-            "title": "Shared Vector Space",
-            "lines": [
-                  "Cosine Similarity maximizes for matching pair",
-                  "Pushes non-matching pairs apart"
-            ]
-      },
-      {
-            "title": "Text Encoder",
-            "lines": [
-                  "'A happy golden retriever' -> Text Vector (512D)",
-                  "Captures semantic linguistic meaning"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Image",
+      "lines": [
+        "image encoder",
+        "makes a vector"
+      ]
+    },
+    {
+      "title": "2. Captions",
+      "lines": [
+        "text encoder",
+        "makes vectors"
+      ]
+    },
+    {
+      "title": "3. Compare",
+      "lines": [
+        "similarity of",
+        "image and each"
+      ]
+    },
+    {
+      "title": "4. Softmax",
+      "lines": [
+        "shares that",
+        "add up to 100%"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Multimodal Embeddings: Aligning Text and Images",
-      "def execute_flow():",
-      "    # Bridging modalities: how CLIP (Contrastive Languag...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Multimodal Embeddings: Aligning Text and Images"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Candidate Prompts"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Image Input"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Softmax on two weak scores",
+  "code": [
+    "import math",
+    "scores = [2.0, 1.0]",
+    "exps = []",
+    "for s in scores:",
+    "    exps.append(round(math.exp(s), 2))",
+    "shares = [round(e / sum(exps), 2) for e in exps]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "exps": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "2.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "exps": "[7.39]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "s": "1.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "exps": "[7.39, 2.72]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "shares": "[0.73, 0.27]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "CLIP uses contrastive learning to map image and text encoders into a {1} vector space where matching pairs have high {2} similarity."
-],
-    blanks: [
-      {
-            "a": [
-                  "shared"
-            ],
-            "why": "Unified high-dimensional coordinate space"
-      },
-      {
-            "a": [
-                  "cosine"
-            ],
-            "why": "Angular directional similarity"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "You offer only one caption, a king. What share does the apple photo give it?",
+  "a": [
+    "0%",
+    "About 50%",
+    "100%"
+  ],
+  "c": 2,
+  "why": "One score divided by itself is 1. The share says nothing about how well the caption fits."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Contrastive Learning' in machine learning training?",
-      a: ["A training objective that pulls positive paired representations together while pushing negative unpaired representations apart","Comparing two different models to see which is faster","Training a model by making high-contrast images","Testing code with contrasting assertions"],
-      c: 0,
-      why: "Contrastive loss maximizes agreement on true pairs while minimizing agreement on false pairs."
-    },
-    {
-      q: "How does CLIP perform 'Zero-Shot' image classification on classes it was never explicitly trained on?",
-      a: ["By comparing the image's vector to text vectors generated for candidate class labels (e.g. 'a photo of a zebra')","By downloading Wikipedia articles in real time","By asking a human user in chat","By using optical character recognition on the image"],
-      c: 0,
-      why: "The image vector is compared against candidate label text vectors; highest cosine similarity wins."
-    },
-    {
-      q: "Why is multimodal search vastly superior to keyword tagging for image databases?",
-      a: ["Users can search by arbitrary visual descriptions, emotions, and concepts without requiring humans to manually tag every image","Multimodal search requires zero computer storage","Keywords are forbidden in modern databases","Multimodal search makes photos look sharper"],
-      c: 0,
-      why: "Visual vectors capture nuanced composition and details that manual tags inevitably miss."
-    },
-    {
-      q: "What vision architecture did modern CLIP models adopt to replace convolutional networks?",
-      a: ["Vision Transformers (ViT)","Recurrent Neural Networks","Decision Trees","Linear Regression"],
-      c: 0,
-      why: "Vision Transformers apply self-attention across image patches, delivering superior scale and performance."
-    }
-  ]);
+  {
+    "q": "What makes text and image vectors comparable in CLIP?",
+    "a": [
+      "Both kinds of data are stored as lists of floating-point numbers",
+      "They were trained together into one shared space",
+      "Each image is first converted into a written caption, then compared",
+      "They have the same file size"
+    ],
+    "c": 1,
+    "why": "Two separately trained models could output same-sized vectors that mean nothing to each other."
+  },
+  {
+    "q": "What is zero-shot classification here?",
+    "a": [
+      "Classifying with no images",
+      "Training a new classifier from a handful of labelled images per class",
+      "Choosing the most similar caption, with no extra training",
+      "Guessing at random"
+    ],
+    "c": 2,
+    "why": "The class names are written as text at the time of use."
+  },
+  {
+    "q": "An apple scores 90% for a queen over a king. What does that show?",
+    "a": [
+      "It fits a queen better than a king among these choices",
+      "There is a 90% chance that the photo really shows a queen",
+      "The model is broken",
+      "The apple is royal"
+    ],
+    "c": 0,
+    "why": "Softmax shares are relative to the offered captions only."
+  },
+  {
+    "q": "Which task does OpenAI describe as hard for CLIP?",
+    "a": [
+      "Recognising common objects in an ordinary photograph",
+      "Comparing a picture with a caption",
+      "Encoding short text",
+      "Counting the objects in an image"
+    ],
+    "c": 3,
+    "why": "Common objects are where it usually does well. Counting is listed as a weakness."
+  }
+]);
 </script>
 </body>
 </html>

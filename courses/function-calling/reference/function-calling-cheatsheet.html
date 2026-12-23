@@ -33,66 +33,64 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">OpenAI Tool Definition Schema</a>
-    <a href="#sec-2">Complete Agent Tool Execution Loop</a>
-    <a href="#sec-3">Parallel Tool Execution with AsyncIO</a>
-    <a href="#sec-4">Self-Correcting Tool Error Return</a>
+    <a href="#sec-1">Tool definition (Claude API)</a>
+    <a href="#sec-2">The loop (model and TOOLS are yours)</a>
+    <a href="#sec-3">Several calls in one reply</a>
+    <a href="#sec-4">Failed calls</a>
+    <a href="#sec-5">Gate risky tools</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>OpenAI Tool Definition Schema</h2>
+  <h2 id="sec-1"><span class="n">1</span>Tool definition (Claude API)</h2>
   <div class="snippet">
-    <div class="lbl">Standard tool specification</div>
-    <pre><code>tools = [{
-    "type": "function",
-    "function": {
-        "name": "fetch_customer_order",
-        "description": "Retrieve order details and shipping status by order ID.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "order_id": {"type": "string", "description": "Format ORD-12345"}
-            },
-            "required": ["order_id"]
-        }
-    }
-}]</code></pre>
+    <pre><code data-lang="python">get_order = {
+    "name": "get_order",
+    "description": "Get the delivery status of one order. No prices or addresses.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"order_id": {"type": "string", "description": "e.g. A17"}},
+        "required": ["order_id"],
+    },
+}</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-defining-tool-schemas.html">Lesson 02 — Defining Tool Schemas: Names, Descriptions, and Parameters</a>.</p>
+  <p class="see">See <a href="../lessons/0002-defining-tool-schemas.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Complete Agent Tool Execution Loop</h2>
+  <h2 id="sec-2"><span class="n">2</span>The loop (model and TOOLS are yours)</h2>
   <div class="snippet">
-    <div class="lbl">Iterative while loop</div>
-    <pre><code>while True:
-    res = client.chat.completions.create(model="gpt-4o", messages=messages, tools=tools)
-    msg = res.choices[0].message
-    messages.append(msg)
-    if res.choices[0].finish_reason == "stop": break
-    for call in msg.tool_calls:
-        result = dispatch(call.function.name, json.loads(call.function.arguments))
-        messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})</code></pre>
+    <pre><code data-lang="python">for turn in range(max_turns):
+    response = model(messages)
+    messages.append({"role": "assistant", "content": response["content"]})
+    if response["stop_reason"] != "tool_use":
+        break
+    results = [{"type": "tool_result", "tool_use_id": b["id"],
+                "content": TOOLS[b["name"]](**b["input"])}
+               for b in response["content"] if b["type"] == "tool_use"]
+    messages.append({"role": "user", "content": results})</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-execution-loop-multi-turn.html">Lesson 05 — The Execution Loop: Multi-Turn Tool Interactions</a>.</p>
+  <p class="see">See <a href="../lessons/0005-execution-loop-multi-turn.html">Lesson 05</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Parallel Tool Execution with AsyncIO</h2>
+  <h2 id="sec-3"><span class="n">3</span>Several calls in one reply</h2>
   <div class="snippet">
-    <div class="lbl">Concurrent execution</div>
-    <pre><code>import asyncio
-# Execute multiple tool calls concurrently:
-tasks = [dispatch_async(c.function.name, json.loads(c.function.arguments)) for c in tool_calls]
-results = await asyncio.gather(*tasks)</code></pre>
+    <pre><code data-lang="python">with ThreadPoolExecutor() as pool:   # only for independent calls
+    results = list(pool.map(run_call, calls))
+messages.append({"role": "user", "content": results})   # one message</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-parallel-tool-calling.html">Lesson 06 — Multiple Tool Calls in a Single Turn (Parallel Calling)</a>.</p>
+  <p class="see">See <a href="../lessons/0006-parallel-tool-calling.html">Lesson 06</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Self-Correcting Tool Error Return</h2>
+  <h2 id="sec-4"><span class="n">4</span>Failed calls</h2>
   <div class="snippet">
-    <div class="lbl">Returning exceptions as observations</div>
-    <pre><code>try:
-    result = run_query(args)
-except Exception as e:
-    result = {"status": "error", "message": f"Query failed: {str(e)}. Check column names."}
-messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})</code></pre>
+    <pre><code data-lang="python">{"type": "tool_result", "tool_use_id": call_id, "is_error": True,
+ "content": "No order '17'. Ids look like A17."}</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-tool-error-handling-self-correction.html">Lesson 07 — Tool Error Handling: Passing Errors Back to the Model</a>.</p>
+  <p class="see">See <a href="../lessons/0007-tool-error-handling-self-correction.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Gate risky tools</h2>
+  <div class="snippet">
+    <pre><code data-lang="python">if OWNER.get(order_id) != user:          # user comes from your session
+    return "refused: not your order"
+if name not in READ_ONLY and not approve(name, order_id):
+    return "refused: not approved"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-security-guardrails-confirmations-boundaries.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

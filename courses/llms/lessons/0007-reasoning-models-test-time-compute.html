@@ -26,66 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Reasoning Models</span>
 
   <h1 class="lesson-title">Reasoning Models and Test-Time Compute</h1>
-  <p class="lesson-lede">
-    The new paradigm: OpenAI o1, o3, and DeepSeek R1 using test-time compute, search, and self-correction tokens.
-  </p>
+  <p class="lesson-lede">Ask for the answer straight away and the model gets one shot at it, one token at a time. What if it could write out its working first, or try several times?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the architecture and inference scaling laws of reasoning models.</span>
-    <span><b>Mission link</b> Mastering reasoning models and test-time compute across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Combine several reasoning paths by vote and say when that helps</span>
+    <span><b>Mission link</b> Reasoning models trade time and money for better answers</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Reasoning Models and Test-Time Compute</h2>
-  <p>Until recently, scaling AI meant scaling pre-training: bigger clusters, more data. In late 2024, a major new scaling dimension emerged: <strong>Test-Time Compute Scaling</strong> (as demonstrated by OpenAI o1/o3 and DeepSeek R1).</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The new paradigm: OpenAI o1, o3, and DeepSeek R1 using test-time compute, search, and self-correction tokens.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Immediate Response vs Deliberate Reasoning</h2>
-  <p>Standard models (like GPT-4o) try to answer immediately in their very first output token. For a simple question, that works. But for a 100-line coding challenge or complex Olympiad math proof, answering in one forward pass is like asking a human to play chess without thinking ahead!</p>
-
+  <h2><span class="n">1</span>Write the steps down</h2>
+<p>Remember the loop from Lesson 01: every new token is predicted from the text so far, including what the model has just written. So written working is something later tokens can build on.</p>
+<p><b>Chain-of-thought prompting</b> shows the model examples that reason step by step before answering. Wei and colleagues found large gains on arithmetic, common sense and symbolic tasks in large models. A <b>reasoning model</b> is trained to produce such working on its own. DeepSeek-R1 was trained with reinforcement learning to do this, and its authors report behaviour such as checking and reconsidering its own steps.</p>
   <div id="diagram1"></div>
+<p>Spending more computation while answering, instead of making the model bigger, is called <b>test-time compute</b>. The working is paid for in time and tokens, and it is not a guaranteed record of how the model reached its answer.</p>
 
-  <h2><span class="n">3</span>Inference Scaling Laws</h2>
-  <p><strong>Reasoning Models</strong> spend computational tokens <em>thinking</em> before emitting their final answer:</p><ul><li><strong>Hidden Chain of Thought:</strong> The model generates hundreds or thousands of internal 'thinking tokens' that are invisible to the user.</li><li><strong>Hypothesis Exploration:</strong> It tries approach A, realizes it fails an edge case, backtracks, and tries approach B.</li><li><strong>Self-Correction & Verification:</strong> It checks its intermediate math steps against constraints before producing the final response.</li></ul><pre><code># The Test-Time Compute Scaling Law (Snell et al., 2024):
-# Accuracy on competition math & coding scales logarithmically with the
-# number of thinking tokens spent at test time!
-# Prompt -> 4,000 Thinking Tokens (Self-Correction & Search) -> 200 Token Solution (100% Correct!)</code></pre><div class="callout"><p><strong>The New Frontier:</strong> Pre-training scales knowledge. Test-time compute scales deliberate reasoning. For deep software engineering problems, reasoning models represent the state of the art.</p></div>
+  <h2><span class="n">2</span>Try several times and vote</h2>
+<p><b>Self-consistency</b> samples several different reasoning paths, ignores how they got there, and takes the most common final answer.</p>
+  <pre><code data-lang="python">from collections import Counter
 
-  <div id="trace1"></div>
+# final answers from five sampled reasoning paths (made-up samples)
+paths = ["mat", "mat", "rug", "mat", "fish"]
+print(Counter(paths).most_common())
+print("answer:", Counter(paths).most_common(1)[0][0])</code></pre>
+  <pre><code data-lang="text">[('mat', 3), ('rug', 1), ('fish', 1)]
+answer: mat</code></pre>
+<p>Why would voting help? Suppose each try is right with the same probability and the tries are independent. That is a generous assumption, since tries from one model share its blind spots.</p>
+  <pre><code data-lang="python">from math import comb
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the reasoning models sentence</p>
+def majority(p, n):
+    """Chance that more than half of n independent tries are right."""
+    return sum(comb(n, k) * p**k * (1 - p)**(n - k) for k in range(n // 2 + 1, n + 1))
 
-  <div id="fill1"></div>
+for p in (0.6, 0.4):
+    for n in (1, 5, 25):
+        print(f"one try {p}: {n:2} tries, majority right {majority(p, n):.2f}")</code></pre>
+  <pre><code data-lang="text">one try 0.6:  1 tries, majority right 0.60
+one try 0.6:  5 tries, majority right 0.68
+one try 0.6: 25 tries, majority right 0.85
+one try 0.4:  1 tries, majority right 0.40
+one try 0.4:  5 tries, majority right 0.32
+one try 0.4: 25 tries, majority right 0.15</code></pre>
+<p>Above one half, more tries push the majority toward certainty. Below one half, they push it toward failure. With more than two possible answers, the right one only needs to be the most common, which is easier than a majority.</p>
+  <div id="predict2"></div>
+<p>Another method scores each try with a <b>verifier</b> and keeps the best one (<b>best-of-N</b>). Snell and colleagues found that the most useful way to spend test-time compute depends on how hard the question is, so giving every question the same budget wastes it.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the architecture and inference scaling laws of reasoning models.</p>
+    <p>Extra computation at answer time, as written steps or several tries, can raise accuracy. It costs more and does not fix a model that is usually wrong.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where reasoning models and test-time compute applies.</li>
-    <li>Author a unit test or verification script exercising reasoning models and test-time compute.</li>
-    <li>Document team architectural conventions regarding reasoning models and test-time compute.</li>
+    <li>Add the case <code>p = 0.5</code> to the program and explain the result.</li>
+    <li>Go on to <a href="0008-generation-probability-distributions.html">Lesson 08</a>: how one token is actually picked, which is why sampled paths differ.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Reasoning Models and Test-Time Compute.
+    <a href="https://arxiv.org/abs/2408.03314">Snell et al., Scaling LLM Test-Time Compute Optimally</a> (2024). Also: <a href="https://arxiv.org/abs/2201.11903">chain of thought</a>, <a href="https://arxiv.org/abs/2203.11171">self-consistency</a> and <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I always use a reasoning model?", "can I trust the reasoning I see?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,125 +110,115 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How do reasoning models (like o1 or DeepSeek R1) solve complex math and coding problems that stump standard LLMs?",
-    a: ["They generate hidden chain-of-thought 'thinking tokens' before answering, exploring multiple hypotheses, checking for errors, and self-correcting","They search Google in real time","They use quantum processors","They ask human mathematicians behind the scenes"],
-    c: 0,
-    why: "Reasoning models spend compute during inference to generate internal thinking tokens that explore and self-correct."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Standard Model (GPT-4o)",
-            "lines": [
-                  "Immediate token generation",
-                  "No backtracking: errors compound",
-                  "Fast, but stumbles on complex logic"
-            ]
-      },
-      {
-            "title": "Reasoning Model (o1 / R1)",
-            "lines": [
-                  "Generates 2,000 hidden thinking tokens",
-                  "Explores branches & verifies math",
-                  "Outputs verified, high-accuracy code"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Direct",
+      "lines": [
+        "question",
+        "answer"
+      ]
+    },
+    {
+      "title": "With reasoning",
+      "lines": [
+        "question, steps,",
+        "answer"
+      ]
+    },
+    {
+      "title": "Several paths",
+      "lines": [
+        "many tries,",
+        "pick one"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Reasoning Models and Test-Time Compute",
-      "def execute_flow():",
-      "    # The new paradigm: OpenAI o1, o3, and DeepSeek R1 u...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Reasoning Models and Test-Time Compute"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Low Thinking Tokens (100)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "High Thinking Tokens (10,000)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A model is wrong on a question in the same way almost every time. What will 25 samples and a vote do?",
+  "a": [
+    "Return the same wrong answer",
+    "Average out the error",
+    "Find the right answer"
+  ],
+  "c": 0,
+  "why": "A vote can only choose among what was sampled, and it favours what comes up most. It adds no knowledge."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Reasoning models scale test-time compute by generating internal {1} tokens that explore hypotheses and {2} errors before answering."
-],
-    blanks: [
-      {
-            "a": [
-                  "thinking"
-            ],
-            "why": "Internal chain-of-thought tokens"
-      },
-      {
-            "a": [
-                  "self-correct"
-            ],
-            "why": "Fixing mistakes during deliberation"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the idea",
+  "lines": [
+    "Self-consistency picks the most <0> final answer.",
+    "Spending more computation while answering is <1> compute."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "common",
+        "frequent",
+        "consistent"
+      ],
+      "why": "Paths may differ; only the final answers are counted."
+    },
+    {
+      "a": [
+        "test-time",
+        "test time",
+        "inference"
+      ],
+      "why": "It happens when the model is used, not when it is trained."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary difference in user experience when invoking a reasoning model compared to a standard LLM?",
-      a: ["Reasoning models exhibit a noticeable thinking delay (5-30 seconds) before emitting the final answer","Reasoning models are completely free","Reasoning models only output audio","Reasoning models run offline"],
-      c: 0,
-      why: "The delay reflects the model generating thousands of internal thinking tokens to verify its answer."
-    },
-    {
-      q: "How was DeepSeek R1 trained to develop autonomous reasoning behaviors?",
-      a: ["Using large-scale reinforcement learning with rule-based verification rewards (math correctness, compiler pass rates) without heavy human labeling","By copying Wikipedia","By hand-coding logic in C","By asking users for feedback"],
-      c: 0,
-      why: "Pure RL with objective verifiers (math/code compilers) naturally incentivizes models to develop chain-of-thought reasoning."
-    },
-    {
-      q: "When should an engineer choose a reasoning model over a fast standard model?",
-      a: ["For complex algorithmic problems, intricate bug diagnosis, architectural planning, and mathematical proofs","For generating short social media tweets","For basic spelling checks","For low-latency autocomplete"],
-      c: 0,
-      why: "Reasoning models deliver massive accuracy gains on deep technical and logical challenges."
-    },
-    {
-      q: "Can you inspect the thinking tokens generated by open-weights reasoning models like DeepSeek R1?",
-      a: ["Yes; open-weights reasoning models output their full <think> ... </think> tokens for complete transparency","No; thinking tokens are encrypted by hardware","Thinking tokens are deleted by Python","Thinking tokens are illegal to view"],
-      c: 0,
-      why: "Open reasoning models enclose their internal reasoning traces inside accessible `<think>` tags."
-    }
-  ]);
+  {
+    "q": "Why can written steps improve an answer?",
+    "a": [
+      "Later tokens can build on them",
+      "They change the model's weights",
+      "They search the web for facts",
+      "They shorten the final output"
+    ],
+    "c": 0,
+    "why": "The steps are part of the context for the next prediction. Nothing is retrained while answering."
+  },
+  {
+    "q": "What does self-consistency count?",
+    "a": [
+      "The longest chain of reasoning",
+      "The final answers across samples",
+      "The number of words that repeat",
+      "The speed of each sampled path"
+    ],
+    "c": 1,
+    "why": "Different routes that reach the same result support that result. Length is not the criterion."
+  },
+  {
+    "q": "When can majority voting make things worse?",
+    "a": [
+      "When each try is usually right",
+      "When the question is very short",
+      "When each try is usually wrong",
+      "When the tries use few tokens"
+    ],
+    "c": 2,
+    "why": "With two outcomes and accuracy below one half, more votes settle on the wrong one."
+  },
+  {
+    "q": "What is the price of test-time compute?",
+    "a": [
+      "A smaller vocabulary of tokens",
+      "A second round of pre-training",
+      "Loss of the ability to chat",
+      "More time and tokens per answer"
+    ],
+    "c": 3,
+    "why": "Every extra step or sample is generated and paid for. It is worth it mainly for hard questions."
+  }
+]);
 </script>
 </body>
 </html>

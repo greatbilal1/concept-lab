@@ -26,79 +26,115 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Agent Loops</span>
 
   <h1 class="lesson-title">The Execution Loop: Multi-Turn Tool Interactions</h1>
-  <p class="lesson-lede">
-    Building the full agentic loop: while finish_reason == 'tool_calls', execute tools, feed results, and repeat until done.
-  </p>
+  <p class="lesson-lede">"Cancel order B02 if it has not shipped." One call is not enough: the model has to look first, then cancel. Your code from Lesson 04 handles exactly one round, so the order stays open.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build autonomous, multi-turn tool execution loops.</span>
-    <span><b>Mission link</b> Mastering the execution loop: multi-turn tool interactions across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a loop that keeps running tools until the model stops asking, with a turn limit</span>
+    <span><b>Mission link</b> This loop is the heart of an agent</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Execution Loop: Multi-Turn Tool Interactions</h2>
-  <p>A single tool call is useful, but real engineering tasks require <strong>multi-turn sequences</strong>: search for a customer by email $\rightarrow$ get their order ID $\rightarrow$ inspect order status $\rightarrow$ issue refund $\rightarrow$ send confirmation. This multi-step agency is driven by the <strong>Execution Loop</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Building the full agentic loop: while finish_reason == 'tool_calls', execute tools, feed results, and repeat until done.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Autonomous Agent Loop</h2>
-  <p>The Universal Agent Loop Algorithm:</p>
-
+  <h2><span class="n">1</span>Repeat while it asks</h2>
+<p>The steps do not change between rounds: send the history, read the reply, run the tools, append the results. So put them in a loop. Keep going while <code>stop_reason</code> is <code>"tool_use"</code>. Any other value, such as <code>"end_turn"</code> or <code>"max_tokens"</code>, ends it, and your code should handle which one it was.</p>
   <div id="diagram1"></div>
+<p>To run this without a key, a scripted <code>fake_model</code> stands in for the API. It asks to look up B02, then to cancel it, then answers.</p>
+  <pre><code data-lang="python">TOOLS = {"get_order": lambda order_id: "packing",
+         "cancel_order": lambda order_id: "cancelled"}
 
-  <h2><span class="n">3</span>Multi-Step Workflow Trace</h2>
-  <ul><li><strong>1. Call Model:</strong> Send conversation history and tool schemas.</li><li><strong>2. Check Finish Reason:</strong> If `finish_reason == 'stop'`, break the loop and return the final text to the user!</li><li><strong>3. Execute Tools:</strong> If `finish_reason == 'tool_calls'`, iterate through all requested tools, execute them, and append results.</li><li><strong>4. Repeat:</strong> Loop back to Step 1 with updated history!</li><li><strong>5. Circuit Breaker:</strong> Limit the loop to a maximum iteration count (e.g. `max_turns = 10`) to prevent runaway infinite loops!</li></ul><pre><code># The Autonomous Agent Loop in Python:
-def run_agent_loop(user_query, max_turns=10):
-    messages = [{"role": "user", "content": user_query}]
-    
+def use(name):
+    return {"stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": "t-" + name, "name": name, "input": {"order_id": "B02"}}]}
+
+def fake_model(messages):
+    done = sum(m["role"] == "assistant" for m in messages)
+    if done == 0:
+        return use("get_order")
+    if done == 1:
+        return use("cancel_order")
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": "B02 is cancelled."}]}
+
+def run(model, question, max_turns=5):
+    messages = [{"role": "user", "content": question}]
     for turn in range(max_turns):
-        response = client.chat.completions.create(model="gpt-4o", messages=messages, tools=tools)
-        msg = response.choices[0].message
-        messages.append(msg) # Record model turn
-        
-        if response.choices[0].finish_reason == "stop":
-            return msg.content # Goal accomplished! Return final answer!
-            
-        if response.choices[0].finish_reason == "tool_calls":
-            for call in msg.tool_calls:
-                result = dispatch_tool(call.function.name, json.loads(call.function.arguments))
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
-    raise RuntimeError("Agent exceeded maximum turn limit!")</code></pre><div class="callout"><p><strong>The Circuit Breaker:</strong> Never write a `while True` loop without a hard turn ceiling. A runaway agent loop can burn thousands of dollars in minutes.</p></div>
+        response = model(messages)
+        messages.append({"role": "assistant", "content": response["content"]})
+        if response["stop_reason"] != "tool_use":
+            return response["content"][0]["text"]
+        results = []
+        for block in response["content"]:
+            if block["type"] == "tool_use":
+                output = TOOLS[block["name"]](**block["input"])
+                results.append({"type": "tool_result", "tool_use_id": block["id"], "content": output})
+        messages.append({"role": "user", "content": results})
+    return "stopped: too many turns"
 
-  <div id="trace1"></div>
+print(run(fake_model, "Cancel B02 if it has not shipped."))</code></pre>
+  <pre><code data-lang="text">B02 is cancelled.</code></pre>
+<p>With a real model, <code>model</code> would be a function that calls <code>messages.create</code> with your tools. The loop stays the same. The SDK also has a tool runner that does this for you.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the agent loop sentence</p>
+  <h2><span class="n">2</span>Always set a limit</h2>
+<p>A model can keep asking: a lookup that never succeeds, or two tools feeding each other. Each round is another paid request. <code>max_turns</code> is a plain circuit breaker. Here the model asks forever:</p>
+  <pre><code data-lang="python">TOOLS = {"get_order": lambda order_id: "packing",
+         "cancel_order": lambda order_id: "cancelled"}
 
-  <div id="fill1"></div>
+def use(name):
+    return {"stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": "t-" + name, "name": name, "input": {"order_id": "B02"}}]}
+
+def fake_model(messages):
+    done = sum(m["role"] == "assistant" for m in messages)
+    if done == 0:
+        return use("get_order")
+    if done == 1:
+        return use("cancel_order")
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": "B02 is cancelled."}]}
+
+def run(model, question, max_turns=5):
+    messages = [{"role": "user", "content": question}]
+    for turn in range(max_turns):
+        response = model(messages)
+        messages.append({"role": "assistant", "content": response["content"]})
+        if response["stop_reason"] != "tool_use":
+            return response["content"][0]["text"]
+        results = []
+        for block in response["content"]:
+            if block["type"] == "tool_use":
+                output = TOOLS[block["name"]](**block["input"])
+                results.append({"type": "tool_result", "tool_use_id": block["id"], "content": output})
+        messages.append({"role": "user", "content": results})
+    return "stopped: too many turns"
+
+print(run(lambda messages: use("get_order"), "Where is B02?", max_turns=3))</code></pre>
+  <pre><code data-lang="text">stopped: too many turns</code></pre>
+<p>Pick a limit a little above what a normal task needs, and tell the user when you hit it instead of failing silently.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Practice: stop the runaway</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build autonomous, multi-turn tool execution loops.</p>
+    <p>While stop_reason is tool_use, run the tools and send the results, but never without a limit.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the execution loop: multi-turn tool interactions applies.</li>
-    <li>Author a unit test or verification script exercising the execution loop: multi-turn tool interactions.</li>
-    <li>Document team architectural conventions regarding the execution loop: multi-turn tool interactions.</li>
+    <li>Print <code>len(messages)</code> at the end of each turn and watch how the history grows.</li>
+    <li>Go on to <a href="0006-parallel-tool-calling.html">Lesson 06</a>: several calls in one reply.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Execution Loop: Multi-Turn Tool Interactions.
+    <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">Anthropic: How tool use works</a>, on the while loop keyed on stop_reason.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I choose max_turns?", "what does the SDK tool runner do?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,149 +151,121 @@ def run_agent_loop(user_query, max_turns=10):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does an AI agent execute multi-step workflows (e.g. search for user, get their orders, process refund)?",
-    a: ["By running an automated while-loop that executes tools and feeds results back to the model until finish_reason is 'stop'","By predicting all steps in one single turn","By asking human permission for every keystroke","By running three models at once"],
-    c: 0,
-    why: "The agent loop iterates through tool calls and observations until the model determines the goal is satisfied."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Model Turn",
-            "lines": [
-                  "Evaluates state & prompt",
-                  "Emits tool request or final answer"
-            ]
-      },
-      {
-            "title": "2. Decision Gate",
-            "lines": [
-                  "If 'stop' -> Return answer to user!",
-                  "If 'tool_calls' -> Proceed to execution"
-            ]
-      },
-      {
-            "title": "3. Dispatch & Append",
-            "lines": [
-                  "Execute tool in backend",
-                  "Append tool result to history"
-            ]
-      },
-      {
-            "title": "4. Loop Back",
-            "lines": [
-                  "Repeat with updated context",
-                  "Bounded by max_turns circuit breaker"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Send history",
+      "lines": [
+        "messages +",
+        "tools"
+      ]
+    },
+    {
+      "title": "2. Asked?",
+      "lines": [
+        "stop_reason",
+        "tool_use"
+      ]
+    },
+    {
+      "title": "3. Run, append",
+      "lines": [
+        "then back",
+        "to step 1"
+      ]
+    },
+    {
+      "title": "4. Not asked",
+      "lines": [
+        "return the",
+        "answer"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Execution Loop: Multi-Turn Tool Interactions",
-      "def execute_flow():",
-      "    # Building the full agentic loop: while finish_reaso...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Execution Loop: Multi-Turn Tool Interactions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Turn 1"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Turn 2"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Turn 3"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "step": "Turn 4 (Stop)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With max_turns=1, what does run return for the cancel question?",
+  "a": [
+    "B02 is cancelled.",
+    "stopped: too many turns",
+    "packing"
+  ],
+  "c": 1,
+  "why": "The one turn is spent on the lookup. The result is appended, but there is no turn left to read it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The agent execution loop repeatedly dispatches tools and feeds results back to the model until finish_reason is {1}, bounded by a maximum {2} limit."
-],
-    blanks: [
-      {
-            "a": [
-                  "stop"
-            ],
-            "why": "Normal completion status"
-      },
-      {
-            "a": [
-                  "turn"
-            ],
-            "why": "Maximum iteration circuit breaker"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "run_loop stops only when the model stops asking. Add max_turns: after that many model calls, return \"stopped\".",
+  "starter": "def run_loop(model, max_turns):\n    calls = 0\n    while True:\n        calls += 1\n        if model(calls) != \"tool_use\":\n            return \"done\"\n        if calls > 100:\n            return \"runaway\"\n\nprint(run_loop(lambda n: \"tool_use\", 3))\n",
+  "solution": "def run_loop(model, max_turns):\n    for calls in range(1, max_turns + 1):\n        if model(calls) != \"tool_use\":\n            return \"done\"\n    return \"stopped\"\n\nprint(run_loop(lambda n: \"tool_use\", 3))\n",
+  "tests": [
+    {
+      "code": "assert run_loop(lambda n: \"tool_use\", 3) == \"stopped\"",
+      "message": "A model that never stops is halted"
+    },
+    {
+      "code": "seen = []\nrun_loop(lambda n: seen.append(n) or \"tool_use\", 3)\nassert len(seen) == 3",
+      "message": "The model is called exactly max_turns times"
+    },
+    {
+      "code": "assert run_loop(lambda n: \"end_turn\", 3) == \"done\"",
+      "message": "A finished model still returns done"
+    }
+  ],
+  "hints": [
+    "A for loop over range(1, max_turns + 1) counts for you.",
+    "Return \"stopped\" after the loop ends."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is a hard turn ceiling (e.g. max_turns = 10) mandatory in autonomous agent loops?",
-      a: ["It prevents infinite loops and catastrophic token billing if the agent gets trapped in a cycle or encounters a persistent error","It is required by Python syntax","GPUs shut down after 10 turns","Tokens expire after 10 turns"],
-      c: 0,
-      why: "Circuit breakers protect against runaway loops and unbounded API financial costs."
-    },
-    {
-      q: "How does the model know when to stop calling tools and deliver the final answer?",
-      a: ["The model evaluates its prompt goal and determines that all required information has been gathered, emitting text with finish_reason='stop'","The user presses enter","The computer processor stops","The database closes"],
-      c: 0,
-      why: "The model's internal reasoning detects goal completion, shifting from tool calls to final answer generation."
-    },
-    {
-      q: "What happens to the conversation history array as the agent loop iterates?",
-      a: ["It grows with each turn, accumulating all tool calls and tool results as shared context for subsequent steps","It shrinks to zero","It deletes past messages","It encrypts older turns"],
-      c: 0,
-      why: "Accumulated tool calls and observations provide the working memory for multi-step reasoning."
-    },
-    {
-      q: "What should the agent loop do if a tool execution throws an uncaught Python exception?",
-      a: ["Catch the exception, format it as an informative error string, and feed it back in a tool result message for self-correction","Crash the entire application immediately","Delete the database","Ignore the exception"],
-      c: 0,
-      why: "Feeding errors back to the model allows it to adjust parameters or choose an alternative tool."
-    }
-  ]);
+  {
+    "q": "When does the loop continue?",
+    "a": [
+      "While the reply still has any text",
+      "While stop_reason is tool_use",
+      "Until max_tokens is reached",
+      "Exactly twice"
+    ],
+    "c": 1,
+    "why": "A tool request needs an answer and another call. Text can appear alongside a request, so it is not the signal."
+  },
+  {
+    "q": "Why is a turn limit needed?",
+    "a": [
+      "The API allows only one tool per run",
+      "Results expire",
+      "The model may never stop asking",
+      "Ids run out"
+    ],
+    "c": 2,
+    "why": "Without a limit, a confused run keeps spending until something else breaks."
+  },
+  {
+    "q": "What must be appended before the tool results?",
+    "a": [
+      "The assistant's content",
+      "A new system prompt for the turn",
+      "The final answer",
+      "The tool definitions"
+    ],
+    "c": 0,
+    "why": "The results point to calls inside that assistant turn."
+  },
+  {
+    "q": "The loop ends with <code>max_tokens<\/code>. What does it mean?",
+    "a": [
+      "The task succeeded",
+      "A tool is missing",
+      "The turn limit was hit",
+      "The reply was cut short"
+    ],
+    "c": 3,
+    "why": "The output budget ran out mid-reply. Treat it as incomplete, not as a finished answer."
+  }
+]);
 </script>
 </body>
 </html>

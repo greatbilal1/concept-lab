@@ -33,55 +33,75 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Tokenization Inspection with Tiktoken</a>
-    <a href="#sec-2">Chinchilla Compute-Optimal Ratio</a>
-    <a href="#sec-3">ChatML Prompt Formatting</a>
-    <a href="#sec-4">DPO Loss Tuple Structure</a>
+    <a href="#sec-1">Next token</a>
+    <a href="#sec-2">Cleaning data</a>
+    <a href="#sec-3">Byte-Pair Encoding</a>
+    <a href="#sec-4">Loss and scale</a>
+    <a href="#sec-5">Supervised fine-tuning</a>
+    <a href="#sec-6">DPO loss</a>
+    <a href="#sec-7">Test-time compute</a>
+    <a href="#sec-8">Sampling</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Tokenization Inspection with Tiktoken</h2>
+  <h2 id="sec-1"><span class="n">1</span>Next token</h2>
   <div class="snippet">
-    <div class="lbl">Analyzing token sequences</div>
-    <pre><code>import tiktoken
-enc = tiktoken.get_encoding("cl100k_base")
-tokens = enc.encode("Hello world!")
-print(tokens)  # [9906, 1917, 0]
-print([enc.decode([t]) for t in tokens])</code></pre>
+    <pre><code>probabilities for next token
+pick one, append it, ask again</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-tokenization-bpe-sentencepiece.html">Lesson 03 — Tokenization: Byte-Pair Encoding (BPE) and SentencePiece</a>.</p>
+  <p class="see">See <a href="../lessons/0001-autoregressive-next-token.html">Lesson 01 — Next-Token Prediction</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Chinchilla Compute-Optimal Ratio</h2>
+  <h2 id="sec-2"><span class="n">2</span>Cleaning data</h2>
   <div class="snippet">
-    <div class="lbl">Optimal parameter vs data scaling</div>
-    <pre><code># Optimal rule: Tokens ≈ 20 * Parameters
-# 8B Parameters   -&gt; 160 Billion Tokens (Minimum)
-# 70B Parameters  -&gt; 1.4 Trillion Tokens (Minimum)
-# Over-training (e.g. 15T on 8B) pays off in cheap inference!</code></pre>
+    <pre><code>extract -&gt; filter -&gt; deduplicate -&gt; clean up
+Jaccard = shared shingles / all shingles
+MinHash estimates Jaccard from short signatures</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-emergent-capabilities-scaling-laws.html">Lesson 04 — Emergent Capabilities and Scaling Laws</a>.</p>
+  <p class="see">See <a href="../lessons/0002-pretraining-at-scale.html">Lesson 02 — Pre-training at Scale</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>ChatML Prompt Formatting</h2>
+  <h2 id="sec-3"><span class="n">3</span>Byte-Pair Encoding</h2>
   <div class="snippet">
-    <div class="lbl">Special token conversational boundaries</div>
-    <pre><code>&lt;|im_start|&gt;system
-You are an expert Python engineer.&lt;|im_end|&gt;
-&lt;|im_start|&gt;user
-Write a binary search function.&lt;|im_end|&gt;
-&lt;|im_start|&gt;assistant
-def binary_search(arr, target): ...&lt;|im_end|&gt;</code></pre>
+    <pre><code>start from characters + end-of-word mark
+repeat: merge the most frequent adjacent pair
+new word: apply merges in the order learned</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-supervised-fine-tuning-sft.html">Lesson 05 — Supervised Fine-Tuning (SFT): From Completion to Assistant</a>.</p>
+  <p class="see">See <a href="../lessons/0003-tokenization-bpe-sentencepiece.html">Lesson 03 — Tokenization</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>DPO Loss Tuple Structure</h2>
+  <h2 id="sec-4"><span class="n">4</span>Loss and scale</h2>
   <div class="snippet">
-    <div class="lbl">Direct preference dataset format</div>
-    <pre><code>dpo_example = {
-    "prompt": "Explain recursion concisely.",
-    "chosen": "A function calling itself with a base case.",
-    "rejected": "Recursion is very cool and you should use it... (fluff)"
-}</code></pre>
+    <pre><code>loss = average of -log p(true next token)
+compute-optimal: double model size -&gt; double training tokens
+sudden skill? check how it was scored</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-alignment-rlhf-and-dpo.html">Lesson 06 — Alignment: RLHF and Direct Preference Optimization (DPO)</a>.</p>
+  <p class="see">See <a href="../lessons/0004-emergent-capabilities-scaling-laws.html">Lesson 04 — Scaling Laws</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Supervised fine-tuning</h2>
+  <div class="snippet">
+    <pre><code>&lt;user&gt; question &lt;assistant&gt; answer &lt;end&gt;
+loss usually counted on the answer and &lt;end&gt; only</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-supervised-fine-tuning-sft.html">Lesson 05 — SFT</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>DPO loss</h2>
+  <div class="snippet">
+    <pre><code>margin = (chosen_new - chosen_ref) - (rejected_new - rejected_ref)
+loss = -log(sigmoid(beta * margin))</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-alignment-rlhf-and-dpo.html">Lesson 06 — RLHF and DPO</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Test-time compute</h2>
+  <div class="snippet">
+    <pre><code>sample several paths, take the most common final answer
+or score each with a verifier and keep the best (best-of-N)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-reasoning-models-test-time-compute.html">Lesson 07 — Reasoning Models</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Sampling</h2>
+  <div class="snippet">
+    <pre><code>p = softmax(logits / temperature)
+top-k: keep k tokens
+top-p: keep the smallest set reaching p, then rescale</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-generation-probability-distributions.html">Lesson 08 — Generation</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

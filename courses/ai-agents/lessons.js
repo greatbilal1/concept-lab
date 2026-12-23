@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "autonomy", title: "Autonomy & Loops",
     terms: [
-      { term: "AI Agent", def: "An autonomous AI system that pursues an objective by perceiving its environment, planning actions, and using tools.", lesson: 1, tags: ["agents","architecture"] },
-      { term: "ReAct Loop", def: "An execution cycle interleaving verbal reasoning ('Thoughts') with environmental tool actions ('Actions') and feedback ('Observations').", lesson: 2, tags: ["agents","patterns"] },
-      { term: "Agency", def: "The capacity of an automated software system to act independently upon an external environment to achieve a goal.", lesson: 1, tags: ["theory","agents"] }
+      { term: "AI Agent", def: "A system in which the model chooses its own next steps and tools to reach a goal.", lesson: 1, tags: ["agents","architecture"] },
+      { term: "ReAct Loop", def: "A pattern that interleaves reasoning, an action and the observation it produces.", lesson: 2, tags: ["agents","patterns"] },
+      { term: "Agency", def: "How much of the choice of what to do next is left to the model rather than fixed in code.", lesson: 1, tags: ["theory","agents"] }
     ]
   },
   {
     id: "planning", title: "Planning & Orchestration",
     terms: [
-      { term: "Plan-and-Solve", def: "A planning paradigm generating an upfront multi-step blueprint before beginning execution.", lesson: 3, tags: ["planning","agents"] },
-      { term: "Tool Registry", def: "A centralized architectural catalog managing tool schemas, permissions, argument validation, and dispatchers.", lesson: 4, tags: ["tools","architecture"] },
-      { term: "Dynamic Replanning", def: "Updating and adapting an existing execution plan when unexpected roadblocks or errors are observed.", lesson: 3, tags: ["planning","adaptation"] }
+      { term: "Plan-and-Solve", def: "A prompting method that asks a model to plan the subtasks first, then carry them out.", lesson: 3, tags: ["planning","agents"] },
+      { term: "Tool Registry", def: "A table mapping each allowed tool name to its function and expected arguments.", lesson: 4, tags: ["tools","architecture"] },
+      { term: "Dynamic Replanning", def: "Replacing the rest of a plan when an observation contradicts what it assumed.", lesson: 3, tags: ["planning","adaptation"] }
     ]
   },
   {
     id: "state", title: "State & Recovery",
     terms: [
-      { term: "Agent State", def: "A centralized, typed data structure tracking message history, working scratchpads, and execution variables.", lesson: 5, tags: ["state","langgraph"] },
-      { term: "State Checkpoint", def: "A serialized snapshot of agent state saved to a database after each turn to enable pause, resume, and rewinds.", lesson: 5, tags: ["persistence","databases"] },
-      { term: "Circuit Breaker", def: "A safety mechanism that halts agent execution when error thresholds, token budgets, or turn counts are exceeded.", lesson: 6, tags: ["safety","limits"] }
+      { term: "Agent State", def: "The data the next step depends on: history, facts found and actions already done.", lesson: 5, tags: ["state","langgraph"] },
+      { term: "State Checkpoint", def: "A saved copy of state that a run can resume from.", lesson: 5, tags: ["persistence","databases"] },
+      { term: "Circuit Breaker", def: "Code outside the model that ends a run on a turn limit, repeated call or error streak.", lesson: 6, tags: ["safety","limits"] }
     ]
   },
   {
     id: "collaboration", title: "Safety & Human Gates",
     terms: [
-      { term: "Interruptibility", def: "The capability of an agent workflow to pause execution safely for human authorization and resume cleanly.", lesson: 7, tags: ["governance","safety"] },
-      { term: "Confirmation Gate", def: "A mandatory manual approval checkpoint requiring human authorization before executing high-consequence write tools.", lesson: 7, tags: ["security","governance"] },
-      { term: "Thrashing", def: "A failure state where an agent makes circular, repetitive edits without resolving root causes.", lesson: 6, tags: ["debugging","pitfalls"] }
+      { term: "Interruptibility", def: "The ability to pause a run, save it and resume it with a decision.", lesson: 7, tags: ["governance","safety"] },
+      { term: "Confirmation Gate", def: "A check that holds a risky tool call until a person approves that exact call.", lesson: 7, tags: ["security","governance"] },
+      { term: "Thrashing", def: "Repeating moves that do not fix the cause of a failure.", lesson: 6, tags: ["debugging","pitfalls"] }
     ]
   }
 ];

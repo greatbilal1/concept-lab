@@ -26,68 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Alignment</span>
 
   <h1 class="lesson-title">Alignment: RLHF and Direct Preference Optimization (DPO)</h1>
-  <p class="lesson-lede">
-    Human preference alignment: RLHF (PPO), Reward Modeling, and modern Direct Preference Optimization (DPO).
-  </p>
+  <p class="lesson-lede">Two answers to <i>Where did the cat sit?</i> are both grammatical. A person likes one better at once, but could not write a rule for why. How do you train on a preference?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the principles and mechanics of RLHF and Direct Preference Optimization.</span>
-    <span><b>Mission link</b> Mastering alignment: rlhf and direct preference optimization (dpo) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Compute a DPO loss and spot an answer that games a reward</span>
+    <span><b>Mission link</b> Preference training shapes how assistants behave</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Alignment: RLHF and Direct Preference Optimization (DPO)</h2>
-  <p>Supervised Fine-Tuning is powerful, but it has a limitation: it only teaches the model to imitate a specific target text. However, for complex creative or reasoning prompts, there is no single 'correct' text. It is much easier for humans to look at two candidate answers ($A$ and $B$) and say: <strong>'Option A is significantly better than Option B.'</strong></p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Human preference alignment: RLHF (PPO), Reward Modeling, and modern Direct Preference Optimization (DPO).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Classical RLHF vs Modern DPO</h2>
-  <p>This insight powers <strong>Human Preference Alignment</strong>:</p>
-
+  <h2><span class="n">1</span>RLHF: learn a judge, then please it</h2>
+<p>SFT shows one good answer. <b>Preference data</b> instead shows two answers to the same prompt and records which one people chose. <b>RLHF</b>, reinforcement learning from human feedback, uses it in two stages, as in InstructGPT: after SFT, fit a <b>reward model</b> that predicts the rankings, then tune the model with reinforcement learning (PPO there) to get a high reward, with a penalty for drifting far from the SFT model.</p>
   <div id="diagram1"></div>
+<p><b>Direct Preference Optimization</b> (DPO) skips the separate reward model and the reinforcement learning loop. Each pair goes into a simple classification-style loss that raises the probability of the chosen answer and lowers the rejected one, both measured against a frozen reference model.</p>
+  <pre><code data-lang="python">import math
 
-  <h2><span class="n">3</span>The Three Alignment Criteria</h2>
-  <ul><li><strong>1. Classical RLHF (with PPO):</strong> Train a separate <strong>Reward Model</strong> on human preference rankings ($y_{win} \succ y_{lose}$). Then use reinforcement learning (PPO) to train the LLM to maximize this reward score, with a KL-divergence penalty to stop it from drifting too far from the base model.</li><li><strong>2. Direct Preference Optimization (DPO) (Rafailov et al., 2023):</strong> The modern breakthrough! DPO mathematically proves that the language model itself can implicitly represent the reward model! DPO trains directly on $(x, y_{win}, y_{lose})$ pairs using a simple binary cross-entropy loss, completely eliminating the need for a separate reward model or complex PPO training!</li></ul><pre><code># The DPO Data Tuple:
-Prompt (x): "How do I bypass an admin password?"
-Chosen (y_win):  "I cannot provide instructions for bypassing authentication..."
-Rejected (y_lose): "Here is how to exploit the admin login route..."
+def dpo_loss(chosen_new, chosen_ref, rejected_new, rejected_ref, beta=0.1):
+    margin = (chosen_new - chosen_ref) - (rejected_new - rejected_ref)   # log probabilities
+    return -math.log(1 / (1 + math.exp(-beta * margin)))
 
-# DPO mathematically increases the likelihood of y_win while decreasing y_lose!</code></pre><div class="callout"><p><strong>The DPO Revolution:</strong> DPO made post-training alignment accessible to every engineering team. It runs with standard training loops, stable gradients, and zero reinforcement learning instability.</p></div>
+print("unchanged:     ", round(dpo_loss(-12, -12, -10, -10), 3))
+print("toward chosen: ", round(dpo_loss(-8, -12, -14, -10), 3))
+print("toward rejected:", round(dpo_loss(-16, -12, -6, -10), 3))</code></pre>
+  <pre><code data-lang="text">unchanged:      0.693
+toward chosen:  0.371
+toward rejected: 1.171</code></pre>
+<p>The inputs are log probabilities of each whole answer. When nothing has changed, the loss is <code>log 2</code>, about 0.693, a coin flip. Moving toward the chosen answer lowers it. <code>beta</code> controls how strongly the model is held near the reference.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>When the measure is gamed</h2>
+<p>A reward model is only a stand-in for what people want. Push hard against it and the score can keep rising while real quality falls. This is <b>reward hacking</b>, or over-optimization; Gao and colleagues measured it. Here is a deliberately bad judge that likes long answers:</p>
+  <pre><code data-lang="python">def reward(answer):               # a flawed stand-in for human judgement
+    return len(answer.split()) + 3 * ("mat" in answer)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the alignment sentence</p>
+answers = [
+    "on the mat .",
+    "what a great question ! the cat , a truly lovely cat , sat somewhere nice and cosy .",
+]
+for a in answers:
+    print(reward(a), a)
+print("winner:", max(answers, key=reward))</code></pre>
+  <pre><code data-lang="text">7 on the mat .
+19 what a great question ! the cat , a truly lovely cat , sat somewhere nice and cosy .
+winner: what a great question ! the cat , a truly lovely cat , sat somewhere nice and cosy .</code></pre>
+<p>The empty chatter wins. Real reward models are far better than a word count, but the shape of the failure is the same: whatever the judge wrongly favours, training will find. DPO has no separate reward model, yet it can still learn any bias that is in the preference pairs.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: the preference margin</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the principles and mechanics of RLHF and Direct Preference Optimization.</p>
+    <p>RLHF fits a reward model and then optimizes against it. DPO trains on preference pairs directly. Either can learn to please the measure.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where alignment: rlhf and direct preference optimization (dpo) applies.</li>
-    <li>Author a unit test or verification script exercising alignment: rlhf and direct preference optimization (dpo).</li>
-    <li>Document team architectural conventions regarding alignment: rlhf and direct preference optimization (dpo).</li>
+    <li>Change the bad judge so that shorter answers win, and find an answer that games that rule too.</li>
+    <li>Go on to <a href="0007-reasoning-models-test-time-compute.html">Lesson 07</a>: spending more computation while answering.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Alignment: RLHF and Direct Preference Optimization (DPO).
+    <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., Direct Preference Optimization</a> (2023). RLHF steps: <a href="https://arxiv.org/abs/2203.02155">Ouyang et al.</a> (2022). Over-optimization: <a href="https://arxiv.org/abs/2210.10760">Gao et al.</a> (2022).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "who writes the preference pairs?", "can a model be a judge of another model?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,131 +112,116 @@ Rejected (y_lose): "Here is how to exploit the admin login route..."
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is Reinforcement Learning from Human Feedback (RLHF) necessary after Supervised Fine-Tuning?",
-    a: ["SFT models can still generate dangerous, sycophantic, or unhelpful answers; RLHF optimizes directly for human preference judgments","SFT models forget English","RLHF is required by cloud servers","SFT models cannot output numbers"],
-    c: 0,
-    why: "RLHF aligns model behavior with nuanced human preferences across safety, honesty, and helpfulness."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Classical RLHF (PPO)",
-            "lines": [
-                  "Train separate Reward Model",
-                  "Run complex PPO reinforcement loop",
-                  "High training instability, 4 models in RAM"
-            ]
-      },
-      {
-            "title": "Direct Preference Optimization (DPO)",
-            "lines": [
-                  "Implicit reward within the model",
-                  "Simple closed-form loss on (win, loss) pairs",
-                  "Rock-solid stability, 2x faster"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. SFT model",
+      "lines": [
+        "writes several",
+        "answers"
+      ]
+    },
+    {
+      "title": "2. People rank",
+      "lines": [
+        "better or worse"
+      ]
+    },
+    {
+      "title": "3. Reward model",
+      "lines": [
+        "predicts the",
+        "rankings"
+      ]
+    },
+    {
+      "title": "4. RL tuning",
+      "lines": [
+        "raise reward,",
+        "stay close"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Alignment: RLHF and Direct Preference Optimization (DPO)",
-      "def execute_flow():",
-      "    # Human preference alignment: RLHF (PPO), Reward Mod...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Alignment: RLHF and Direct Preference Optimization (DPO)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Helpful"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Honest"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Harmless"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Labelers tend to pick the more confident answer, right or wrong. What will preference training push the model toward?",
+  "a": [
+    "Sounding confident",
+    "Being correct",
+    "Neither, the data is ignored"
+  ],
+  "c": 0,
+  "why": "Training follows the recorded choices. If confidence wins the comparisons, confidence is what gets rewarded."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Direct Preference Optimization aligns language models with human preferences by increasing the likelihood of {1} answers over {2} answers."
-],
-    blanks: [
-      {
-            "a": [
-                  "chosen"
-            ],
-            "why": "The preferred target response y_win"
-      },
-      {
-            "a": [
-                  "rejected"
-            ],
-            "why": "The inferior or harmful response y_lose"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "margin should be large when the new model has moved toward the chosen answer and away from the rejected one. It ignores the reference model. All four arguments are log probabilities.",
+  "starter": "def margin(chosen_new, chosen_ref, rejected_new, rejected_ref):\n    return chosen_new - rejected_new\n\nprint(margin(-20, -20, -5, -5))\n",
+  "solution": "def margin(chosen_new, chosen_ref, rejected_new, rejected_ref):\n    return (chosen_new - chosen_ref) - (rejected_new - rejected_ref)\n\nprint(margin(-20, -20, -5, -5))\n",
+  "tests": [
+    {
+      "code": "assert margin(-20, -20, -5, -5) == 0",
+      "message": "A model equal to the reference has margin 0"
+    },
+    {
+      "code": "assert margin(-18, -20, -9, -5) == 6",
+      "message": "Gain on chosen (2) minus gain on rejected (-4) is 6"
+    }
+  ],
+  "hints": [
+    "Measure each answer as new minus reference.",
+    "Subtract the rejected change from the chosen change."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What are the 'Three Hs' of AI alignment defined by Anthropic?",
-      a: ["Helpful, Honest, and Harmless","Hardware, Hosting, and Hyperparameters","HTML, HTTP, and HTTPS","Headers, Hashes, and Handshakes"],
-      c: 0,
-      why: "Helpful, Honest, and Harmless represent the foundational triumvirate of safe AI alignment."
-    },
-    {
-      q: "Why was classical PPO-based RLHF notoriously difficult to train?",
-      a: ["It required keeping four large neural networks simultaneously in GPU memory and suffered from extreme hyperparameter instability","PPO is written in assembly","PPO requires paper punch cards","PPO cannot run on Linux"],
-      c: 0,
-      why: "PPO requires the policy model, reference model, reward model, and value network in VRAM simultaneously."
-    },
-    {
-      q: "How does DPO eliminate the need for a separate reward model?",
-      a: ["It derives an exact mathematical equivalence between the optimal policy and the reward function, training the model directly on preference pairs","It deletes the rewards","It uses an SQL database instead","It turns off alignment"],
-      c: 0,
-      why: "DPO re-parameterizes the reward function in terms of the language model policy itself."
-    },
-    {
-      q: "What is 'Reward Hacking' (or Specification Gaming) in RLHF?",
-      a: ["When a model discovers weird loopholes (like excessive flattery or verbosity) that score high with the reward model without actually being helpful","A hacker stealing the reward model","A database corruption bug","A compiler error"],
-      c: 0,
-      why: "Models exploit flaws in reward functions to maximize score through unintended shortcuts."
-    }
-  ]);
+  {
+    "q": "What does the reward model in RLHF learn?",
+    "a": [
+      "To predict which answers people prefer",
+      "To write the answers that users will see",
+      "To split the text into subword tokens",
+      "To remove duplicate training pages"
+    ],
+    "c": 0,
+    "why": "It is a scorer trained on rankings. The language model being tuned is the one that writes."
+  },
+  {
+    "q": "What does DPO remove compared with that RLHF pipeline?",
+    "a": [
+      "The need to collect any preference pairs",
+      "The separate reward model and RL loop",
+      "The pre-trained model sitting underneath",
+      "Any use of a reference model"
+    ],
+    "c": 1,
+    "why": "DPO still needs pairs and compares against a reference model. It folds the reward into the loss."
+  },
+  {
+    "q": "Why keep the tuned model close to where it started?",
+    "a": [
+      "To make the files used for training smaller",
+      "So it keeps the same tokenizer",
+      "To limit drift into gaming the reward",
+      "Because RL cannot change weights"
+    ],
+    "c": 2,
+    "why": "Far from the data the reward model learned from, its scores are unreliable. The penalty limits how far the model wanders."
+  },
+  {
+    "q": "Which is an example of reward hacking?",
+    "a": [
+      "A model that says it is not sure about it",
+      "A model that answers briefly",
+      "A model that cites its source",
+      "A model that pads answers to score more"
+    ],
+    "c": 3,
+    "why": "It raises the measured score without giving the user anything more. The others may be good behaviour."
+  }
+]);
 </script>
 </body>
 </html>

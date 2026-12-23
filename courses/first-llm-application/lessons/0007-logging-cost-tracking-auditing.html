@@ -26,68 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Observability</span>
 
   <h1 class="lesson-title">Logging, Cost Tracking, and Usage Auditing</h1>
-  <p class="lesson-lede">
-    Production LLM observability: tracking prompt/completion tokens, calculating dollar costs, and tracing requests with OpenTelemetry.
-  </p>
+  <p class="lesson-lede">The monthly bill is four times what you expected. Which visitor, which feature, which day? Without a log, you cannot say.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to track token spend, calculate costs, and monitor LLM application telemetry.</span>
-    <span><b>Mission link</b> Mastering logging, cost tracking, and usage auditing across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Log one line per call and work out what it cost from the token counts</span>
+    <span><b>Mission link</b> You cannot control spending or answer &quot;what happened?&quot; without records</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Logging, Cost Tracking, and Usage Auditing</h2>
-  <p>If you don't measure it, you cannot manage it. When you deploy an AI feature to thousands of users, some users will make 3 requests a day, while others will write automated bots that fire 5,000 requests an hour. Without <strong>Usage Auditing and Observability</strong>, you will receive an unexpected $15,000 invoice at the end of the month.</p>
+  <h2><span class="n">1</span>Turn tokens into money</h2>
+<p>Each reply carries a <code>usage</code> object with the tokens you sent (<code>input_tokens</code>) and received (<code>output_tokens</code>). Prices are per million tokens. On 23 December 2026, Claude Opus 5.6 was listed at $4 input and $20 output. Check the pricing page, because prices change.</p>
+  <pre><code data-lang="python">PRICE_PER_MILLION = {"input": 4.00, "output": 20.00}   # claude-opus-5-6, 2026-12-23
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Production LLM observability: tracking prompt/completion tokens, calculating dollar costs, and tracing requests with OpenTelemetry.
-  </div>
+def cost_usd(usage):
+    return (usage["input_tokens"] * PRICE_PER_MILLION["input"]
+            + usage["output_tokens"] * PRICE_PER_MILLION["output"]) / 1_000_000
 
+usage = {"input_tokens": 600, "output_tokens": 150}
+one = cost_usd(usage)
+print(f"one question: ${one:.4f}")
+print(f"1,000 a day, 30 days: ${one * 30_000:.2f}")</code></pre>
+  <pre><code data-lang="text">one question: $0.0054
+1,000 a day, 30 days: $162.00</code></pre>
+<p>If you use prompt caching, the usage object also has <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code>, priced differently. <code>input_tokens</code> does not include them, so add them to your sum.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Observability Dashboard</h2>
-  <p>Every production LLM call returns a <code>usage</code> object in its response metadata:</p>
+  <h2><span class="n">2</span>One line per call</h2>
+<p>Write each call as one JSON line. Include the request ID, which the SDK exposes as <code>_request_id</code>, so you can report a problem to the provider.</p>
+  <pre><code data-lang="python">import json
 
-  <div id="diagram1"></div>
+def log_line(user, usage, stop_reason, request_id, cost):
+    return json.dumps({"user": user, "in": usage["input_tokens"],
+                       "out": usage["output_tokens"], "usd": round(cost, 4),
+                       "stop": stop_reason, "request_id": request_id})
 
-  <h2><span class="n">3</span>Per-Tenant Quota Enforcement</h2>
-  <pre><code># Inspecting the Usage Object:
-response = client.chat.completions.create(...)
-usage = response.usage
-print(usage.prompt_tokens)      # e.g. 1,420 input tokens
-print(usage.completion_tokens)  # e.g. 280 output tokens
-print(usage.total_tokens)       # e.g. 1,700 total tokens</code></pre><p>The three pillars of production LLM observability:</p><ul><li><strong>1. Cost Accounting:</strong> Multiply `prompt_tokens` and `completion_tokens` by model pricing rates and record the dollar cost directly to the user's account database row.</li><li><strong>2. Latency Tracing:</strong> Record Time-to-First-Token and total generation duration using OpenTelemetry (e.g. Langfuse, Arize Phoenix, OpenInference).</li><li><strong>3. Rate Limiting by Token Quota:</strong> Enforce monthly token budgets per subscription tier (e.g. Free Tier = 100k tokens/month).</li></ul><div class="callout"><p><strong>Observability Rule:</strong> Never log sensitive customer Personally Identifiable Information (PII) in plaintext in your tracing databases! Anonymize or redact prompts before shipping them to third-party dashboards.</p></div>
+print(log_line("visitor-17", {"input_tokens": 600, "output_tokens": 150},
+               "end_turn", "req_example", 0.0054))</code></pre>
+  <pre><code data-lang="text">{"user": "visitor-17", "in": 600, "out": 150, "usd": 0.0054, "stop": "end_turn", "request_id": "req_example"}</code></pre>
+<p>Leave out the API key. Be careful with the question text too: visitors type phone numbers and addresses. If you must keep it, decide who can read it and for how long. In production, add a timestamp and the model name.</p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the observability sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Stop one visitor using it all</h2>
+<p>The log also lets you set a <b>quota</b>: a daily token budget per user, checked before the call. You can set a spend limit on the account too, as a backstop. When it is reached, requests fail for everyone, so your own quota should act first.</p>
+  <div id="lab2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to track token spend, calculate costs, and monitor LLM application telemetry.</p>
+    <p>Every call leaves a line with time, user, tokens, cost, outcome and request ID.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where logging, cost tracking, and usage auditing applies.</li>
-    <li>Author a unit test or verification script exercising logging, cost tracking, and usage auditing.</li>
-    <li>Document team architectural conventions regarding logging, cost tracking, and usage auditing.</li>
+    <li>Sum <code>usd</code> per user over a few log rows and print the biggest spender.</li>
+    <li>Go on to <a href="0008-shipping-production-endpoint.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Logging, Cost Tracking, and Usage Auditing.
+    <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic: Pricing</a> (read 23 December 2026). Total input with caching is in <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a>, and <code>_request_id</code> in the <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python">Python SDK guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should I keep logs?", "how do I count tokens before sending?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,129 +109,87 @@ print(usage.total_tokens)       # e.g. 1,700 total tokens</code></pre><p>The thr
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is tracking token usage per user or per tenant essential in multi-tenant SaaS applications?",
-    a: ["To prevent abusive heavy users from consuming company profits, enforce billing quotas, and monitor feature costs","To see what users are typing in private","To sell user data to advertising companies","It is required by the operating system"],
-    c: 0,
-    why: "Tracking per-tenant token usage protects gross margins and enforces subscription tier quotas."
-  });
+  "q": "A call uses 1,000 input and 1,000 output tokens. Which part costs more at these prices?",
+  "a": [
+    "Input",
+    "Output",
+    "They cost the same"
+  ],
+  "c": 1,
+  "why": "Output is $0.02 and input $0.004 here: five times more. Long answers are what usually grow the bill."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Token Usage Tracking",
-            "lines": [
-                  "Record prompt & completion tokens",
-                  "Aggregate by user_id and tenant_id"
-            ]
-      },
-      {
-            "title": "Real-Time Cost Audit",
-            "lines": [
-                  "Calculate exact dollar spend",
-                  "Enforce monthly subscription quotas"
-            ]
-      },
-      {
-            "title": "Latency Tracing",
-            "lines": [
-                  "Track TTFT and total duration",
-                  "Alert on API slowdowns or outages"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Logging, Cost Tracking, and Usage Auditing",
-      "def execute_flow():",
-      "    # Production LLM observability: tracking prompt/comp...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Logging, Cost Tracking, and Usage Auditing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Free Tier User"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Enterprise Tier User"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production applications track token usage from the API {1} object to calculate dollar costs and enforce per-user subscription {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "usage"
-            ],
-            "why": "Response metadata containing token counts"
-      },
-      {
-            "a": [
-                  "quotas"
-            ],
-            "why": "Usage caps and monthly budgets"
-      }
-]
-  });
+  TeachWidgets.lab("#lab2", {
+  "label": "Run it, then fix it",
+  "task": "This quota only looks at input tokens, and allows a user who has reached the limit. Make allowed return True only while the user's total input and output is below the limit.",
+  "starter": "def allowed(log, user, limit):\n    used = sum(row[\"in\"] for row in log if row[\"user\"] == user)\n    return used <= limit\n\nlog = [{\"user\": \"a\", \"in\": 600, \"out\": 400}]\nprint(allowed(log, \"a\", 1000))\n",
+  "solution": "def allowed(log, user, limit):\n    used = sum(row[\"in\"] + row[\"out\"] for row in log if row[\"user\"] == user)\n    return used < limit\n\nlog = [{\"user\": \"a\", \"in\": 600, \"out\": 400}]\nprint(allowed(log, \"a\", 1000))\n",
+  "tests": [
+    {
+      "code": "assert allowed([{\"user\": \"a\", \"in\": 600, \"out\": 400}], \"a\", 1000) is False",
+      "message": "A user at the limit is stopped"
+    },
+    {
+      "code": "assert allowed([{\"user\": \"a\", \"in\": 10, \"out\": 5}], \"a\", 1000) is True",
+      "message": "A user under the limit passes"
+    },
+    {
+      "code": "assert allowed([{\"user\": \"b\", \"in\": 5000, \"out\": 0}], \"a\", 1000) is True",
+      "message": "Other users' tokens do not count"
+    }
+  ],
+  "hints": [
+    "Add row['out'] inside the sum.",
+    "At the limit means no more, so use a strict comparison."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Where in the API response does OpenAI provide the exact count of tokens consumed by a request?",
-      a: ["In the response.usage object (prompt_tokens, completion_tokens, total_tokens)","In the HTTP cookies","In the user's email","In the URL query string"],
-      c: 0,
-      why: "The response.usage dictionary provides exact token metrics billed by the provider."
-    },
-    {
-      q: "What is an LLM tracing platform like Langfuse or Arize Phoenix used for?",
-      a: ["Tracing multi-step agent execution, logging prompts and responses, monitoring latency, and auditing evaluation metrics","Editing photos","Mining cryptocurrency","Translating website HTML"],
-      c: 0,
-      why: "LLM observability platforms provide distributed tracing, evaluation, and cost analytics."
-    },
-    {
-      q: "Why is rate limiting by Tokens-Per-Minute (TPM) more effective than Requests-Per-Minute (RPM) for AI APIs?",
-      a: ["A single request with a 100k-token document consumes 1,000x more compute than a 100-token request","TPM is easier to spell","RPM is only used for cars","Tokens are cheaper than requests"],
-      c: 0,
-      why: "Compute and cost scale with token volume, not raw HTTP request counts."
-    },
-    {
-      q: "How does tracking cost per transaction protect a software startup?",
-      a: ["It ensures that the cost of serving each customer action remains safely below the revenue earned from that action","It eliminates the need for taxes","It speeds up the database","It turns off the cloud servers"],
-      c: 0,
-      why: "Positive unit economics are essential for sustainable, profitable business operations."
-    }
-  ]);
+  {
+    "q": "Where do the token counts for cost come from?",
+    "a": [
+      "The reply's usage object",
+      "Counting words in the answer",
+      "The length of the request string",
+      "The max_tokens you sent"
+    ],
+    "c": 0,
+    "why": "usage reports what was counted. Words are not tokens, and max_tokens is only a ceiling."
+  },
+  {
+    "q": "Why log the request ID?",
+    "a": [
+      "It sets the price charged for that call",
+      "It lets you report one specific call",
+      "It replaces the API key",
+      "It makes retries free"
+    ],
+    "c": 1,
+    "why": "The provider can look up that request. It is not a secret or a discount."
+  },
+  {
+    "q": "Which should stay out of the log?",
+    "a": [
+      "The stop reason",
+      "The token counts",
+      "The API key",
+      "The model name"
+    ],
+    "c": 2,
+    "why": "Logs are copied and read widely. The others are what you need to investigate a problem."
+  },
+  {
+    "q": "A cached call reports 50 input_tokens and 2,000 cache_read_input_tokens. What was the total input?",
+    "a": [
+      "50",
+      "2,000",
+      "1,950",
+      "2,050"
+    ],
+    "c": 3,
+    "why": "input_tokens excludes cached tokens, so add them. Reading 50 as the total undercounts badly."
+  }
+]);
 </script>
 </body>
 </html>

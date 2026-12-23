@@ -26,68 +26,94 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Pre-training</span>
 
   <h1 class="lesson-title">Pre-training at Scale: Web Scraping, Filtering, and Compute</h1>
-  <p class="lesson-lede">
-    The engineering of massive pre-training: Common Crawl, deduplication, quality filtering, synthetic data, and GPU clusters.
-  </p>
+  <p class="lesson-lede">Scrape the web and train on everything, and your model learns the same advert a thousand times. Which pages should it never see, and how do you spot a copy that changed one word?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the data engineering and supercomputing infrastructure behind LLM pre-training.</span>
-    <span><b>Mission link</b> Mastering pre-training at scale: web scraping, filtering, and compute across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Filter a small set of pages and measure how similar two of them are</span>
+    <span><b>Mission link</b> A model can only predict what its training text showed it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Pre-training at Scale: Web Scraping, Filtering, and Compute</h2>
-  <p>Building a frontier foundation model (GPT-4o, Claude 3.5, Llama 3) requires feeding <strong>10 to 15 trillion tokens</strong> of text through a cluster of 16,000+ GPUs running continuously for months. But raw internet text is filled with SEO spam, hate speech, machine-generated gibberish, and duplicate copies.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The engineering of massive pre-training: Common Crawl, deduplication, quality filtering, synthetic data, and GPU clusters.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Pre-training Data Refinery</h2>
-  <p>Modern pre-training data pipelines are rigorous data refinement refineries:</p>
-
+  <h2><span class="n">1</span>Where the text comes from</h2>
+<p><b>Pre-training</b> is the long first stage where a model practises next-token prediction on a huge body of text. Much of that text comes from <b>Common Crawl</b>, a public archive of web pages. GPT-3's authors report that filtered Common Crawl made up 60% of their training mix.</p>
+<p>Raw web pages are messy. The FineWeb dataset, built from 96 Common Crawl snapshots, shows the usual stages.</p>
   <div id="diagram1"></div>
+<p>Each stage is a judgement call. A filter that is too strict throws away good writing; one that is too loose lets the adverts through. The FineWeb authors tested their choices by training small models on the results and comparing them.</p>
 
-  <h2><span class="n">3</span>Supercomputer Cluster Scale</h2>
-  <ul><li><strong>1. Web Scraping & Ingestion:</strong> Ingesting petabytes of raw web dumps from Common Crawl, Wikipedia, books, ArXiv papers, and GitHub code.</li><li><strong>2. MinHash Deduplication:</strong> Up to 50% of the web is duplicate boilerplate. MinHash algorithms identify and remove near-duplicate documents, preventing models from memorizing repetitive spam.</li><li><strong>3. Heuristic & Model-Based Filtering:</strong> Classifiers trained on high-quality text (Wikipedia, textbooks) score web pages, discarding low-quality junk.</li><li><strong>4. Synthetic Data Generation:</strong> Frontier models use AI to generate structured textbooks, clean code exercises, and reasoning chains to enrich sparse domains.</li></ul><pre><code># The Pre-training Data Funnel:
-# Raw Web Crawl:            100 Petabytes (Spam, HTML tags, duplicate blogs)
-# Deduplicated & Filtered:  30 Trillion Tokens (High-quality natural language)
-# Curated Code & Math:      5 Trillion Tokens (Python, JS, C++, math proofs)
-# Synthetic Textbooks:      2 Trillion Tokens (Dense conceptual explanations)
-# Final Training Dataset:   15 Trillion Tokens of pure signal!</code></pre><div class="callout"><p><strong>The Data Law:</strong> The 'secret sauce' of frontier AI labs is not a secret neural network layer; it is the quality, diversity, and curation of their pre-training data pipeline.</p></div>
+  <h2><span class="n">2</span>Filter our corpus</h2>
+<p>Treat our cat and dog sentences as web pages, and mix in spam and copies. A crude quality rule: if fewer than half the words are different from each other, drop the page. Then remove exact copies.</p>
+  <pre><code data-lang="python">pages = [
+    "the cat sat on the mat . the dog sat on the rug .",
+    "BUY NOW !!! BUY NOW !!! BUY NOW !!!",
+    "the cat sat on the mat . the dog sat on the rug .",
+    "the cat sat on the mat . the dog sat on a rug .",
+    "the cat ate the fish .",
+]
 
-  <div id="trace1"></div>
+def repetitive(text):
+    words = text.split()
+    return len(set(words)) / len(words) &lt; 0.5
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the pre-training sentence</p>
+kept = [p for p in pages if not repetitive(p)]
+print("after quality filter:", len(kept))
+print("after exact dedup:", len(dict.fromkeys(kept)))</code></pre>
+  <pre><code data-lang="text">after quality filter: 4
+after exact dedup: 3</code></pre>
+<p>Three pages survive, but two of them differ by a single word: <code>the rug</code> became <code>a rug</code>. An exact comparison treats them as unrelated. On the web this happens constantly: the same article with a new date or a different footer.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Measure the overlap</h2>
+<p>Cut each page into overlapping 3-word runs, called <b>shingles</b>. The share of shingles two pages have in common, out of all shingles in either, is the <b>Jaccard similarity</b>.</p>
+  <pre><code data-lang="python">def shingles(text):
+    w = text.split()
+    return {" ".join(w[i:i + 3]) for i in range(len(w) - 2)}
+
+a = "the cat sat on the mat . the dog sat on the rug ."
+b = "the cat sat on the mat . the dog sat on a rug ."
+sa, sb = shingles(a), shingles(b)
+print(len(sa &amp; sb), "shared of", len(sa | sb), "=", round(len(sa &amp; sb) / len(sa | sb), 2))</code></pre>
+  <pre><code data-lang="text">9 shared of 14 = 0.64</code></pre>
+<p>Comparing full shingle sets is too slow for billions of pages. <b>MinHash</b> shrinks each page to a short signature: hash every shingle and keep the smallest value, then repeat with 100 different hash functions. The chance that two pages keep the same smallest value equals their Jaccard similarity, so counting matching positions estimates it.</p>
+  <pre><code data-lang="python">import hashlib
+
+def shingles(text):
+    w = text.split()
+    return {" ".join(w[i:i + 3]) for i in range(len(w) - 2)}
+
+def signature(text, n=100):
+    return [min(hashlib.sha1(f"{seed}:{s}".encode()).hexdigest() for s in shingles(text))
+            for seed in range(n)]
+
+a = signature("the cat sat on the mat . the dog sat on the rug .")
+b = signature("the cat sat on the mat . the dog sat on a rug .")
+print("estimated overlap:", sum(x == y for x, y in zip(a, b)) / 100)</code></pre>
+  <pre><code data-lang="text">estimated overlap: 0.56</code></pre>
+<p>The estimate is close to the true value without being exact. More hash functions narrow the gap and cost more. A real pipeline also groups similar signatures so it does not compare every pair, then keeps one page from each group.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the data engineering and supercomputing infrastructure behind LLM pre-training.</p>
+    <p>Pre-training text is extracted, filtered and deduplicated before the model sees it. MinHash finds near-copies cheaply.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where pre-training at scale: web scraping, filtering, and compute applies.</li>
-    <li>Author a unit test or verification script exercising pre-training at scale: web scraping, filtering, and compute.</li>
-    <li>Document team architectural conventions regarding pre-training at scale: web scraping, filtering, and compute.</li>
+    <li>Change the signature length from 100 to 10 and then 500, and watch the estimate move.</li>
+    <li>Go on to <a href="0003-tokenization-bpe-sentencepiece.html">Lesson 03</a>: cutting the cleaned text into tokens.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Pre-training at Scale: Web Scraping, Filtering, and Compute.
+    <a href="https://arxiv.org/abs/2406.17557">Penedo et al., The FineWeb Datasets</a> (2024), the filtering and MinHash pipeline. GPT-3's data mix is Table 2.2 of <a href="https://arxiv.org/abs/2005.14165">Brown et al., 2020</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how does MinHash avoid comparing every pair?", "what is lost by filtering too hard?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +130,120 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What step in modern LLM pre-training data preparation has the highest impact on final model reasoning capability?",
-    a: ["Aggressive data filtering: removing spam, deduplicating texts, and curating high-quality educational and code sources","Buying faster internet cables","Translating all web pages into Latin","Running OCR on phone books"],
-    c: 0,
-    why: "High-quality data curation and deduplication dramatically outperform raw uncurated web volume."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Raw Web Crawl (Petabytes)",
-            "lines": [
-                  "Common Crawl & raw HTML dumps",
-                  "Spam, ads, boilerplate, duplicates"
-            ]
-      },
-      {
-            "title": "Deduplication & Filtering",
-            "lines": [
-                  "MinHash removes duplicates",
-                  "Quality classifiers discard junk"
-            ]
-      },
-      {
-            "title": "Curated Token Dataset",
-            "lines": [
-                  "15 Trillion high-signal tokens",
-                  "Code, textbooks, math, literature"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Extract",
+      "lines": [
+        "pull main text",
+        "out of the HTML"
+      ]
+    },
+    {
+      "title": "2. Filter",
+      "lines": [
+        "blocked URLs",
+        "language, quality"
+      ]
+    },
+    {
+      "title": "3. Deduplicate",
+      "lines": [
+        "remove near-copies",
+        "with MinHash"
+      ]
+    },
+    {
+      "title": "4. Clean up",
+      "lines": [
+        "hide personal",
+        "details"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Pre-training at Scale: Web Scraping, Filtering, and Compute",
-      "def execute_flow():",
-      "    # The engineering of massive pre-training: Common Cr...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Pre-training at Scale: Web Scraping, Filtering, and Compute"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Hardware Infrastructure"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Training Duration"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The two near-copies share most of their 3-word runs. Changing one word breaks how many of those runs, at most?",
+  "a": [
+    "1",
+    "3",
+    "All of them"
+  ],
+  "c": 1,
+  "why": "A word in the middle of a text belongs to three overlapping 3-word runs. The other runs are untouched."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Pre-training refines raw internet dumps using deduplication and quality {1} to produce trillions of high-signal training {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "filtering"
-            ],
-            "why": "Removing spam and low-quality text"
-      },
-      {
-            "a": [
-                  "tokens"
-            ],
-            "why": "Subword units of text"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the idea",
+  "lines": [
+    "Pages are cut into overlapping word runs called <0>.",
+    "MinHash <1> their similarity from short signatures."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "shingles",
+        "shingle"
+      ],
+      "why": "Shingles keep some word order, which a bag of single words would lose."
+    },
+    {
+      "a": [
+        "estimates",
+        "approximates"
+      ],
+      "why": "The signature gives an approximation, not the exact Jaccard value."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is MinHash deduplication used for in LLM data pipelines?",
-      a: ["Detecting and removing near-duplicate web documents to prevent models from memorizing repeated internet text","Hashing user passwords","Compressing images","Formatting SQL queries"],
-      c: 0,
-      why: "MinHash identifies fuzzy duplicates across billions of web pages with high computational efficiency."
-    },
-    {
-      q: "Why is code (from GitHub) included heavily in LLM pre-training data, even for non-coding models?",
-      a: ["Code teaches the model structured logic, multi-step dependency tracking, and precise algorithmic syntax that transfers to general reasoning","Code takes fewer bytes to store","Code is required by computer processors","To help models hack computers"],
-      c: 0,
-      why: "Training on code significantly improves general logical reasoning and problem decomposition across all tasks."
-    },
-    {
-      q: "What is 'Synthetic Data' in modern pre-training pipelines?",
-      a: ["High-quality text, reasoning chains, and code problems generated by existing AI models to train new models","Fake data used by computer hackers","Data generated by random noise","Data stored on plastic cards"],
-      c: 0,
-      why: "Synthetic data provides clean, curated explanations and reasoning proofs where natural internet text is sparse."
-    },
-    {
-      q: "What network technology connects thousands of GPUs during distributed pre-training runs?",
-      a: ["Ultra-high-speed, low-latency InfiniBand or RoCE (RDMA over Converged Ethernet) fabrics","Standard Wi-Fi","Bluetooth 5.0","Dial-up telephone modems"],
-      c: 0,
-      why: "Distributed gradient synchronization requires massive multi-terabit bandwidth between GPUs."
-    }
-  ]);
+  {
+    "q": "Why remove near-copies before training?",
+    "a": [
+      "Models cannot read a text twice",
+      "Copies make the tokenizer crash",
+      "Repeats use compute and overweight some text",
+      "Every copy is always false information"
+    ],
+    "c": 2,
+    "why": "Training on the same page many times spends compute without new information and pushes the model to repeat it. Copies can be perfectly true."
+  },
+  {
+    "q": "Why does exact matching miss many duplicates?",
+    "a": [
+      "It only compares page titles",
+      "A one-word change makes strings differ",
+      "It works on images, not on text",
+      "It deletes the original as well"
+    ],
+    "c": 1,
+    "why": "Exact comparison asks whether two strings are identical. A new date or footer is enough to say no."
+  },
+  {
+    "q": "What does Jaccard similarity measure?",
+    "a": [
+      "Shared items divided by all items",
+      "The length gap between two pages",
+      "How good the writing on a page is",
+      "The number of words that are rare"
+    ],
+    "c": 0,
+    "why": "It is the size of the intersection over the size of the union. It says nothing about quality, which needs its own filters."
+  },
+  {
+    "q": "Why use MinHash signatures?",
+    "a": [
+      "They are exact and much slower",
+      "They translate pages to one language",
+      "They encrypt pages for safe storage",
+      "They are small and estimate overlap"
+    ],
+    "c": 3,
+    "why": "A short fixed-size list stands in for a large set. The price is an estimate instead of an exact number."
+  }
+]);
 </script>
 </body>
 </html>
