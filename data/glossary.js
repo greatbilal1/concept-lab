@@ -11067,7 +11067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Safety Net Prerequisite",
-    "def": "The rule that automated tests must pass 100% before initiating any structural code refactoring.",
+    "def": "Having tests that pass on the current code before you change its structure.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11077,7 +11077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mechanical Refactoring",
-    "def": "Repetitive, rule-based code transformations (renames, syntax modernizations, type additions) ideal for AI execution.",
+    "def": "A change that follows a rule you can state completely, such as a rename or adding type hints.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11087,7 +11087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AST Codemod",
-    "def": "A script that parses and modifies the Abstract Syntax Tree of source code to execute deterministic bulk transformations.",
+    "def": "A program that reads source as a syntax tree and rewrites it. Plain ast.unparse drops comments and formatting.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11097,7 +11097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Step-by-Step Slicing",
-    "def": "Decomposing a large monolith incrementally by extracting one cohesive cluster at a time.",
+    "def": "Moving one related group of functions at a time out of a large file, checking after each move.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11107,7 +11107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Re-Export Seam",
-    "def": "Exporting extracted symbols from their original location to preserve caller compatibility during refactoring.",
+    "def": "Importing a moved name back into its old module so existing imports keep working.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11117,7 +11117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Repository Pattern",
-    "def": "An architectural seam decoupling business application services from database query implementations.",
+    "def": "One object that owns storage, so business code calls its methods and contains no queries.",
     "course": "ai-assisted-refactoring",
     "section": "decomposition",
     "tags": [
@@ -11127,7 +11127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Whole-Project Type Check",
-    "def": "Running static type analysis across the entire codebase to verify all call sites match updated signatures.",
+    "def": "Running a type checker over all the code to find callers that no longer match a signature.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11137,7 +11137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Atomic Commit",
-    "def": "A single git commit containing one self-contained, verified change that keeps the test suite green.",
+    "def": "A commit holding one complete change that leaves the tests passing.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11147,7 +11147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Instant Rollback",
-    "def": "The capability to revert a failed experimental refactoring step in seconds using git reset.",
+    "def": "Returning quickly to the last committed state. git reset --hard does this but discards uncommitted work.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11157,7 +11157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "N+1 Query Regression",
-    "def": "A performance bug where extracted property accesses inside a loop trigger N redundant database round-trips.",
+    "def": "One query for a list, then one more for each item in it.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [
@@ -11167,7 +11167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Memory Materialization",
-    "def": "Loading an entire dataset into RAM at once instead of processing it iteratively with streaming generators.",
+    "def": "Holding a whole dataset in memory at once, for example by turning a generator into a list.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [
@@ -11177,7 +11177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Query Count Assertion",
-    "def": "An automated test assertion that enforces an upper bound on the number of SQL queries fired during an operation.",
+    "def": "A test that limits or compares how many queries an operation runs.",
     "course": "ai-assisted-refactoring",
     "section": "performance",
     "tags": [

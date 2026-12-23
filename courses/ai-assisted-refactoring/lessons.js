@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "safety", title: "Safety & Mechanics",
     terms: [
-      { term: "Safety Net Prerequisite", def: "The rule that automated tests must pass 100% before initiating any structural code refactoring.", lesson: 1, tags: ["refactoring","safety"] },
-      { term: "Mechanical Refactoring", def: "Repetitive, rule-based code transformations (renames, syntax modernizations, type additions) ideal for AI execution.", lesson: 2, tags: ["refactoring","automation"] },
-      { term: "AST Codemod", def: "A script that parses and modifies the Abstract Syntax Tree of source code to execute deterministic bulk transformations.", lesson: 3, tags: ["tooling","ast"] }
+      { term: "Safety Net Prerequisite", def: "Having tests that pass on the current code before you change its structure.", lesson: 1, tags: ["refactoring","safety"] },
+      { term: "Mechanical Refactoring", def: "A change that follows a rule you can state completely, such as a rename or adding type hints.", lesson: 2, tags: ["refactoring","automation"] },
+      { term: "AST Codemod", def: "A program that reads source as a syntax tree and rewrites it. Plain ast.unparse drops comments and formatting.", lesson: 3, tags: ["tooling","ast"] }
     ]
   },
   {
     id: "decomposition", title: "Decomposition & Seams",
     terms: [
-      { term: "Step-by-Step Slicing", def: "Decomposing a large monolith incrementally by extracting one cohesive cluster at a time.", lesson: 4, tags: ["architecture","refactoring"] },
-      { term: "Re-Export Seam", def: "Exporting extracted symbols from their original location to preserve caller compatibility during refactoring.", lesson: 4, tags: ["architecture","compatibility"] },
-      { term: "Repository Pattern", def: "An architectural seam decoupling business application services from database query implementations.", lesson: 5, tags: ["patterns","architecture"] }
+      { term: "Step-by-Step Slicing", def: "Moving one related group of functions at a time out of a large file, checking after each move.", lesson: 4, tags: ["architecture","refactoring"] },
+      { term: "Re-Export Seam", def: "Importing a moved name back into its old module so existing imports keep working.", lesson: 4, tags: ["architecture","compatibility"] },
+      { term: "Repository Pattern", def: "One object that owns storage, so business code calls its methods and contains no queries.", lesson: 5, tags: ["patterns","architecture"] }
     ]
   },
   {
     id: "verification", title: "Verification & Git",
     terms: [
-      { term: "Whole-Project Type Check", def: "Running static type analysis across the entire codebase to verify all call sites match updated signatures.", lesson: 6, tags: ["typing","verification"] },
-      { term: "Atomic Commit", def: "A single git commit containing one self-contained, verified change that keeps the test suite green.", lesson: 7, tags: ["git","workflow"] },
-      { term: "Instant Rollback", def: "The capability to revert a failed experimental refactoring step in seconds using git reset.", lesson: 7, tags: ["git","safety"] }
+      { term: "Whole-Project Type Check", def: "Running a type checker over all the code to find callers that no longer match a signature.", lesson: 6, tags: ["typing","verification"] },
+      { term: "Atomic Commit", def: "A commit holding one complete change that leaves the tests passing.", lesson: 7, tags: ["git","workflow"] },
+      { term: "Instant Rollback", def: "Returning quickly to the last committed state. git reset --hard does this but discards uncommitted work.", lesson: 7, tags: ["git","safety"] }
     ]
   },
   {
     id: "performance", title: "Performance & Auditing",
     terms: [
-      { term: "N+1 Query Regression", def: "A performance bug where extracted property accesses inside a loop trigger N redundant database round-trips.", lesson: 8, tags: ["performance","databases"] },
-      { term: "Memory Materialization", def: "Loading an entire dataset into RAM at once instead of processing it iteratively with streaming generators.", lesson: 8, tags: ["performance","memory"] },
-      { term: "Query Count Assertion", def: "An automated test assertion that enforces an upper bound on the number of SQL queries fired during an operation.", lesson: 8, tags: ["testing","performance"] }
+      { term: "N+1 Query Regression", def: "One query for a list, then one more for each item in it.", lesson: 8, tags: ["performance","databases"] },
+      { term: "Memory Materialization", def: "Holding a whole dataset in memory at once, for example by turning a generator into a list.", lesson: 8, tags: ["performance","memory"] },
+      { term: "Query Count Assertion", def: "A test that limits or compares how many queries an operation runs.", lesson: 8, tags: ["testing","performance"] }
     ]
   }
 ];

@@ -26,67 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Mechanical Tasks</span>
 
   <h1 class="lesson-title">Mechanical Refactorings: Renames, Modernizations, Type Additions</h1>
-  <p class="lesson-lede">
-    Using AI agents for mechanical refactorings: upgrading syntax, adding type hints, and bulk renaming.
-  </p>
+  <p class="lesson-lede">Renaming <code>t</code> to <code>subtotal</code> sounds too small to go wrong. Then find-and-replace renames every letter t in the file.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to leverage AI agents for fast, accurate mechanical refactorings.</span>
-    <span><b>Mission link</b> Mastering mechanical refactorings: renames, modernizations, type additions across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a request for a rename or type annotation that an assistant can finish and you can check</span>
+    <span><b>Mission link</b> Repetitive edits are where an assistant saves the most typing</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Mechanical Refactorings: Renames, Modernizations, Type Additions</h2>
-  <p>Human software engineers hate mechanical busywork. Upgrading 80 files from Python 3.8 `Optional[Union[int, str]]` to Python 3.10+ `int | str | None` is tedious and mentally draining. Humans get sloppy, make typos, and burn valuable energy.</p>
+  <h2><span class="n">1</span>Mechanical does not mean harmless</h2>
+<p>A <b>mechanical refactoring</b> follows a rule you can state completely: rename this function, replace old string formatting with f-strings, add type annotations to these five functions. No design judgement is needed, so it is good work to hand to an assistant. The rule still has to be exact, because a short instruction hides questions. Which occurrences? Text in comments and log messages too? Names that only look alike?</p>
+<p>Our shop has a variable called <code>total</code> in one place and a function that calculates <code>grand_total</code> elsewhere. Watch what a plain text replacement does when we rename <code>total</code> to <code>subtotal</code>.</p>
+  <pre><code data-lang="python">import re
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Using AI agents for mechanical refactorings: upgrading syntax, adding type hints, and bulk renaming.
-  </div>
+code = 'total = 100\ngrand_total = total + 499\nprint("total", grand_total)'
 
-  <div id="predict1"></div>
+print(code.replace("total", "subtotal"))
+print("---")
+print(re.sub(r"\btotal\b", "subtotal", code))</code></pre>
+  <pre><code data-lang="text">subtotal = 100
+grand_subtotal = subtotal + 499
+print("subtotal", grand_subtotal)
+---
+subtotal = 100
+grand_total = subtotal + 499
+print("subtotal", grand_total)</code></pre>
+<p>The first version renamed <code>grand_total</code> as a side effect. The second respects word boundaries and leaves it alone, but it still rewrote the word inside the printed message, which may be something another program reads. Text tools see characters. They do not know whether <code>total</code> is a variable, part of a string, or a key in a saved file.</p>
+<p>Editors with a rename command backed by a language server understand scope, so prefer that for a single name. An assistant is useful when the change needs a little reading of context, or covers many places with small variations. Then your job is to say which variations count.</p>
 
-  <h2><span class="n">2</span>Mechanical Modernization Pipeline</h2>
-  <p>For AI coding agents, however, <strong>mechanical refactoring is the sweet spot</strong>. Agents can execute repetitive, rule-based modernizations across entire modules with tireless precision:</p>
-
+  <h2><span class="n">2</span>State the rule, the scope and the check</h2>
+<p>A request that works has three parts. The <b>rule</b>: what turns into what. The <b>scope</b>: which files or functions, and what must stay untouched. The <b>check</b>: a command that passes or fails.</p>
   <div id="diagram1"></div>
+<p>Add one more sentence: <i>"List anything you were unsure about instead of guessing."</i> It gives the tool a way to report an ambiguous case rather than silently choosing. Then keep the diff to this one change. A rename mixed with reformatting is far harder to review, because the line that matters hides among hundreds that do not.</p>
+  <div id="fill2"></div>
 
-  <h2><span class="n">3</span>Human vs AI Refactoring Efficiency</h2>
-  <ul><li><strong>Syntax Modernization:</strong> Converting legacy string formatting (`%s` or `.format()`) to f-strings; updating dictionary merges to `|`.</li><li><strong>Adding Strict Type Annotations:</strong> Inferring types from function signatures, docstrings, and tests, and adding complete type hints across legacy modules.</li><li><strong>Consistent Renaming:</strong> Renaming legacy snake_case database columns or camelCase JavaScript variables across multi-file boundaries.</li><li><strong>Import Standardization:</strong> Converting relative imports to absolute imports or organizing imports cleanly.</li></ul><pre><code># The Mechanical Prompt:
-"Perform a mechanical syntax modernization across all files in src/storage/:
-1. Upgrade all typing imports: replace `Optional[T]` with `T | None`.
-2. Upgrade all union types: replace `Union[A, B]` with `A | B`.
-3. Run `mypy src/storage/` and `pytest tests/test_storage.py` to verify zero regressions."</code></pre><div class="callout"><p><strong>High Leverage:</strong> Use agents for the mechanical modernizations that you have been putting off for months. They will do in 15 minutes what would take you a weekend.</p></div>
+  <h2><span class="n">3</span>Type hints need a checker</h2>
+<p>Asking for type annotations is a popular job, with a catch: Python does not enforce them when the program runs. A wrong annotation sits there looking authoritative.</p>
+  <pre><code data-lang="python">def shipping(subtotal: int) -&gt; int:
+    return 0 if subtotal &gt;= 5000 else 499
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the mechanical refactoring sentence</p>
-
-  <div id="fill1"></div>
+print(shipping(12.5))</code></pre>
+  <pre><code data-lang="text">499</code></pre>
+<p>The annotation says <code>int</code>, a float went in, and nothing complained. To find such mismatches you run a type checker such as mypy. Its own guide for existing code advises starting with a small part of the codebase, getting a clean run there, and adding the checker to continuous integration early so new errors do not creep in.</p>
+<p>For the request, that means: annotate these functions, run mypy on this file, and do not silence errors with <code>Any</code> or <code>type: ignore</code> without telling me why. Those two are quick ways to get a clean run that means little. Also note that by default mypy skips the bodies of functions with no annotations at all, so a clean report on an untouched file says very little.</p>
+<p>Finish every mechanical change the same way: search the repository for the old name, run the tests, and skim the diff for lines that do not match the rule. Those outliers are where the judgement was, and they deserve your attention more than the hundred identical lines around them.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to leverage AI agents for fast, accurate mechanical refactorings.</p>
+    <p>You can describe a mechanical change with its rule, its scope and its check.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where mechanical refactorings: renames, modernizations, type additions applies.</li>
-    <li>Author a unit test or verification script exercising mechanical refactorings: renames, modernizations, type additions.</li>
-    <li>Document team architectural conventions regarding mechanical refactorings: renames, modernizations, type additions.</li>
+    <li>Pick one name in your code that is also part of a longer name, and write the three-part request for renaming it.</li>
+    <li>Go on to <a href="0003-bulk-codemods-ast-transforms.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Mechanical Refactorings: Renames, Modernizations, Type Additions.
+    <a href="https://mypy.readthedocs.io/en/stable/existing_code.html">mypy: Using mypy with an existing codebase</a>, on starting small and running it in CI.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is an editor rename better than asking an assistant?", "what should stay out of a rename?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,130 +110,106 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why are AI coding agents exceptionally well-suited for mechanical refactorings across codebases?",
-    a: ["Mechanical tasks follow repetitive, well-defined rules (like adding type hints or upgrading Python syntax) across many files","Agents only understand mechanical engineering","Human developers cannot rename variables","Compilers forbid manual type annotations"],
-    c: 0,
-    why: "Mechanical modernizations require high-volume consistency, which agents execute tirelessly without fatigue."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Define Transformation",
-            "lines": [
-                  "Replace Union[A, B] with A | B",
-                  "Add explicit return type hints"
-            ]
-      },
-      {
-            "title": "2. Agent Bulk Execution",
-            "lines": [
-                  "Modifies 40 files consistently",
-                  "Tireless, uniform application"
-            ]
-      },
-      {
-            "title": "3. Automated Verification",
-            "lines": [
-                  "Mypy type check passes",
-                  "Pytest suite passes 100%"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Rule",
+      "lines": [
+        "total becomes",
+        "subtotal (the",
+        "variable only)"
+      ]
+    },
+    {
+      "title": "2. Scope",
+      "lines": [
+        "shop/cart.py",
+        "not strings",
+        "or saved keys"
+      ]
+    },
+    {
+      "title": "3. Check",
+      "lines": [
+        "tests pass",
+        "search finds no",
+        "old name"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Mechanical Refactorings: Renames, Modernizations, Type Additions",
-      "def execute_flow():",
-      "    # Using AI agents for mechanical refactorings: upgra...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Mechanical Refactorings: Renames, Modernizations, Type Additions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Human Developer"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "AI Agent"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AI agents excel at mechanical refactorings like syntax modernizations and adding {1} annotations because they follow {2} rules tirelessly."
-],
-    blanks: [
-      {
-            "a": [
-                  "type"
-            ],
-            "why": "Type hint signatures and contracts"
-      },
-      {
-            "a": [
-                  "well-defined"
-            ],
-            "why": "Clear, rule-based transformations"
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Complete the request",
+  "lines": [
+    "Rename total to subtotal in cart.py. Leave text inside <0> unchanged.",
+    "Afterwards run the <1> and show me the output."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "strings",
+        "string literals"
+      ],
+      "why": "Strings may be read by users or other programs."
+    },
+    {
+      "a": [
+        "tests",
+        "test suite",
+        "test"
+      ],
+      "why": "The tests are the pass or fail check."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an example of a mechanical refactoring ideal for an AI agent?",
-      a: ["Converting legacy dictionary formatting to modern f-strings across an entire codebase","Deciding the company's 3-year product strategy","Negotiating vendor pricing with AWS","Choosing a new company name"],
-      c: 0,
-      why: "F-string modernization is a rule-based syntactic transformation across many files."
-    },
-    {
-      q: "How do you verify that a mechanical type-annotation refactoring did not break code?",
-      a: ["Run the static type checker (Mypy/TypeScript) and execute the automated test suite","Ask the agent if it works","Check the file size on disk","Wait for users to complain"],
-      c: 0,
-      why: "Type checkers and test suites provide objective verification of mechanical integrity."
-    },
-    {
-      q: "Why is running a linter after an AI mechanical refactoring essential?",
-      a: ["To ensure that formatting, indentation, and import order conform strictly to project style standards","To compile Python into WebAssembly","To reduce internet bills","To turn off the terminal"],
-      c: 0,
-      why: "Linters catch formatting anomalies and import inconsistencies automatically."
-    },
-    {
-      q: "What constraint should you provide when asking an agent to perform bulk renames?",
-      a: ["Update all call sites and test files simultaneously to prevent broken references","Only rename functions in one file","Never update imports","Use random character strings"],
-      c: 0,
-      why: "Renames must be applied across both definition and call sites to avoid runtime NameErrors."
-    }
-  ]);
+  {
+    "q": "Why did replacing \"total\" also change grand_total?",
+    "a": [
+      "Text replacement matches characters, not names",
+      "Python links similar variable names",
+      "grand_total was an alias",
+      "The replacement ran twice"
+    ],
+    "c": 0,
+    "why": "str.replace finds the letters wherever they occur. Python gives the two names no connection at all."
+  },
+  {
+    "q": "Which request is easiest to verify?",
+    "a": [
+      "Modernize this file",
+      "Turn % formatting into f-strings in cart.py; tests must pass",
+      "Make the types better everywhere you think it would help readers",
+      "Clean up names"
+    ],
+    "c": 1,
+    "why": "It names a rule, a scope and a check. The others leave you to decide afterwards whether the result is what you meant."
+  },
+  {
+    "q": "A function annotated <code>-> int<\/code> returns a string at run time. What happens in plain Python?",
+    "a": [
+      "It raises TypeError",
+      "The string is converted",
+      "Nothing: the hint is not enforced",
+      "The import fails"
+    ],
+    "c": 2,
+    "why": "Annotations are information for tools and readers. A type checker would report it; the interpreter runs on."
+  },
+  {
+    "q": "The assistant made mypy pass by adding type: ignore in six places. What now?",
+    "a": [
+      "Accept it, since the check passed",
+      "Remove mypy from the project",
+      "Rename the functions",
+      "Ask why each one is needed"
+    ],
+    "c": 3,
+    "why": "A suppressed error is not a solved one. Some may be justified, but each should have a reason you have read."
+  }
+]);
 </script>
 </body>
 </html>

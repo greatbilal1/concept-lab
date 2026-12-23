@@ -1015,7 +1015,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Using tests as a safety net while an agent performs large mechanical changes across a codebase.",
     chips: ["Safety net", "Bulk edits", "Tests"], stageArt: "code-pulse",
-    status: "live", draft: true, href: "courses/ai-assisted-refactoring/course.html",
+    status: "live", href: "courses/ai-assisted-refactoring/course.html",
     lessons: { href: "courses/ai-assisted-refactoring/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-refactoring/reference/ai-assisted-refactoring-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
