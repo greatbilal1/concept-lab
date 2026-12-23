@@ -30,7 +30,7 @@
 
   <div class="lesson-meta">
     <span><b>Time</b> ~15 min</span>
-    <span><b>Win</b> Reproduce a race in a check-then-act function and close it with a lock</span>
+    <span><b>Win</b> Reproduce a race in a check-then-act function and close it</span>
     <span><b>Mission link</b> Know which questions a diff cannot answer, so you ask them yourself</span>
   </div>
 
@@ -76,6 +76,7 @@ left: 0</code></pre>
   <h2><span class="n">3</span>Make the check and the update one step</h2>
 <p>A lock lets only one thread at a time run a block. In Python, <code>with lock:</code> acquires it on entry and releases it on exit, even if the block raises. The check, the payment and the update must all sit inside the same block. A lock around only the write would leave the gap open.</p>
 <p>A <code>threading.Lock</code> protects threads inside one process. A shop running on several servers needs the database to enforce the rule instead, for example with a transaction or a conditional update. Ask which case you are in before accepting a lock as the fix.</p>
+<p>The same idea works without a lock when nothing can cut in between two lines: check and record the refund first, then make the slow call. Python in your browser has no threads, so the lab uses <code>yield</code> to mark where the other request runs.</p>
   <div id="lab4"></div>
 
   <div class="win">
@@ -176,26 +177,26 @@ left: 0</code></pre>
 
   TeachWidgets.lab("#lab4", {
   "label": "Run it, then fix it",
-  "task": "Two refunds of 40 run at the same time against a balance of 40. Make refund safe using the lock that is already defined.",
-  "starter": "import threading, time\n\nlock = threading.Lock()\n\ndef refund(order, amount, paid):\n    left = order[\"left\"]\n    time.sleep(0.05)  # a slow payment call\n    if amount > left:\n        return\n    paid.append(amount)\n    order[\"left\"] = left - amount\n",
-  "solution": "import threading, time\n\nlock = threading.Lock()\n\ndef refund(order, amount, paid):\n    with lock:\n        left = order[\"left\"]\n        time.sleep(0.05)  # a slow payment call\n        if amount > left:\n            return\n        paid.append(amount)\n        order[\"left\"] = left - amount\n",
+  "task": "Two refunds of 40 overlap on a balance of 40. The yield is the slow payment call, where the other request runs. Change refund so only one of them pays.",
+  "starter": "def refund(order, amount, paid):\n    left = order[\"left\"]\n    yield  # slow payment call\n    if amount > left:\n        return\n    paid.append(amount)\n    order[\"left\"] = left - amount\n",
+  "solution": "def refund(order, amount, paid):\n    if amount > order[\"left\"]:\n        return\n    order[\"left\"] -= amount  # reserve before waiting\n    yield  # slow payment call\n    paid.append(amount)\n",
   "tests": [
     {
-      "code": "order, paid = {\"left\": 40}, []\nts = [threading.Thread(target=refund, args=(order, 40, paid)) for _ in range(2)]\n[t.start() for t in ts]\n[t.join() for t in ts]\nassert sum(paid) == 40",
-      "message": "Two simultaneous refunds pay out 40 in total"
+      "code": "order, paid = {\"left\": 40}, []\na, b = refund(order, 40, paid), refund(order, 40, paid)\nfor request in (a, b, a, b):\n    next(request, None)\nassert sum(paid) == 40",
+      "message": "Two overlapping refunds pay out 40 in total"
     },
     {
-      "code": "order, paid = {\"left\": 40}, []\nrefund(order, 10, paid)\nassert order[\"left\"] == 30 and paid == [10]",
+      "code": "order, paid = {\"left\": 40}, []\nlist(refund(order, 10, paid))\nassert order[\"left\"] == 30 and paid == [10]",
       "message": "A single partial refund still works"
     },
     {
-      "code": "order, paid = {\"left\": 5}, []\nrefund(order, 10, paid)\nassert paid == []",
+      "code": "order, paid = {\"left\": 5}, []\nlist(refund(order, 10, paid))\nassert paid == []",
       "message": "Too large a refund is still refused"
     }
   ],
   "hints": [
-    "The read of order[\"left\"] has to be inside the lock too.",
-    "Put with lock: as the first line of the function and indent everything under it."
+    "Nothing can cut in between two lines that have no yield between them.",
+    "Check order[\"left\"] and subtract from it before the yield."
   ]
 });
 

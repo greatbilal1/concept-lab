@@ -48,3 +48,5 @@ Template literals: write `\n` inside Python strings as `\\n`.
 
 Code samples use only the Python standard library. Check anything that needs a package against its
 official docs and label it with `# Needs:`.
+
+Labs run in the browser, which cannot start threads or processes: no `threading`, `multiprocessing` or `subprocess` in a lab. Force an overlap with `yield` instead. The local lab check does not catch this; `tools/browser-test.js` does.
