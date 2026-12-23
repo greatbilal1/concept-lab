@@ -1605,7 +1605,7 @@ window.COURSES = [
     tag: "ARCHITECTURE", category: "architecture", level: "advanced", tier: 10,
     desc: "Consistency, partitioning, replication and failure — reasoning about many machines as one system.",
     chips: ["Consistency", "Replication", "Failure"], stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/distributed-systems/course.html",
+    status: "live", href: "courses/distributed-systems/course.html",
     lessons: { href: "courses/distributed-systems/course.html", label: "Guided lessons" },
     glossary: "courses/distributed-systems/reference/distributed-systems-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

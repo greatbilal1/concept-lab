@@ -26,71 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Replication</span>
 
   <h1 class="lesson-title">Replication Strategies: Single-Leader, Multi-Leader, and Leaderless</h1>
-  <p class="lesson-lede">
-    Replication topologies: Single-Leader (read replicas), Multi-Leader (cross-region writes), and Leaderless (Dynamo-style quorum $W + R > N$).
-  </p>
+  <p class="lesson-lede">Ana got a confirmation for seat 12. A minute later the main database died, the backup took over, and there is no record of her purchase. Nothing crashed in the software. The copy was simply behind.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect Single-Leader, Multi-Leader, and Leaderless quorum replication systems.</span>
-    <span><b>Mission link</b> Mastering replication strategies: single-leader, multi-leader, and leaderless across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Predict what a replication setup loses on failover and whether reads overlap writes</span>
+    <span><b>Mission link</b> Copies protect data only if you know how fresh they are</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Replication Strategies: Single-Leader, Multi-Leader, and Leaderless</h2>
-  <p>Why replicate data across multiple servers? Two reasons: <strong>Fault Tolerance</strong> (if a disk dies, another node has the data) and <strong>Read Throughput</strong> (serve 10,000 queries/sec across 10 replicas). But keeping copies of data synchronized across network links is one of computer science's greatest challenges.</p>
+  <h2><span class="n">1</span>One leader, followers behind</h2>
+<p><b>Replication</b> means keeping the same data on several machines. The simplest arrangement is <b>single-leader</b>: all writes go to one node, which streams its changes to followers. Reads can come from followers, and one can be promoted if the leader dies.</p>
+<p>The question is when the leader says "done". With <b>asynchronous</b> replication it replies first and ships the change afterwards. With <b>synchronous</b> replication it waits for a follower to confirm. PostgreSQL's streaming replication is asynchronous by default, and its documentation says that on failover, the data lost is proportional to the replication delay.</p>
+  <pre><code data-lang="python">leader, follower = [], []
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Replication topologies: Single-Leader (read replicas), Multi-Leader (cross-region writes), and Leaderless (Dynamo-style quorum $W + R > N$).
-  </div>
+def sell(seat, reaches_follower):
+    leader.append(seat)
+    if reaches_follower:
+        follower.append(seat)
+    return "confirmed"
 
+print(sell("seat 11", True))
+print(sell("seat 12", False))
+print("leader dies, follower takes over with:", follower)</code></pre>
+  <pre><code data-lang="text">confirmed
+confirmed
+leader dies, follower takes over with: ['seat 11']</code></pre>
+<p>Seat 12 was confirmed and is gone. Waiting for the follower prevents this, with a price: every write pays a round trip, and if the required synchronous follower is down, the PostgreSQL documentation warns that commits may never complete. Listing several candidates and requiring any one or two of them softens that.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Three Replication Models</h2>
-  <p>The Three Fundamental Replication Topologies:</p>
+  <h2><span class="n">2</span>Many leaders, or none</h2>
+<p>A <b>multi-leader</b> setup accepts writes in several places, for instance one per region. Each region stays fast and keeps working when the link breaks, but two regions can change the same record, so conflicts must be resolved later.</p>
+<p>A <b>leaderless</b> store, the style of Amazon's Dynamo, sends each key's writes to N replicas and counts answers. A write succeeds after W of them confirm, and a read asks R of them. If <b>R + W &gt; N</b>, any read set and any write set share a node. Check it by trying every combination for three replicas.</p>
+  <pre><code data-lang="python">from itertools import combinations
 
-  <div id="diagram1"></div>
+nodes = "ABC"
+for w, r in [(1, 1), (2, 2), (3, 1)]:
+    pairs = [(a, b) for a in combinations(nodes, w) for b in combinations(nodes, r)]
+    missed = sum(not set(a) &amp; set(b) for a, b in pairs)
+    print(f"W={w} R={r}: {missed} of {len(pairs)} read choices miss the write")</code></pre>
+  <pre><code data-lang="text">W=1 R=1: 6 of 9 read choices miss the write
+W=2 R=2: 0 of 9 read choices miss the write
+W=3 R=1: 0 of 3 read choices miss the write</code></pre>
+<p>With W=1 and R=1 most reads can miss the newest value. With 2 and 2, or 3 and 1, none do. The Dynamo paper reports (3,2,2) as a common configuration. Lower numbers answer faster and survive more failures, while higher ones overlap more.</p>
+  <div id="diagram2"></div>
+<p>Overlap is not a full guarantee of up-to-date reads. The reader must still tell which answer is newest, and concurrent writes can leave two candidates. Dynamo also uses a <b>sloppy quorum</b>: when a usual replica is unreachable, the write goes to another healthy node, which hands it back later. That keeps writes accepted, but the strict overlap argument no longer holds in that moment.</p>
 
-  <h2><span class="n">3</span>Read-After-Write Consistency</h2>
-  <ul><li><strong>1. Single-Leader Replication (Primary-Replica — PostgreSQL, MySQL):</strong> All writes go to one <em>Leader</em> node. The Leader streams changes to read-only <em>Replicas</em>. Simple, prevents write conflicts! <em>Limitation:</em> The Leader is a single bottleneck for writes; cross-continental writes suffer high latency.</li><li><strong>2. Multi-Leader Replication (Active-Active — Cross-Region):</strong> Multiple leader nodes accept writes simultaneously (e.g. Leader 1 in US, Leader 2 in Europe). Fast local writes! <em>Challenge:</em> <strong>Write Conflicts</strong>: What if User A edits their email on Leader 1 and Leader 2 at the same second? Requires conflict resolution (Last-Write-Wins, CRDTs).</li><li><strong>3. Leaderless Replication (Dynamo-Style — Cassandra, Amazon Dynamo):</strong> Any node can accept writes and reads. Clients send writes to $W$ nodes and reads from $R$ nodes concurrently! <strong>Quorum Guarantee:</strong> If $W + R > N$, at least one node in your read set is guaranteed to hold the latest write!</li></ul><pre><code># The Leaderless Quorum Equation in Action:
-# Total Replicas: N = 3
-# Write Quorum:   W = 2 (Write must succeed on at least 2 nodes)
-# Read Quorum:    R = 2 (Read must query at least 2 nodes)
-#
-# Calculation: W + R = 2 + 2 = 4
-# Since 4 > 3 (W + R > N holds!), the Pigeonhole Principle guarantees
-# that your Read set shares at least 1 overlapping node with your Write set!
-# Result: You are mathematically guaranteed to read the latest write!</code></pre><div class="callout"><p><strong>The Replication Lag Reality:</strong> In asynchronous single-leader systems, read replicas can lag behind the leader by seconds. A user who updates their profile and immediately refreshes might read their old stale data unless 'Read-Your-Own-Writes' consistency is enforced.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the replication sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Pick the numbers</h2>
+<p>Work from what the data needs. A seat sale should not vanish with one machine, so require more than one copy before confirming. A list of recently viewed events can take the fastest setting.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect Single-Leader, Multi-Leader, and Leaderless quorum replication systems.</p>
+    <p>Asynchronous copies can lose recent writes; R+W>N makes read and write sets overlap.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where replication strategies: single-leader, multi-leader, and leaderless applies.</li>
-    <li>Author a unit test or verification script exercising replication strategies: single-leader, multi-leader, and leaderless.</li>
-    <li>Document team architectural conventions regarding replication strategies: single-leader, multi-leader, and leaderless.</li>
+    <li>Run the quorum code with five nodes and find the cheapest W and R that never miss.</li>
+    <li>Go on to <a href="0006-distributed-transactions-2pc-saga-pattern.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Replication Strategies: Single-Leader, Multi-Leader, and Leaderless.
+    <a href="https://www.postgresql.org/docs/current/warm-standby.html">PostgreSQL: Log-shipping standby servers</a> (checked December 2026), asynchronous and synchronous replication. Quorums are from the <a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">Dynamo paper</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do replicas catch up after being offline?", "what is read repair?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,132 +115,112 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the mathematical condition for a 'Quorum Read/Write' in a Leaderless distributed database (Dynamo-style)?",
-    a: ["W + R > N (where N is total replicas, W is write quorum, and R is read quorum), guaranteeing that read and write sets overlap","W + R = 0","W = R = N","W + R < N"],
-    c: 0,
-    why: "When W + R > N, the read quorum is mathematically guaranteed to include at least one node with the latest write."
-  });
+  "q": "A buyer pays, then reloads the page. The reload is served by a lagging follower. What can they see?",
+  "a": [
+    "Their order, since it was confirmed",
+    "An error from the leader",
+    "No order yet, as if it never happened"
+  ],
+  "c": 2,
+  "why": "The follower has not applied the write. Reading your own recent writes may require asking the leader."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Single-Leader (Postgres)",
-            "lines": [
-                  "All writes hit one Primary node",
-                  "Replicas serve read-only queries",
-                  "Simple, zero write conflicts, write bottleneck"
-            ]
-      },
-      {
-            "title": "Multi-Leader (Active-Active)",
-            "lines": [
-                  "Multiple leaders accept writes (US & EU)",
-                  "Fast local write latency globally",
-                  "Complex write conflict resolution required!"
-            ]
-      },
-      {
-            "title": "Leaderless (Dynamo / Cassandra)",
-            "lines": [
-                  "Zero leaders; clients write to W nodes",
-                  "Read from R nodes concurrently",
-                  "Guaranteed consistent when W + R > N"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Single-leader",
+      "lines": [
+        "one writer",
+        "lag on copies"
+      ]
+    },
+    {
+      "title": "Multi-leader",
+      "lines": [
+        "writers per area",
+        "conflicts"
+      ]
+    },
+    {
+      "title": "Leaderless",
+      "lines": [
+        "count W and R",
+        "read and repair"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Replication Strategies: Single-Leader, Multi-Leader, and Leaderless",
-      "def execute_flow():",
-      "    # Replication topologies: Single-Leader (read replic...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Replication Strategies: Single-Leader, Multi-Leader, and Leaderless"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User Updates Name to 'Alice'"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "User Immediately Refreshes"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In leaderless replication architectures, configuring read and write quorums so that $W + R > N$ guarantees that read operations will always overlap with the latest {1} {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "write"
-            ],
-            "why": "Data mutation operation"
-      },
-      {
-            "a": [
-                  "quorum"
-            ],
-            "why": "Overlapping subset of replica nodes"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Choose the settings",
+  "lines": [
+    "With N=3 and W=2, reads need R=<0> at least to overlap.",
+    "With N=5 and W=3, reads need R=<1> at least to overlap."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "2",
+        "two"
+      ],
+      "why": "2 + 2 is greater than 3."
+    },
+    {
+      "a": [
+        "3",
+        "three"
+      ],
+      "why": "3 + 3 is greater than 5, while 2 + 3 only equals 5."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Replication Lag' in single-leader database architectures?",
-      a: ["The delay between a write being committed on the primary leader and that change being propagated and applied to read replicas","The speed of the computer fan","A delay in typing code","The time to download a database"],
-      c: 0,
-      why: "Asynchronous replication causes replicas to lag slightly behind the leader during high write volume."
-    },
-    {
-      q: "What is 'Read-Your-Own-Writes' consistency?",
-      a: ["A guarantee that if a user updates a record, their subsequent reads will immediately reflect that update, even if other users see slight replication lag","Writing down what you read","A database query optimizer","Reading books out loud"],
-      c: 0,
-      why: "Read-your-own-writes ensures users see their own modifications immediately without confusion from replica lag."
-    },
-    {
-      q: "How does a multi-leader system resolve conflicting concurrent writes to the same record using 'Last-Write-Wins' (LWW)?",
-      a: ["It compares the timestamps attached to each write and keeps the write with the highest timestamp, discarding the older write","It keeps both writes merged together","It deletes the record","It asks the user to choose"],
-      c: 0,
-      why: "Last-Write-Wins uses wall-clock timestamps to order and resolve concurrent conflicting mutations."
-    },
-    {
-      q: "Why can Last-Write-Wins (LWW) cause silent data loss in distributed systems?",
-      a: ["Clock skew between server physical clocks can cause a truly newer write to have a lower timestamp, incorrectly overwriting real data","LWW is illegal in databases","LWW deletes random files","LWW runs in memory only"],
-      c: 0,
-      why: "Clock drift between servers can distort timestamp order, causing newer updates to be discarded."
-    }
-  ]);
+  {
+    "q": "What can asynchronous replication lose on failover?",
+    "a": [
+      "Writes the follower had not received",
+      "The whole database, including old data",
+      "Only reads that were in progress",
+      "Nothing that was confirmed"
+    ],
+    "c": 0,
+    "why": "Confirmation happens before the follower has the change, so a confirmed write can disappear."
+  },
+  {
+    "q": "What does synchronous replication cost?",
+    "a": [
+      "Extra disk space on the leader, with nothing else",
+      "Slower writes, and stalls if the follower is down",
+      "Loss of all read replicas",
+      "Random data loss"
+    ],
+    "c": 1,
+    "why": "Each commit waits for an answer. If nobody required can answer, the commit waits too."
+  },
+  {
+    "q": "N=3, W=1, R=1. Can a read miss the latest write?",
+    "a": [
+      "No, the replicas of one key are always equal",
+      "Only during elections",
+      "Yes, it may ask another replica",
+      "No, one node is enough"
+    ],
+    "c": 2,
+    "why": "1 + 1 is not greater than 3, so the two sets need not share a node."
+  },
+  {
+    "q": "Which setup can produce conflicting writes to one record?",
+    "a": [
+      "Single-leader with one follower",
+      "A single database",
+      "Read-only replicas",
+      "Multi-leader across two regions"
+    ],
+    "c": 3,
+    "why": "Two leaders can accept different changes before hearing from each other. A single leader puts all writes in one order."
+  }
+]);
 </script>
 </body>
 </html>

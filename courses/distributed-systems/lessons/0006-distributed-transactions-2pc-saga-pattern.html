@@ -26,72 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Distributed Transactions</span>
 
   <h1 class="lesson-title">Distributed Transactions: Two-Phase Commit (2PC) and the Saga Pattern</h1>
-  <p class="lesson-lede">
-    Transaction boundaries: the death of ACID across microservices, Two-Phase Commit (2PC) blocking hazards, and the event-driven Saga pattern.
-  </p>
+  <p class="lesson-lede">Booking a ticket touches three services: reserve the seat, charge the card, send the ticket. The card is declined after the seat was reserved. Which code puts the seat back?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design distributed transactions using the Saga pattern and compensating workflows.</span>
-    <span><b>Mission link</b> Mastering distributed transactions: two-phase commit (2pc) and the saga pattern across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a saga that undoes completed steps in reverse order</span>
+    <span><b>Mission link</b> A half-finished booking is the common failure across services</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Distributed Transactions: Two-Phase Commit (2PC) and the Saga Pattern</h2>
-  <p>In a monolithic application with a single PostgreSQL database, multi-table transactions are easy: <code>BEGIN; ... COMMIT;</code>. The database guarantees ACID (Atomicity, Consistency, Isolation, Durability). But in a microservice architecture—where the <strong>Order Service</strong>, <strong>Payment Service</strong>, and <strong>Inventory Service</strong> each have their own independent databases—<strong>ACID transactions across microservices are impossible</strong>.</p>
+  <h2><span class="n">1</span>Ask everyone first</h2>
+<p>Inside one database, a <b>transaction</b> makes several changes all happen or none. When the changes live in separate services, no single database can promise that. <b>Two-phase commit</b> (2PC) adds a coordinator. In phase one it asks each participant to prepare: do the work, make it durable, and promise to commit if told. In phase two it sends commit if everyone promised, otherwise abort.</p>
+  <pre><code data-lang="python">def two_phase(votes, coordinator_dies=False):
+    state = {name: "prepared" if ok else "no" for name, ok in votes.items()}
+    print("after prepare:", state)
+    if coordinator_dies:
+        return "prepared services wait, holding locks"
+    decision = "commit" if all(votes.values()) else "abort"
+    return decision + " sent to all"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Transaction boundaries: the death of ACID across microservices, Two-Phase Commit (2PC) blocking hazards, and the event-driven Saga pattern.
-  </div>
-
+print(two_phase({"seats": True, "payment": True}))
+print(two_phase({"seats": True, "payment": False}))
+print(two_phase({"seats": True, "payment": True}, coordinator_dies=True))</code></pre>
+  <pre><code data-lang="text">after prepare: {'seats': 'prepared', 'payment': 'prepared'}
+commit sent to all
+after prepare: {'seats': 'prepared', 'payment': 'no'}
+abort sent to all
+after prepare: {'seats': 'prepared', 'payment': 'prepared'}
+prepared services wait, holding locks</code></pre>
+<p>The third line is the weakness. A participant that has promised cannot decide alone, because the others may have been told to commit. It must wait for the coordinator, and it keeps its locks meanwhile, so other bookings for that seat are stuck.</p>
+<p>PostgreSQL offers the participant's half as <code>PREPARE TRANSACTION</code>. Its documentation says the prepared transaction keeps its locks, that the command is meant for external transaction managers, and that forgotten prepared transactions cause real trouble. A payment company's web API usually offers no prepare step at all.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Two-Phase Commit vs The Saga Pattern</h2>
-  <p>Why 2PC Fails and Sagas Win:</p>
+  <h2><span class="n">2</span>Commit each step, undo if needed</h2>
+<p>A <b>saga</b>, described by Garcia-Molina and Salem in 1987, splits one long transaction into a sequence of ordinary ones, T1 to Tn. Each commits at once and releases its locks. Each step also has a <b>compensating transaction</b> that undoes its effect. The system guarantees that either all of T1 to Tn run, or some of them run followed by the compensations for those, newest first.</p>
+  <div id="diagram2"></div>
+<p>Compensation is not time travel. The paper notes that it undoes a step's actions in meaning, without necessarily restoring the earlier state: other bookings may have run in between. A charge is compensated by a refund, and the customer sees both on the statement. A sent email cannot be unsent, only followed by another. So put hard-to-reverse steps as late as you can.</p>
+<p>Sagas also drop isolation. Between steps, other requests can see the reserved seat of a booking that will later fail. Your design has to tolerate that, for example with a visible "pending" state. And because steps and compensations are network calls, both need the idempotency keys from Lesson 01, and something durable must remember how far the saga got.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Choreography vs Orchestration Sagas</h2>
-  <ul><li><strong>1. The Two-Phase Commit (2PC) Trap:</strong> Phase 1 (Prepare: Can everyone commit?) $\rightarrow$ Phase 2 (Commit: Everyone commit!). <em>The Flaw:</em> Nodes hold database row locks across network hops. If the coordinator crashes mid-transaction, <strong>database tables freeze indefinitely!</strong> Unusable at scale.</li><li><strong>2. The Saga Pattern (Event-Driven & Non-Blocking):</strong> Decomposes a distributed transaction into a sequence of local transactions:<ul><li>Step 1: Order Service creates order (PENDING). Emits event: `OrderCreated`.</li><li>Step 2: Payment Service charges credit card. Emits event: `PaymentSucceeded`.</li><li>Step 3: Inventory Service reserves stock. Emits event: `InventoryReserved`.</li></ul></li><li><strong>3. Compensating Transactions (Undoing Failures):</strong> What if Step 3 fails (Out of Stock)? The Saga triggers compensating undo actions backward: Step 2b: Refund Payment $\rightarrow$ Step 1b: Cancel Order! <strong>Eventually consistent with zero blocking locks!</strong></li></ul><pre><code># The Saga Pattern: Forward Success vs Compensating Rollback:
-# SUCCESS FLOW:
-# [Create Order] ──> [Charge Payment] ──> [Reserve Inventory] ──> [Order COMPLETE!]
-#
-# FAILURE & COMPENSATING ROLLBACK FLOW:
-# [Create Order] ──> [Charge Payment] ──> [Reserve Inventory FAILS!]
-#                                                    │
-#                         ┌──────────────────────────┘
-#                         ▼ (Compensating Rollback Chain)
-#                  [Refund Payment] ──> [Mark Order CANCELLED]</code></pre><div class="callout"><p><strong>The Distributed Atomicity Truth:</strong> You cannot lock the world across microservices. Accept eventual consistency and build compensating rollback workflows for every business step.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the distributed transactions sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Build the undo</h2>
+<p>Keep a list of what succeeded. When a step raises, walk that list backwards. The failed step itself is not on the list, because it did not complete.</p>
+<p>This version keeps the list in memory, which is enough to learn the order. A real booking service would write each finished step to its database, so that after a restart it could carry on undoing instead of forgetting a reserved seat.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design distributed transactions using the Saga pattern and compensating workflows.</p>
+    <p>2PC holds locks until a shared decision; a saga commits step by step and compensates.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where distributed transactions: two-phase commit (2pc) and the saga pattern applies.</li>
-    <li>Author a unit test or verification script exercising distributed transactions: two-phase commit (2pc) and the saga pattern.</li>
-    <li>Document team architectural conventions regarding distributed transactions: two-phase commit (2pc) and the saga pattern.</li>
+    <li>Add a compensation that itself fails once, and retry it without doing it twice.</li>
+    <li>Go on to <a href="0007-eventual-consistency-vector-clocks-crdts.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Distributed Transactions: Two-Phase Commit (2PC) and the Saga Pattern.
+    <a href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf">Sagas</a> (Hector Garcia-Molina and Kenneth Salem, 1987), the guarantee and compensating transactions. See also <a href="https://www.postgresql.org/docs/current/sql-prepare-transaction.html">PostgreSQL: PREPARE TRANSACTION</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "who coordinates a saga?", "what if a compensation keeps failing?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,124 +108,111 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is the traditional Two-Phase Commit (2PC) protocol avoided in modern high-throughput microservice architectures?",
-    a: ["2PC is a blocking protocol: if the transaction coordinator or a node fails during Phase 2, all participating databases hold row locks indefinitely, stalling the system","2PC is only supported in C++","2PC runs without electricity","2PC deletes database tables"],
-    c: 0,
-    why: "Two-Phase Commit holds blocking database locks across network hops, making it brittle and vulnerable to coordinator failure."
-  });
+  "q": "Seats voted yes, then lost contact with the coordinator. May it release the seat on its own?",
+  "a": [
+    "No, the decision may already be commit",
+    "Yes, after any timeout",
+    "Yes, since silence means abort"
+  ],
+  "c": 0,
+  "why": "Payment may already have committed. Releasing alone would leave a charged customer with no seat."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Two-Phase Commit (2PC - Blocking)",
-            "lines": [
-                  "Holds database row locks across network",
-                  "Coordinator crash freezes entire system",
-                  "Fails catastrophically at cloud scale"
-            ]
-      },
-      {
-            "title": "The Saga Pattern (Non-Blocking)",
-            "lines": [
-                  "Sequence of independent local transactions",
-                  "Coordinated via asynchronous message events",
-                  "Handles failures via Compensating Transactions"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Reserve",
+      "lines": [
+        "undo: release"
+      ]
+    },
+    {
+      "title": "2. Charge",
+      "lines": [
+        "declined here"
+      ]
+    },
+    {
+      "title": "3. Release",
+      "lines": [
+        "compensation",
+        "for step 1"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Distributed Transactions: Two-Phase Commit (2PC) and the Saga Pattern",
-      "def execute_flow():",
-      "    # Transaction boundaries: the death of ACID across m...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Distributed Transactions: Two-Phase Commit (2PC) and the Saga Pattern"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Choreography (Decentralized)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Orchestration (Centralized)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Saga pattern coordinates distributed transactions without blocking locks by executing a sequence of local transactions and triggering {1} transactions to undo actions if a step {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "compensating"
-            ],
-            "why": "Corrective rollback transactions (e.g. refunds)"
-      },
-      {
-            "a": [
-                  "fails"
-            ],
-            "why": "Errors or business rejections"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Each step is (name, succeeds). Return the log of actions: the name of each completed step, then \"undo name\" for each completed step, newest first, if a step fails.",
+  "starter": "def saga(steps):\n    log, done = [], []\n    for name, succeeds in steps:\n        if not succeeds:\n            break\n        log.append(name)\n        done.append(name)\n    return log\n\nprint(saga([(\"reserve\", True), (\"charge\", True), (\"ticket\", False)]))\n",
+  "solution": "def saga(steps):\n    log, done = [], []\n    for name, succeeds in steps:\n        if not succeeds:\n            for finished in reversed(done):\n                log.append(\"undo \" + finished)\n            break\n        log.append(name)\n        done.append(name)\n    return log\n\nprint(saga([(\"reserve\", True), (\"charge\", True), (\"ticket\", False)]))\n",
+  "tests": [
+    {
+      "code": "assert saga([(\"a\", True), (\"b\", True)]) == [\"a\", \"b\"]",
+      "message": "Nothing is undone when all steps succeed"
+    },
+    {
+      "code": "assert saga([(\"a\", True), (\"b\", True), (\"c\", False)]) == [\"a\", \"b\", \"undo b\", \"undo a\"]",
+      "message": "Undo in reverse order"
+    },
+    {
+      "code": "assert saga([(\"a\", False), (\"b\", True)]) == []",
+      "message": "A first-step failure does nothing else"
+    }
+  ],
+  "hints": [
+    "Loop over reversed(done) before breaking.",
+    "Append \"undo \" + name to log."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Compensating Transaction' in the Saga pattern?",
-      a: ["An explicit undo operation (like issuing a refund or releasing reserved stock) executed to revert the business effects of a previously committed step when a later step fails","A salary bonus for developers","An automatic tax calculation","A database backup restore"],
-      c: 0,
-      why: "Compensating transactions reverse the business impact of earlier steps when subsequent steps fail."
-    },
-    {
-      q: "Why can traditional ACID transactions NOT span across separate microservice databases?",
-      a: ["Independent databases have isolated transaction logs and cannot coordinate atomic row locks without fragile distributed locking protocols","Databases refuse to connect to networks","Microservices do not use databases","It is forbidden by SQL syntax"],
-      c: 0,
-      why: "Independent databases lack shared memory and atomic commit logs, making distributed ACID impractical."
-    },
-    {
-      q: "What is the difference between Choreography and Orchestration in the Saga pattern?",
-      a: ["Choreography relies on services reacting to events independently; Orchestration uses a centralized coordinator state machine to direct each step","Choreography is for frontends; orchestration is for backends","Orchestration runs in C; choreography in Python","They are identical patterns"],
-      c: 0,
-      why: "Choreography is event-driven and decentralized; Orchestration uses a central coordinator (e.g. Temporal)."
-    },
-    {
-      q: "What workflow engine is widely adopted for orchestrating complex Sagas in distributed systems?",
-      a: ["Temporal (or AWS Step Functions)","Photoshop","Git","React"],
-      c: 0,
-      why: "Temporal is the leading open-source durable workflow execution engine for orchestrating distributed sagas."
-    }
-  ]);
+  {
+    "q": "What blocks in two-phase commit?",
+    "a": [
+      "The coordinator, which waits on every read",
+      "Prepared participants awaiting a decision",
+      "Services that voted no",
+      "The network until it is rebuilt"
+    ],
+    "c": 1,
+    "why": "A yes vote is a promise, so they cannot decide alone. A participant that voted no can abort straight away."
+  },
+  {
+    "q": "What does a compensating transaction do?",
+    "a": [
+      "Restores last night's backup of the database",
+      "Retries the step that failed",
+      "Counteracts a step that already committed",
+      "Locks every row until the end"
+    ],
+    "c": 2,
+    "why": "It is a new transaction with the opposite business effect. A backup would also wipe other customers' bookings."
+  },
+  {
+    "q": "In what order do compensations run?",
+    "a": [
+      "Newest completed step first",
+      "Oldest completed step first, as they ran",
+      "All at random",
+      "Only the failed step"
+    ],
+    "c": 0,
+    "why": "Later steps may depend on earlier ones, and the failed step never completed."
+  },
+  {
+    "q": "What do you give up with a saga?",
+    "a": [
+      "Durability of every step that commits",
+      "The ability to recover",
+      "Use of several services",
+      "Isolation between bookings"
+    ],
+    "c": 3,
+    "why": "Each step is durable once committed, which is exactly why others can see it before the saga ends."
+  }
+]);
 </script>
 </body>
 </html>

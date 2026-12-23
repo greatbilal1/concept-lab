@@ -26,70 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Consistent Hashing</span>
 
   <h1 class="lesson-title">Data Partitioning and Consistent Hashing</h1>
-  <p class="lesson-lede">
-    Horizontal scaling: Range Partitioning vs Hash Partitioning, the mod-N reshuffling disaster, and the Consistent Hashing Ring.
-  </p>
+  <p class="lesson-lede">The ticket shop's orders no longer fit on four servers, so you add a fifth. That night most order lookups miss, and the servers spend hours copying data to each other.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design scalable horizontal data partitioning using consistent hashing rings and virtual nodes.</span>
-    <span><b>Mission link</b> Mastering data partitioning and consistent hashing across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Place keys on a hash ring so that adding a server moves only a small share</span>
+    <span><b>Mission link</b> Growing should not mean moving everything</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Data Partitioning and Consistent Hashing</h2>
-  <p>When a dataset exceeds the storage capacity of a single server (e.g. 50 Terabytes of user profiles), you must <strong>partition (shard)</strong> the data across multiple machines. But how do you decide which server holds User #849,201?</p>
+  <h2><span class="n">1</span>Why the obvious rule hurts</h2>
+<p>Splitting data across servers is called <b>partitioning</b> or sharding. Each order must live somewhere predictable, so that any front end can find it without asking around. The obvious rule is to hash the order number and take the remainder by the number of servers: <code>hash % 4</code>. It spreads keys well and is one line long.</p>
+<p>The trouble starts when the number changes. A key stays put only if its remainder by 4 happens to equal its remainder by 5. We can count how often that fails.</p>
+  <pre><code data-lang="python">import hashlib
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Horizontal scaling: Range Partitioning vs Hash Partitioning, the mod-N reshuffling disaster, and the Consistent Hashing Ring.
-  </div>
+def h(text):
+    return int(hashlib.sha256(text.encode()).hexdigest(), 16)
 
-  <div id="predict1"></div>
+orders = [f"order-{i}" for i in range(10000)]
+moved = sum(h(o) % 4 != h(o) % 5 for o in orders)
+print(f"modulo, 4 to 5 servers: {moved} of {len(orders)} move")</code></pre>
+  <pre><code data-lang="text">modulo, 4 to 5 servers: 8016 of 10000 move</code></pre>
+<p>About four in five orders have a new home, although we only added one server to four. Each of those must be copied, and until it is, a lookup under the new rule goes to the wrong place.</p>
 
-  <h2><span class="n">2</span>Modulo Hashing vs Consistent Hashing</h2>
-  <p>The Disaster of Naive Modulo Hashing (`node = hash(key) % N`):</p>
-
+  <h2><span class="n">2</span>Put servers on a circle</h2>
+<p><b>Consistent hashing</b> takes the server count out of the formula. Imagine the whole range of hash values bent into a circle. Each server is hashed to a point on it. Each key is hashed too, and belongs to the first server found walking clockwise from that point. Past the largest value, you wrap around to the start.</p>
   <div id="diagram1"></div>
+<p>A new server lands at some point and takes over only the stretch of circle just before it. Keys elsewhere do not notice. One point per server has a catch: points fall at random, so some stretches are long and some short. The remedy, used in Amazon's Dynamo, is <b>virtual nodes</b>: give each server many points. Its share is then the sum of many small stretches, which varies much less.</p>
+  <pre><code data-lang="python">import bisect, hashlib
 
-  <h2><span class="n">3</span>Virtual Nodes (Vnodes) Balance</h2>
-  <ul><li>Suppose you have 4 cache servers ($N=4$). Everything works.</li><li>You add a 5th server ($N=5$) to handle traffic.</li><li>Because the divisor changed from 4 to 5, <strong>nearly 100% of all existing keys now hash to the wrong server!</strong></li><li>Result: A <strong>100% Cache Stampede</strong>! All cache lookups miss simultaneously, flooding downstream databases and crashing your entire enterprise!</li></ul><p>The Solution: <strong>Consistent Hashing (Karger et al., MIT)</strong>:</p><ul><li><strong>1. The Hash Ring ($0$ to $2^{32}-1$):</strong> Map the output range of a hash function (SHA-256) onto an abstract circular ring.</li><li><strong>2. Nodes Placed on Ring:</strong> Hash server identifiers (`hash("server_1")`) and place them at positions on the ring.</li><li><strong>3. Keys Mapped Clockwise:</strong> Hash a key (`hash("user_102")`), place it on the ring, and walk clockwise until you hit the first server node!</li><li><strong>4. Minimal Reshuffling ($K/N$):</strong> When adding a node, <strong>only keys belonging to that node's immediate neighbor are moved!</strong> All other nodes keep their keys intact!</li><li><strong>5. Virtual Nodes (Vnodes):</strong> Assign each physical server 100+ virtual points on the ring to guarantee balanced, uniform data distribution.</li></ul><pre><code># The Consistent Hashing Ring in Action:
-# Ring Range: 0 ----------- 1,000,000,000 (Wraps around to 0)
-# Node A: at 250,000 | Node B: at 500,000 | Node C: at 750,000 | Node D: at 1,000,000
-# Key "user_42" hashes to 320,000 -> Walks clockwise to Node B (at 500,000)!
-#
-# If Node E is added at 400,000:
-# ONLY keys between 250,000 and 400,000 move to Node E.
-# Nodes A, C, and D remain 100% untouched! Zero cache stampede!</code></pre><div class="callout"><p><strong>The Distributed Superpower:</strong> Consistent Hashing is the foundational architectural pillar of Amazon DynamoDB, Apache Cassandra, Akamai CDN, and Discord's stateful voice servers.</p></div>
+def h(text):
+    return int(hashlib.sha256(text.encode()).hexdigest(), 16)
 
-  <div id="trace1"></div>
+def owners(servers, points, keys):
+    ring = sorted((h(f"{s}#{i}"), s) for s in servers for i in range(points))
+    spots = [p for p, _ in ring]
+    return {k: ring[bisect.bisect(spots, h(k)) % len(ring)][1] for k in keys}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the consistent hashing sentence</p>
+orders = [f"order-{i}" for i in range(10000)]
+for points in [1, 100]:
+    before = owners("ABCD", points, orders)
+    after = owners("ABCDE", points, orders)
+    moved = [k for k in orders if before[k] != after[k]]
+    load = {s: list(after.values()).count(s) for s in "ABCDE"}
+    print(f"{points} point(s): {len(moved)} move, all to E: {all(after[k] == 'E' for k in moved)}")
+    print("   load:", load)</code></pre>
+  <pre><code data-lang="text">1 point(s): 2816 move, all to E: True
+   load: {'A': 1275, 'B': 3448, 'C': 1797, 'D': 664, 'E': 2816}
+100 point(s): 1964 move, all to E: True
+   load: {'A': 2222, 'B': 2054, 'C': 1944, 'D': 1816, 'E': 1964}</code></pre>
+<p>Compare the two runs. In both, every key that moved went to the new server, and nothing shuffled between old ones. With 100 points each, the load is far more even, and the new server receives close to a fifth.</p>
+<p>Virtual nodes have a second use. A bigger machine can be given more points than a small one, so it receives a larger share. When a server with many points fails, its stretches are picked up by several neighbours rather than dumped on one.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Build the lookup</h2>
+<p>The ring is a sorted list of positions, and finding the next one is a binary search, which Python offers in <code>bisect</code>. Here the positions are small numbers so you can check the answers by eye. The wrap-around is where most first attempts break. Note also what this scheme does not solve: one extremely popular key still lands on one server.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design scalable horizontal data partitioning using consistent hashing rings and virtual nodes.</p>
+    <p>On a ring each key goes to the next server clockwise, and virtual nodes even out the load.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where data partitioning and consistent hashing applies.</li>
-    <li>Author a unit test or verification script exercising data partitioning and consistent hashing.</li>
-    <li>Document team architectural conventions regarding data partitioning and consistent hashing.</li>
+    <li>Give server E 200 points and the others 100, and check its share.</li>
+    <li>Go on to <a href="0005-replication-single-multi-leaderless.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Data Partitioning and Consistent Hashing.
+    <a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">Dynamo: Amazon's Highly Available Key-value Store</a> (DeCandia and others, 2007), section 4.2 on the ring and virtual nodes.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what moves the data when a server joins?", "how do all front ends agree on the server list?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,125 +121,114 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why does naive modulo hashing (`hash(key) % N`) fail catastrophically when scaling distributed caching clusters?",
-    a: ["Adding or removing a single node changes N, causing nearly 100% of all keys to re-hash to new nodes, triggering a massive cache wipeout and database collapse","Modulo math is illegal in Python","Modulo hashing deletes the keys","Modulo only works with odd numbers"],
-    c: 0,
-    why: "Changing N in modulo hashing forces almost all keys to move, invalidating caches and overwhelming databases."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Naive Modulo (hash % N)",
-            "lines": [
-                  "Adding 1 server changes N",
-                  "Nearly 100% of keys move to wrong nodes!",
-                  "Massive cache wipeout & database collapse"
-            ]
-      },
-      {
-            "title": "Consistent Hashing Ring",
-            "lines": [
-                  "Keys and nodes mapped onto circular ring",
-                  "Adding 1 node moves only K/N keys",
-                  "99% of cache hits preserved safely!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Ring",
+      "lines": [
+        "servers hashed",
+        "to points"
+      ]
+    },
+    {
+      "title": "2. Key",
+      "lines": [
+        "hashed onto the",
+        "same circle"
+      ]
+    },
+    {
+      "title": "3. Owner",
+      "lines": [
+        "next server",
+        "clockwise"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Data Partitioning and Consistent Hashing",
-      "def execute_flow():",
-      "    # Horizontal scaling: Range Partitioning vs Hash Par...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Data Partitioning and Consistent Hashing"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Single Point per Server"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "150 Vnodes per Server"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With the 100-point ring, server C is removed. Which keys change owner?",
+  "a": [
+    "All of them, as with modulo",
+    "Only the keys that C held",
+    "Only keys on D and E"
+  ],
+  "c": 1,
+  "why": "Removing C's points changes the answer only for keys whose next point clockwise belonged to C."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Consistent hashing maps nodes and keys onto a circular ring, ensuring that adding or removing a server relocates only a tiny fraction of {1} without causing a cache {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "keys"
-            ],
-            "why": "Data records or cache items"
-      },
-      {
-            "a": [
-                  "stampede"
-            ],
-            "why": "Mass simultaneous cache miss and database overload"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "owner(ring, point) gets a sorted list of (position, server) and a key's position. Return the first server at or after the point, wrapping to the first entry past the end.",
+  "starter": "ring = [(10, \"A\"), (40, \"B\"), (70, \"C\")]\n\ndef owner(ring, point):\n    for position, server in ring:\n        if position >= point:\n            return server\n\nprint(owner(ring, 25), owner(ring, 90))\n",
+  "solution": "ring = [(10, \"A\"), (40, \"B\"), (70, \"C\")]\n\ndef owner(ring, point):\n    for position, server in ring:\n        if position >= point:\n            return server\n    return ring[0][1]\n\nprint(owner(ring, 25), owner(ring, 90))\n",
+  "tests": [
+    {
+      "code": "assert owner(ring, 25) == \"B\"",
+      "message": "25 belongs to the server at 40"
+    },
+    {
+      "code": "assert owner(ring, 70) == \"C\"",
+      "message": "A point exactly on a server belongs to it"
+    },
+    {
+      "code": "assert owner(ring, 90) == \"A\"",
+      "message": "Past the last server, wrap to the first"
+    }
+  ],
+  "hints": [
+    "What does the function return when the loop finds nothing?",
+    "Return ring[0][1] after the loop."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What proportion of keys must be moved when a new node is added to a consistent hashing ring with N nodes?",
-      a: ["Approximately 1/N of the total keys (only keys belonging to the immediate neighbor segment)","100% of all keys","Zero keys","Half of all keys"],
-      c: 0,
-      why: "Consistent hashing bounds re-mapping to $K/N$ keys, moving only data adjacent to the new node."
-    },
-    {
-      q: "What problem do 'Virtual Nodes' (Vnodes) solve in consistent hashing implementations?",
-      a: ["They solve non-uniform data distribution and 'hot spots' by mapping each physical machine to multiple distributed positions across the ring","They make servers virtual machines","They eliminate the need for memory","They encrypt the keys"],
-      c: 0,
-      why: "Virtual nodes distribute load uniformly by interleaving physical server points throughout the ring."
-    },
-    {
-      q: "What major distributed databases rely on consistent hashing for data partitioning?",
-      a: ["Amazon DynamoDB and Apache Cassandra","SQLite and Microsoft Access","Redis in standalone mode only","Flat CSV files"],
-      c: 0,
-      why: "DynamoDB and Cassandra use consistent hashing rings to partition data across horizontal clusters."
-    },
-    {
-      q: "What is a 'Cache Stampede' that consistent hashing prevents during node scaling?",
-      a: ["When massive cache invalidation forces thousands of concurrent requests to hit the underlying database simultaneously, causing an outage","When animals run through a data center","A computer virus","A sound effect in a game"],
-      c: 0,
-      why: "Cache stampedes overwhelm backend databases when distributed caches are abruptly invalidated."
-    }
-  ]);
+  {
+    "q": "Why does hash % N move so much when N changes?",
+    "a": [
+      "The hash function changes too",
+      "Most keys get a different remainder",
+      "Servers are renamed",
+      "The keys are sorted again"
+    ],
+    "c": 1,
+    "why": "The hash of a key is the same as before. Only the divisor changes, and that changes most remainders."
+  },
+  {
+    "q": "Who owns a key on the ring?",
+    "a": [
+      "The nearest server in either direction",
+      "The least loaded server",
+      "The first server clockwise from it",
+      "The newest server"
+    ],
+    "c": 2,
+    "why": "A fixed direction means every front end computes the same owner without measuring load or distance."
+  },
+  {
+    "q": "What do virtual nodes mainly improve?",
+    "a": [
+      "How evenly load is spread",
+      "How fast one hash is computed",
+      "How many copies each key has",
+      "The order of keys"
+    ],
+    "c": 0,
+    "why": "Many small stretches average out. Copies are a replication setting, covered next."
+  },
+  {
+    "q": "One concert gets most of all requests. Does the ring fix that?",
+    "a": [
+      "Yes, with enough virtual nodes per server",
+      "Yes, after a rebalance",
+      "Only with five servers",
+      "No, one key still has one owner"
+    ],
+    "c": 3,
+    "why": "Virtual nodes spread many keys evenly. They cannot split a single hot key; that needs caching or extra copies."
+  }
+]);
 </script>
 </body>
 </html>

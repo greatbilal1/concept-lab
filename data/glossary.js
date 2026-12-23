@@ -15987,7 +15987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Partial Failure",
-    "def": "A condition in distributed computing where components fail independently while the system continues in an uncertain state.",
+    "def": "Some parts of a system fail or go silent while others keep working, so the survivors must act without knowing what happened.",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -15997,7 +15997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CAP Theorem",
-    "def": "The mathematical proof that distributed stores must choose between Consistency and Availability during network Partitions.",
+    "def": "During a network partition a replicated store cannot stay both consistent and available.",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -16007,7 +16007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PACELC Theorem",
-    "def": "An extension of CAP modeling the trade-off between Latency and Consistency during normal non-partitioned operation.",
+    "def": "If there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency (Abadi).",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -16017,7 +16017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Raft Consensus",
-    "def": "A distributed consensus algorithm decomposing agreement into Leader Election, Log Replication, and Safety.",
+    "def": "A consensus algorithm in which a majority elects a leader per term and the leader replicates a log to followers.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16027,7 +16027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Split-Brain",
-    "def": "A failure state where two competing nodes both declare themselves leader, accepting conflicting mutations.",
+    "def": "Two nodes each believe they are in charge and both accept writes.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16037,7 +16037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Consistent Hashing",
-    "def": "Mapping nodes and keys onto a circular ring to ensure adding/removing nodes relocates only K/N keys.",
+    "def": "Hashing servers and keys onto a ring, each key going to the next server clockwise, so adding or removing a server moves only nearby keys.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16047,7 +16047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quorum (W + R > N)",
-    "def": "The condition where read and write replica subsets overlap, guaranteeing reads observe the latest write.",
+    "def": "With N replicas, W write acknowledgements and R read answers, R + W > N makes the two sets share a replica.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16057,7 +16057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Saga Pattern",
-    "def": "A sequence of local microservice transactions coordinated by events, using compensating transactions to undo failures.",
+    "def": "A long transaction split into local transactions that commit one by one; if a step fails, completed steps are compensated.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16067,7 +16067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Compensating Transaction",
-    "def": "An explicit undo operation (like a refund) executed to reverse the business effects of an earlier step.",
+    "def": "A new transaction that counteracts a committed step in meaning, such as a refund; it does not necessarily restore the old state.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16077,7 +16077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Clock Skew",
-    "def": "The physical time drift between server quartz clocks that makes wall-clock timestamps unreliable for ordering.",
+    "def": "The difference between the clocks of different machines, which makes wall-clock timestamps unsafe for ordering.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16087,7 +16087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vector Clock",
-    "def": "An array of logical clocks tracking causality across distributed nodes to determine 'happened-before' relationships.",
+    "def": "One counter per node, used to tell whether one version descends from another or the two are concurrent.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16097,7 +16097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CRDT",
-    "def": "Conflict-Free Replicated Data Type — data structures with commutative merge operations that converge deterministically.",
+    "def": "Conflict-free replicated data type: replicas accept updates independently and reach the same state once they have the same updates.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
