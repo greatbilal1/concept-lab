@@ -23,74 +23,93 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Alerting & Errors</span>
+  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Alerting &amp; Errors</span>
 
   <h1 class="lesson-title">Error Tracking, Fallback Detection, and Anomaly Alerts</h1>
-  <p class="lesson-lede">
-    Production incident management: tracking provider error rates, detecting silent fallback cascades, and setting anomaly alerts.
-  </p>
+  <p class="lesson-lede">Your main model has been failing for two days. Nobody noticed, because the backup model answered every time. Then the backup failed too.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to track errors, detect fallbacks, and configure anomaly alerts for production AI systems.</span>
-    <span><b>Mission link</b> Mastering error tracking, fallback detection, and anomaly alerts across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Detect a fallback and write an alert that is worth waking up for</span>
+    <span><b>Mission link</b> Hear about trouble from your system, not from users</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Error Tracking, Fallback Detection, and Anomaly Alerts</h2>
-  <p>When you build a resilient AI application with multi-provider fallbacks (e.g. falling back from OpenAI to Anthropic on error), the application stays online during an outage. However, if you don't monitor fallback events, you are flying blind: <em>your primary provider might be 100% down, and you won't know until the backup provider's bill arrives!</em></p>
+  <h2><span class="n">1</span>Not all errors are alike</h2>
+<p>Record every failed model call on its span, with status <code>Error</code> and an <code>error.type</code> attribute. The type matters, because it decides what to do next. In the Claude API, <code>400</code> means your request is wrong and <code>401</code> means your key is. Sending the same thing again will not help. <code>429</code> means a limit was hit, <code>500</code> an internal error and <code>529</code> that the API is overloaded.</p>
+<p>A 429 is not always temporary. A rate limit usually comes with a <code>retry-after</code> header saying how long to wait. Reaching the monthly spend cap also returns 429, with no such header, and keeps failing until access resumes. So give retries a limit.</p>
+<p>The official SDK already retries connection errors, timeouts and statuses such as 429 and 500 and above, up to two times by default, and follows the provider's headers. Count attempts in your telemetry, or a call that succeeded on the third try looks like a clean success that was mysteriously slow. Also record the <code>request_id</code> from a failed response: support will ask for it.</p>
+<p>Streaming adds a trap. An error can arrive as an <code>error</code> event <b>after</b> the server has already answered 200. The SDK does not retry it. Mark the span as failed when a stream breaks, or your error rate will look better than the truth.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Production incident management: tracking provider error rates, detecting silent fallback cascades, and setting anomaly alerts.
-  </div>
+  <h2><span class="n">2</span>Make the fallback visible</h2>
+<p>A <b>fallback</b> sends the request to a second model when the first fails. It protects users and hides the failure. The cure is to record what you asked for and what answered, using <code>gen_ai.request.model</code> and <code>gen_ai.response.model</code> from lesson 2, and to count how often the backup is used.</p>
+  <pre><code data-lang="python">ORDER = ["main-model", "backup-model"]
 
+def fake_call(model):
+    if model == "main-model":
+        raise ConnectionError("529 overloaded_error")
+    return "Laptops: 7 days."
+
+def answer():
+    errors = []
+    for model in ORDER:
+        try:
+            reply = fake_call(model)
+            return {"reply": reply, "asked": ORDER[0], "served": model, "errors": errors}
+        except ConnectionError as error:
+            errors.append(f"{model}: {error}")
+    raise RuntimeError(errors)
+
+result = answer()
+print(result["reply"])
+print("fallback:", result["asked"] != result["served"])
+print(result["errors"])</code></pre>
+  <pre><code data-lang="text">Laptops: 7 days.
+fallback: True
+['main-model: 529 overloaded_error']</code></pre>
+<p>The user sees a normal answer. Your telemetry says fallback <code>True</code> and why. The backup may be a different size and price, so split cost and quality by the model that served.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Four Critical AI Alerts</h2>
-  <p>A production <strong>AI Alerting and Error Engine</strong> monitors four vital signals:</p>
+  <h2><span class="n">3</span>Alert on the budget, not on every blip</h2>
+<p>Google's SRE book advises paging a person only for problems that are urgent, actionable and visible to users, or about to be. An <b>SLO</b> is a target, such as 99% of questions answered without error. The remaining 1% is the <b>error budget</b>. The <b>burn rate</b> is how fast you are using it: 1 means you use exactly the budget over the whole period, 10 means ten times as fast.</p>
+  <pre><code data-lang="python">SLO = 0.99
 
-  <div id="diagram1"></div>
+def burn_rate(failed, total):
+    return (failed / total) / (1 - SLO)
 
-  <h2><span class="n">3</span>Fallback Event Lifecycle</h2>
-  <ul><li><strong>1. Error Rate Spikes:</strong> Alert on PagerDuty if HTTP 429 (Rate Limits) or HTTP 500 (Outages) exceed 2% of total traffic over a 5-minute window.</li><li><strong>2. Fallback Cascade Frequency:</strong> Track every time execution switches to the backup model: <code>metrics.increment("llm.fallback.invoked", tags=["from:openai", "to:anthropic"])</code>.</li><li><strong>3. Token Anomaly Alerts:</strong> Trigger alerts if an individual request consumes $> 50,000$ tokens, or if daily spend exceeds 150% of the rolling average. (Catches runaway prompt loops!).</li><li><strong>4. Schema Parse Failure Spikes:</strong> Alert if Pydantic validation failures exceed 1%, indicating that the model has degraded or a prompt edit introduced formatting bugs.</li></ul><pre><code># Monitoring Fallback Invocations in Datadog/Prometheus:
-async def resilient_model_call(prompt):
-    try:
-        return await call_openai(prompt)
-    except (openai.RateLimitError, openai.APIConnectionError) as e:
-        # Emit metric alert before falling back!
-        statsd.increment("llm.fallback.triggered", tags=["primary:openai", "backup:anthropic"])
-        logger.warning("Primary provider failed. Switching to fallback provider.", exc_info=e)
-        return await call_anthropic(prompt)</code></pre><div class="callout"><p><strong>The Incident Rule:</strong> A successful fallback is a temporary victory, not an excuse to ignore the outage. Investigate primary provider failures immediately.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the alerting sentence</p>
-
-  <div id="fill1"></div>
+for failed, total in [(1, 100), (20, 100), (1, 5)]:
+    print(f"{failed}/{total}: burn {burn_rate(failed, total):.0f}")</code></pre>
+  <pre><code data-lang="text">1/100: burn 1
+20/100: burn 20
+1/5: burn 20</code></pre>
+<p>The last line is the warning: one failure out of five requests looks like a disaster. The SRE workbook names this problem for low-traffic services, and suggests longer windows among other remedies. It also pairs a long window with a short one, so an alert fires only while the problem is still happening.</p>
+  <div id="trace2"></div>
+  <div id="lab3"></div>
+<p>The minimum of 20 is a choice for this exercise, not a standard. Its cost is real: a total outage in a very quiet hour would not page, so pair it with a longer window or a scheduled test question.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to track errors, detect fallbacks, and configure anomaly alerts for production AI systems.</p>
+    <p>You can sort errors into retry and do not retry, spot a silent fallback and alert on how fast the error budget burns.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where error tracking, fallback detection, and anomaly alerts applies.</li>
-    <li>Author a unit test or verification script exercising error tracking, fallback detection, and anomaly alerts.</li>
-    <li>Document team architectural conventions regarding error tracking, fallback detection, and anomaly alerts.</li>
+    <li>Change the lab to require a bad long and short window.</li>
+    <li>Decide who gets the alert, and what they do first.</li>
+    <li>Go on to <a href="0007-open-source-observability-langfuse-phoenix.html">Lesson 07</a> to choose where all this data goes.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Error Tracking, Fallback Detection, and Anomaly Alerts.
+    <a href="https://sre.google/workbook/alerting-on-slos/">Google SRE Workbook: Alerting on SLOs</a>, for burn rates and windows. Error codes are from <a href="https://platform.claude.com/docs/en/api/errors">Anthropic: Errors</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What should my first alert be?", "How is a fallback different from a retry?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,136 +127,130 @@ async def resilient_model_call(prompt):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why must an engineering team track when an automated 'Provider Fallback' is triggered in production?",
-    a: ["A provider fallback indicates that your primary model is failing; if unmonitored, the fallback provider might also fail or incur unexpected costs","Fallbacks are illegal in software","Fallbacks delete database records","Fallbacks cause hardware fires"],
-    c: 0,
-    why: "Fallbacks prevent downtime, but indicate underlying degradation that must be monitored and alerted."
-  });
+  "q": "Every request succeeds, and 100% of them are served by the backup. What does an alert on the error rate say?",
+  "a": [
+    "Nothing, the error rate for requests is zero",
+    "It pages immediately",
+    "It reports half the requests as failed"
+  ],
+  "c": 0,
+  "why": "Users got replies. Only a fallback counter shows the main model is down."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Error Rate Spike (> 2%)",
-            "lines": [
-                  "Surge in 429s or 500s from provider",
-                  "Alerts on-call engineer immediately"
-            ]
-      },
-      {
-            "title": "2. Fallback Invocation Rate",
-            "lines": [
-                  "Tracks failovers from Primary -> Backup",
-                  "Flags upstream provider degradation"
-            ]
-      },
-      {
-            "title": "3. Token Spike Anomaly",
-            "lines": [
-                  "Single request > 50k tokens",
-                  "Catches infinite agent loops before cost explodes"
-            ]
-      },
-      {
-            "title": "4. Schema Parse Failures (> 1%)",
-            "lines": [
-                  "Pydantic validation errors",
-                  "Signals model drift or broken prompts"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Require both windows to be bad",
+  "code": [
+    "limit = 14.4",
+    "for long_burn, short_burn in [(20, 30), (20, 1), (2, 30)]:",
+    "    page = long_burn > limit and short_burn > limit"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "long_burn": "20",
+        "short_burn": "30"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "page": "True"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "short_burn": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "page": "False"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "long_burn": "2",
+        "short_burn": "30"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Error Tracking, Fallback Detection, and Anomaly Alerts",
-      "def execute_flow():",
-      "    # Production incident management: tracking provider ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Error Tracking, Fallback Detection, and Anomaly Alerts"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Primary Fails (HTTP 503)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Execute Fallback (Anthropic)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production observability systems track fallback invocations and trigger anomaly alerts on {1} rate spikes and unexpected token {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "error"
-            ],
-            "why": "HTTP 429 and 500 failure frequencies"
-      },
-      {
-            "a": [
-                  "surges"
-            ],
-            "why": "Sudden massive spikes in token spend"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This alert pages on a single failure in a quiet hour. Change should_page so it returns False when there are fewer than 20 requests, and otherwise True when the burn rate is above 10.",
+  "starter": "def should_page(failed, total):\n    return failed > 0\n\nprint(should_page(1, 5))\n",
+  "solution": "def should_page(failed, total):\n    if total < 20:\n        return False\n    return failed / total / 0.01 > 10\n\nprint(should_page(1, 5))\n",
+  "tests": [
+    {
+      "code": "assert should_page(1, 5) is False",
+      "message": "Too few requests to judge"
+    },
+    {
+      "code": "assert should_page(30, 100) is True",
+      "message": "30% failing pages someone"
+    },
+    {
+      "code": "assert should_page(2, 100) is False",
+      "message": "A slow burn does not page"
+    }
+  ],
+  "hints": [
+    "Return early for low traffic.",
+    "With a 99% target, divide the failure share by 0.01."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does a sudden surge in Pydantic validation errors in an AI endpoint indicate?",
-      a: ["The model provider updated backend serving weights causing format drift, or a recent prompt change broke schema adherence","The computer hard drive is full","The database changed its password","Users stopped typing"],
-      c: 0,
-      why: "Schema validation spikes indicate that model outputs are deviating from expected contracts."
-    },
-    {
-      q: "Why is alerting on abnormal token spikes critical for stopping runaway agent loops?",
-      a: ["An agent trapped in a recursive tool loop can consume thousands of dollars in minutes if not caught by token anomaly alerts","It causes hard drives to overheat","Tokens cannot be alerted on","It is required by the FDA"],
-      c: 0,
-      why: "Token anomaly alerts catch infinite loops and runaway recursions before financial damage occurs."
-    },
-    {
-      q: "What monitoring tool standardly integrates with OpenTelemetry to trigger on-call alerts via PagerDuty or Slack?",
-      a: ["Datadog, Prometheus/Grafana, or Honeycomb","Photoshop","Git bash","Microsoft Paint"],
-      c: 0,
-      why: "Enterprise monitoring backends ingest OTel metrics and trigger real-time alerts."
-    },
-    {
-      q: "How can an engineering team verify their fallback architecture works before a real provider outage occurs?",
-      a: ["By running Chaos Engineering tests that simulate API network timeouts and verifying that the fallback provider activates cleanly","By waiting for a real outage","By deleting their API keys","By shutting down the office"],
-      c: 0,
-      why: "Chaos testing proves that fallback switches, metrics, and alerts trigger reliably under simulated failure."
-    }
-  ]);
+  {
+    "q": "Which error is pointless to retry unchanged?",
+    "a": [
+      "529 overloaded",
+      "400 invalid request",
+      "A dropped connection",
+      "500 internal error from the provider"
+    ],
+    "c": 1,
+    "why": "The request itself is wrong. The others can succeed on another attempt."
+  },
+  {
+    "q": "A 429 arrives without a retry-after header. What might it be?",
+    "a": [
+      "A successful call that the provider has simply labelled with the wrong status code",
+      "A mistake in your prompt wording",
+      "A spend cap, which keeps failing until access resumes",
+      "A sign that the model was replaced by a backup"
+    ],
+    "c": 2,
+    "why": "The spend cap returns the same status as a rate limit, without the header."
+  },
+  {
+    "q": "How do you detect a silent fallback?",
+    "a": [
+      "Compare the requested model with the model that served",
+      "Watch for 200 responses",
+      "Read a sample of replies each week",
+      "Count the total number of requests per day"
+    ],
+    "c": 0,
+    "why": "A successful status is exactly what a working fallback produces."
+  },
+  {
+    "q": "What does a burn rate of 2 mean?",
+    "a": [
+      "Two requests failed",
+      "Latency across all of your requests has roughly doubled when compared with yesterday",
+      "The budget will last twice as long",
+      "The error budget is being used twice as fast as the target allows"
+    ],
+    "c": 3,
+    "why": "At that pace the budget for the period runs out halfway through it."
+  }
+]);
 </script>
 </body>
 </html>

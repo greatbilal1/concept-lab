@@ -13947,7 +13947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM Observability",
-    "def": "The practice of collecting structured traces, spans, token metrics, and logs to understand internal AI system behavior.",
+    "def": "Being able to explain what a language model application did, from recorded traces, metrics and logs.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13957,7 +13957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trace",
-    "def": "A hierarchical tree representing the complete end-to-end execution of a request across all services and models.",
+    "def": "The path of one request, made of spans that share a trace ID.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13967,7 +13967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Span",
-    "def": "A single timed unit of work (e.g. a tool call, vector query, or model generation) within a trace tree.",
+    "def": "One unit of work in a trace, with a name, start and end times, a parent and attributes.",
     "course": "llm-observability",
     "section": "telemetry-core",
     "tags": [
@@ -13977,7 +13977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OpenInference",
-    "def": "An open semantic convention standardizing OpenTelemetry attribute keys for AI models, prompts, and tokens.",
+    "def": "A naming scheme from Arize for spans of AI applications, such as openinference.span.kind and llm.model_name.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -13987,7 +13987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Accounting",
-    "def": "Tracking prompt and completion tokens per request and tenant to calculate exact financial operating expenses.",
+    "def": "Recording the token counts a provider reports and pricing them per user, feature or request.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -13997,7 +13997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Flight Quota Gate",
-    "def": "An authorization check verifying remaining tenant budget in Redis before dispatching an API call.",
+    "def": "A check, before calling the model, that the user has not already used up their budget.",
     "course": "llm-observability",
     "section": "standards-costs",
     "tags": [
@@ -14007,7 +14007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inter-Token Latency",
-    "def": "The elapsed duration between consecutive emitted tokens during streaming decoding.",
+    "def": "The time between one streamed token and the next. Code often measures it between chunks, which may hold more than one token.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14017,7 +14017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PII Scrubbing",
-    "def": "Detecting and replacing sensitive personal identifiers with synthetic placeholders before exporting telemetry.",
+    "def": "Removing or masking data that points to a person before it is stored or exported.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14027,7 +14027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Microsoft Presidio",
-    "def": "An open-source NLP framework providing customizable analyzer and anonymizer engines for PII redaction.",
+    "def": "An open-source toolkit, started at Microsoft and now run by Data Privacy Stack, that finds and anonymizes PII. It does not guarantee to find all of it.",
     "course": "llm-observability",
     "section": "latency-privacy",
     "tags": [
@@ -14037,7 +14037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Langfuse",
-    "def": "A leading open-source LLM engineering platform providing tracing, prompt management, and evaluation dashboards.",
+    "def": "An open-source platform built on OpenTelemetry for tracing and evaluating language model applications.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [
@@ -14047,7 +14047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Arize Phoenix",
-    "def": "An open-source observability platform specializing in RAG evaluation, embedding drift, and OpenInference tracing.",
+    "def": "A platform from Arize for tracing and evaluating AI applications, licensed under the Elastic License 2.0.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [
@@ -14057,7 +14057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fallback Detection",
-    "def": "Monitoring and alerting whenever execution fails over from primary models to secondary backup providers.",
+    "def": "Noticing that a backup model served a request, by comparing the model asked for with the model that answered.",
     "course": "llm-observability",
     "section": "platforms",
     "tags": [

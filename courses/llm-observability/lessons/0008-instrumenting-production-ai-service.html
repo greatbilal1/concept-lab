@@ -26,79 +26,101 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Production Instrumentation</span>
 
   <h1 class="lesson-title">Instrumenting a Production AI Service End-to-End</h1>
-  <p class="lesson-lede">
-    Synthesizing observability: building a fully instrumented production service with tracing, cost attribution, and alerting.
-  </p>
+  <p class="lesson-lede">You have spans, costs, timings, masking and alerts, each in its own script. A real request needs all of them at once, and none of them may break the answer.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the LLM Observability & Tracing course.</span>
-    <span><b>Mission link</b> Mastering instrumenting a production ai service end-to-end across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Wrap a whole request in one traced function and decide what to keep</span>
+    <span><b>Mission link</b> Put it into service without harming the service</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Instrumenting a Production AI Service End-to-End</h2>
-  <p>We have explored the full discipline of LLM Observability: moving beyond flat logs, OpenTelemetry and OpenInference semantic standards, token cost accounting, latency profiling, PII scrubbing, anomaly alerting, and open-source stacks like Langfuse.</p>
+  <h2><span class="n">1</span>One wrapper for every step</h2>
+<p>Repeating timing and error code in every function is how some steps end up untraced. Write it once, as a <b>context manager</b>, the Python construct behind <code>with</code>. It notes the parent, times the block, records an error if one escapes, and always saves the span.</p>
+  <pre><code data-lang="python">import contextlib, re
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing observability: building a fully instrumented production service with tracing, cost attribution, and alerting.
-  </div>
+finished, stack = [], []
 
+@contextlib.contextmanager
+def span(name, **attrs):
+    record = {"name": name, "parent": stack[-1] if stack else None, "status": "Unset", **attrs}
+    stack.append(name)
+    try:
+        yield record
+    except Exception as error:
+        record["status"] = "Error"
+        record["error.type"] = type(error).__name__
+        raise
+    finally:
+        stack.pop()
+        finished.append(record)
+
+def scrub(text):
+    return re.sub(r"\S+@\S+\w", "&lt;EMAIL&gt;", text)
+
+with span("answer question") as root:
+    with span("search handbook", page="laptops.md"):
+        pass
+    with span("chat claude-sonnet-5-6") as call:
+        call["gen_ai.usage.input_tokens"] = 812
+    root["question"] = scrub("I am a@uni.example, how long is a laptop loan?")
+
+for record in finished:
+    print(record)</code></pre>
+  <pre><code data-lang="text">{'name': 'search handbook', 'parent': 'answer question', 'status': 'Unset', 'page': 'laptops.md'}
+{'name': 'chat claude-sonnet-5-6', 'parent': 'answer question', 'status': 'Unset', 'gen_ai.usage.input_tokens': 812}
+{'name': 'answer question', 'parent': None, 'status': 'Unset', 'question': 'I am &lt;EMAIL&gt;, how long is a laptop loan?'}</code></pre>
+<p>The spans are saved in the order they finish, so the root comes last. Attributes are set on the record while the step runs, and the question is scrubbed before it is stored. This stack works for one request at a time. A server handling many at once needs per-request context, which OpenTelemetry's library manages for you.</p>
+
+  <h2><span class="n">2</span>The same with OpenTelemetry</h2>
+<p>In production, use the library instead of your own list. The shape is the same. The batch processor sends finished spans in the background, so your user does not wait for the export. This example prints to the console; in a real service you would swap in an OTLP exporter pointed at your backend.</p>
+  <pre><code data-lang="python"># Needs: pip install opentelemetry-api opentelemetry-sdk
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
+
+provider = TracerProvider()
+provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer("help-bot")
+
+with tracer.start_as_current_span("answer question"):
+    with tracer.start_as_current_span("search handbook") as span:
+        span.set_attribute("page", "laptops.md")</code></pre>
+<p><b>Telemetry must not take the service down.</b> Test what happens when the backend is unreachable: the help bot should still answer. Keep your own attribute code simple too, since a mistake there runs inside the request.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Complete Instrumented Service Stack</h2>
-  <p>Now, we synthesize these into a <strong>Fully Instrumented Production Service</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>From Black Box to Glass Box</h2>
-  <ul><li><strong>1. Traced Entrypoint:</strong> Every incoming HTTP request starts a root trace with `trace_id`, `user_id`, and `tenant_id`.</li><li><strong>2. Nested Spans:</strong> Every RAG retrieval, tool execution, and LLM call creates a child span with standardized attributes (`llm.model_name`, `tokens`).</li><li><strong>3. PII Sanitization:</strong> All prompt text and responses are scrubbed before export.</li><li><strong>4. Real-Time Metrics:</strong> Emits latency histograms (TTFT, total) and cost metrics to Prometheus/Datadog.</li><li><strong>5. Automated Incident Gates:</strong> Fallback invocations and schema parse errors trigger alert webhooks.</li></ul><pre><code># The Complete Instrumented Endpoint Pattern (FastAPI + Langfuse):
-@router.post("/api/v1/research-agent")
-async def research_agent_endpoint(request: AgentRequest, user: User = Depends(get_user)):
-    # 1. Initialize root trace with metadata
-    trace = langfuse.trace(name="ResearchAgent", user_id=user.id, metadata={"tenant": user.org_id})
-    
-    # 2. Instrument RAG span
-    with trace.span(name="RetrieveDocs") as span:
-        docs = await vector_db.search(request.query)
-        span.set_attribute("docs_retrieved", len(docs))
-        
-    # 3. Instrument LLM generation
-    with trace.generation(name="SynthesizeAnswer", model="gpt-4o-mini") as gen:
-        response = await llm_client.generate(request.query, docs)
-        gen.end(usage=response.usage, output=scrub_pii(response.text))
-        
-    return {"answer": response.text}</code></pre><div class="callout"><p><strong>The Final Triumph:</strong> Your AI service is no longer a scary black box. You have complete, real-time visibility into every thought, tool call, token, and dollar spent.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the production instrumentation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Decide what to keep</h2>
+<p>Storing every trace costs money and adds little once most look alike. <b>Sampling</b> keeps a share. <b>Head sampling</b> decides at the start, often from the trace ID and a target rate. It is simple and cheap, but it cannot keep every error, because the error has not happened yet.</p>
+<p><b>Tail sampling</b> decides after most of a trace's spans are complete, so it can keep all errors and slow requests plus a small share of the rest. It needs a component that holds spans while waiting, which is more to run. Whichever you choose, count costs and error rates from metrics or from every request, not from a sample that was skewed towards failures.</p>
+  <div id="trace2"></div>
+<p>Finish with a short checklist before release. Ask one question through the bot and open its trace.</p>
+<ol><li>Is every step a span, with the right parent?</li><li>Are model, token counts and fallback recorded?</li><li>Does the text contain anything that should be masked?</li><li>Does a forced failure show as an error?</li><li>With the backend switched off, does the bot still answer?</li></ol>
+<p>Each item is something you learned to check in an earlier lesson. Doing them on one real request finds gaps that reading the code does not, such as a step that runs in another service and never received the trace ID.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the LLM Observability & Tracing course.</p>
+    <p>You can instrument a request end to end, record failures, and sample without losing the traces that matter.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where instrumenting a production ai service end-to-end applies.</li>
-    <li>Author a unit test or verification script exercising instrumenting a production ai service end-to-end.</li>
-    <li>Document team architectural conventions regarding instrumenting a production ai service end-to-end.</li>
+    <li>Add a fallback attribute to the hand-written span example.</li>
+    <li>Run the five-item checklist on a service of your own.</li>
+    <li>Keep the <a href="../reference/llm-observability-cheatsheet.html">cheat sheet</a> nearby for your next project.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Instrumenting a Production AI Service End-to-End.
+    <a href="https://opentelemetry.io/docs/concepts/sampling/">OpenTelemetry: Sampling</a>, for head and tail sampling. The library example follows its <a href="https://opentelemetry.io/docs/languages/python/instrumentation/">Python instrumentation guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How do I keep context across threads?", "What sampling rate should I start with?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,129 +138,127 @@ async def research_agent_endpoint(request: AgentRequest, user: User = Depends(ge
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the ultimate definition of an observable AI system?",
-    a: ["A system where engineers can inspect any customer transaction, see the complete trace tree, identify latency bottlenecks, and audit costs instantly","A system with a lot of print statements","A system where all code is open source","A system that runs on paper"],
-    c: 0,
-    why: "Observability means having complete visibility into internal execution, latency, and costs from external outputs."
-  });
+  "q": "In the hand-written span function, a model call raises TimeoutError. Is the span saved?",
+  "a": [
+    "No, the exception skips it",
+    "Yes, with status Error, and the exception still reaches the caller",
+    "Yes, with status Unset, and the exception is swallowed"
+  ],
+  "c": 1,
+  "why": "except records the error and re-raises, and finally saves the span either way."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Ingress Root Trace",
-            "lines": [
-                  "Captures user_id & tenant_id",
-                  "Initializes OpenTelemetry context"
-            ]
-      },
-      {
-            "title": "2. Nested Execution Spans",
-            "lines": [
-                  "RAG retrieval span (latency & chunks)",
-                  "LLM generation span (tokens & cost)"
-            ]
-      },
-      {
-            "title": "3. Telemetry Exporter",
-            "lines": [
-                  "PII scrubbed at boundary",
-                  "Shipped to private Langfuse / Phoenix cluster"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "A tail sampling rule",
+  "code": [
+    "traces = [(\"ok\", 900), (\"Error\", 400), (\"ok\", 12000)]",
+    "kept = []",
+    "for number, (status, ms) in enumerate(traces):",
+    "    keep = status == \"Error\" or ms > 10000 or number % 10 == 0",
+    "    if keep:",
+    "        kept.append(number)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "kept": "[]"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Instrumenting a Production AI Service End-to-End",
-      "def execute_flow():",
-      "    # Synthesizing observability: building a fully instr...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Instrumenting a Production AI Service End-to-End"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unmonitored Black Box"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Observable Glass Box"
-            }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "status": "'ok'",
+        "ms": "900"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A fully instrumented AI service provides complete operational transparency by wrapping workflows in root {1} containing nested {2} for retrieval, tools, and model calls."
-],
-    blanks: [
-      {
-            "a": [
-                  "traces"
-            ],
-            "why": "Parent execution trees"
-      },
-      {
-            "a": [
-                  "spans"
-            ],
-            "why": "Individual timed execution units"
+    },
+    {
+      "line": 3,
+      "vars": {
+        "keep": "True"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "[0]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "status": "'Error'",
+        "ms": "400"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "[0, 1]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "status": "'ok'",
+        "ms": "12000"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "kept": "[0, 1, 2]"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens when an engineer searches for a specific 'trace_id' in a dashboard like Langfuse?",
-      a: ["They can inspect the complete execution tree, view exact prompts and outputs, examine token costs, and see latency for that single query","The database is deleted","The model weights update","The query is rerun automatically"],
-      c: 0,
-      why: "Trace IDs provide the unique handle to inspect the complete lifecycle of a single request."
-    },
-    {
-      q: "Why is separating the 'generation' span type from a generic 'span' valuable in AI observability?",
-      a: ["Generation spans specifically record model names, token usage, temperature, and prompt/completion pairs for cost accounting","Generation spans run faster","Generation spans are written in C","Generic spans cannot measure time"],
-      c: 0,
-      why: "Generation spans capture domain-specific LLM parameters and token metrics."
-    },
-    {
-      q: "How does end-to-end tracing accelerate debugging production customer complaints?",
-      a: ["Engineers can lookup the exact prompt and tool outputs that produced the flawed response within seconds, identifying root causes immediately","It eliminates the need for software engineering","It makes servers completely free","It turns off all logging"],
-      c: 0,
-      why: "Exact trace inspection eliminates guesswork, allowing engineers to see the exact input that triggered the bug."
-    },
-    {
-      q: "What is the ultimate mark of an enterprise-grade AI architecture?",
-      a: ["Robust observability, transparent cost accounting, automated quality evals, and resilient fallback safety gates","Using the largest model available regardless of cost","Writing code without tests","Refusing to measure latency"],
-      c: 0,
-      why: "Observability, cost governance, and automated testing define enterprise operational excellence."
-    }
-  ]);
+  {
+    "q": "Why record the span in a finally block?",
+    "a": [
+      "So that failed steps are saved too",
+      "So the span starts earlier",
+      "So that exceptions are hidden from the caller and the user sees no error",
+      "So tokens are counted twice"
+    ],
+    "c": 0,
+    "why": "finally runs on success and failure. Failures are the spans you most want."
+  },
+  {
+    "q": "What can head sampling not promise?",
+    "a": [
+      "A fixed rate",
+      "Low overhead",
+      "That every trace containing an error is kept",
+      "That a kept trace has its spans"
+    ],
+    "c": 2,
+    "why": "It decides before anything has gone wrong."
+  },
+  {
+    "q": "Why export spans in the background in batches?",
+    "a": [
+      "To encrypt them",
+      "So the user does not wait for each export",
+      "So that they are never lost even when the program crashes suddenly",
+      "To change their parents"
+    ],
+    "c": 1,
+    "why": "Batching moves the work off the request path. A crash can still lose unsent spans."
+  },
+  {
+    "q": "You keep all errors and 1% of successes. What is the error share among stored traces?",
+    "a": [
+      "Equal to the real error rate",
+      "Always zero",
+      "Exactly 1%",
+      "Much higher than the real error rate"
+    ],
+    "c": 3,
+    "why": "The sample is skewed on purpose. Compute rates from unsampled data."
+  }
+]);
 </script>
 </body>
 </html>

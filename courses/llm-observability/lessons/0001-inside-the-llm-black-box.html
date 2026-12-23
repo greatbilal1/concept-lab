@@ -26,74 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Observability Need</span>
 
   <h1 class="lesson-title">Inside the LLM Black Box: Why Logs Are Not Enough</h1>
-  <p class="lesson-lede">
-    Why traditional server logs fail for AI systems: non-deterministic execution, multi-hop agent chains, and hidden costs.
-  </p>
+  <p class="lesson-lede">A student asks your help bot how long a laptop can be borrowed. It answers "30 days". The handbook says 7. Your log says <code>200 OK</code>. Where did it go wrong?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the limitations of traditional logs and the necessity of hierarchical tracing.</span>
-    <span><b>Mission link</b> Mastering inside the llm black box: why logs are not enough across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Read a trace and name the step that caused a bad answer</span>
+    <span><b>Mission link</b> You cannot fix what you cannot see</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Inside the LLM Black Box: Why Logs Are Not Enough</h2>
-  <p>In traditional web development, a server log is simple: an HTTP request hits <code>/api/users</code>, a database query runs, and status 200 is logged. If an error occurs, the stack trace points to line 42. But in an AI application or autonomous agent, the execution is a <strong>probabilistic, multi-hop black box</strong>.</p>
+  <h2><span class="n">1</span>A log line is not the story</h2>
+<p>The example for this whole course is one small assistant, <b>the campus help bot</b>. A question comes in, the bot searches a handbook, builds a prompt from what it found, calls a language model and returns the reply. Four steps, and any of them can spoil the answer.</p>
+<p>A typical web server writes one line per request: time, path, status code. That line tells you the server replied. It does not tell you which handbook page the search returned, what text the model was given, how many tokens it used or how long each step took. A wrong answer and a right one can produce the same line.</p>
+<p>The OpenTelemetry project describes <b>observability</b> as being able to understand a system from the outside, by asking questions about it without knowing its inner workings. For the help bot, the question is "why did it say 30 days?", and you want to answer it from recorded data, not by guessing and running it again. Running it again may not even reproduce the reply, because a model can answer the same prompt differently.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why traditional server logs fail for AI systems: non-deterministic execution, multi-hop agent chains, and hidden costs.
-  </div>
+  <h2><span class="n">2</span>Record each step as a span</h2>
+<p>Each step of the bot becomes a <b>span</b>. A span holds a name, when it started and ended, and <b>attributes</b>, which are key and value pairs such as the page that was found. All spans for one question share a <b>trace ID</b>. Each span also names its <b>parent</b>, so the flat list can be drawn as a tree. The span with no parent is the <b>root</b>.</p>
+<p>Here is the bad request recorded as plain Python dictionaries. No library is needed to see the idea. The function prints each span under its parent, with its duration in milliseconds.</p>
+  <pre><code data-lang="python">spans = [
+    {"id": "a", "parent": None, "name": "answer question", "ms": 1900, "attrs": {}},
+    {"id": "b", "parent": "a", "name": "search handbook", "ms": 120, "attrs": {"page": "books.md"}},
+    {"id": "c", "parent": "a", "name": "build prompt", "ms": 2, "attrs": {}},
+    {"id": "d", "parent": "a", "name": "call model", "ms": 1700, "attrs": {"reply": "30 days"}},
+]
 
-  <div id="predict1"></div>
+def show(parent=None, depth=0):
+    for s in spans:
+        if s["parent"] == parent:
+            print("  " * depth + f"{s['name']} {s['ms']}ms {s['attrs']}")
+            show(s["id"], depth + 1)
 
-  <h2><span class="n">2</span>Flat Logs vs Hierarchical Traces</h2>
-  <p>Why traditional flat logs fail for AI:</p>
+show()</code></pre>
+  <pre><code data-lang="text">answer question 1900ms {}
+  search handbook 120ms {'page': 'books.md'}
+  build prompt 2ms {}
+  call model 1700ms {'reply': '30 days'}</code></pre>
+<p>Read it from the top. The request took 1.9 seconds, almost all of it in the model call. But look at the search: it returned <code>books.md</code>. Books are lent for 30 days, laptops for 7. The model repeated what it was given. The fix belongs in the search, and changing the model or the prompt wording would have wasted a day.</p>
+  <div id="predict2"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Latency Attribution Breakdown</h2>
-  <ul><li><strong>Hierarchical Multi-Hop Execution:</strong> A single user question might trigger a RAG retrieval step, an intent classifier call, two parallel tool executions, and a final synthesis call. Flat logs scatter these across thousands of unrelated lines!</li><li><strong>Hidden Token Economics:</strong> Did an innocuous prompt change increase token consumption by 400%? Flat logs don't track token burn or dollar costs.</li><li><strong>Latency Attribution:</strong> When a request takes 8 seconds, where was the time spent? (Pre-fill? Vector DB? Tool execution? Model decoding?).</li></ul><pre><code># Traditional Flat Log (Useless): 
-[INFO] 14:22:01 - Processing user request
-[INFO] 14:22:03 - Querying database
-[INFO] 14:22:08 - Request finished in 7.2s
-# Why did it take 7.2s? Which model was called? How many tokens? We have zero clue!
-
-# Modern Hierarchical LLM Trace:
-# Trace: UserSupportWorkflow (7.2s, $0.042)
-# ├── Span: EmbedQuery (45ms, 12 tokens, text-embedding-3-small)
-# ├── Span: ChromaVectorSearch (18ms, 3 chunks retrieved)
-# ├── Span: ToolDispatch: get_order (180ms, database query)
-# └── Span: LLM Synthesis (6.9s, 1,420 prompt tokens, 280 completion tokens, gpt-4o)</code></pre><div class="callout"><p><strong>The Core Truth:</strong> You cannot optimize latency, control costs, or debug failures without hierarchical tracing that captures every span of execution.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the observability need sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What to record on each step</h2>
+<p>A trace with only names and timings finds slow steps but not wrong ones. The attributes are what let you explain an answer. For the help bot, a useful starting set is below.</p>
+<ul><li><b>Search:</b> the query and the names of the pages returned.</li><li><b>Prompt:</b> which version of the template was used.</li><li><b>Model call:</b> the model asked for, the tokens in and out, and why it stopped.</li><li><b>Whole request:</b> an ID you can give to a user who reports a problem.</li></ul>
+<p>Record names and IDs freely, but think before recording full text. Questions and replies can contain personal data, and lesson 5 is about that. A page name such as <code>books.md</code> was enough to solve this case without storing what the student typed.</p>
+  <div id="trace3"></div>
+<p>Notice that the slowest step and the faulty step are different ones here. A trace answers both questions, but you have to ask them separately: timings for speed, attributes for correctness.</p>
+<div class="note"><span class="note-label">Limit</span>Tracing shows what happened. It does not judge whether an answer is correct. Someone, a user, a reviewer or an evaluation test, still has to say the reply was wrong. The trace then tells you why.</div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the limitations of traditional logs and the necessity of hierarchical tracing.</p>
+    <p>You can read a trace, follow parent and child spans, and point to the step that produced a wrong answer.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where inside the llm black box: why logs are not enough applies.</li>
-    <li>Author a unit test or verification script exercising inside the llm black box: why logs are not enough.</li>
-    <li>Document team architectural conventions regarding inside the llm black box: why logs are not enough.</li>
+    <li>Pick a program you wrote and list the spans one run of it would have.</li>
+    <li>Add an <code>error</code> attribute to one span in the code above and print it.</li>
+    <li>Go on to <a href="0002-traces-spans-opentelemetry.html">Lesson 02</a>, where these dictionaries become a shared standard.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Inside the LLM Black Box: Why Logs Are Not Enough.
+    <a href="https://opentelemetry.io/docs/concepts/observability-primer/">OpenTelemetry: Observability primer</a>, for observability, logs, spans and traces.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Do I need tracing for a single script?", "What is the difference between a log and a span event?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,131 +112,142 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is traditional line-by-line server logging (e.g. stdout text prints) inadequate for debugging LLM applications?",
-    a: ["LLM applications involve non-deterministic model reasoning, multi-turn tool loops, and token costs that require structured hierarchical traces","Server logs cannot print words","Traditional logs are forbidden by AI providers","LLM calls run without servers"],
-    c: 0,
-    why: "Traditional flat logs cannot represent the hierarchical tree of prompts, tool calls, token costs, and model reasoning."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Log",
+      "body": "A timestamped message. Useful, but on its own it is not tied to any particular request."
+    },
+    {
+      "title": "Span",
+      "body": "One unit of work with a name, a start, an end and details about it."
+    },
+    {
+      "title": "Trace",
+      "body": "The path of one request: all of its spans, linked as a tree."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Flat Server Logs (Opaque)",
-            "lines": [
-                  "Scattered text prints in stdout",
-                  "Zero cost tracking, hidden latency",
-                  "Impossible to reconstruct multi-agent flow"
-            ]
-      },
-      {
-            "title": "Hierarchical Trace (Transparent)",
-            "lines": [
-                  "Root trace with nested child spans",
-                  "Exact token counts, dollar costs, & latency",
-                  "Complete visibility into every tool & prompt"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Another trace shows the search returned laptops.md with the text \"7 days\", and the reply still says 30 days. Which step do you inspect first?",
+  "a": [
+    "The search, because it chose the page",
+    "The prompt and the model call, because the right text was available",
+    "The web server, because it returned 200"
+  ],
+  "c": 1,
+  "why": "The search did its job. Check that the page text actually reached the prompt, then what the model did with it. The status code says nothing about content."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Inside the LLM Black Box: Why Logs Are Not Enough",
-      "def execute_flow():",
-      "    # Why traditional server logs fail for AI systems: n...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Inside the LLM Black Box: Why Logs Are Not Enough"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Total Latency: 8.0s"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Vector Search: 0.1s"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Model Decoding: 7.9s"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Walk the tree to find the slowest step",
+  "code": [
+    "spans = [(\"search\", 120), (\"build prompt\", 2), (\"call model\", 1700)]",
+    "slowest = None",
+    "worst = 0",
+    "for name, ms in spans:",
+    "    if ms > worst:",
+    "        slowest, worst = name, ms",
+    "print(slowest)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "slowest": "None"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Traditional flat logs fail for AI applications because multi-hop agent execution demands structured hierarchical {1} that track tokens, costs, and {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "traces"
-            ],
-            "why": "Parent-child execution trees"
-      },
-      {
-            "a": [
-                  "latency"
-            ],
-            "why": "Time taken across each span"
+    },
+    {
+      "line": 2,
+      "vars": {
+        "worst": "0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'search'",
+        "ms": "120"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "slowest": "'search'",
+        "worst": "120"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'build prompt'",
+        "ms": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'call model'",
+        "ms": "1700"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "slowest": "'call model'",
+        "worst": "1700"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Trace' in distributed observability?",
-      a: ["A complete end-to-end representation of a single request's journey across all services, models, and tools from input to output","A line of code in Python","A drawing of a computer","A git commit hash"],
-      c: 0,
-      why: "A trace tracks the complete lifecycle of a request as it passes through a distributed system."
-    },
-    {
-      q: "What is a 'Span' within an observability trace?",
-      a: ["A single timed unit of work (e.g. an individual tool call, database query, or LLM invocation) within the larger trace tree","The distance between two monitors","A type of memory chip","A database index"],
-      c: 0,
-      why: "Spans represent individual nested steps with start times, end times, and metadata within a trace."
-    },
-    {
-      q: "Why is tracking token consumption per span critical for cost management?",
-      a: ["It identifies exactly which prompt, model, or intermediate tool call is responsible for driving up API expenses","It speeds up Python","Tokens cannot be tracked without spans","It makes models run for free"],
-      c: 0,
-      why: "Per-span token accounting attributes financial cost directly to specific architectural components."
-    },
-    {
-      q: "How does latency attribution help an engineer optimize a slow RAG application?",
-      a: ["It reveals whether slowness is caused by vector database indexing, network transit, or model token decoding","It makes the network cable faster","It converts Python to C++","It deletes slow documents"],
-      c: 0,
-      why: "Measuring individual span durations pinpoints the exact component causing user-facing delays."
-    }
-  ]);
+  {
+    "q": "The help bot logs 200 OK for a wrong answer. Why?",
+    "a": [
+      "The status describes delivery of a response, not whether its content is right",
+      "Logs are always delayed by a few minutes",
+      "The model rewrites the status code",
+      "Wrong answers are cached separately"
+    ],
+    "c": 0,
+    "why": "The server did send a reply successfully. Nothing in a status code reads the sentence inside it."
+  },
+  {
+    "q": "What ties the spans of one question together?",
+    "a": [
+      "They have the same name",
+      "They share a trace ID",
+      "They ran on the same computer and took about the same time",
+      "They are written to one file"
+    ],
+    "c": 1,
+    "why": "A shared trace ID groups them, and parent IDs arrange them. Spans from several machines can belong to one trace."
+  },
+  {
+    "q": "Which span is the root?",
+    "a": [
+      "The slowest one",
+      "The model call",
+      "The one with no parent",
+      "The one that failed with an error first"
+    ],
+    "c": 2,
+    "why": "The root has no parent. It usually covers the whole request, so it is often slow, but that is not what defines it."
+  },
+  {
+    "q": "The search returned the wrong page. What would changing the model most likely do?",
+    "a": [
+      "Fix the answer",
+      "Make the search choose better pages",
+      "Nothing, since models ignore their prompts",
+      "Leave the cause in place, since the model would still read the wrong page"
+    ],
+    "c": 3,
+    "why": "A different model receives the same wrong text. Fix the step that the trace points to."
+  }
+]);
 </script>
 </body>
 </html>
