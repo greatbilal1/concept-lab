@@ -33,50 +33,92 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Neuron Forward Equation</a>
-    <a href="#sec-2">Residual Skip Connection Pattern</a>
-    <a href="#sec-3">AdamW Optimizer Configuration</a>
-    <a href="#sec-4">Softmax Multi-Class Probability</a>
+    <a href="#sec-1">A neuron</a>
+    <a href="#sec-2">Activations</a>
+    <a href="#sec-3">Softmax</a>
+    <a href="#sec-4">Loss and gradient check</a>
+    <a href="#sec-5">Backpropagation</a>
+    <a href="#sec-6">Training knobs</a>
+    <a href="#sec-7">Deep networks</a>
+    <a href="#sec-8">Representations</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Neuron Forward Equation</h2>
+  <h2 id="sec-1"><span class="n">1</span>A neuron</h2>
   <div class="snippet">
-    <div class="lbl">The universal forward pass</div>
-    <pre><code># 1. Linear combination: z = W @ x + b
-# 2. Non-linear activation: a = ReLU(z)
-import numpy as np
-z = np.dot(x, W) + b
-a = np.maximum(0, z)</code></pre>
+    <div class="lbl">Weighted sum, bias, activation</div>
+    <pre><code>def neuron(inputs, weights, bias):
+    total = sum(w * x for w, x in zip(weights, inputs)) + bias
+    return max(0, total)          # ReLU</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0001-the-artificial-neuron.html">Lesson 01 — The Artificial Neuron: Weights, Bias, and Activations</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Residual Skip Connection Pattern</h2>
+  <h2 id="sec-2"><span class="n">2</span>Activations</h2>
   <div class="snippet">
-    <div class="lbl">Uninterrupted gradient highway</div>
-    <pre><code>import torch.nn as nn
-class ResBlock(nn.Module):
-    def __init__(self, layer): super().__init__(); self.layer = layer
-    def forward(self, x): return self.layer(x) + x  # The '+ x' is the highway!</code></pre>
+    <div class="lbl">Without a bend, layers collapse into one</div>
+    <pre><code>step:    1 if x &gt; 0 else 0       slope 0 (undefined at the jump)
+sigmoid: 1 / (1 + exp(-x))       slope at most 0.25
+relu:    max(0, x)               slope 1 if x &gt; 0, 0 if x &lt; 0</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-vanishing-exploding-gradients.html">Lesson 07 — Vanishing and Exploding Gradients</a>.</p>
+  <p class="see">See <a href="../lessons/0002-non-linearity-step-to-relu.html">Lesson 02 — Non-Linearity: Why Step Functions Failed and ReLU Succeeded</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>AdamW Optimizer Configuration</h2>
+  <h2 id="sec-3"><span class="n">3</span>Softmax</h2>
   <div class="snippet">
-    <div class="lbl">Frontier deep learning optimizer</div>
-    <pre><code>import torch.optim as optim
-optimizer = optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.95), weight_decay=0.1)</code></pre>
+    <div class="lbl">Scores to probabilities</div>
+    <pre><code>from math import exp
+
+def softmax(scores):
+    top = max(scores)             # avoids overflow
+    powers = [exp(s - top) for s in scores]
+    return [p / sum(powers) for p in powers]</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-mlp-and-forward-propagation.html">Lesson 03 — Multi-Layer Perceptrons and Forward Propagation</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Loss and gradient check</h2>
+  <div class="snippet">
+    <div class="lbl">Measure, nudge, step</div>
+    <pre><code>def slope(loss, w, h=1e-4):
+    return (loss(w + h) - loss(w - h)) / (2 * h)
+
+w = w - rate * slope(loss, w)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-loss-landscape-and-error-gradients.html">Lesson 04 — The Loss Landscape and Error Gradients</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Backpropagation</h2>
+  <div class="snippet">
+    <div class="lbl">Multiply local slopes from the loss backwards</div>
+    <pre><code>add:      passes the gradient to both inputs
+multiply: gradient times the other input
+relu:     passes it if the input was positive, else 0</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-backpropagation-chain-rule.html">Lesson 05 — Backpropagation: The Chain Rule in Action</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Training knobs</h2>
+  <div class="snippet">
+    <div class="lbl">What to try</div>
+    <pre><code>loss creeps down      -&gt; higher rate
+loss rises or nan     -&gt; lower rate
+loss very jumpy       -&gt; larger batch or lower rate
+batch size x k        -&gt; try rate x k, with warmup</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-learning-rates-batch-sizes.html">Lesson 06 — Learning Rates, Batch Sizes, and Optimization</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Softmax Multi-Class Probability</h2>
+  <h2 id="sec-7"><span class="n">7</span>Deep networks</h2>
   <div class="snippet">
-    <div class="lbl">Logits to probabilities</div>
-    <pre><code>import numpy as np
-def softmax(logits):
-    exp_s = np.exp(logits - np.max(logits, axis=-1, keepdims=True))
-    return exp_s / np.sum(exp_s, axis=-1, keepdims=True)</code></pre>
+    <div class="lbl">Keep the product near 1</div>
+    <pre><code>ReLU weights: normal, standard deviation sqrt(2 / number_of_inputs)
+skip:         output = F(x) + x, slope = F' + 1</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-mlp-and-forward-propagation.html">Lesson 03 — Multi-Layer Perceptrons and Forward Propagation</a>.</p>
+  <p class="see">See <a href="../lessons/0007-vanishing-exploding-gradients.html">Lesson 07 — Vanishing and Exploding Gradients</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Representations</h2>
+  <div class="snippet">
+    <div class="lbl">A hidden layer re-describes the input</div>
+    <pre><code>(0,0) -&gt; (0,0)
+(0,1) -&gt; (1,0)
+(1,0) -&gt; (1,0)
+(1,1) -&gt; (2,1)     now one line separates XOR</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-representation-learning-hidden-layers.html">Lesson 08 — Representation Learning: What Hidden Layers See</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

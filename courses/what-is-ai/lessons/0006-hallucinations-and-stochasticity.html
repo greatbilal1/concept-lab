@@ -26,70 +26,86 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Hallucinations</span>
 
   <h1 class="lesson-title">Hallucinations and Stochasticity Explained</h1>
-  <p class="lesson-lede">
-    Why hallucinations are an inevitable feature of probabilistic language models, and how to minimize them.
-  </p>
+  <p class="lesson-lede">Ask when the chess club meets and get a confident, well-written, wrong day. Where did that come from?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the statistical causes of hallucination and how to ground models in reality.</span>
-    <span><b>Mission link</b> Mastering hallucinations and stochasticity explained across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain why fluent text can be false, and reduce it by grounding and allowing "I don't know"</span>
+    <span><b>Mission link</b> The failure you will meet most often</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Hallucinations and Stochasticity Explained</h2>
-  <p>Many people assume <strong>hallucination</strong> is a temporary bug that will be fixed in the next model release. In reality, hallucination is an intrinsic property of autoregressive language models: <em>models do not look up facts; they sample probable continuations.</em></p>
+  <h2><span class="n">1</span>Fluent is not the same as true</h2>
+<p>A <b>hallucination</b> is a statement from a model that sounds plausible and is false. It is easy to see why this can happen with a tiny text generator. Ours learns only which word has followed which in three true sentences about the club.</p>
+  <pre><code data-lang="python">import random
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why hallucinations are an inevitable feature of probabilistic language models, and how to minimize them.
-  </div>
+sentences = ["the chess club meets on tuesday", "the art club meets on friday", "the chess room is closed on friday"]
+follows = {}
+for s in sentences:
+    words = s.split()
+    for a, b in zip(words, words[1:]):
+        follows.setdefault(a, []).append(b)
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Generation Mechanics</h2>
-  <p>Consider the prompt: <em>'The capital of France is...'</em> The model predicts <code>Paris</code> with 99.8% probability. It isn't 'checking an encyclopedia'; the token sequence 'The capital of France is Paris' appeared thousands of times in its training corpus.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Grounding Architecture</h2>
-  <p>When you ask a niche question where the training data is sparse (e.g. <em>'What did the court rule in Johnson v. Miller (2018)?'</em>), the model doesn't stop and say 'I don't know'. It continues sampling plausible-sounding legal text: citing real-sounding judges, statutes, and case numbers that never existed!</p><pre><code># The Hallucination Mechanism:
-Prompt: "What is the return type of boto3.s3.create_vault()?"
-Training data: create_vault does not exist in S3 (it's Glacier!).
-Model generation: It synthesizes a plausible dictionary response:
-{
-  "VaultArn": "arn:aws:s3:::...",  # COMPLETE HALLUCINATION!
-  "CreationDate": "2026-03-31"
-}</code></pre><p>To defeat hallucinations in production, you must <strong>Ground the Model</strong>:</p><ul><li><strong>Retrieval-Augmented Generation (RAG):</strong> Provide the authoritative reference text directly inside the prompt.</li><li><strong>Tool Verification:</strong> Let the model run code or query an API to verify its claims against reality.</li><li><strong>Temperature Zero:</strong> Minimize stochastic sampling variance.</li></ul><div class="callout"><p><strong>The Grounding Law:</strong> An ungrounded model is an imaginative poet. A grounded model with RAG and tools is a reliable assistant.</p></div>
-
+for seed in range(6):
+    rng = random.Random(seed)
+    word, out = "the", ["the"]
+    while word in follows:
+        word = rng.choice(follows[word])
+        out.append(word)
+    text = " ".join(out)
+    print(text, "(true)" if text in sentences else "(NEW)")</code></pre>
+  <pre><code data-lang="text">the art club meets on friday (true)
+the chess club meets on friday (NEW)
+the chess club meets on tuesday (true)
+the chess club meets on friday (NEW)
+the chess room is closed on tuesday (NEW)
+the chess room is closed on tuesday (NEW)</code></pre>
+<p>Lines marked NEW were never in the data. Some may be harmless, and some state things that are false: a wrong day, or a wrong room. Every step was a word pair the generator had really seen. It has no step where a sentence is compared with the facts.</p>
+<p>A large language model is vastly more capable, but it is also trained to continue text with likely next words. Likely and true often agree, and sometimes do not. <b>Stochasticity</b>, the chance in picking words, means a false version may show up on one run and not another.</p>
   <div id="trace1"></div>
+<p>Each of those pairs occurs in the data, yet the art club meets on Friday.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hallucination sentence</p>
+  <h2><span class="n">2</span>Why not just say "I don't know"?</h2>
+<p>A 2025 paper by Kalai and co-authors argues that training and evaluation reward guessing over admitting uncertainty. Think of an exam with no penalty for wrong answers: a student who guesses scores more than one who leaves blanks. The authors suggest that the way models are scored needs to change. This is their argument, not a settled account of every error.</p>
+<p>Notice that a confident tone is no help in spotting a mistake: the generator writes its false sentences in exactly the same way as its true ones. For anything that matters, such as a date members will act on, compare the reply with the timetable itself before you send it.</p>
+<p>Two things help you today. <b>Grounding</b> means giving the model the trusted text and asking it to answer from that. And you can say plainly that "I don't know" is an acceptable answer. Anthropic's guide to reducing hallucinations recommends both, and says they reduce hallucinations without removing them.</p>
+  <pre><code data-lang="python">facts = {"chess": "tuesday", "art": "friday"}
 
-  <div id="fill1"></div>
+def answer(club):
+    if club not in facts:
+        return "I don't know."
+    return f"The {club} club meets on {facts[club]}."
+
+print(answer("art"))
+print(answer("yoga"))</code></pre>
+  <pre><code data-lang="text">The art club meets on friday.
+I don't know.</code></pre>
+<p>This lookup is not a language model, but it shows the behaviour to ask for: answer from the source, and admit when the source is silent. With a real model you put the facts into the prompt, and still check important answers against the source.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the statistical causes of hallucination and how to ground models in reality.</p>
+    <p>You know why models guess, and two ways to make guessing less likely.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where hallucinations and stochasticity explained applies.</li>
-    <li>Author a unit test or verification script exercising hallucinations and stochasticity explained.</li>
-    <li>Document team architectural conventions regarding hallucinations and stochasticity explained.</li>
+    <li>Run the generator with other seeds and find one false sentence. Name the word pair where it left the truth.</li>
+    <li>Go on to <a href="0007-mental-models-probabilistic-software.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Hallucinations and Stochasticity Explained.
+    <a href="https://arxiv.org/abs/2509.04664">Why Language Models Hallucinate</a> (Kalai et al., 2025). Techniques: <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Anthropic: Reduce hallucinations</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can hallucinations ever be zero?", "how is grounding done with many documents?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,125 +122,174 @@ Model generation: It synthesizes a plausible dictionary response:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why do Large Language Models hallucinate false facts, nonexistent citations, or fake APIs?",
-    a: ["Models are trained to predict linguistically coherent text, not verify factual truth against an external database","Models are infected by computer viruses","The model's database crashed","Engineers deliberately program models to lie"],
-    c: 0,
-    why: "Language models optimize for plausible token continuation, not ontological truth."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "High Corpus Frequency",
-            "lines": [
-                  "'Capital of France is...'",
-                  "Paris = 99.8% probability",
-                  "Consistently accurate"
-            ]
-      },
-      {
-            "title": "Low Corpus Frequency",
-            "lines": [
-                  "Niche API or legal case",
-                  "Model samples plausible tokens",
-                  "Confidently invents fake facts!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Hallucinations and Stochasticity Explained",
-      "def execute_flow():",
-      "    # Why hallucinations are an inevitable feature of pr...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Hallucinations and Stochasticity Explained"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Ungrounded Generation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Grounded with RAG & Tools"
-            }
+  "label": "One wrong turn",
+  "code": [
+    "words = [\"the\"]",
+    "for choice in [\"art\", \"club\", \"meets\", \"on\", \"tuesday\"]:",
+    "    words.append(choice)",
+    "print(\" \".join(words))"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "words": "['the']"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "choice": "'art'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "words": "['the', 'art']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "choice": "'club'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "words": "['the', 'art', 'club']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "choice": "'meets'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "words": "['the', 'art', 'club', 'meets']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "choice": "'on'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "words": "['the', 'art', 'club', 'meets', 'on']"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "choice": "'tuesday'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "words": "['the', 'art', 'club', 'meets', 'on', 'tuesday']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hallucinations occur because language models optimize for plausible {1} sequences rather than retrieving verified {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "token"
-            ],
-            "why": "Text fragments and words"
-      },
-      {
-            "a": [
-                  "facts"
-            ],
-            "why": "Empirical truths in a database"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Question",
+      "lines": [
+        "when does the",
+        "club meet?"
+      ]
+    },
+    {
+      "title": "+ Source",
+      "lines": [
+        "club timetable",
+        "in the prompt"
+      ]
+    },
+    {
+      "title": "+ Way out",
+      "lines": [
+        "\"say if it is",
+        "not there\""
+      ]
+    },
+    {
+      "title": "Check",
+      "lines": [
+        "compare with",
+        "the source"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "The timetable in the prompt lists chess and art only. The user asks about yoga. What is the reply you want?",
+  "a": [
+    "Yoga meets on Friday",
+    "The timetable does not say",
+    "Yoga does not exist"
+  ],
+  "c": 1,
+  "why": "Silence in the source is not a day, and it is not proof that there is no yoga group."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary difference between a web search engine and a language model?",
-      a: ["A search engine indexes and retrieves exact existing web documents; an LLM synthesizes new text token by token from statistical parameters","A search engine uses neural networks while an LLM uses SQL","Search engines are illegal in schools","LLMs run without internet"],
-      c: 0,
-      why: "Search engines retrieve existing source documents; LLMs generate new sequences statistically."
-    },
-    {
-      q: "How does Retrieval-Augmented Generation (RAG) dramatically reduce hallucinations?",
-      a: ["It injects verified, authoritative source documents directly into the prompt context for the model to cite","It deletes the model weights","It changes the model from Python to C","It makes the model run 10x faster"],
-      c: 0,
-      why: "RAG anchors model generation to real retrieved facts rather than ungrounded memory."
-    },
-    {
-      q: "What is 'stochasticity' in generative AI?",
-      a: ["Randomness and non-determinism in token sampling that produces different responses to identical prompts","A disease affecting computer memory","A type of database index","A security encryption cipher"],
-      c: 0,
-      why: "Stochasticity refers to probabilistic randomness in sampling outputs from a distribution."
-    },
-    {
-      q: "Why does setting temperature=0 reduce hallucinations on factual tasks?",
-      a: ["It forces the model to pick the single most probable token at every step (greedy decoding), eliminating random tail exploration","It turns off the neural network","It cools the computer processor","It removes all punctuation"],
-      c: 0,
-      why: "Greedy decoding always selects the highest-probability token, reducing erratic completions."
-    }
-  ]);
+  {
+    "q": "Why can our generator write a false sentence?",
+    "a": [
+      "It was trained on false sentences",
+      "Its random numbers are broken",
+      "It joins likely pairs without checking facts",
+      "It cannot tell the days of the week apart when it spells them"
+    ],
+    "c": 2,
+    "why": "All three training sentences are true. The falsehood comes from combining their parts."
+  },
+  {
+    "q": "Why might a model guess instead of admitting doubt?",
+    "a": [
+      "Scoring can reward guesses, one paper argues",
+      "It is ordered to lie",
+      "Saying \"I don't know\" is impossible for software",
+      "Guesses are always right"
+    ],
+    "c": 0,
+    "why": "Kalai et al. point to incentives in training and evaluation. Models can produce \"I don't know\"; the question is what encourages it."
+  },
+  {
+    "q": "What does grounding mean?",
+    "a": [
+      "Setting temperature to zero",
+      "Answering from supplied trusted text",
+      "Training a new model from scratch using only your own facts",
+      "Blocking all questions"
+    ],
+    "c": 1,
+    "why": "Grounding puts the source in front of the model. Temperature changes variety, not knowledge."
+  },
+  {
+    "q": "You ground the model and allow \"I don't know\". Is the answer now guaranteed?",
+    "a": [
+      "Yes, both together guarantee it",
+      "Yes, as long as the reply sounds confident and very detailed",
+      "Only on the first run",
+      "No, errors become less likely but can happen"
+    ],
+    "c": 3,
+    "why": "These steps reduce errors. A confident tone is no evidence at all."
+  }
+]);
 </script>
 </body>
 </html>

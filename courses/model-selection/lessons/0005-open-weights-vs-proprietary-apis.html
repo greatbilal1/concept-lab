@@ -26,67 +26,65 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Open vs Closed</span>
 
   <h1 class="lesson-title">Open Weights vs Proprietary APIs</h1>
-  <p class="lesson-lede">
-    The architectural choice: open-weights models (Llama, Mistral, Qwen) vs proprietary cloud APIs (OpenAI, Anthropic).
-  </p>
+  <p class="lesson-lede">Your ticket texts contain names and card disputes, and legal asks where they go. A colleague says, “Use an open model, then it's free and private.” Which half of that sentence can you stand behind?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate the strategic trade-offs between open-weights models and proprietary APIs.</span>
-    <span><b>Mission link</b> Mastering open weights vs proprietary apis across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> List what you take on when you host a model yourself and estimate when it pays</span>
+    <span><b>Mission link</b> Where the model runs is a choice of its own</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Open Weights vs Proprietary APIs</h2>
-  <p>When selecting a foundation model, software architects face a fundamental strategic fork in the road: <strong>Proprietary Cloud APIs vs Open Weights Models</strong>.</p>
+  <h2><span class="n">1</span>What you actually get</h2>
+<p>A <b>proprietary API</b> keeps the model on the vendor's machines. You send text over the network and get text back. <b>Open weights</b> means the trained numbers of a model are published, so you can download them and run the model on hardware you control. “Open weights” is not the same as “open source”. The Open Source Initiative points out that published weights usually come without the training code, the training data or full details of what that data was. You can run and adapt the model, but you cannot fully reproduce or audit how it was made. Each release also has its own licence, which is the subject of the next lesson.</p>
+  <div id="cards1"></div>
+<p>So “private” depends on where the model runs, not on whether its weights are public. A self-hosted server is private only as far as you secure it, including its logs and its network access. And an API can be acceptable for sensitive text if the vendor's retention and location terms satisfy your rules. Read them; do not assume in either direction.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The architectural choice: open-weights models (Llama, Mistral, Qwen) vs proprietary cloud APIs (OpenAI, Anthropic).
-  </div>
+  <h2><span class="n">2</span>Free is not free</h2>
+<p>The weights cost nothing to download. The machine that runs them costs money every hour, whether or not a ticket arrives. An API charges per request and nothing while idle. That makes the comparison a question of volume. The prices below are invented for the arithmetic: a server at 2 dollars an hour, and an API that would cost 0.001 dollars per ticket.</p>
+  <pre><code data-lang="python">HOURLY = 2.00           # made-up server price
+PER_TICKET = 0.001      # made-up API price
+server_month = HOURLY * 24 * 30
 
-  <div id="predict1"></div>
+for tickets in (10_000, 300_000, 3_000_000):
+    api = tickets * PER_TICKET
+    cheaper = "API" if api &lt; server_month else "server"
+    print(f"{tickets:&gt;9,} tickets: API ${api:&gt;8,.0f}  server ${server_month:,.0f}  -&gt; {cheaper}")</code></pre>
+  <pre><code data-lang="text">   10,000 tickets: API $      10  server $1,440  -&gt; API
+  300,000 tickets: API $     300  server $1,440  -&gt; API
+3,000,000 tickets: API $   3,000  server $1,440  -&gt; server</code></pre>
+<p>The break-even point is the server cost divided by the price per request. Below it the idle server wastes money. Above it you also have to check that one server can handle the load; if it cannot, the cost jumps with the second one. Add the time of whoever keeps it running, which the sum above leaves out and which is often the larger item. Quality matters too: a cheaper server that mislabels more tickets has a cost that never shows on the invoice.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">2</span>Open Weights vs Proprietary APIs</h2>
-  <ul><li><strong>Proprietary APIs (OpenAI GPT-4o, Anthropic Claude 3.5, Google Gemini):</strong> Hosted by the vendor behind closed APIs. You cannot download the weights or inspect the architecture. <em>Advantages:</em> Frontier intelligence, zero infrastructure management, continuous provider updates. <em>Disadvantages:</em> API bills, potential data privacy concerns, vendor lock-in, and unpredictable deprecations.</li><li><strong>Open Weights Models (Meta Llama 3, Mistral, Qwen, DeepSeek):</strong> The model parameters are publicly released as downloadable checkpoints (`.safetensors`). <em>Advantages:</em> 100% data sovereignty (runs on-premise without external network calls), zero per-token API bills, complete control, and freedom to fine-tune weights permanently. <em>Disadvantages:</em> You must provision and manage GPU hardware and serving infrastructure (vLLM, Ollama).</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Breakeven Volume Threshold</h2>
-  <pre><code># The Decision Matrix: Open Weights vs Proprietary
-# Healthcare / Defense / Strict GDPR     -> OPEN WEIGHTS (100% On-Premise Privacy)
-# Massive volume (> 50M tokens / day)    -> OPEN WEIGHTS (Self-hosted GPU is vastly cheaper)
-# Deep reasoning / Frontier coding       -> PROPRIETARY (Sonnet / GPT-4o)
-# Zero infrastructure startup prototype  -> PROPRIETARY (Plug and play in 10 minutes)</code></pre><div class="callout"><p><strong>Open Weights vs Open Source:</strong> Note the distinction: Llama 3 is 'Open Weights' (weights are downloadable), but its license contains commercial user caps, making it distinct from pure Open Source (Apache 2.0 / MIT).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the open vs closed sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Keep the exit open</h2>
+<p>You do not have to choose forever. Serving tools such as vLLM offer an HTTP server that follows OpenAI's API shape, so code written for that shape can point at your own machine by changing the address and model name. Behaviour will still differ between models, so rerun your evaluation set after any swap.</p>
+  <pre><code data-lang="bash"># Needs: pip install vllm, suitable hardware, and a model you are licensed to use
+vllm serve &lt;model-name&gt; --api-key &lt;a-secret-you-choose&gt;</code></pre>
+<p>vLLM's documentation warns that this key protects only some of the server's paths. Do not expose the server to the internet on the strength of it; put it behind a proxy or keep it on a private network.</p>
+  <div id="diagram3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate the strategic trade-offs between open-weights models and proprietary APIs.</p>
+    <p>You can compare an API with self-hosting on control, work and money</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where open weights vs proprietary apis applies.</li>
-    <li>Author a unit test or verification script exercising open weights vs proprietary apis.</li>
-    <li>Document team architectural conventions regarding open weights vs proprietary apis.</li>
+    <li>Compute your own break-even with a real server price and your API price.</li>
+    <li>Go on to <a href="0006-licensing-tradeoffs-open-models.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Open Weights vs Proprietary APIs.
+    <a href="https://opensource.org/ai/open-weights">Open Source Initiative: Open Weights</a> and <a href="https://docs.vllm.ai/en/latest/serving/openai_compatible_server/">vLLM: OpenAI-compatible server</a> (read December 2026).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what hardware does a model need?", "what should I ask a vendor about data retention?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,125 +101,109 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the defining characteristic of an 'Open Weights' model (like Meta's Llama 3)?",
-    a: ["The learned neural network parameter weights are publicly downloadable, allowing developers to self-host and run them privately","The code was written by the open-source Linux kernel team","The model is completely free to use in all cloud APIs","The model weights are printed in books"],
-    c: 0,
-    why: "Open weights models allow downloading the raw parameter checkpoints for private, self-hosted deployment."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "API",
+      "body": "No servers to run. The vendor updates and retires models. Your data leaves your network under the vendor's terms."
+    },
+    {
+      "title": "Self-hosted",
+      "body": "You pick the version and keep the data. You run the hardware, scaling, updates and security."
+    },
+    {
+      "title": "Hosted open model",
+      "body": "A third party runs an open model for you: less work, but data leaves again."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Proprietary APIs (Closed)",
-            "lines": [
-                  "Hosted by OpenAI / Anthropic",
-                  "Frontier capability, zero DevOps",
-                  "Pay-per-token, vendor lock-in risk"
-            ]
-      },
-      {
-            "title": "Open Weights (Self-Hosted)",
-            "lines": [
-                  "Downloaded to your GPU (Llama/Mistral)",
-                  "100% data privacy, fixed hardware cost",
-                  "Requires infrastructure management (vLLM)"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With these made-up prices, about how many tickets a month make the two equal?",
+  "a": [
+    "144,000",
+    "1,440,000",
+    "14,400"
+  ],
+  "c": 1,
+  "why": "The server is 1,440 dollars a month, and 1,440 / 0.001 is 1,440,000."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Open Weights vs Proprietary APIs",
-      "def execute_flow():",
-      "    # The architectural choice: open-weights models (Lla...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Open Weights vs Proprietary APIs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Low Volume (< 5M tokens/day)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "High Volume (> 50M tokens/day)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While proprietary APIs provide frontier intelligence without DevOps, open {1} models guarantee complete data {2} on private infrastructure."
-],
-    blanks: [
-      {
-            "a": [
-                  "weights"
-            ],
-            "why": "Downloadable parameter files"
-      },
-      {
-            "a": [
-                  "sovereignty"
-            ],
-            "why": "Full control over data and privacy"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Your code",
+      "lines": [
+        "one client"
+      ]
+    },
+    {
+      "title": "2. Address",
+      "lines": [
+        "config value"
+      ]
+    },
+    {
+      "title": "3a. Vendor",
+      "lines": [
+        "their machines"
+      ]
+    },
+    {
+      "title": "3b. Your server",
+      "lines": [
+        "your machines"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary driver for healthcare or banking enterprises choosing open-weights models?",
-      a: ["Strict compliance and data sovereignty regulations (HIPAA, GDPR) forbidding patient or financial data from leaving private perimeters","Open models are always smarter than closed models","Banks do not have internet access","Proprietary APIs are illegal in finance"],
-      c: 0,
-      why: "Regulated industries require guarantees that sensitive data never leaves self-hosted environments."
-    },
-    {
-      q: "What happens when a proprietary model provider deprecates an older model version that your software relies on?",
-      a: ["Your application must be migrated and re-tested on a newer model version, potentially changing prompt behavior and outputs","The software stops working forever","The provider pays damages to your company","The model weights are mailed to you"],
-      c: 0,
-      why: "Cloud API model deprecations force client applications to adapt to new model versions."
-    },
-    {
-      q: "How does self-hosting an open-weights model protect against vendor API price increases or outages?",
-      a: ["You control the serving infrastructure; the model cannot be revoked, shut down, or price-hiked by an external vendor","It makes electricity free","It eliminates the need for GPUs","It guarantees 100% test pass rates"],
-      c: 0,
-      why: "Self-hosting provides total independence from third-party vendor reliability and pricing changes."
-    },
-    {
-      q: "What tool enables high-throughput serving of open-weights models on private GPU servers?",
-      a: ["vLLM (using PagedAttention for high-throughput GPU serving)","Microsoft Excel","Git bash","Notepad"],
-      c: 0,
-      why: "vLLM is the leading open-source serving engine for production deployment of open-weights LLMs."
-    }
-  ]);
+  {
+    "q": "What do open weights give you?",
+    "a": [
+      "The full training data and code needed to rebuild the model from nothing",
+      "The trained parameters to run yourself",
+      "Free hardware",
+      "A promise of support"
+    ],
+    "c": 1,
+    "why": "Data and training code are usually not included, which is why it differs from open source AI."
+  },
+  {
+    "q": "When does a fixed-price server beat per-request pricing?",
+    "a": [
+      "At very low volume",
+      "Above the break-even volume",
+      "Always, because weights are free",
+      "Never"
+    ],
+    "c": 1,
+    "why": "The fixed cost is spread over more requests. Below break-even you pay for idle time."
+  },
+  {
+    "q": "Why is “open weights, so private” too quick?",
+    "a": [
+      "Open models send data to their author by design",
+      "Privacy depends on where and how you run it",
+      "Weights contain your data",
+      "APIs are always private"
+    ],
+    "c": 1,
+    "why": "A third party hosting an open model still receives your text."
+  },
+  {
+    "q": "Why rerun your tests after moving to another model?",
+    "a": [
+      "The same request shape can still give different behaviour",
+      "The client library deletes them",
+      "They expire every month",
+      "Licences require it"
+    ],
+    "c": 0,
+    "why": "A compatible interface means the call works, not that the answers match."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,68 +26,68 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Offline Operations</span>
 
   <h1 class="lesson-title">Latency and Offline Capabilities</h1>
-  <p class="lesson-lede">
-    Operating without the internet: field operations, edge devices, aircraft, marine vessels, and zero-network latency.
-  </p>
+  <p class="lesson-lede">The first summary of the morning takes ten seconds. The next takes four. Is the computer warming up, or is something else going on?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mission-critical value of offline AI capabilities and zero-transit latency.</span>
-    <span><b>Mission link</b> Mastering latency and offline capabilities across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Split a local model's response time into loading, reading and writing, and find the slow part</span>
+    <span><b>Mission link</b> Speed and availability decide whether staff actually use the tool</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Latency and Offline Capabilities</h2>
-  <p>Cloud APIs assume a constant, fast, reliable internet connection. In the real physical world, however, internet connectivity is often degraded, expensive, or completely non-existent:</p>
+  <h2><span class="n">1</span>Three clocks in one request</h2>
+<p>A reply involves three kinds of waiting. First, the runtime may have to <b>load</b> the weights into memory. Second, it <b>reads the prompt</b>. Third, it <b>writes the answer</b>, one token at a time. A token is a small piece of text, often part of a word. With a cloud service add network travel and any queue at the provider.</p>
+<p>Ollama reports these separately, in nanoseconds: <code>load_duration</code>, <code>prompt_eval_duration</code> and <code>eval_duration</code>, with the token counts <code>prompt_eval_count</code> and <code>eval_count</code>. Its API documentation shows a sample reply with these values, used below.</p>
+  <pre><code data-lang="python">sample = {"total_duration": 10706818083, "load_duration": 6338219291,
+          "prompt_eval_count": 26, "prompt_eval_duration": 130079000,
+          "eval_count": 259, "eval_duration": 4232710000}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Operating without the internet: field operations, edge devices, aircraft, marine vessels, and zero-network latency.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Connected Cloud vs Disconnected Edge</h2>
-  <ul><li><strong>Aviation & Maritime:</strong> Aircraft in flight and cargo ships in the middle of the Pacific Ocean rely on expensive, high-latency satellite connections ($10,000/month for spotty Starlink).</li><li><strong>Industrial & Mining:</strong> Subterranean mining tunnels, oil rigs, and manufacturing plant floors have zero Wi-Fi.</li><li><strong>Disaster Recovery:</strong> First responders operating in hurricane or earthquake zones where cellular towers are destroyed.</li><li><strong>Subway & Airplane Commuters:</strong> Software developers coding on laptops while flying or riding underground trains.</li></ul>
-
+for part in ("load_duration", "prompt_eval_duration", "eval_duration"):
+    print(part, round(sample[part] / 1e9, 2), "s")
+print("tokens per second", round(sample["eval_count"] / sample["eval_duration"] * 1e9, 1))</code></pre>
+  <pre><code data-lang="text">load_duration 6.34 s
+prompt_eval_duration 0.13 s
+eval_duration 4.23 s
+tokens per second 61.2</code></pre>
+<p>In this sample loading is the biggest part, about 6 of the 10.7 seconds. That answers the puzzle: the first request pays for loading, and later ones do not while the model stays in memory.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Zero Network Latency Benefit</h2>
-  <p><strong>Local AI provides true Offline Resilience</strong>:</p><pre><code># The Offline Edge Architecture:
-# Device: Ruggedized laptop / Jetson Orin on a fishing vessel in the Bering Sea
-# Network Status: DISCONNECTED (Airplane Mode)
-# Local Command:
-$ ollama run llama3:8b "Diagnose hydraulic valve pressure fault on engine 2"
-# Output streams in 400ms using local GPU! Zero satellite data used!</code></pre><p>Furthermore, local models eliminate <strong>network transit latency</strong>. Even with fast fiber, a cloud API call incurs 50-100ms of speed-of-light network transit before the server even starts computing. Local inference runs across internal memory buses in microseconds.</p><div class="callout"><p><strong>The Edge Advantage:</strong> If your software must survive an internet outage without failing, an embedded or local model is the only viable architectural choice.</p></div>
+  <h2><span class="n">2</span>Keeping the model warm</h2>
+<p>By default Ollama keeps a model loaded for five minutes after a request. You can change that with <code>keep_alive</code> in the request or the <code>OLLAMA_KEEP_ALIVE</code> variable. A value of -1 keeps it loaded, and 0 unloads it at once. Keeping it loaded costs memory, which other programs cannot use.</p>
+  <div id="predict2"></div>
+<p>Writing speed depends on your hardware and file. llama.cpp's table for one 8B model on its test machine shows faster generation for smaller files (about 72 tokens per second at Q4_K_M against 29 at F16). Do not expect those numbers on your computer. Measure them. A long answer takes longer than a short one, so asking for one line is also a speed setting.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Offline: what keeps working</h2>
+<p>A local model that is already downloaded can answer with the internet unplugged. Downloading cannot: Ollama pulls models from the internet. A cloud service stops completely without a connection, unless your program has another path. Before you promise "works offline", disconnect the machine and try it, including after a restart. Other parts of your script, such as an online log, may fail first.</p>
+<p>Time to first token is what a person at the desk feels: the wait before anything appears. It is mostly loading plus reading the prompt. Streaming the reply, where words appear as they are written, does not make the model faster, but staff can start reading sooner.</p>
+<p>Long instructions cost reading time on every request. If your prompt contains a page of rules and examples, try a shorter one and compare both the timing fields and the quality of the summaries. Change one thing at a time, and run each setting several times, since a single measurement can be distorted by another program using the machine.</p>
+<p>Write down a fallback for the day the model is unavailable. For the clinic it can be very plain: the receptionist reads the message. A tool that helps most of the time is only safe when everyone knows what to do the rest of the time.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the offline capabilities sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: find the slow part</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mission-critical value of offline AI capabilities and zero-transit latency.</p>
+    <p>You can read Ollama's timing fields, compute tokens per second, and plan for a missing network.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where latency and offline capabilities applies.</li>
-    <li>Author a unit test or verification script exercising latency and offline capabilities.</li>
-    <li>Document team architectural conventions regarding latency and offline capabilities.</li>
+    <li>Send two requests to a local model and compare load_duration.</li>
+    <li>Go on to <a href="0006-tco-cloud-bills-vs-hardware-costs.html">Lesson 06</a> to price the two options.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Latency and Offline Capabilities.
+    <a href="https://docs.ollama.com/api/generate">Ollama generate API</a>, for the timing fields and keep_alive. Sample values from the <a href="https://github.com/ollama/ollama/blob/main/docs/api.md">API docs</a>; see also the <a href="https://docs.ollama.com/faq">FAQ</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is my first reply slow?", "how do I measure time to first token?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +104,113 @@ $ ollama run llama3:8b "Diagnose hydraulic valve pressure fault on engine 2"
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What critical capability do local models provide for military, marine, or field engineering operations?",
-    a: ["Complete functional autonomy without requiring an active internet connection, cellular signal, or satellite link","They make boats sail faster","They generate physical electricity","They replace radar systems"],
-    c: 0,
-    why: "Local models run on on-device hardware, operating flawlessly in offline, remote, or disconnected environments."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Cloud API (Network Dependent)",
-            "lines": [
-                  "Requires 24/7 active internet",
-                  "Fails immediately when network drops",
-                  "50-200ms network transit latency"
-            ]
-      },
-      {
-            "title": "Local Edge (Autonomous)",
-            "lines": [
-                  "Runs 100% offline in airplane mode",
-                  "Zero network latency (Bus speed)",
-                  "Resilient in maritime, aviation, & field ops"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Load",
+      "lines": [
+        "weights into",
+        "memory"
+      ]
+    },
+    {
+      "title": "2. Read",
+      "lines": [
+        "prompt tokens",
+        "processed"
+      ]
+    },
+    {
+      "title": "3. Write",
+      "lines": [
+        "answer, one",
+        "token at a time"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Latency and Offline Capabilities",
-      "def execute_flow():",
-      "    # Operating without the internet: field operations, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Latency and Offline Capabilities"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cloud Transit Latency"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Local Transit Latency"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The clinic receives one message every 20 minutes, with default settings. What happens?",
+  "a": [
+    "Each request likely pays the load time again",
+    "Only the first of the day loads",
+    "The model never unloads"
+  ],
+  "c": 0,
+  "why": "Twenty minutes is longer than the five-minute default, so the model has been unloaded."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Local models provide operational resilience in remote environments like aircraft or ships by running 100% {1} without {2} connections."
-],
-    blanks: [
-      {
-            "a": [
-                  "offline"
-            ],
-            "why": "Disconnected from the internet"
-      },
-      {
-            "a": [
-                  "satellite"
-            ],
-            "why": "Remote internet communications link"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Make slowest return the name of the largest of the three duration fields. The starter looks only at writing time.",
+  "starter": "def slowest(reply):\n    return \"eval_duration\"\n\nprint(slowest({\"load_duration\": 6, \"prompt_eval_duration\": 1, \"eval_duration\": 4}))\n",
+  "solution": "def slowest(reply):\n    parts = (\"load_duration\", \"prompt_eval_duration\", \"eval_duration\")\n    return max(parts, key=lambda name: reply[name])\n\nprint(slowest({\"load_duration\": 6, \"prompt_eval_duration\": 1, \"eval_duration\": 4}))\n",
+  "tests": [
+    {
+      "code": "assert slowest({\"load_duration\": 6, \"prompt_eval_duration\": 1, \"eval_duration\": 4}) == \"load_duration\"",
+      "message": "Loading is slowest here"
+    },
+    {
+      "code": "assert slowest({\"load_duration\": 0, \"prompt_eval_duration\": 9, \"eval_duration\": 4}) == \"prompt_eval_duration\"",
+      "message": "A long prompt can dominate"
+    },
+    {
+      "code": "assert slowest({\"load_duration\": 0, \"prompt_eval_duration\": 1, \"eval_duration\": 4}) == \"eval_duration\"",
+      "message": "A warm model mostly writes"
+    }
+  ],
+  "hints": [
+    "max() accepts a key function."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is an on-device local model ideal for developer tools like local IDE autocomplete?",
-      a: ["It works seamlessly on airplanes, subways, and remote locations with zero network latency and no internet dependence","It uses no laptop battery","It writes code without syntax","It eliminates the need for a keyboard"],
-      c: 0,
-      why: "Developers frequently work while traveling or in low-connectivity environments."
-    },
-    {
-      q: "What embedded hardware platform is commonly used to run local AI models on physical robotics and edge devices?",
-      a: ["NVIDIA Jetson (e.g. Jetson Orin Nano / AGX)","Raspberry Pi 1","An Intel 8086 processor","A standard digital watch"],
-      c: 0,
-      why: "NVIDIA Jetson modules provide specialized GPU tensor cores for edge AI and robotics."
-    },
-    {
-      q: "What is the physical minimum network latency for a cloud API call across oceans due to the speed of light in fiber?",
-      a: ["Roughly 70 to 150 milliseconds of pure speed-of-light transit time","Zero milliseconds","1 hour","10 seconds"],
-      c: 0,
-      why: "Light travels through fiber at ~200,000 km/s, enforcing an absolute lower bound on international network latency."
-    },
-    {
-      q: "How does offline AI enhance disaster relief operations?",
-      a: ["Emergency responders can triage medical cases and coordinate logistics using local hardware when communication grids are destroyed","It restores the power grid automatically","It prevents storms from forming","It creates clean drinking water"],
-      c: 0,
-      why: "Autonomous on-device intelligence provides critical guidance when communications infrastructure is wiped out."
-    }
-  ]);
+  {
+    "q": "A first request is slow and later ones are quick. Likely cause?",
+    "a": [
+      "Loading the model",
+      "The tokens get smaller",
+      "The network repairs itself between requests",
+      "The model learns"
+    ],
+    "c": 0,
+    "why": "Loading happens once while the model stays in memory. The model does not learn from your requests."
+  },
+  {
+    "q": "259 tokens in about 4.23 seconds is roughly...",
+    "a": [
+      "4 tokens per second",
+      "61 tokens per second",
+      "259 tokens per second",
+      "1,100 tokens per second"
+    ],
+    "c": 1,
+    "why": "Divide tokens by seconds. 259 is the count, not the rate."
+  },
+  {
+    "q": "What does keep_alive set to -1 do?",
+    "a": [
+      "Deletes the model",
+      "Keeps it loaded in memory",
+      "Turns off the network so nothing can reach the server",
+      "Halves the context"
+    ],
+    "c": 1,
+    "why": "It controls how long the model stays in memory, not network access."
+  },
+  {
+    "q": "Which works with no internet connection?",
+    "a": [
+      "Pulling a new model",
+      "A hosted API",
+      "A downloaded model on a local runtime",
+      "An online logging dashboard"
+    ],
+    "c": 2,
+    "why": "Only the parts already on the machine keep working."
+  }
+]);
 </script>
 </body>
 </html>

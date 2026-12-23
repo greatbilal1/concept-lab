@@ -23,71 +23,78 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Capabilities & Limits</span>
+  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Capabilities &amp; Limits</span>
 
   <h1 class="lesson-title">What AI Cannot Do: Reasoning vs Statistical Association</h1>
-  <p class="lesson-lede">
-    Understanding the fundamental limits of LLMs: pattern matching vs formal reasoning, planning, and world models.
-  </p>
+  <p class="lesson-lede">Our junk filter is sure that "are you free for a prize draw meeting?" is junk. It has no idea what the sentence means. Does a large model?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the realistic boundaries between statistical association and formal logic.</span>
-    <span><b>Mission link</b> Mastering what ai cannot do: reasoning vs statistical association across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Test whether an answer depends on the meaning of a question or on its familiar surface</span>
+    <span><b>Mission link</b> Knowing where AI is fragile tells you where to check it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of What AI Cannot Do: Reasoning vs Statistical Association</h2>
-  <p>Because language models can write persuasive essays, pass the bar exam, and debug Python code, people naturally assume they possess human-like general reasoning and conscious understanding. Understanding what AI <em>cannot</em> do is essential for building reliable systems.</p>
+  <h2><span class="n">1</span>Association is not understanding</h2>
+<p>The filter from earlier lessons only links words with labels. It notices that some words tend to appear in junk. It does not know who sent the message or what it asks.</p>
+  <pre><code data-lang="python">weights = {"free": 1, "prize": 2, "meeting": -1, "tuesday": -1}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Understanding the fundamental limits of LLMs: pattern matching vs formal reasoning, planning, and world models.
-  </div>
+def score(message):
+    return sum(weights.get(w, 0) for w in message.split())
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Statistical Association vs Formal Logic</h2>
-  <p>A Large Language Model is fundamentally a <strong>statistical sequence predictor</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Decomposing with Chain of Thought</h2>
-  <ul><li><strong>No Internal World Simulation:</strong> It does not have an active internal simulation of physical reality. It has a high-dimensional mathematical space of token associations.</li><li><strong>No Guaranteed Formal Logic:</strong> It does not execute a formal proof engine. If an answer looks like a valid proof, the model generates it—even if a subtle logical contradiction exists in step 4.</li><li><strong>Sensitivity to Surface Variations:</strong> Changing variable names in a logic riddle from 'Alice and Bob' to random strings can cause reasoning accuracy to drop by 30%!</li></ul><pre><code># The Syllogism Trap:
-# Premise 1: All flurgs are glaps.
-# Premise 2: Some glaps are blips.
-# Question: Are all flurgs blips?
-# A human reasons formally: No, not necessarily.
-# A model may stumble if statistical patterns in training text bias it toward "Yes"!</code></pre><p>Modern techniques like <strong>Chain-of-Thought (CoT)</strong> and <strong>Test-Time Compute</strong> (e.g. OpenAI o1/o3, DeepSeek R1) help models by giving them token space to decompose reasoning steps sequentially, but the underlying engine remains probabilistic next-token generation.</p><div class="callout"><p><strong>System Design Lesson:</strong> Never rely on an LLM for mission-critical formal verification. Delegate mathematical calculations to calculators and logical verification to compilers and SAT solvers!</p></div>
-
+print(score("free prize"))
+print(score("this is not a free prize"))</code></pre>
+  <pre><code data-lang="text">3
+3</code></pre>
+<p>Both get the same score. Adding "this is not a" turns the meaning around, but the filter adds up words and those extra words carry no weight. A filter like this can be useful all the same. It simply should not be mistaken for reading.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the reasoning limits sentence</p>
+  <h2><span class="n">2</span>What about large models?</h2>
+<p>Large language models do far better than a word counter, and can solve many problems that need several steps. One technique that helps is <b>chain-of-thought prompting</b>: the prompt shows examples that write out intermediate steps, so the model writes its steps too. Wei and co-authors reported in 2022 that this improved large models on arithmetic, commonsense and symbolic reasoning tasks.</p>
+<p>Better results do not settle how the model gets there. In 2024, Mirzadeh and co-authors built GSM-Symbolic, which generates many versions of school maths problems from templates. They found that the models they tested did worse when only the numbers in a question were changed, and that adding a clause that seemed relevant but did not matter caused large drops. Their view was that the models were replicating reasoning steps from training data rather than doing logical reasoning. That is one study of the models available then, and researchers still argue about what "reasoning" should mean. The practical lesson holds either way: a correct answer to one wording does not show that the next wording will work.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Probe it yourself</h2>
+<p>You can make the same two changes the study made. Keep the logic of a question and alter the surface.</p>
+  <pre><code data-lang="python">def variants(chairs, broken):
+    base = f"The club has {chairs} chairs and {broken} are broken. How many can be used?"
+    noisy = base.replace("broken.", "broken. Two of the broken ones are blue.")
+    return base, noisy, chairs - broken
+
+for chairs, broken in [(10, 3), (47, 19)]:
+    base, noisy, answer = variants(chairs, broken)
+    print(base, "-&gt;", answer)
+    print(noisy, "-&gt;", answer)</code></pre>
+  <pre><code data-lang="text">The club has 10 chairs and 3 are broken. How many can be used? -&gt; 7
+The club has 10 chairs and 3 are broken. Two of the broken ones are blue. How many can be used? -&gt; 7
+The club has 47 chairs and 19 are broken. How many can be used? -&gt; 28
+The club has 47 chairs and 19 are broken. Two of the broken ones are blue. How many can be used? -&gt; 28</code></pre>
+<p>The blue chairs are already among the broken ones, so the answer does not move. Send all four questions to a model. If any answer differs from the expected one, you have found a weak spot that a single question would have hidden. If all four pass, you know a little more, not everything.</p>
+<p>When the job is exact calculation, you do not have to rely on the model at all. Let it pick out the numbers, then do the subtraction in code, and check that the numbers it picked appear in the question.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the realistic boundaries between statistical association and formal logic.</p>
+    <p>You can probe a system by changing numbers and adding irrelevant details.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where what ai cannot do: reasoning vs statistical association applies.</li>
-    <li>Author a unit test or verification script exercising what ai cannot do: reasoning vs statistical association.</li>
-    <li>Document team architectural conventions regarding what ai cannot do: reasoning vs statistical association.</li>
+    <li>Write one question of your own, then two variants that keep the same answer.</li>
+    <li>Go on to <a href="0006-hallucinations-and-stochasticity.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for What AI Cannot Do: Reasoning vs Statistical Association.
+    <a href="https://arxiv.org/abs/2410.05229">GSM-Symbolic: Understanding the Limitations of Mathematical Reasoning in Large Language Models</a> (Mirzadeh et al., 2024). Chain of thought: <a href="https://arxiv.org/abs/2201.11903">Wei et al., 2022</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "do newer models still fail this way?", "what counts as reasoning?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +111,142 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is an LLM actually doing when it appears to 'reason' through a complex problem?",
-    a: ["Predicting the most statistically probable next tokens based on language patterns seen during training","Simulating a human brain in software","Running a formal mathematical proof checker","Accessing a conscious understanding of reality"],
-    c: 0,
-    why: "LLMs are statistical pattern matchers over token sequences, not formal logical reasoning engines."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Formal Logic Engine (Compiler)",
-            "lines": [
-                  "Evaluates exact mathematical axioms",
-                  "100% sound, zero hallucinations",
-                  "Inflexible to linguistic nuance"
-            ]
-      },
-      {
-            "title": "Statistical Model (LLM)",
-            "lines": [
-                  "Predicts fluent, plausible sequences",
-                  "Extremely flexible to fuzzy language",
-                  "Prone to subtle logical fallacies"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing What AI Cannot Do: Reasoning vs Statistical Association",
-      "def execute_flow():",
-      "    # Understanding the fundamental limits of LLMs: patt...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "What AI Cannot Do: Reasoning vs Statistical Association"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Direct Answer (Fails)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Chain of Thought (Succeeds)"
-            }
+  "label": "\"not\" adds nothing",
+  "code": [
+    "weights = {\"free\": 1, \"prize\": 2}",
+    "score = 0",
+    "for word in [\"not\", \"a\", \"free\", \"prize\"]:",
+    "    score += weights.get(word, 0)",
+    "print(score)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "score": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'not'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'a'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'free'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "word": "'prize'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Language models are advanced {1} pattern matchers; formal mathematical verification must be delegated to deterministic {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "statistical"
-            ],
-            "why": "Probability and distribution based"
-      },
-      {
-            "a": [
-                  "compilers"
-            ],
-            "why": "Formal deterministic tools and calculators"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Original",
+      "lines": [
+        "ask it once"
+      ]
+    },
+    {
+      "title": "2. New numbers",
+      "lines": [
+        "same logic"
+      ]
+    },
+    {
+      "title": "3. Extra detail",
+      "lines": [
+        "should not",
+        "change answer"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "A shortcut program always subtracts every number it finds from the first one. On \"10 chairs, 3 broken, 2 of the broken are blue\", what does it answer?",
+  "a": [
+    "7",
+    "5",
+    "12"
+  ],
+  "c": 1,
+  "why": "It computes 10 - 3 - 2. The correct answer is 7: the blue chairs were already counted as broken."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why can an LLM fail at basic arithmetic (like multiplying two 8-digit numbers) without a calculator tool?",
-      a: ["It tries to predict the answer as a statistical sequence of digits rather than executing an exact multi-step arithmetic algorithm","Computers cannot multiply numbers","Math is disabled in neural networks","The model ran out of memory"],
-      c: 0,
-      why: "Without tools, LLMs treat arithmetic as text prediction rather than mechanical calculation."
-    },
-    {
-      q: "How does 'Chain-of-Thought' prompting improve complex problem-solving in models?",
-      a: ["It forces the model to generate intermediate reasoning tokens, conditioning subsequent steps on previous logic","It doubles the number of parameters in the model","It connects the model to a quantum computer","It bypasses the tokenizer"],
-      c: 0,
-      why: "Emitting intermediate reasoning steps breaks complex problems into manageable sequential transitions."
-    },
-    {
-      q: "What is 'Test-Time Compute' (as seen in reasoning models like o1 or DeepSeek R1)?",
-      a: ["Allocating extra computational tokens during inference for the model to self-correct, backtrack, and deliberate before answering","Benchmarking computer clock speed during tests","Running unit tests in CI","Paying double billing rates"],
-      c: 0,
-      why: "Reasoning models spend tokens on an internal 'thinking' scratchpad to explore multiple reasoning paths."
-    },
-    {
-      q: "What should an architect do when a feature requires 100% flawless mathematical calculations?",
-      a: ["Provide the LLM with a Python execution tool or calculator and require it to run code to compute the result","Instruct the model to think extra hard","Ask the model three times and average the words","Write the prompt in all caps"],
-      c: 0,
-      why: "Delegating math to a Python REPL guarantees exact, deterministic numerical precision."
-    }
-  ]);
+  {
+    "q": "Why do \"free prize\" and \"not a free prize\" score the same?",
+    "a": [
+      "The extra words carry no weight",
+      "The filter understands sarcasm and ignores it",
+      "Short words are illegal",
+      "The scores are random"
+    ],
+    "c": 0,
+    "why": "The score only adds word weights. Nothing models how \"not\" changes the meaning."
+  },
+  {
+    "q": "What did the GSM-Symbolic study change in questions?",
+    "a": [
+      "The language they were written in",
+      "Numbers and added clauses",
+      "The model's weights",
+      "The colour of the text"
+    ],
+    "c": 1,
+    "why": "It varied values and added clauses, and performance fell. It tested models; it did not retrain them."
+  },
+  {
+    "q": "What does chain-of-thought prompting do?",
+    "a": [
+      "Guarantees that every step is correct",
+      "Trains new weights from your question",
+      "Has the model write intermediate steps",
+      "Turns off randomness"
+    ],
+    "c": 2,
+    "why": "Written steps often help, and can still be wrong. No training happens."
+  },
+  {
+    "q": "A model answers your maths question correctly once. What now?",
+    "a": [
+      "Trust it for all numbers",
+      "Assume it used a calculator",
+      "Ask the same words again only",
+      "Try changed numbers and irrelevant details"
+    ],
+    "c": 3,
+    "why": "Variations show whether success depends on the wording. Repeating identical words probes much less."
+  }
+]);
 </script>
 </body>
 </html>

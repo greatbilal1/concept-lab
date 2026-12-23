@@ -26,66 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Hyperparameters</span>
 
   <h1 class="lesson-title">Learning Rates, Batch Sizes, and Optimization</h1>
-  <p class="lesson-lede">
-    Tuning the critical training levers: Learning Rate schedules, warmup, Batch Size scaling, and AdamW optimization.
-  </p>
+  <p class="lesson-lede">The gradient says which way to go. Go too gently and training crawls. Go too boldly and the loss climbs on every step, with correct gradients the whole time.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to tune learning rates, batch sizes, and modern AdamW optimizers.</span>
-    <span><b>Mission link</b> Mastering learning rates, batch sizes, and optimization across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Predict what a learning rate will do on a simple loss, and say what batch size changes</span>
+    <span><b>Mission link</b> Most failed training runs are first debugged here</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Learning Rates, Batch Sizes, and Optimization</h2>
-  <p>Configuring a neural network training run requires tuning three critical hyperparameters that govern whether training converges smoothly or diverges into numerical chaos (NaN loss):</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Tuning the critical training levers: Learning Rate schedules, warmup, Batch Size scaling, and AdamW optimization.
-  </div>
-
+  <h2><span class="n">1</span>How far to step</h2>
+<p>Keep the one-weight XOR problem: loss = (2 + w)&sup2; / 4, slope = (2 + w) / 2, best weight -2. The update is w = w - rate &times; slope. Run four learning rates from w = 0 and print the distance from the goal after each step.</p>
+  <pre><code data-lang="python">for rate in [0.1, 1, 4, 5]:
+    w = 0.0
+    trail = []
+    for step in range(5):
+        w -= rate * (2 + w) / 2
+        trail.append(round(w + 2, 3))
+    print(f"rate {rate:&gt;3}: {trail}")</code></pre>
+  <pre><code data-lang="text">rate 0.1: [1.9, 1.805, 1.715, 1.629, 1.548]
+rate   1: [1.0, 0.5, 0.25, 0.125, 0.062]
+rate   4: [-2.0, 2.0, -2.0, 2.0, -2.0]
+rate   5: [-3.0, 4.5, -6.75, 10.125, -15.188]</code></pre>
+<p>At 0.1 the distance shrinks slowly. At 1 it halves each time. At 4 the weight jumps to the other side and back for ever, with no progress. At 5 each jump lands further away than the last: the run <b>diverges</b>. These thresholds belong to this curve only. A real network has no formula like this, so people try several rates and watch the loss.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Cosine Learning Rate Schedule</h2>
-  <ul><li><strong>1. Learning Rate (LR):</strong> The single most critical hyperparameter. Modern training uses <strong>Learning Rate Schedulers</strong>: starting with a <strong>Warmup Phase</strong> (gradually increasing LR from zero to prevent gradient shock), followed by <strong>Cosine Decay</strong> (gradually decreasing LR to allow fine-grained convergence in the valley floor).</li><li><strong>2. Batch Size:</strong> The number of training examples processed before each gradient update (typically 32, 64, 512, or thousands in LLMs). Larger batch sizes provide cleaner, less noisy gradient estimates and saturate GPU parallel cores, but require proportionally higher learning rates (Linear Scaling Rule: $\text{LR} \propto \text{Batch Size}$).</li><li><strong>3. The AdamW Optimizer:</strong> The gold standard in modern deep learning. Adam tracks adaptive per-parameter momentum, and AdamW fixes weight decay regularization so it correctly decouples from adaptive step sizes.</li></ul>
+  <h2><span class="n">2</span>How many examples per step</h2>
+<p>So far the slope used all four cases. With millions of examples that is wasteful for a single step. A <b>mini-batch</b> is a small random group used to estimate the gradient. The strict meaning of <b>stochastic gradient descent</b> (SGD) is one example per step, though the name is commonly used for mini-batches too. One pass through all the data is an <b>epoch</b>.</p>
+<p>Look at the gradient each of our cases gives at w = 0.</p>
+  <pre><code data-lang="python">from itertools import combinations
 
-  <div id="diagram1"></div>
+# gradient for w from each case at w = 0: 2 * (output - target) * h2
+per_case = {(0, 0): 0, (0, 1): 0, (1, 0): 0, (1, 1): 4}
+for size in [1, 2, 4]:
+    seen = sorted({sum(per_case[c] for c in batch) / size
+                   for batch in combinations(per_case, size)})
+    print("batch size", size, "-&gt; possible gradients:", seen)</code></pre>
+  <pre><code data-lang="text">batch size 1 -&gt; possible gradients: [0.0, 4.0]
+batch size 2 -&gt; possible gradients: [0.0, 2.0]
+batch size 4 -&gt; possible gradients: [1.0]</code></pre>
+<p>With one example the estimate is either 0 or 4, never the true value of 1. Larger batches land closer. So small batches give noisy steps that are cheap, and large batches give steadier steps that cost more each. A very jumpy loss curve can be a sign that the batch is small.</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">3</span>Batch Size Trade-off</h2>
-  <pre><code># The Modern Training Hyperparameter Schedule:
-# 1. Warmup:    Steps 0 -> 2,000:       LR ramps 0.0 -> 3e-4 (Gentle start)
-# 2. Cosine:    Steps 2,000 -> 100,000: LR decays 3e-4 -> 1e-5 (Fine settling)
-# Optimizer:    AdamW(lr=3e-4, betas=(0.9, 0.95), weight_decay=0.1)</code></pre><div class="callout"><p><strong>The Golden Default:</strong> For transformers and modern deep networks, `AdamW` with a learning rate of `3e-4` (`0.0003`) and cosine warmup/decay is the universal starting baseline.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hyperparameter sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Schedules and optimizers</h2>
+<p>The rate does not have to stay fixed. <b>Decay</b> lowers it during training so the steps settle. <b>Warmup</b> starts it small and raises it over the first few epochs, while the network is changing fastest.</p>
+<p>Batch size and rate interact. Goyal and colleagues trained an image network with large batches and used the <b>linear scaling rule</b>: multiply the batch size by k, multiply the learning rate by k, and add warmup. It held up to batches of 8192 images in their ImageNet experiments, and they report that accuracy falls off beyond a point. It is a starting guess, not a law.</p>
+<p>An <b>optimizer</b> is the rule that turns gradients into updates. <b>Momentum</b> keeps a running velocity, so directions that stay consistent build up speed. <b>Adam</b> adapts the step size for each parameter. <b>AdamW</b> changes how Adam applies <b>weight decay</b>, a gentle pull of weights towards zero: it applies the decay separately from the gradient step. Loshchilov and Hutter showed that the common shortcut of adding it to the loss is not equivalent for Adam.</p>
+  <div id="cards3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to tune learning rates, batch sizes, and modern AdamW optimizers.</p>
+    <p>You can recognise slow, oscillating and diverging learning rates, and you know what a mini-batch trades.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where learning rates, batch sizes, and optimization applies.</li>
-    <li>Author a unit test or verification script exercising learning rates, batch sizes, and optimization.</li>
-    <li>Document team architectural conventions regarding learning rates, batch sizes, and optimization.</li>
+    <li>Run the first program with rate 3.9 and explain the signs.</li>
+    <li>Go on to <a href="0007-vanishing-exploding-gradients.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Learning Rates, Batch Sizes, and Optimization.
+    <a href="https://arxiv.org/abs/1706.02677">Goyal and others, Accurate, Large Minibatch SGD</a> (2017), for linear scaling and warmup. Also <a href="https://arxiv.org/abs/1711.05101">Loshchilov and Hutter, Decoupled Weight Decay Regularization</a> for AdamW and <a href="https://cs231n.github.io/neural-networks-3/">CS231n Part 3</a> for loss curves, momentum and decay.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is a learning rate finder?", "Why shuffle the data each epoch?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,122 +113,139 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What happens if a model begins training with a very large learning rate without a 'Warmup' phase?",
-    a: ["Early random gradients can take catastrophic leaps that destabilize weights and cause training to diverge immediately","The model trains in 5 seconds","The model achieves 100% accuracy","The computer fan stops spinning"],
-    c: 0,
-    why: "Learning rate warmup protects initial random weights from destructive gradient shock."
-  });
+  "q": "With rate 2, where is w after one step from 0?",
+  "a": [
+    "-1",
+    "-2, the best value",
+    "-4"
+  ],
+  "c": 1,
+  "why": "The slope at 0 is 1, so w moves by 2 × 1. This lucky exact hit happens only because the curve is a simple parabola."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Warmup (0 -> 2k steps)",
-            "lines": [
-                  "Ramp LR from 0 to 3e-4",
-                  "Protects random weights from shock"
-            ]
-      },
-      {
-            "title": "Cosine Decay (2k -> 100k)",
-            "lines": [
-                  "Smooth decay toward zero",
-                  "Allows fine settling in optimal valley"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Four single-example steps",
+  "code": [
+    "w = 0.0",
+    "for case in [1, 2, 3, 4]:",
+    "    grad = 2 * (2 + w) if case == 4 else 0",
+    "    w = w - 0.25 * grad"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "w": "0.0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "case": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "0"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "case": "2"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "case": "3"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "case": "4"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "grad": "4.0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "w": "-1.0"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Learning Rates, Batch Sizes, and Optimization",
-      "def execute_flow():",
-      "    # Tuning the critical training levers: Learning Rate...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Learning Rates, Batch Sizes, and Optimization"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Small Batch (32)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Large Batch (4,096)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Modern deep learning stabilizes training using learning rate {1} to ramp up step size, followed by {2} decay to settle into minima."
-],
-    blanks: [
-      {
-            "a": [
-                  "warmup"
-            ],
-            "why": "Gradual initial increase in learning rate"
-      },
-      {
-            "a": [
-                  "cosine"
-            ],
-            "why": "Smooth trigonometric decay schedule"
-      }
-]
-  });
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "Loss creeps down",
+      "body": "Try a higher rate."
+    },
+    {
+      "title": "Loss rises or becomes nan",
+      "body": "Lower the rate first."
+    },
+    {
+      "title": "Loss is very jumpy",
+      "body": "Try a larger batch or a lower rate."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary difference between standard Adam and AdamW?",
-      a: ["AdamW decouples weight decay from the gradient update step, ensuring L2 regularization behaves correctly with adaptive learning rates","AdamW is written in C++","AdamW only runs on Windows","AdamW disables momentum"],
-      c: 0,
-      why: "Loshchilov & Hutter (2017) proved decoupling weight decay from gradient updates restores true regularization in AdamW."
-    },
-    {
-      q: "What is the 'Linear Scaling Rule' for batch size?",
-      a: ["When you increase batch size by factor K, you should scale the learning rate by factor K to maintain comparable update dynamics","Batch sizes must be prime numbers","Batch size equals the number of GPUs","Learning rate must always be 1.0"],
-      c: 0,
-      why: "Larger batches produce less noisy gradients, allowing proportionately larger gradient steps."
-    },
-    {
-      q: "What symptom indicates that your learning rate is too small?",
-      a: ["The loss decreases agonizingly slowly over thousands of steps, requiring excessive time and compute to converge","The loss jumps to NaN immediately","The computer runs out of memory","The model achieves 100% accuracy in 1 step"],
-      c: 0,
-      why: "Extremely small learning rates make tiny steps, stalling training progress."
-    },
-    {
-      q: "What is 'Gradient Clipping' and why is it used during training?",
-      a: ["An optimization safeguard that caps the maximum norm of the gradient vector, preventing exploding gradients from destabilizing weights","Cutting files in half","Deleting old git branches","Formatting code"],
-      c: 0,
-      why: "Gradient clipping clamps gradient norms to a maximum threshold (e.g. 1.0), preventing exploding updates."
-    }
-  ]);
+  {
+    "q": "The loss grows on each step although the gradients are correct. What is the first thing to try?",
+    "a": [
+      "A lower learning rate",
+      "A higher rate to escape faster",
+      "More layers",
+      "Removing the loss function"
+    ],
+    "c": 0,
+    "why": "Overshooting the bottom makes the loss rise. A higher rate makes each overshoot larger."
+  },
+  {
+    "q": "There are 10,000 examples and the batch size is 100. How many updates are in one epoch?",
+    "a": [
+      "1",
+      "100",
+      "10,000",
+      "1,000,000"
+    ],
+    "c": 1,
+    "why": "10,000 divided into groups of 100 gives 100 batches, one update each."
+  },
+  {
+    "q": "What does a larger batch buy?",
+    "a": [
+      "A guarantee of finding the lowest loss",
+      "Free updates",
+      "A steadier estimate of the gradient",
+      "Smaller weights"
+    ],
+    "c": 2,
+    "why": "Averaging more examples reduces noise, at a higher cost per step. It guarantees nothing about the final result."
+  },
+  {
+    "q": "What is decoupled in AdamW?",
+    "a": [
+      "The layers from each other",
+      "The data from the labels",
+      "The forward and backward passes",
+      "Weight decay from the gradient step"
+    ],
+    "c": 3,
+    "why": "The decay is applied directly to the weights instead of being added to the loss and then rescaled by Adam."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,69 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Latency Trade-offs</span>
 
   <h1 class="lesson-title">Latency vs Intelligence: Time-to-First-Token and Throughput</h1>
-  <p class="lesson-lede">
-    Balancing intelligence and latency: Time-to-First-Token (TTFT), inter-token latency, and user experience psychology.
-  </p>
+  <p class="lesson-lede">Two assistants both take six seconds to answer a ticket. One shows nothing until the end. The other starts writing after half a second. Users call the first one broken. What is different?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to navigate the latency-intelligence trade-off across application tiers.</span>
-    <span><b>Mission link</b> Mastering latency vs intelligence: time-to-first-token and throughput across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Measure time to first token and tokens per second, and decide which one your feature depends on</span>
+    <span><b>Mission link</b> A right answer that arrives too late is not useful</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Latency vs Intelligence: Time-to-First-Token and Throughput</h2>
-  <p>In product development, <strong>speed is a feature</strong>. A response that takes 12 seconds to arrive—even if brilliant—destroys user flow. In user interface psychology, any delay over 1 second breaks a user's conversational flow state; any delay over 10 seconds causes users to switch tabs or abandon the task.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Balancing intelligence and latency: Time-to-First-Token (TTFT), inter-token latency, and user experience psychology.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Latency vs Intelligence Spectrum</h2>
-  <p>Every engineering architectural decision balances <strong>Intelligence vs Latency</strong>:</p>
-
+  <h2><span class="n">1</span>Two clocks</h2>
+<p>A model writes its answer one token at a time, so “how slow is it?” has two parts. <b>Time to first token</b> (TTFT) is the wait from sending the prompt until the first piece of the answer is generated. After that comes the writing, which you can describe by its <b>throughput</b>: output tokens per second. Total time is roughly the first plus the number of output tokens divided by the second.</p>
+<p>Which one matters depends on who is waiting. A person reading a chat reply cares about TTFT, because they can start reading while the rest arrives. A program that needs a complete JSON object cares about total time, because half an object is useless. A nightly job over old tickets hardly cares about either.</p>
   <div id="diagram1"></div>
+<p>Here are two made-up services. The numbers are invented to show the arithmetic, not measured from any vendor.</p>
+  <pre><code data-lang="python">def seconds(ttft, tps, tokens):
+    return ttft + tokens / tps
 
-  <h2><span class="n">3</span>The Power of Token Streaming</h2>
-  <ul><li><strong>Interactive Typing (Autocomplete):</strong> Latency target: $&lt; 100\text{ms}$. Only small local models (1B - 8B) or specialized completion engines can achieve this. A frontier model is 20x too slow!</li><li><strong>Interactive Chat & Search:</strong> Latency target: TTFT $&lt; 800\text{ms}$, throughput $&gt; 50\text{ tokens/sec}$. Mid-tier models (Haiku, 4o-mini) excel here.</li><li><strong>Deep Asynchronous Tasks (Refactoring, Audits, PR Reviews):</strong> Latency target: 30 seconds to 5 minutes. Use the largest frontier or reasoning models (o1, Sonnet) without latency anxiety, because the user is not actively waiting on an interactive cursor.</li></ul><pre><code># Latency-Intelligence Mapping Matrix:
-# Task Archetype         | Latency Target | Recommended Model Tier
-# -----------------------------------------------------------------
-# Inline Autocomplete    | < 150ms        | Small / Speculative (8B)
-# Interactive Search     | < 1.0s         | Mid-Tier (Haiku / 4o-mini)
-# Coding Agent Loop      | 3s - 15s       | Frontier (Claude 3.5 Sonnet / 4o)
-# Complex Math / Debug   | 30s - 2 min    | Reasoning (o1 / DeepSeek R1)</code></pre><div class="callout"><p><strong>Perceived Latency:</strong> Always <strong>stream tokens</strong> via Server-Sent Events (SSE). Streaming text starting in 500ms feels instantaneous, whereas waiting 6 seconds for a full block feels agonizingly slow.</p></div>
+for tokens in (20, 800):
+    quick_start = seconds(0.4, 50, tokens)
+    fast_writer = seconds(1.5, 200, tokens)
+    print(f"{tokens:4} tokens: quick_start {quick_start:5.1f}s  fast_writer {fast_writer:5.1f}s")</code></pre>
+  <pre><code data-lang="text">  20 tokens: quick_start   0.8s  fast_writer   1.6s
+ 800 tokens: quick_start  16.4s  fast_writer   5.5s</code></pre>
+<p>For a short label, the service that starts sooner wins. For a long report, the faster writer wins easily. There is no single fastest model without saying how long the answer is. Intelligence enters here too: larger models, and higher reasoning settings, generally take longer, so you buy quality with seconds as well as money.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>Making it faster</h2>
+<p>Anthropic's latency guide lists three broad moves. <b>Choose a model</b> that is quick enough for the job. <b>Send and ask for less</b>: trim the prompt, request short answers and set a <code>max_tokens</code> limit. <b>Stream</b> the response, so text reaches the screen as it is produced. Streaming mostly changes how the wait feels, since the full answer still has to be written. The guide also advises getting the answer right first and only then optimising for speed, or you may never learn how good it could be.</p>
+<p>A token limit is a safety rail, not a way to make answers concise: a reply that hits it stops where it is. Ask for brevity in the prompt as well.</p>
+<p>Measure it yourself, from the same place your service runs, with your real prompt, many times. Report a typical value and a slow one, because users remember the slow ones. This code times any stream of pieces, here a fake one.</p>
+  <pre><code data-lang="python">import time
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the latency trade-off sentence</p>
+def fake_stream():
+    time.sleep(0.2)              # waiting
+    for word in "This looks like a billing problem".split():
+        yield word
+        time.sleep(0.05)         # writing
 
-  <div id="fill1"></div>
+start = time.perf_counter()
+first = None
+for piece in fake_stream():
+    if first is None:
+        first = time.perf_counter() - start
+total = time.perf_counter() - start
+print(f"first piece about {first:.1f}s, total about {total:.1f}s")</code></pre>
+  <pre><code data-lang="text">first piece about 0.2s, total about 0.5s</code></pre>
+  <div id="predict2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to navigate the latency-intelligence trade-off across application tiers.</p>
+    <p>You can split a response time into waiting and writing</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where latency vs intelligence: time-to-first-token and throughput applies.</li>
-    <li>Author a unit test or verification script exercising latency vs intelligence: time-to-first-token and throughput.</li>
-    <li>Document team architectural conventions regarding latency vs intelligence: time-to-first-token and throughput.</li>
+    <li>Time one real request of yours ten times and note the slowest.</li>
+    <li>Go on to <a href="0004-cost-modeling-tokens-batch-api.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Latency vs Intelligence: Time-to-First-Token and Throughput.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency">Anthropic: Reducing latency</a> (read December 2026), for TTFT, model choice, output limits and streaming.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what makes TTFT long?", "how do I stream in my framework?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +111,93 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does model size (parameter count) impact generation throughput and latency?",
-    a: ["Larger models require significantly more GPU memory bandwidth and computation per token, resulting in slower throughput and higher latency","Larger models run faster because they are smarter","Parameter count has zero effect on latency","Smaller models take more memory"],
-    c: 0,
-    why: "Inference latency scales with parameter size and memory bandwidth; larger models are inherently slower."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Inline Autocomplete (< 150ms)",
-            "lines": [
-                  "Small edge models (1B - 8B)",
-                  "Sub-millisecond token streaming"
-            ]
-      },
-      {
-            "title": "Interactive Chat (< 1s TTFT)",
-            "lines": [
-                  "Mid-tier workhorses (Haiku / 4o-mini)",
-                  "Smooth streaming, highly responsive"
-            ]
-      },
-      {
-            "title": "Deep Asynchronous (1 - 5 min)",
-            "lines": [
-                  "Frontier reasoning models (o1 / Sonnet)",
-                  "Background processing, maximum intellect"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Send",
+      "lines": [
+        "prompt leaves"
+      ]
+    },
+    {
+      "title": "2. Wait",
+      "lines": [
+        "ends at first",
+        "token: TTFT"
+      ]
+    },
+    {
+      "title": "3. Write",
+      "lines": [
+        "tokens / second"
+      ]
+    },
+    {
+      "title": "4. Done",
+      "lines": [
+        "total time"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Latency vs Intelligence: Time-to-First-Token and Throughput",
-      "def execute_flow():",
-      "    # Balancing intelligence and latency: Time-to-First-...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Latency vs Intelligence: Time-to-First-Token and Throughput"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Buffered Full Response (Slow)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Streaming Tokens (SSE) (Fast)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Inline autocomplete demands low-latency {1} models under 150ms, while deep architectural planning justifies high-latency {2} models."
-],
-    blanks: [
-      {
-            "a": [
-                  "small"
-            ],
-            "why": "Compact models with fast throughput"
-      },
-      {
-            "a": [
-                  "reasoning"
-            ],
-            "why": "Deep deliberation models like o1 or Sonnet"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You turn on streaming and change nothing else. Which number should a user feel?",
+  "a": [
+    "The first text appears much sooner",
+    "The complete answer arrives much sooner",
+    "The answer becomes shorter"
+  ],
+  "c": 0,
+  "why": "Without streaming the user sees nothing until the end. The writing itself is not made faster by showing it."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Speculative Decoding' in modern inference optimization?",
-      a: ["Using a tiny, ultra-fast model to draft candidate tokens, which a larger model verifies in parallel in a single forward pass","Speculating on cryptocurrency with AI","Guessing user passwords","Running models on speculative stock markets"],
-      c: 0,
-      why: "Speculative decoding accelerates generation by 2x-3x using small draft models verified by large models."
-    },
-    {
-      q: "Why does streaming responses via Server-Sent Events (SSE) improve perceived user latency?",
-      a: ["The user begins reading immediately upon Time-to-First-Token, masking the total duration of generation","Streaming makes the internet connection faster","Streaming uses fewer tokens","Streaming compresses text"],
-      c: 0,
-      why: "Immediate visual feedback keeps users engaged while generation proceeds."
-    },
-    {
-      q: "What hardware metric primarily bounds tokens-per-second throughput during LLM decoding?",
-      a: ["GPU High-Bandwidth Memory (HBM) bandwidth (GB/sec)","The size of the computer monitor","The hard drive spindle speed","The room temperature"],
-      c: 0,
-      why: "Autoregressive decoding is memory-bandwidth bound: weights must be read from VRAM for every token."
-    },
-    {
-      q: "What should an engineer do if a customer-facing chatbot is taking 8 seconds to respond?",
-      a: ["Switch the routing to a faster mid-tier model (like 4o-mini or Haiku) and enable token streaming","Ask users to wait patiently","Increase prompt length","Add more if-statements"],
-      c: 0,
-      why: "Mid-tier models and streaming restore sub-second interactive responsiveness."
-    }
-  ]);
+  {
+    "q": "What does TTFT measure?",
+    "a": [
+      "The whole response",
+      "Time until the first token is generated",
+      "Tokens written per second after the answer begins",
+      "Time to load the model onto a server"
+    ],
+    "c": 1,
+    "why": "It ends when the answer starts, which is what a waiting reader notices."
+  },
+  {
+    "q": "A service has TTFT 1 s and writes 100 tokens per second. How long do 300 tokens take?",
+    "a": [
+      "1 s",
+      "3 s",
+      "4 s",
+      "301 s"
+    ],
+    "c": 2,
+    "why": "1 second of waiting plus 300 / 100 seconds of writing."
+  },
+  {
+    "q": "Your code needs the whole JSON reply before doing anything. What matters most?",
+    "a": [
+      "Total time",
+      "TTFT alone, since the first token unblocks everything",
+      "How the text looks while streaming",
+      "Font rendering"
+    ],
+    "c": 0,
+    "why": "Half a JSON object cannot be parsed, so the last token is the one you wait for."
+  },
+  {
+    "q": "What does the latency guide suggest doing before optimising speed?",
+    "a": [
+      "Buying hardware",
+      "Getting a prompt that performs well",
+      "Cutting max_tokens to the smallest possible value",
+      "Turning off streaming"
+    ],
+    "c": 1,
+    "why": "Optimising too early can hide how good the result could be."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,69 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Agent Evolution</span>
 
   <h1 class="lesson-title">From Autocomplete to Autonomous Agent</h1>
-  <p class="lesson-lede">
-    The evolution of AI coding tools: from inline ghost-text autocomplete to reasoning agents with tools.
-  </p>
+  <p class="lesson-lede">You ask for a discount function. A suggestion appears: <code>return price - percent</code>. It looks fine. A 10% discount on 50 euros now gives 40 instead of 45. Who was supposed to notice?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the architectural evolution from autocomplete to autonomous coding agents.</span>
-    <span><b>Mission link</b> Mastering from autocomplete to autonomous agent across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Tell a suggestion tool from an agent by asking who runs the check</span>
+    <span><b>Mission link</b> The idea every later lesson builds on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of From Autocomplete to Autonomous Agent</h2>
-  <p>The first generation of AI coding assistants operated as smart autocomplete: as you typed in your editor, a model predicted the next line or block of ghost text. While useful for boilerplate, autocomplete lacked any broader situational awareness or agency.</p>
+  <h2><span class="n">1</span>One guess, then silence</h2>
+<p>Code completion reads the code around your cursor and proposes what comes next. It produces text once. It does not run that text, so it never learns whether the guess was right. You are the one who runs the program, reads the wrong number and goes back to fix it.</p>
+<p>Throughout this course we use one tiny shop. It has a function that takes money off a price, and one check that says what the answer should be. The function has the bug from the opening. Run the check and the failure is plain:</p>
+  <pre><code data-lang="python">def apply_discount(price, percent):
+    return price - percent
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The evolution of AI coding tools: from inline ghost-text autocomplete to reasoning agents with tools.
-  </div>
+got = apply_discount(50, 10)
+print("expected 45.0, got", got)
+print("PASS" if got == 45.0 else "FAIL")</code></pre>
+  <pre><code data-lang="text">expected 45.0, got 40
+FAIL</code></pre>
+<p>Nothing in that code is a syntax error. Python runs it happily. Only a comparison with the answer you wanted reveals the problem. That comparison is what an autocomplete never performs.</p>
 
-  <div id="predict1"></div>
+  <h2><span class="n">2</span>Close the loop</h2>
+<p>An <b>agent</b> wraps the same kind of model in a loop. Anthropic's article on building agents describes them as typically <i>just LLMs using tools based on environmental feedback in a loop</i>. A tool is something the surrounding program can do on request: read a file, edit it, run a command. The feedback is what comes back.</p>
+<p>The important part is that the feedback is real. The article calls this getting <i>ground truth</i> from the environment at each step: the test output, not the model's opinion of its own code.</p>
+<p>Here is the smallest version. The two fixes are hard-coded so you can run it without a model. In a real agent the model writes them, after reading the failure.</p>
+  <pre><code data-lang="python">def check(func):
+    got = func(50, 10)
+    return got == 45.0, got
 
-  <h2><span class="n">2</span>Evolution of AI Assistants</h2>
-  <p>An <strong>AI coding agent</strong> represents a fundamental paradigm shift. Instead of waiting for you to type, an agent is given a high-level goal (e.g. <em>'Add a rate-limiter middleware to the API and verify it with tests'</em>). The agent then acts autonomously within an execution loop:</p>
+attempts = [
+    lambda price, percent: price - percent,
+    lambda price, percent: price * (1 - percent / 100),
+]
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Agent Feedback Loop</h2>
-  <ul><li><strong>Read Context:</strong> Grep the codebase, read relevant files, and examine directory structure.</li><li><strong>Formulate a Plan:</strong> Break the goal into sequential subtasks.</li><li><strong>Execute Tools:</strong> Edit multiple files, install packages, and execute test commands in a shell.</li><li><strong>Observe and Correct:</strong> Read compiler diagnostics and test failure traces, adjusting code until tests pass.</li></ul><pre><code># The Autonomous Agent Lifecycle
-Goal: "Fix the authentication token expiry bug"
-1. Agent runs grep_search(query='TOKEN_EXPIRY')
-2. Agent reads auth/service.py lines 40-80
-3. Agent edits auth/service.py to add timedelta calculation
-4. Agent executes pytest tests/test_auth.py in terminal
-5. Agent observes green test output and reports completion!</code></pre><div class="callout"><p><strong>Mental Model:</strong> Think of an agent not as an oracle that knows all answers, but as a tireless junior developer who can read your files, execute tools, and iterate on compiler errors.</p></div>
-
+for number, func in enumerate(attempts, start=1):
+    ok, got = check(func)
+    print(f"attempt {number}: got {got} -&gt;", "PASS" if ok else "FAIL")
+    if ok:
+        break</code></pre>
+  <pre><code data-lang="text">attempt 1: got 40 -&gt; FAIL
+attempt 2: got 45.0 -&gt; PASS</code></pre>
   <div id="trace1"></div>
+  <div id="diagram2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the agent definition sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What the loop does not give you</h2>
+<p>A loop can only react to what it can observe. Delete the check from the example and the first attempt looks finished: there is no error, just a number. The Claude Code documentation makes the same point about its own agent: it stops when the work looks done, and without something it can run, looking done is all it has to go on.</p>
+<p>So the useful question about any coding tool is not how clever it is. Ask what it can run, and what tells it the result is wrong. A test, a build, a linter or a script that compares output with a saved example all work.</p>
+<p>A loop also needs a way to end. The same Anthropic article recommends stopping conditions, such as a maximum number of iterations, so that a confused agent cannot continue forever. You will build that limit in the next lesson.</p>
+<p>Finally, the line between the two kinds of tool is about behaviour, not brand. One product can offer both: inline suggestions while you type, and an agent mode that edits files and runs commands. Watch what it does after writing code. If it stops there, you are the loop.</p>
+  <div id="predict3"></div>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the architectural evolution from autocomplete to autonomous coding agents.</p>
+    <p>An agent is a model that uses tools, reads what happened and goes again</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where from autocomplete to autonomous agent applies.</li>
-    <li>Author a unit test or verification script exercising from autocomplete to autonomous agent.</li>
-    <li>Document team architectural conventions regarding from autocomplete to autonomous agent.</li>
+    <li>Change the check to use a 20% discount on 80 euros and work out the expected value first.</li>
+    <li>Go on to <a href="0002-core-agent-loop.html">Lesson 02</a> and build the loop yourself.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for From Autocomplete to Autonomous Agent.
+    <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic: Building effective agents</a>, on agents as tools used in a loop, ground truth and stopping conditions. The "looks done" point is from <a href="https://code.claude.com/docs/en/best-practices">Claude Code best practices</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is every chatbot an agent?", "what counts as a tool?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,139 +117,151 @@ Goal: "Fix the authentication token expiry bug"
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What distinguishes an AI coding agent from an inline code completion tool like standard Copilot?",
-    a: ["An agent runs in an autonomous loop: inspecting the repo, editing multiple files, running terminal commands, and verifying results","An agent is written in C++ while completion is written in Python","An agent cannot read code files","An agent only works when the computer is offline"],
-    c: 0,
-    why: "Agents have agency: they can plan, execute tools, observe outputs, and iterate until the task is complete."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Ghost Text Autocomplete",
-            "lines": [
-                  "Single-line suggestions",
-                  "Triggered by typing",
-                  "No tool access"
-            ]
-      },
-      {
-            "title": "Chat Assistants",
-            "lines": [
-                  "Multi-turn Q&A in sidebar",
-                  "User copy-pastes code",
-                  "No direct file edits"
-            ]
-      },
-      {
-            "title": "Autonomous Agents",
-            "lines": [
-                  "Multi-file read & write",
-                  "Terminal execution loop",
-                  "Self-correcting on error"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing From Autocomplete to Autonomous Agent",
-      "def execute_flow():",
-      "    # The evolution of AI coding tools: from inline ghos...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "From Autocomplete to Autonomous Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Reasoning (LLM)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Environment (OS/IDE)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Observation"
-            }
+  "label": "Follow the loop",
+  "code": [
+    "def check(got):",
+    "    return got == 45.0",
+    "",
+    "results = [40, 45.0]",
+    "for number, got in enumerate(results, start=1):",
+    "    ok = check(got)",
+    "    if ok:",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 4,
+      "vars": {
+        "number": "1",
+        "got": "40"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ok": "False"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "number": "2",
+        "got": "45.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ok": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Unlike passive autocomplete, an AI coding agent operates within an autonomous loop using {1} to edit files and {2} to verify changes."
-],
-    blanks: [
-      {
-            "a": [
-                  "tools"
-            ],
-            "why": "APIs for interacting with the environment"
-      },
-      {
-            "a": [
-                  "terminals"
-            ],
-            "why": "Command line execution environments"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Ask",
+      "lines": [
+        "you state the goal"
+      ]
+    },
+    {
+      "title": "2. Act",
+      "lines": [
+        "model picks a tool"
+      ]
+    },
+    {
+      "title": "3. Observe",
+      "lines": [
+        "real result returns"
+      ]
+    },
+    {
+      "title": "4. Repeat",
+      "lines": [
+        "or stop and report"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "An agent has file editing tools but cannot run any command and has no tests. It writes the price - percent version. What is it likely to do next?",
+  "a": [
+    "Run the program and spot 40",
+    "Report the task as finished",
+    "Keep retrying until it is right"
+  ],
+  "c": 1,
+  "why": "Nothing it can observe says the code is wrong. It cannot run anything, so there is no failure to react to."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Name the missing piece",
+  "lines": [
+    "An agent acts, then <0> the result before acting again."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "observes",
+        "reads",
+        "checks"
+      ],
+      "why": "Without reading the result there is no feedback, so it is one long guess."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What core capability transforms a language model into an AI coding agent?",
-      a: ["Tool use: the ability to read files, write edits, and execute terminal commands in an iterative loop","A larger context window alone","Fine-tuning on Python documentation","Translating code into natural language"],
-      c: 0,
-      why: "Tool use provides the bridge between language reasoning and concrete environmental action."
-    },
-    {
-      q: "Why is an agent able to recover from its own syntax mistakes?",
-      a: ["It runs tests or linters, observes the error output in its context, and issues an edit to fix the error","The compiler fixes syntax automatically","Language models never generate syntax errors","The user types the fix in the background"],
-      c: 0,
-      why: "Observing execution errors in context enables the agent to formulate corrective actions."
-    },
-    {
-      q: "What is the primary role of the human engineer when working with an AI coding agent?",
-      a: ["Providing precise specifications, architectural guardrails, and reviewing generated diffs","Typing every line of code by hand","Disabling terminal access","Manually compiling Python files"],
-      c: 0,
-      why: "The human engineer acts as the architect and reviewer, setting goals and validating results."
-    },
-    {
-      q: "What happens if an agent is not given access to a terminal or test runner?",
-      a: ["It cannot verify its own code changes, relying entirely on probabilistic generation without validation","It runs 10x faster","It cannot edit files","It loses access to its memory"],
-      c: 0,
-      why: "Without execution tools, an agent cannot observe whether its code actually compiles or passes tests."
-    }
-  ]);
+  {
+    "q": "What can an agent do that plain completion cannot?",
+    "a": [
+      "React to the result of running code",
+      "Type characters much faster",
+      "Understand every programming language",
+      "Avoid ever writing a bug"
+    ],
+    "c": 0,
+    "why": "The loop feeds results back. Agents still write bugs; they get a chance to see them."
+  },
+  {
+    "q": "In the shop example, what reveals the bug?",
+    "a": [
+      "A syntax error",
+      "Comparing 40 with the expected 45.0",
+      "The function name",
+      "The editor highlighting"
+    ],
+    "c": 1,
+    "why": "The code is valid Python. Only the expected value shows it is wrong."
+  },
+  {
+    "q": "Why give an agent loop a maximum number of iterations?",
+    "a": [
+      "To make each answer shorter",
+      "To skip the tests when they are slow",
+      "So it cannot run on without end",
+      "To save the file"
+    ],
+    "c": 2,
+    "why": "A stopping condition keeps control. It does not replace checking the work."
+  },
+  {
+    "q": "Which request lets an agent verify itself?",
+    "a": [
+      "Make the discount right",
+      "Write good code for the shop",
+      "Be careful this time",
+      "apply_discount(50, 10) must return 45.0; run it"
+    ],
+    "c": 3,
+    "why": "It names a value and tells the agent to run it. The others give nothing to compare against."
+  }
+]);
 </script>
 </body>
 </html>

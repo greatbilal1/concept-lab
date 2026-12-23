@@ -26,73 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Top-K</span>
 
   <h1 class="lesson-title">Top-K Sampling: Limiting to the Top K Candidates</h1>
-  <p class="lesson-lede">
-    Truncating the probability tail: Top-K sampling, preventing bizarre hallucinations, and its flat-cutoff limitations.
-  </p>
+  <p class="lesson-lede">At a high temperature, <i>the cat sat on the banana</i> is rare but possible. Generate enough text and rare things happen. How do you rule them out?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mechanics and trade-offs of Top-K tail truncation.</span>
-    <span><b>Mission link</b> Mastering top-k sampling: limiting to the top k candidates across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Cut a distribution down to its k best tokens and rescale it</span>
+    <span><b>Mission link</b> A blunt, predictable guard against odd words</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Top-K Sampling: Limiting to the Top K Candidates</h2>
-  <p>Even with reasonable temperature, a vocabulary of 128,000 tokens has a massive <strong>long tail</strong>. Even if 127,900 tokens each have a tiny $0.0001\%$ probability, their cumulative sum can equal $10\%$! Every ten tokens, the model might randomly sample a bizarre, context-breaking word.</p>
+  <h2><span class="n">1</span>Keep k, drop the rest</h2>
+<p>Each unlikely token has a small chance, but a real vocabulary has a great many of them. Together they can add up to enough that, over a long answer, one gets picked. Once a strange token is in the text, the model has to carry on from it.</p>
+<p><b>Top-k sampling</b> is a simple answer. Sort the tokens by score, keep the best k, throw the rest away, and sample from what is left. The probabilities of the survivors are scaled up so that they add to 1 again.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Truncating the probability tail: Top-K sampling, preventing bizarre hallucinations, and its flat-cutoff limitations.
-  </div>
+logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5, "moon": 0.0, "banana": -1.0}
 
-  <div id="predict1"></div>
+def top_k(logits, k):
+    kept = sorted(logits, key=logits.get, reverse=True)[:k]
+    powers = {w: math.exp(logits[w]) for w in kept}
+    total = sum(powers.values())
+    return {w: p / total for w, p in powers.items()}
 
-  <h2><span class="n">2</span>Top-K Tail Truncation</h2>
-  <p><strong>Top-K Sampling</strong> (Fan et al., 2018) provides a simple, aggressive truncation filter:</p>
-
+for k in (1, 3, 6):
+    print(k, {w: round(p, 3) for w, p in top_k(logits, k).items()})</code></pre>
+  <pre><code data-lang="text">1 {'mat': 1.0}
+3 {'mat': 0.629, 'sofa': 0.231, 'floor': 0.14}
+6 {'mat': 0.589, 'sofa': 0.217, 'floor': 0.131, 'roof': 0.048, 'moon': 0.011, 'banana': 0.004}</code></pre>
+<p>With k=3, <i>mat</i> rises from 0.589 to about 0.63. It has not become better. The words that were removed had some probability, and that share is now divided among the three that remain. With k=1 only one word is left, so sampling and greedy decoding are the same thing.</p>
   <div id="diagram1"></div>
+<p>Fan, Lewis and Dauphin used this to generate stories in 2018, with k set to 10. They reported that it worked better for them than beam search, a method that looks for high probability sequences and tended to produce common phrases and repetition.</p>
+<p>Notice what k does not look at. It counts tokens, and pays no attention to how much probability they carry. In our example <i>roof</i>, <i>moon</i> and <i>banana</i> together hold about 0.06, and k=3 removes all three. That is the share which moves to the survivors, each growing by the same factor, so their ratios to one another stay exactly as they were.</p>
 
-  <h2><span class="n">3</span>The Fixed-K Dilemma</h2>
-  <ul><li><strong>1. Sort Vocabulary:</strong> Rank all 128,000 tokens by probability in descending order.</li><li><strong>2. Keep Top K:</strong> Retain only the top $K$ candidates (typically $K = 40$ or $K = 50$).</li><li><strong>3. Truncate the Tail:</strong> Set the probabilities of all remaining tokens to zero!</li><li><strong>4. Re-normalize:</strong> Re-normalize the top $K$ probabilities so they sum to $1.0$, and sample exclusively from this curated pool.</li></ul><pre><code># Top-K Truncation in Python:
-import numpy as np
+  <h2><span class="n">2</span>The trouble with a fixed k</h2>
+<p>The same k is used at every step, but steps are very different. After <i>The capital of France is</i>, one token should win by a mile. After <i>My favourite thing is</i>, hundreds of words are reasonable.</p>
+<p>A k of 3 then does two opposite things. Where one answer is right, it still lets two wrong ones through. Where many answers are fine, it discards almost all of them. Compare these two sets of probabilities.</p>
+  <pre><code data-lang="python">sharp = [0.97, 0.01, 0.01, 0.005, 0.005]
+flat = [0.22, 0.21, 0.20, 0.19, 0.18]
 
-def top_k_sampling(probs, k=40):
-    # 1. Find the top K indices
-    top_k_indices = np.argsort(probs)[-k:]
-    # 2. Zero out everything else
-    filtered_probs = np.zeros_like(probs)
-    filtered_probs[top_k_indices] = probs[top_k_indices]
-    # 3. Re-normalize so sum is 1.0
-    return filtered_probs / np.sum(filtered_probs)</code></pre><p>The Limitation of Top-K: <strong>Rigid Thresholding</strong>. If the model is confident and there is only 1 sensible word, Top-K still forces 39 inferior words into the pool! Conversely, if the context is broad and there are 100 valid words, Top-K cuts off 60 great options.</p><div class="callout"><p><strong>The Transition:</strong> Because Top-K uses a rigid fixed number of tokens, modern AI largely replaced or paired it with <strong>Top-P (Nucleus) Sampling</strong>.</p></div>
+for name, probs in (("sharp", sharp), ("flat", flat)):
+    print(name, "top 3 covers", round(sum(probs[:3]), 2))</code></pre>
+  <pre><code data-lang="text">sharp top 3 covers 0.99
+flat top 3 covers 0.63</code></pre>
+<p>In the sharp case the second and third tokens are noise that k=3 kept. In the flat case k=3 cut two tokens that were nearly as good as the best one. Lesson 05 fixes this by choosing the size of the set from the probabilities.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the Top-K sampling sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Where you will find it</h2>
+<p>Support differs. The Hugging Face library has a <code>top_k</code> setting, used when sampling is on. Some hosted APIs expose it, others do not, and some newer models reject it. Check the reference page for the exact model you call before you rely on it.</p>
+<p>Top-k also works together with temperature. In this course we divide by T first, then cut. Temperature does not change which tokens are in the top k, because it keeps their order, but it does change how the draw is shared among them.</p>
+  <div id="fill4"></div>
+<p>If you experiment with k, change it in clear steps, such as 1, 10 and 50, and read several outputs at each. Small changes are hard to notice, because the draw itself already makes one run differ from the next.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mechanics and trade-offs of Top-K tail truncation.</p>
+    <p>You can apply top-k and say when a fixed k is too many or too few.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where top-k sampling: limiting to the top k candidates applies.</li>
-    <li>Author a unit test or verification script exercising top-k sampling: limiting to the top k candidates.</li>
-    <li>Document team architectural conventions regarding top-k sampling: limiting to the top k candidates.</li>
+    <li>Apply top_k to the logits divided by 2 and compare the result with k=3 above.</li>
+    <li>Go on to <a href="0005-top-p-nucleus-sampling.html">Lesson 05</a>, where the set changes size by itself.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Top-K Sampling: Limiting to the Top K Candidates.
+    <a href="https://arxiv.org/abs/1805.04833">Hierarchical Neural Story Generation</a> (Fan, Lewis and Dauphin, 2018), section 5.4, top-k sampling with k=10.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what value of k is common?", "should I use top-k and temperature together?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,125 +116,147 @@ def top_k_sampling(probs, k=40):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does Top-K sampling prevent a language model from generating nonsensical or wildly irrelevant tokens?",
-    a: ["By sorting all tokens by probability and zeroing out everything outside the top K most probable candidates (e.g. K=40)","By deleting words starting with K","By running only K iterations of the loop","By limiting output text to K characters"],
-    c: 0,
-    why: "Top-K truncates the long tail of low-probability vocabulary tokens, eliminating bizarre outliers."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Full Vocabulary (128k tokens)",
-            "lines": [
-                  "Top 10 tokens: 88% mass",
-                  "Long tail of 127,990 tokens: 12% mass",
-                  "Tail invites random bizarre hallucinations"
-            ]
-      },
-      {
-            "title": "Top-K Filter (K = 40)",
-            "lines": [
-                  "Keeps only top 40 candidates",
-                  "Sets remaining 127,960 to ZERO probability",
-                  "Re-normalizes and samples safely"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Sort",
+      "lines": [
+        "best score",
+        "first"
+      ]
+    },
+    {
+      "title": "2. Cut",
+      "lines": [
+        "keep the",
+        "first k"
+      ]
+    },
+    {
+      "title": "3. Rescale",
+      "lines": [
+        "kept ones",
+        "add up to 1"
+      ]
+    },
+    {
+      "title": "4. Draw",
+      "lines": [
+        "pick one at",
+        "random"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Top-K Sampling: Limiting to the Top K Candidates",
-      "def execute_flow():",
-      "    # Truncating the probability tail: Top-K sampling, p...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Top-K Sampling: Limiting to the Top K Candidates"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "High Confidence Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Low Confidence Context"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Cut, then rescale",
+  "code": [
+    "probs = [0.6, 0.2, 0.1, 0.1]",
+    "kept = probs[:2]",
+    "total = sum(kept)",
+    "new = [round(p / total, 3) for p in kept]"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "kept": "[0.6, 0.2]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "total": "0.8"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "new": "[0.75, 0.25]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Top-K sampling eliminates long-tail hallucinations by zeroing out all tokens outside the top {1} most probable {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "K"
-            ],
-            "why": "The fixed cutoff integer parameter"
-      },
-      {
-            "a": [
-                  "candidates"
-            ],
-            "why": "High-ranking vocabulary tokens"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Probabilities are 0.5, 0.3, 0.2 and you use k=2. What is the new probability of the first token?",
+  "a": [
+    "0.5",
+    "0.625",
+    "0.8"
+  ],
+  "c": 1,
+  "why": "The kept mass is 0.8, and 0.5 / 0.8 = 0.625. Leaving it at 0.5 would make the kept ones add up to less than 1."
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the cut",
+  "lines": [
+    "kept = sorted(logits, key=logits.get, reverse=<0>)[:<1>]"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "True"
+      ],
+      "why": "Best scores must come first."
+    },
+    {
+      "a": [
+        "k"
+      ],
+      "why": "The slice keeps the first k words."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary danger of sampling from a full, unfiltered 128,000-token probability distribution?",
-      a: ["The accumulated probability of thousands of tiny tail tokens will occasionally cause the model to generate a completely bizarre, context-breaking word","The GPU runs out of power","The vocabulary expands to 1 million words","The prompt is deleted"],
-      c: 0,
-      why: "The vast long tail can collectively accumulate substantial probability, leading to random gibberish."
-    },
-    {
-      q: "What is the typical default value for K in Top-K sampling configurations?",
-      a: ["Between 40 and 50","Exactly 1","10,000","0"],
-      c: 0,
-      why: "40-50 provides sufficient variety while cutting off bizarre low-probability tokens."
-    },
-    {
-      q: "Why is Top-K considered suboptimal when a model's prediction confidence changes dynamically?",
-      a: ["It uses a fixed number of tokens K regardless of whether the distribution has 1 obvious answer or 100 plausible options","It runs 10x slower on GPUs","It requires floating-point math","It only works on English words"],
-      c: 0,
-      why: "A static K does not adapt to the sharpness or flatness of the model's confidence distribution."
-    },
-    {
-      q: "If you set K = 1 in Top-K sampling, what decoding behavior does it produce?",
-      a: ["Greedy decoding (Argmax): only the single top-ranked token is kept","Random noise","The model halts","All words are output at once"],
-      c: 0,
-      why: "Keeping only the single top candidate (K=1) is mathematically identical to greedy decoding."
-    }
-  ]);
+  {
+    "q": "What happens to the tokens outside the top k?",
+    "a": [
+      "They get half their chance",
+      "They cannot be chosen",
+      "They are chosen last",
+      "They move to the next step unchanged"
+    ],
+    "c": 1,
+    "why": "They are removed from this draw. They are scored afresh at the next step."
+  },
+  {
+    "q": "What is top-k with k=1?",
+    "a": [
+      "Uniform random choice",
+      "Sampling at temperature 1 from the whole list",
+      "Greedy decoding",
+      "Softmax without rescaling"
+    ],
+    "c": 2,
+    "why": "Only the best token survives, so there is nothing left to draw between."
+  },
+  {
+    "q": "Why rescale after cutting?",
+    "a": [
+      "So the kept probabilities add up to 1",
+      "To change which token is ranked first",
+      "To give removed tokens another chance",
+      "Softmax cannot sort"
+    ],
+    "c": 0,
+    "why": "A distribution must sum to 1. Rescaling keeps the order and the ratios."
+  },
+  {
+    "q": "What is the main weakness of a fixed k?",
+    "a": [
+      "It needs a random seed",
+      "It is very slow",
+      "It can only be 3",
+      "It ignores how peaked the step is"
+    ],
+    "c": 3,
+    "why": "The right number of candidates changes from step to step. k can be any positive whole number."
+  }
+]);
 </script>
 </body>
 </html>

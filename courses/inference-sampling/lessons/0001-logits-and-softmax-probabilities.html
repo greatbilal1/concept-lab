@@ -23,75 +23,89 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 01</span> · Logits & Softmax</span>
+  <span class="lesson-kicker"><span class="n">Lesson 01</span> · Logits &amp; Softmax</span>
 
   <h1 class="lesson-title">The Logits Vector and Softmax Probabilities</h1>
-  <p class="lesson-lede">
-    The mathematical foundation of sampling: how the Language Model Head produces raw logits and converts them to probabilities.
-  </p>
+  <p class="lesson-lede">You ask a model to finish <i>The cat sat on the</i>. It does not hand you a word. It hands you a score for every token it knows, and something else has to choose.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematical transformation from raw logits to Softmax probability distributions.</span>
-    <span><b>Mission link</b> Mastering the logits vector and softmax probabilities across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Turn a list of scores into probabilities with a few lines of Python</span>
+    <span><b>Mission link</b> Every sampling setting in this course edits these numbers</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Logits Vector and Softmax Probabilities</h2>
-  <p>Every time a language model generates a token, the final transformer layer outputs a high-dimensional vector. The Language Model Head multiplies this vector by the vocabulary matrix, producing an unnormalized list of real numbers called <strong>Logits</strong> (one score for every token in the vocabulary, e.g. 128,000 numbers).</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The mathematical foundation of sampling: how the Language Model Head produces raw logits and converts them to probabilities.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Logits to Probabilities Pipeline</h2>
-  <p>To turn raw logits into meaningful probabilities, the model passes them through the <strong>Softmax function</strong>:</p>
-
+  <h2><span class="n">1</span>The model returns scores, not words</h2>
+<p>A language model works in <b>tokens</b>: short pieces of text, often a word or part of one. At each step it reads the tokens so far and produces one number for every token in its vocabulary. Those numbers are the <b>logits</b>. A bigger logit means the model favours that token more.</p>
+<p>A real vocabulary is very large. In this course we shrink it to six words, so that you can see every number. The prompt is <i>The cat sat on the</i>, and these are the scores we will use all the way to the last lesson. We made them up for teaching; no model produced them.</p>
+  <pre><code data-lang="text">mat     4.0
+sofa    3.0
+floor   2.5
+roof    1.5
+moon    0.0
+banana -1.0</code></pre>
+<p>Logits are awkward to read on their own. They can be negative, they do not add up to anything in particular, and a score of 4.0 does not mean 4 percent or 40 percent. Only the differences between them matter, as you will see below.</p>
   <div id="diagram1"></div>
+<p>The last box is the subject of this course. The model's work ends at the scores. Choosing a token from them is called <b>decoding</b>, and it is done by ordinary code with settings you can often control.</p>
 
-  <h2><span class="n">3</span>Numerical Stability Trick</h2>
-  $$P(w_i) = \frac{e^{z_i / T}}{\sum_{j} e^{z_j / T}}$$<p>Softmax has two vital properties:</p><ul><li><strong>Exponentiation ($e^{z_i}$):</strong> Turns any real number (even negative numbers like $-5.2$) into a strictly positive number, while magnifying small differences between top contenders.</li><li><strong>Normalization ($\sum e^{z_j}$):</strong> Divides each score by the sum of all scores, guaranteeing that all probabilities add up to <strong>exactly $1.0$ ($100\%$)</strong>.</li></ul><pre><code># Computing Softmax Probabilities in Python:
-import numpy as np
+  <h2><span class="n">2</span>Softmax: from scores to probabilities</h2>
+<p>To choose fairly among tokens we want numbers that are all positive and add up to 1. The <b>softmax</b> function does this in two moves. First it raises <i>e</i> to the power of each logit, which makes every number positive. Then it divides each result by the total.</p>
+<p>The exponent is what gives softmax its character. A logit that is 1 higher than another ends up about 2.7 times as likely. A logit that is 5 higher ends up about 148 times as likely. So a small lead in score can become a large lead in probability.</p>
+  <div id="trace2"></div>
+<p>Here is the same idea on all six words, as real code. It subtracts the largest logit before taking the exponent. That changes nothing in the result, but it stops <code>math.exp</code> from overflowing when the scores are large.</p>
+  <pre><code data-lang="python">import math
 
-def logits_to_probabilities(logits, temperature=1.0):
-    # Scale logits by temperature
-    scaled = logits / temperature
-    # Subtract max for numerical stability (prevents overflow in exp)
-    exp_scores = np.exp(scaled - np.max(scaled))
-    # Normalize to probabilities
-    return exp_scores / np.sum(exp_scores)</code></pre><div class="callout"><p><strong>The Core Understanding:</strong> An LLM does not generate words; it generates a probability distribution over words. Sampling parameters dictate how you pick from this distribution.</p></div>
+logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5, "moon": 0.0, "banana": -1.0}
 
-  <div id="trace1"></div>
+def softmax(logits):
+    top = max(logits.values())
+    powers = {w: math.exp(x - top) for w, x in logits.items()}
+    total = sum(powers.values())
+    return {w: p / total for w, p in powers.items()}
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the logits sentence</p>
+for word, p in softmax(logits).items():
+    print(f"{word:7} {p:.3f}")
 
-  <div id="fill1"></div>
+shifted = {w: x + 100 for w, x in logits.items()}
+print("shifted:", round(softmax(shifted)["mat"], 3))</code></pre>
+  <pre><code data-lang="text">mat     0.589
+sofa    0.217
+floor   0.131
+roof    0.048
+moon    0.011
+banana  0.004
+shifted: 0.589</code></pre>
+<p>The last line adds 100 to every score and gets the same probability for <i>mat</i>. This is why a single logit tells you nothing alone: it only means something next to the others.</p>
+  <div id="predict3"></div>
+<p>A probability here describes what the model is likely to write next. It does not say the sentence is true. A model can put high probability on a wrong fact, because the number measures how well a token fits the text so far, not whether anyone has checked it.</p>
+<p>You can check the first of our numbers yourself. <i>mat</i> scores 4.0 and <i>sofa</i> scores 3.0, a gap of 1, so <i>mat</i> should be about 2.7 times as likely. The printed values are 0.589 and 0.217, and dividing one by the other gives about 2.7. Checking one pair by hand like this is a quick way to catch a softmax that has a mistake in it, for instance one that forgot the exponent or divided by the wrong total.</p>
+
+  <h2><span class="n">3</span>Practice: write softmax</h2>
+<p>Write the function yourself. Three lines are enough, and the tests include scores big enough to break the simplest version.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematical transformation from raw logits to Softmax probability distributions.</p>
+    <p>You can compute softmax and say what a logit is, and what it is not.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the logits vector and softmax probabilities applies.</li>
-    <li>Author a unit test or verification script exercising the logits vector and softmax probabilities.</li>
-    <li>Document team architectural conventions regarding the logits vector and softmax probabilities.</li>
+    <li>Change the six scores in the code above and predict the new winner's probability before you run it.</li>
+    <li>Go on to <a href="0002-greedy-decoding-argmax.html">Lesson 02</a>, the simplest way to choose.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Logits Vector and Softmax Probabilities.
+    <a href="https://arxiv.org/abs/1503.02531">Distilling the Knowledge in a Neural Network</a> (Hinton, Vinyals and Dean, 2015), section 2, which writes softmax over logits with a temperature. Temperature 1 is this lesson's version.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why does softmax use e and not 2?", "is the highest probability always the right answer?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +122,156 @@ def logits_to_probabilities(logits, temperature=1.0):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What mathematical function transforms unnormalized raw model logits into a valid probability distribution?",
-    a: ["The Softmax function: p_i = exp(z_i) / sum(exp(z_j))","The Sigmoid function","A simple linear average","The square root function"],
-    c: 0,
-    why: "Softmax exponentiates and normalizes raw logits so that every probability is positive and the sum equals exactly 1.0."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Raw Logits (z)",
-            "lines": [
-                  "['cat': 12.4, 'dog': 11.8, 'car': 2.1]",
-                  "Unbounded real numbers (-inf to +inf)"
-            ]
-      },
-      {
-            "title": "2. Exponentiation (e^z)",
-            "lines": [
-                  "['cat': 242792, 'dog': 133255, 'car': 8.1]",
-                  "Magnifies differences, strictly positive"
-            ]
-      },
-      {
-            "title": "3. Softmax Normalization",
-            "lines": [
-                  "['cat': 64.5%, 'dog': 35.4%, 'car': 0.002%]",
-                  "Sums to 100% across all 128k tokens"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Tokens in",
+      "lines": [
+        "The cat sat",
+        "on the"
+      ]
+    },
+    {
+      "title": "2. Logits",
+      "lines": [
+        "one score",
+        "per token"
+      ]
+    },
+    {
+      "title": "3. Softmax",
+      "lines": [
+        "scores become",
+        "probabilities"
+      ]
+    },
+    {
+      "title": "4. Choose",
+      "lines": [
+        "pick one token,",
+        "then repeat"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Logits Vector and Softmax Probabilities",
-      "def execute_flow():",
-      "    # The mathematical foundation of sampling: how the L...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Logits Vector and Softmax Probabilities"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Naive Softmax"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Stable Softmax"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Softmax, one move at a time",
+  "code": [
+    "import math",
+    "logits = [4.0, 3.0, 2.5]",
+    "powers = [math.exp(x) for x in logits]",
+    "total = sum(powers)",
+    "probs = [round(p / total, 3) for p in powers]"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "powers": "[54.598150033144236, 20.085536923187668, 12.182493960703473]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "total": "86.86618091703538"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "probs": "[0.629, 0.231, 0.14]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Language Model Head outputs raw {1} that are converted into a normalized probability distribution using the {2} function."
-],
-    blanks: [
-      {
-            "a": [
-                  "logits"
-            ],
-            "why": "Unnormalized raw scores"
-      },
-      {
-            "a": [
-                  "Softmax"
-            ],
-            "why": "Exponential normalization function"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Every logit in our list is lowered by 4. What happens to the probability of mat?",
+  "a": [
+    "It drops to zero",
+    "It stays the same",
+    "It becomes negative"
+  ],
+  "c": 1,
+  "why": "Every gap between scores is unchanged, so softmax gives the same result. A logit of 0 is not a probability of 0."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This softmax divides raw logits by their sum. Change it so it takes exponents, and so that very large logits do not overflow.",
+  "starter": "import math\n\ndef softmax(logits):\n    total = sum(logits)\n    return [x / total for x in logits]\n\nprint(softmax([4.0, 3.0, -1.0]))\n",
+  "solution": "import math\n\ndef softmax(logits):\n    top = max(logits)\n    powers = [math.exp(x - top) for x in logits]\n    total = sum(powers)\n    return [p / total for p in powers]\n\nprint(softmax([4.0, 3.0, -1.0]))\n",
+  "tests": [
+    {
+      "code": "assert all(p >= 0 for p in softmax([4.0, 3.0, -1.0]))",
+      "message": "No probability is negative"
+    },
+    {
+      "code": "assert abs(sum(softmax([4.0, 3.0, -1.0])) - 1) < 1e-9",
+      "message": "The probabilities add up to 1"
+    },
+    {
+      "code": "assert abs(softmax([1.0, 0.0])[0] - 0.7310585786) < 1e-6",
+      "message": "A lead of 1 gives about 0.731"
+    },
+    {
+      "code": "assert abs(softmax([1001.0, 1000.0])[0] - 0.7310585786) < 1e-6",
+      "message": "Logits near 1000 still work"
+    }
+  ],
+  "hints": [
+    "Use math.exp on each logit before adding them up.",
+    "Subtract max(logits) from each logit before math.exp."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the sum of all probabilities output by the Softmax function across the model's vocabulary?",
-      a: ["Exactly 1.0 (or 100%)","It varies depending on temperature","0.0","128,000"],
-      c: 0,
-      why: "By mathematical definition, Softmax normalizes all outputs into a valid probability distribution summing to 1.0."
-    },
-    {
-      q: "Why does Softmax use exponentiation (e^z) rather than simple linear normalization (z / sum(z))?",
-      a: ["Exponentiation ensures all values are strictly positive and magnifies small differences between the most competitive candidates","Exponentiation is faster on CPUs","Linear normalization is illegal in math","Linear normalization deletes negative numbers"],
-      c: 0,
-      why: "Exponentiation handles negative logits gracefully while sharpening separation between high-scoring tokens."
-    },
-    {
-      q: "What is the 'Log-Sum-Exp' trick in deep learning engineering?",
-      a: ["A numerical stability technique that subtracts the maximum logit before exponentiation to prevent floating-point overflow","A trick for hacking passwords","A method for compressing text","A tool for counting tokens"],
-      c: 0,
-      why: "Subtracting the max logit prevents e^x from overflowing standard 32-bit floating-point registers."
-    },
-    {
-      q: "What happens if all logits in a vocabulary are identical (e.g. all equal 5.0)?",
-      a: ["Softmax outputs a uniform distribution where every single token has an equal probability (1 / V)","The model crashes","The model outputs the first token","The probabilities are all zero"],
-      c: 0,
-      why: "Identical logits produce a completely flat, uniform probability distribution across the vocabulary."
-    }
-  ]);
+  {
+    "q": "What is a logit?",
+    "a": [
+      "The chosen token",
+      "A raw score for one token",
+      "A probability between 0 and 1",
+      "The number of tokens read so far"
+    ],
+    "c": 1,
+    "why": "Logits are scores before softmax. They can be negative or larger than 1, so they are not probabilities."
+  },
+  {
+    "q": "Token A has a logit 1 higher than token B. After softmax, A is about",
+    "a": [
+      "2.7 times as likely",
+      "1 percentage point more likely",
+      "twice as likely",
+      "certain"
+    ],
+    "c": 0,
+    "why": "The exponent turns a difference into a ratio of e, about 2.7. A difference of 1 is not 1 percent."
+  },
+  {
+    "q": "Why subtract the largest logit before math.exp?",
+    "a": [
+      "It changes which token wins the draw",
+      "It removes the unlikely tokens from the list",
+      "To avoid overflow without changing the result",
+      "It makes the probabilities add up to 2"
+    ],
+    "c": 2,
+    "why": "Shifting all scores equally leaves softmax unchanged, and keeps the exponent small. No token is removed."
+  },
+  {
+    "q": "A token has probability 0.9. What does that tell you?",
+    "a": [
+      "The statement is 90% true",
+      "The model checked a source",
+      "It will certainly be written",
+      "The model strongly expects it next"
+    ],
+    "c": 3,
+    "why": "The number is about what text comes next, not about truth. When sampling, another token can still be chosen."
+  }
+]);
 </script>
 </body>
 </html>

@@ -26,70 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Architecture Design</span>
 
   <h1 class="lesson-title">Designing Architectures Around Context Limits</h1>
-  <p class="lesson-lede">
-    Architectural patterns for context limits: map-reduce summarization, hierarchical retrieval, and external memory stores.
-  </p>
+  <p class="lesson-lede">The head librarian wants a summary of ten years of daily logs. No amount of trimming makes that fit comfortably in one request. What do you build instead?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Tokens, Context Windows & Context Limits course.</span>
-    <span><b>Mission link</b> Mastering designing architectures around context limits across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Split a large job into calls that each fit, and combine the results</span>
+    <span><b>Mission link</b> Good architecture removes the limit from the problem</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Designing Architectures Around Context Limits</h2>
-  <p>Great software architects do not complain about physics; they design systems that thrive within physical constraints. Context limits, latency curves, and token costs are the physical constraints of generative AI. You design around them using proven <strong>Scalable Context Patterns</strong>:</p>
+  <h2><span class="n">1</span>Stop sending everything</h2>
+<p>The earlier lessons trimmed what goes into one request. This one changes the shape of the work, so no single request needs everything. Four designs cover many cases.</p>
+  <div id="cards1"></div>
+<p>Choose by the question, not by fashion. "When did we last fix the printer?" needs a search. "How many loans this year?" needs every record, and in fact needs ordinary code, not a model. "What were the main complaints this year?" needs every record and language understanding, which suits map-reduce.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Architectural patterns for context limits: map-reduce summarization, hierarchical retrieval, and external memory stores.
-  </div>
+  <h2><span class="n">2</span>Map-reduce in small</h2>
+<p>In the <b>map</b> step each chunk is handled on its own. In the <b>reduce</b> step the partial results are combined. Here a plain function plays the model so you can check the total by hand: 40, 55, 38, 61 and 47 make 241.</p>
+  <pre><code data-lang="python">BUDGET = 20   # words per call, standing in for tokens
 
-  <div id="predict1"></div>
+report = [
+    "Monday loans 40. Printer broke.",
+    "Tuesday loans 55.",
+    "Wednesday loans 38. Story hour ran.",
+    "Thursday loans 61.",
+    "Friday loans 47. Printer fixed.",
+]
 
-  <h2><span class="n">2</span>Map-Reduce Context Architecture</h2>
-  <ul><li><strong>1. Map-Reduce Summarization:</strong> To summarize a 500-page legal contract or 1,000 customer reviews: chunk the document into 50 pieces; run 50 parallel 'Map' model calls summarizing each chunk; then run one final 'Reduce' call synthesizing the 50 summaries into an executive report.</li><li><strong>2. Hierarchical Retrieval (RAG + Graph):</strong> Instead of searching flat text, search a knowledge graph or document tree: retrieve high-level section summaries first, then drill down into specific paragraph leaves on demand.</li><li><strong>3. External Ephemeral Memory:</strong> Store conversation state, scratchpads, and intermediate tables in Redis or SQLite. Let the agent query this state via tools rather than packing it all into the prompt!</li></ul>
+def chunk(lines, budget):
+    chunks, current = [], []
+    for line in lines:
+        if current and len(" ".join(current + [line]).split()) &gt; budget:
+            chunks.append(current)
+            current = []
+        current.append(line)
+    return chunks + [current]
 
-  <div id="diagram1"></div>
+def extract(lines):                 # stands in for one model call
+    return sum(int(l.split("loans ")[1].split(".")[0]) for l in lines)
 
-  <h2><span class="n">3</span>External Tool Memory Pattern</h2>
-  <pre><code># The Map-Reduce Architecture for Massive Documents:
-# Step 1 (Map): Process chunks in parallel
-chunk_summaries = await asyncio.gather(*[
-    summarize_chunk(chunk) for chunk in document_chunks
-])
+parts = chunk(report, BUDGET)
+partial = [extract(p) for p in parts]
+print(len(parts), partial, sum(partial))</code></pre>
+  <pre><code data-lang="text">2 [194, 47] 241</code></pre>
+<p>Each chunk stays within the budget, and lines are never split. With real models the map calls do not depend on each other, so they can run at the same time.</p>
+  <div id="trace2"></div>
+<p>The weak point is information that spans chunks. A complaint made on Monday and resolved on Friday may land in two different calls, and neither sees the whole story. Ask each map call for structured facts with dates, not just prose, so the reduce step can connect them. If the partial results are still too big for one call, reduce them in groups and repeat.</p>
+  <div id="predict3"></div>
 
-# Step 2 (Reduce): Synthesize intermediate summaries
-final_executive_report = await summarize_synthesis("\n".join(chunk_summaries))</code></pre><div class="callout"><p><strong>The Final Principle:</strong> Don't try to fit the entire world into one prompt. Build systems that route, chunk, map, and reduce information dynamically.</p></div>
-
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Long-running work</h2>
+<p>For an agent that works for many turns, Anthropic's engineering team describes three tools: compaction, structured note-taking and sub-agent architectures. It also describes loading data <b>just in time</b>: keep light references such as file paths or queries, and fetch the content with a tool only when needed.</p>
+<p>Every design has a cost. Map-reduce makes many calls. Retrieval fails if the search misses. Summaries and notes can drop details. Sub-agents add coordination. Start with the simplest one that answers your question, then measure it on real inputs.</p>
+<p>Before building any of these, ask whether a model is needed at all. Counting, sorting, filtering by date and adding up loans are jobs for ordinary code, which is exact and cheap. Give the model the parts that need reading and judgement, and hand it numbers your code has already worked out. In the library's yearly report, a script can total the loans and a model can describe the complaints, and each does what it is good at.</p>
+<p>Check a long pipeline on a small slice first. Run it on one week of logs, read every partial result by hand, and only then run ten years. A mistake in the map prompt is repeated in every chunk, so it is much cheaper to find it on five lines than on five thousand.</p>
+<p>Keep the partial results. If the combined answer looks wrong, you can trace it back to the chunk that caused it without paying to run the map step again. Keeping the source dates in each partial result also lets a reader check any claim in the final summary against the original log.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the architecture design sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Tokens, Context Windows & Context Limits course.</p>
+    <p>You can choose between retrieval, map-reduce, notes and sub-agents</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where designing architectures around context limits applies.</li>
-    <li>Author a unit test or verification script exercising designing architectures around context limits.</li>
-    <li>Document team architectural conventions regarding designing architectures around context limits.</li>
+    <li>Take one long input you use and decide which of the four designs fits, and why.</li>
+    <li>Review the course cheat sheet and glossary, then try one idea on your own project.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Designing Architectures Around Context Limits.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a> (2025), for just-in-time loading, compaction, notes and sub-agents.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how small should a chunk be?", "when do I need sub-agents?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,130 +121,185 @@ final_executive_report = await summarize_synthesis("\n".join(chunk_summaries))</
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does the 'Map-Reduce' architectural pattern process a 10,000-page document that exceeds any single context window?",
-    a: ["Chunks are processed in parallel by multiple model calls (Map), and their summaries are synthesized into a final report (Reduce)","By compressing the 10,000 pages into a single image","By reading only the first page and guessing the rest","By running the model on quantum hardware"],
-    c: 0,
-    why: "Map-Reduce breaks massive texts into parallel independent slices, aggregating intermediate summaries into a final synthesis."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Retrieve",
+      "body": "Search first, send only the matching pages. Good for a question whose answer lives in a few places."
+    },
+    {
+      "title": "Map-reduce",
+      "body": "Process chunks separately, then combine. Good when every part matters."
+    },
+    {
+      "title": "Notes",
+      "body": "Write progress to a file outside the window and read it back later. Good for long tasks."
+    },
+    {
+      "title": "Sub-agents",
+      "body": "Give a focused task to a helper with a clean window that returns a short result."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Document (500 Pages)",
-            "lines": [
-                  "Exceeds any context window",
-                  "Split into 50 independent chunks"
-            ]
-      },
-      {
-            "title": "Map Phase (Parallel)",
-            "lines": [
-                  "50 concurrent LLM calls",
-                  "Produces 50 concise summaries in 2s"
-            ]
-      },
-      {
-            "title": "Reduce Phase (Synthesis)",
-            "lines": [
-                  "Single LLM call aggregates summaries",
-                  "Outputs comprehensive executive report"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Pack lines into chunks of at most 10",
+  "code": [
+    "current, chunks = 0, []",
+    "for words in [5, 3, 6]:",
+    "    if current and current + words > 10:",
+    "        chunks.append(current)",
+    "        current = 0",
+    "    current += words",
+    "chunks.append(current)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "current": "0",
+        "chunks": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "words": "5"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "current": "5"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "words": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "current": "8"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "words": "6"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "chunks": "[8]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "current": "0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "current": "6"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "chunks": "[8, 6]"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Designing Architectures Around Context Limits",
-      "def execute_flow():",
-      "    # Architectural patterns for context limits: map-red...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Designing Architectures Around Context Limits"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Prompt Context (Lean)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "External Store (SQLite/Redis)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Which job is map-reduce a poor fit for?",
+  "a": [
+    "Listing themes across a year of logs",
+    "Finding one dated repair note",
+    "Summarising each branch's monthly report"
+  ],
+  "c": 1,
+  "why": "A search finds one note without paying to read everything."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Scalable AI architectures process massive datasets using {1} patterns and store state in external {2} queried via tools."
-],
-    blanks: [
-      {
-            "a": [
-                  "map-reduce"
-            ],
-            "why": "Parallel split-and-combine pattern"
-      },
-      {
-            "a": [
-                  "databases"
-            ],
-            "why": "External storage like SQLite or Redis"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "chunk should pack lines in order into groups of at most budget words. A line longer than the budget gets a chunk of its own.",
+  "starter": "def chunk(lines, budget):\n    return [lines]\n",
+  "solution": "def chunk(lines, budget):\n    chunks, current, used = [], [], 0\n    for line in lines:\n        words = len(line.split())\n        if current and used + words > budget:\n            chunks.append(current)\n            current, used = [], 0\n        current.append(line)\n        used += words\n    if current:\n        chunks.append(current)\n    return chunks\n",
+  "tests": [
+    {
+      "code": "assert chunk([\"a b\", \"c d\", \"e\"], 4) == [[\"a b\", \"c d\"], [\"e\"]]",
+      "message": "Packs up to the budget"
+    },
+    {
+      "code": "assert chunk([\"a b c d e\", \"f\"], 3) == [[\"a b c d e\"], [\"f\"]]",
+      "message": "A long line stands alone"
+    },
+    {
+      "code": "assert chunk([], 3) == []",
+      "message": "No lines means no chunks"
+    }
+  ],
+  "hints": [
+    "Keep a running word count for the current group.",
+    "Do not forget the last group."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary advantage of Map-Reduce summarization over sequential reading?",
-      a: ["All chunks are processed concurrently in parallel, reducing processing time from hours to seconds","It uses no API tokens","It guarantees 100% human accuracy","It eliminates the need for Python"],
-      c: 0,
-      why: "Concurrent map calls leverage cloud parallelism to summarize massive texts in seconds."
-    },
-    {
-      q: "How does storing intermediate state in an external database (like SQLite) protect the context window?",
-      a: ["It offloads heavy state from the prompt, allowing the agent to query specific records on demand using tools","It encrypts the model weights","It converts SQL into natural language","It reduces GPU temperature"],
-      c: 0,
-      why: "External tool memory keeps prompt contexts lean while granting access to vast state stores."
-    },
-    {
-      q: "What is 'Hierarchical Retrieval' in advanced RAG systems?",
-      a: ["Retrieving high-level chapter or document summaries first, then retrieving specific paragraph chunks based on relevance","Sorting files alphabetically","Retrieving files by date","Using a single large vector"],
-      c: 0,
-      why: "Hierarchical retrieval navigates from macro summaries down to micro details, preserving context fidelity."
-    },
-    {
-      q: "What is the ultimate mark of an architect who understands context limits?",
-      a: ["They design modular systems using RAG, tool calling, and map-reduce rather than relying on giant brute-force prompts","They use the largest possible prompt for every task","They avoid using models with more than 1,000 tokens","They never write unit tests"],
-      c: 0,
-      why: "System architecture, data routing, and decomposition transcend raw context window size."
-    }
-  ]);
+  {
+    "q": "One fact is needed from years of logs. What should you try first?",
+    "a": [
+      "Map-reduce over every line",
+      "Search, then send the matches",
+      "A bigger max_tokens",
+      "Summarising all the logs again"
+    ],
+    "c": 1,
+    "why": "Retrieval reads little. Map-reduce would pay for everything."
+  },
+  {
+    "q": "What happens in the reduce step?",
+    "a": [
+      "Partial results are combined",
+      "The window is made smaller",
+      "Each chunk is read alone",
+      "Old turns are evicted by age"
+    ],
+    "c": 0,
+    "why": "Reading chunks alone is the map step."
+  },
+  {
+    "q": "What is a risk of map-reduce?",
+    "a": [
+      "Chunks can never run in parallel",
+      "It only works on numbers",
+      "Links across chunks are missed",
+      "It needs the whole text at once"
+    ],
+    "c": 2,
+    "why": "No single map call sees both sides of a connection."
+  },
+  {
+    "q": "What does loading just in time mean?",
+    "a": [
+      "Sending every file before the task starts",
+      "Fetching content only when it is needed",
+      "Waiting until prices are lower",
+      "Caching the reply for next time"
+    ],
+    "c": 1,
+    "why": "The agent keeps references and reads the content on demand."
+  }
+]);
 </script>
 </body>
 </html>

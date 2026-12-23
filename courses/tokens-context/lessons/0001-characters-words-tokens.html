@@ -26,72 +26,92 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Token Mechanics</span>
 
   <h1 class="lesson-title">Characters vs Words vs Tokens: How BPE Slices Text</h1>
-  <p class="lesson-lede">
-    How text is broken into tokens: character counts vs word counts vs token ratios across languages and code.
-  </p>
+  <p class="lesson-lede">Your library help bot is billed for every question, and the bill counts neither letters nor words. It counts <b>tokens</b>. What is a token, and why can two words of the same length cost different amounts?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the relationship between characters, words, and tokens across domains.</span>
-    <span><b>Mission link</b> Mastering characters vs words vs tokens: how bpe slices text across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Split a word into tokens by applying merge rules by hand</span>
+    <span><b>Mission link</b> Every limit and price in this course is measured in tokens</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Characters vs Words vs Tokens: How BPE Slices Text</h2>
-  <p>When designing software with language models, engineers frequently make the mistake of measuring text in <strong>words or characters</strong>. However, LLMs only read and bill in <strong>Tokens</strong>.</p>
+  <h2><span class="n">1</span>Pieces, not words</h2>
+<p>A language model never sees your text as letters or words. A <b>tokenizer</b> first cuts the text into pieces, and the model works on the number assigned to each piece. Anthropic's glossary says a token can be a word, part of a word, a single character or even a byte. There is no fixed rule such as one word equals one token.</p>
+<p>Why not use whole words? A model has a fixed vocabulary, but people keep typing new things: names, typos, product codes, words from other languages. A word list would miss them. Why not single characters? Then every sentence becomes very long, and length is exactly what you pay for. Subword pieces sit between the two. Common words stay in one piece, and rare words are built from smaller parts.</p>
+<p>One popular way to choose the pieces is <b>byte-pair encoding</b> (BPE). It began as a compression method, and Sennrich and colleagues used it to handle rare words in machine translation. Training is simple to describe. Start with single characters. Count every pair of neighbouring pieces across your training text. Glue the most frequent pair into a new piece. Repeat until the vocabulary is as large as you want.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    How text is broken into tokens: character counts vs word counts vs token ratios across languages and code.
-  </div>
+  <h2><span class="n">2</span>Train a tiny tokenizer</h2>
+<p>Our whole training text is four words from the library, each with how often it appeared. Run three rounds and watch which pairs win. The number after each pair is how many times it occurred.</p>
+  <pre><code data-lang="python">corpus = {"loan": 10, "loans": 5, "load": 4, "road": 3}
+words = {w: list(w) for w in corpus}
 
-  <div id="predict1"></div>
+def merge(symbols, pair):
+    out, i = [], 0
+    while i &lt; len(symbols):
+        if tuple(symbols[i:i+2]) == pair:
+            out.append(symbols[i] + symbols[i+1]); i += 2
+        else:
+            out.append(symbols[i]); i += 1
+    return out
 
-  <h2><span class="n">2</span>Text to Token Conversion Ratios</h2>
-  <p>A token is a statistical chunk of text. In English prose, the standard rule of thumb is:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Token Splitting Examples</h2>
-  <ul><li><strong>1 Token $\approx$ 4 characters</strong> (including spaces).</li><li><strong>1 Token $\approx$ 0.75 words</strong> (so 100 tokens $\approx$ 75 words).</li><li><strong>1,000 Tokens $\approx$ 750 words</strong> (roughly 3 double-spaced pages of text).</li></ul><p>However, this ratio changes dramatically across data types:</p><ul><li><strong>Source Code (Python/JS):</strong> Because of indentation, brackets, and camelCase symbols, code has a higher token density: 1 token $\approx$ 2-3 characters!</li><li><strong>Non-Latin Scripts (Arabic, Hindi, Japanese):</strong> Characters often decompose into 2 to 4 byte tokens, resulting in a 2x-4x 'multilingual token tax'.</li><li><strong>Numbers and Math:</strong> Large numbers are often split into arbitrary 2-digit or 3-digit chunks (e.g. <code>123456</code> becomes <code>[123, 456]</code>).</li></ul><pre><code># Measuring Tokenization in Python:
-import tiktoken
-enc = tiktoken.get_encoding("cl100k_base")
-
-def analyze_tokens(text):
-    tokens = enc.encode(text)
-    chars = len(text)
-    words = len(text.split())
-    print(f"Words: {words} | Chars: {chars} | Tokens: {len(tokens)}")
-    print(f"Chars/Token: {chars/len(tokens):.2f}")</code></pre><div class="callout"><p><strong>Cost & Budgeting Rule:</strong> Always calculate rate limits, storage buffers, and API budgets in Tokens, never in words or characters.</p></div>
-
+rules = []
+for step in range(3):
+    counts = {}
+    for w, syms in words.items():
+        for pair in zip(syms, syms[1:]):
+            counts[pair] = counts.get(pair, 0) + corpus[w]
+    best = max(counts, key=counts.get)
+    rules.append(best)
+    words = {w: merge(s, best) for w, s in words.items()}
+    print(best, counts[best])
+print(words)</code></pre>
+  <pre><code data-lang="text">('o', 'a') 22
+('l', 'oa') 19
+('loa', 'n') 15
+{'loan': ['loan'], 'loans': ['loan', 's'], 'load': ['loa', 'd'], 'road': ['r', 'oa', 'd']}</code></pre>
+<p>After three rounds, <code>loan</code> is one token. <code>loans</code> is two: the common stem and an <code>s</code>. <code>road</code> shares the piece <code>oa</code> but nothing else, so it stays in three pieces. Frequency in the training text, not meaning or length, decided all of this.</p>
   <div id="trace1"></div>
+<p>The word <code>loaned</code> was never in the training text, yet it still gets split into known pieces. Rules are applied in the order they were learned, so the second rule can use the piece the first one made. A real tokenizer learns a great many rules from far more text, and byte-level versions start from bytes so that no character is ever unknown.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Counting real text</h2>
+<p>Rules of thumb for English exist, but they depend on the model. Anthropic states that on earlier Claude models a token was about 3.5 English characters, and that Claude 4.7 and later models use a newer tokenizer that produces about 30 percent more tokens for the same text. So a count measured for one model can be wrong for the next. Another language or a page of code can change the ratio too.</p>
+<p>When the number matters, ask the provider. Anthropic has a token counting endpoint that takes the same input as a normal message. It is free but rate limited, and its result is described as an estimate that may differ slightly from the real request.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
+
+count = anthropic.Anthropic().messages.count_tokens(
+    model="claude-sonnet-5-6",
+    messages=[{"role": "user", "content": "When is my book due?"}],
+)
+print(count.input_tokens)</code></pre>
+<p>Keep two ideas apart. <b>Training</b> the tokenizer happens once, before anyone uses the model, and produces the ordered list of merge rules. <b>Tokenizing</b> happens on every request and only replays that list. Your question about a due date does not change the rules, however often you ask it.</p>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token conversion sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the relationship between characters, words, and tokens across domains.</p>
+    <p>You can apply BPE merge rules to a word and explain why counts differ from word counts</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where characters vs words vs tokens: how bpe slices text applies.</li>
-    <li>Author a unit test or verification script exercising characters vs words vs tokens: how bpe slices text.</li>
-    <li>Document team architectural conventions regarding characters vs words vs tokens: how bpe slices text.</li>
+    <li>Add <code>"loaner"</code> to the corpus with a count of 20, rerun, and see which merges change.</li>
+    <li>Go on to <a href="0002-token-costs-pricing-speeds.html">Lesson 02</a> to put a price on tokens.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Characters vs Words vs Tokens: How BPE Slices Text.
+    <a href="https://huggingface.co/learn/llm-course/chapter6/5">Hugging Face LLM course: Byte-Pair Encoding tokenization</a>, the training and splitting steps. Counts for Claude come from the <a href="https://platform.claude.com/docs/en/about-claude/glossary">Claude glossary</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why do emojis sometimes cost several tokens?", "can two tokenizers give different counts?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +128,121 @@ def analyze_tokens(text):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "On average, approximately how many English words does 1,000 tokens represent?",
-    a: ["Approximately 750 words (an average ratio of roughly 0.75 words per token in English)","Exactly 1,000 words","Only 10 words","Over 10,000 words"],
-    c: 0,
-    why: "In English text, 1,000 tokens represents roughly 750 words (approximately 4 characters per token)."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Standard English Prose",
-            "lines": [
-                  "1,000 Tokens ≈ 750 Words",
-                  "4 characters per token average"
-            ]
-      },
-      {
-            "title": "Source Code (Indentation)",
-            "lines": [
-                  "1,000 Tokens ≈ 400 Words",
-                  "2-3 characters per token (Higher density!)"
-            ]
-      },
-      {
-            "title": "Non-Latin Scripts",
-            "lines": [
-                  "Multilingual token fragmentation",
-                  "2x-4x more tokens per sentence"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Characters vs Words vs Tokens: How BPE Slices Text",
-      "def execute_flow():",
-      "    # How text is broken into tokens: character counts v...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Characters vs Words vs Tokens: How BPE Slices Text"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Common Word"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Compound / Technical"
-            }
+  "label": "Apply the three rules to 'loaned'",
+  "code": [
+    "symbols = [\"l\",\"o\",\"a\",\"n\",\"e\",\"d\"]",
+    "symbols = [\"l\",\"oa\",\"n\",\"e\",\"d\"]",
+    "symbols = [\"loa\",\"n\",\"e\",\"d\"]",
+    "symbols = [\"loan\",\"e\",\"d\"]",
+    "print(len(symbols))"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "symbols": "['l', 'o', 'a', 'n', 'e', 'd']"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "symbols": "['l', 'oa', 'n', 'e', 'd']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "symbols": "['loa', 'n', 'e', 'd']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "symbols": "['loan', 'e', 'd']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In standard English, 1,000 tokens corresponds to roughly {1} words, while source code has higher density at roughly 2-3 {2} per token."
-],
-    blanks: [
-      {
-            "a": [
-                  "750"
-            ],
-            "why": "Approximately 0.75 words per token"
-      },
-      {
-            "a": [
-                  "characters"
-            ],
-            "why": "Letters and spaces"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With the same three rules, how is 'roan' split?",
+  "a": [
+    "roan",
+    "r, oa, n",
+    "r, o, a, n"
+  ],
+  "c": 1,
+  "why": "Only the first rule matches, joining o and a. The other two need an l in front."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "count_tokens should return how many pieces a sentence uses, splitting on spaces first and then tokenizing each word. It currently counts words.",
+  "starter": "def tokenize(word, rules):\n    symbols = list(word)\n    for a, b in rules:\n        out, i = [], 0\n        while i < len(symbols):\n            if symbols[i:i+2] == [a, b]:\n                out.append(a + b); i += 2\n            else:\n                out.append(symbols[i]); i += 1\n        symbols = out\n    return symbols\n\nRULES = [(\"o\", \"a\"), (\"l\", \"oa\"), (\"loa\", \"n\")]\n\ndef count_tokens(text):\n    return len(text.split())\n\nprint(count_tokens(\"loan loans road\"))\n",
+  "solution": "def tokenize(word, rules):\n    symbols = list(word)\n    for a, b in rules:\n        out, i = [], 0\n        while i < len(symbols):\n            if symbols[i:i+2] == [a, b]:\n                out.append(a + b); i += 2\n            else:\n                out.append(symbols[i]); i += 1\n        symbols = out\n    return symbols\n\nRULES = [(\"o\", \"a\"), (\"l\", \"oa\"), (\"loa\", \"n\")]\n\ndef count_tokens(text):\n    return sum(len(tokenize(w, RULES)) for w in text.split())\n\nprint(count_tokens(\"loan loans road\"))\n",
+  "tests": [
+    {
+      "code": "assert count_tokens(\"loan\") == 1",
+      "message": "A learned word is one token"
+    },
+    {
+      "code": "assert count_tokens(\"loan loans road\") == 6",
+      "message": "1 + 2 + 3 tokens"
+    }
+  ],
+  "hints": [
+    "tokenize(word, RULES) returns a list of pieces.",
+    "Add up len(...) over text.split()."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does source code consume more tokens per character than English prose?",
-      a: ["Code contains frequent whitespace indentation, punctuation symbols, and camelCase names that split into multiple tokens","Code has more letters","Python is an uncompressed language","Code is encrypted"],
-      c: 0,
-      why: "Punctuation, variable casing, and indentation create frequent subword boundaries in code."
-    },
-    {
-      q: "How does token fragmentation affect numerical calculations in LLMs?",
-      a: ["Numbers like 849204 are split into arbitrary token chunks (e.g. 849 and 204), making alignment for arithmetic difficult","Numbers are converted to letters","Numbers are deleted","Numbers use zero tokens"],
-      c: 0,
-      why: "Arbitrary numerical token chunking obscures positional base-10 column alignment for math."
-    },
-    {
-      q: "What tool in the OpenAI ecosystem calculates exact token counts for GPT-4 models?",
-      a: ["tiktoken","numpy","pandas","pytest"],
-      c: 0,
-      why: "tiktoken is the official, high-speed BPE tokenizer library for OpenAI models."
-    },
-    {
-      q: "Why is budgeting context in words rather than tokens an engineering risk?",
-      a: ["A 1,000-word code snippet or foreign text passage can easily exceed 2,500 tokens, causing unexpected prompt truncation","Words cannot be counted by computers","Tokens are free","Words take too much RAM"],
-      c: 0,
-      why: "Token ratios fluctuate wildly across code and languages, making word counts an unreliable proxy for budget."
-    }
-  ]);
+  {
+    "q": "What does BPE training merge at each step?",
+    "a": [
+      "The longest word",
+      "The most frequent neighbouring pair",
+      "The two rarest characters in the text",
+      "Every pair that shares a vowel"
+    ],
+    "c": 1,
+    "why": "Frequency alone picks the pair. Word length and vowels play no part."
+  },
+  {
+    "q": "Why might 'loan' cost fewer tokens than 'road' here?",
+    "a": [
+      "It was frequent in training",
+      "It is the shorter word of the two",
+      "It starts with a letter that is cheaper",
+      "Models know it means lending"
+    ],
+    "c": 0,
+    "why": "Both words have four letters. Only the training counts differ."
+  },
+  {
+    "q": "You measured a prompt on an older Claude model. You switch to a newer one. What should you do?",
+    "a": [
+      "Reuse the count, since text is unchanged",
+      "Divide the old number by two",
+      "Count again with the new model",
+      "Count the words and use that"
+    ],
+    "c": 2,
+    "why": "Tokenizers differ between models, so the same text can give a different count."
+  },
+  {
+    "q": "What is true of Anthropic's token counting endpoint?",
+    "a": [
+      "It charges as much as a real request would",
+      "It returns an estimate",
+      "It only accepts one plain string",
+      "It also generates the reply for you"
+    ],
+    "c": 1,
+    "why": "The docs call the result an estimate. The call is free and does not generate anything."
+  }
+]);
 </script>
 </body>
 </html>

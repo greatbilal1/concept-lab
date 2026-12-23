@@ -26,66 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Data Sovereignty</span>
 
   <h1 class="lesson-title">Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA)</h1>
-  <p class="lesson-lede">
-    The enterprise case for local models: regulatory compliance (HIPAA, GDPR, SOC2), zero data egress, and air-gapped environments.
-  </p>
+  <p class="lesson-lede">A patient writes: "My knee is worse since the operation." Sending that line to a model service is sending health information to another company. May the clinic do it?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the regulatory, security, and compliance drivers of on-premise AI.</span>
-    <span><b>Mission link</b> Mastering privacy, compliance, and data sovereignty (gdpr, hipaa) across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> List the questions to answer before personal data goes to any model, local or cloud</span>
+    <span><b>Mission link</b> A legal limit can rule out a choice before cost or quality matter</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA)</h2>
-  <p>For many enterprises, model selection is not decided by benchmarks or price charts; it is decided by <strong>Corporate Lawyers and Security Officers</strong>. Under regulations like <strong>HIPAA</strong> (Healthcare), <strong>GDPR</strong> (European Privacy), <strong>FERPA</strong> (Education), and defense security protocols, transmitting confidential data to third-party cloud APIs is illegal or carries severe civil penalties.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The enterprise case for local models: regulatory compliance (HIPAA, GDPR, SOC2), zero data egress, and air-gapped environments.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Cloud API vs Air-Gapped Local Security</h2>
-  <p>The core enterprise drivers for local and on-premise AI deployment:</p>
-
+  <h2><span class="n">1</span>Follow the data, not the model</h2>
+<p>This lesson is not legal advice. It gives you the map to take to someone who can give it. Start by drawing every place the message travels: the clinic's inbox, your script, the runtime, logs, backups, and any outside service. A local model removes one stop. It does not remove the others. A summary written to an unprotected log file is still health data.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Regulatory Compliance Frameworks</h2>
-  <ul><li><strong>1. Zero Data Egress (Air-Gapping):</strong> An on-premise model running on local GPUs in an air-gapped data center has a network egress of exactly zero bytes. Patient records, source code, and classified documents never touch an external wire.</li><li><strong>2. Training Data Immunity:</strong> Cloud providers promise they do not train on API data, but enterprise audits require mathematically verifiable proof. Self-hosting eliminates the risk of sensitive data leaking into future foundation models.</li><li><strong>3. Data Sovereignty:</strong> Under GDPR and national privacy laws, citizen data must not leave national borders. Deploying open-weights models in private domestic data centers guarantees 100% legal compliance.</li><li><strong>4. Ownership of Intellectual Property:</strong> Proprietary prompts, domain schemas, and custom fine-tuned weights remain 100% internal enterprise IP.</li></ul><pre><code># The Air-Gapped Security Architecture:
-[Client Application] -> [Internal Network (VPC)] -> [Self-Hosted vLLM Server (Llama 3)]
-# Internet Gateway: BLOCKED (0.0.0.0/0 -> DENY)
-# Audit Proof: Mathematically impossible for prompts to leak outside the company firewall!</code></pre><div class="callout"><p><strong>The Enterprise Rule:</strong> When dealing with Protected Health Information (PHI), Personally Identifiable Information (PII), or core proprietary trade secrets, open-weights on-premise hosting is the gold standard.</p></div>
+  <h2><span class="n">2</span>GDPR: processors and transfers</h2>
+<p>Under the EU's GDPR, the clinic decides why the data is used, so it is the <b>controller</b>. A company that processes it on the clinic's instructions is a <b>processor</b>. Article 28 requires a contract (or other binding legal act) between them, setting out what is processed, why, and for how long. The processor acts only on documented instructions and needs authorisation before bringing in another processor.</p>
+<p>Article 44 adds a rule about geography: personal data may move to a country outside the EU (a "third country") only if the conditions of that chapter are met. This is the idea people call <b>data sovereignty</b> or residency. So ask a provider where the request is processed, where copies are kept, and who can reach them. Health data also gets extra protection under the GDPR, which is one more reason to get advice.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>HIPAA: business associates</h2>
+<p>In the United States, HIPAA applies to covered entities such as healthcare providers. A <b>business associate</b> is someone outside the workforce who creates, receives, maintains or transmits protected health information on their behalf. A cloud model provider receiving patient messages fits that description, so the rules require a business associate contract, often called a BAA, and limit use of the data to what it allows. No signed agreement means no patient data.</p>
+<p>Being local is not a certificate. The clinic must still protect the computer under the desk: who can log in, whether the disk is encrypted, and what happens when it is thrown away.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the data sovereignty sentence</p>
+  <h2><span class="n">4</span>A gate in your code</h2>
+<p>You can write the decision down as a rule the program follows. It does not make you compliant, but it stops an accidental send:</p>
+  <pre><code data-lang="python">ALLOWED = {"local": "any", "cloud-with-agreement": "any", "cloud-no-agreement": "public"}
 
-  <div id="fill1"></div>
+def may_send(destination, data_kind):
+    allowed = ALLOWED.get(destination)
+    return allowed == "any" or allowed == data_kind
+
+for place in ("local", "cloud-with-agreement", "cloud-no-agreement", "new-service"):
+    print(place, may_send(place, "health"))</code></pre>
+  <pre><code data-lang="text">local True
+cloud-with-agreement True
+cloud-no-agreement False
+new-service False</code></pre>
+<p>The unknown destination is refused. Default to no, and let a person add a destination after the paperwork is checked. The data kind should also be set by where the message came from, not guessed by the model.</p>
+  <div id="fill3"></div>
+
+  <h2><span class="n">5</span>Air gaps and offline switches</h2>
+<p>An <b>air-gapped</b> machine has no network connection to the outside. It is the strongest way to stop data leaving, and it makes updates and model downloads manual. Lighter measures help too: Ollama can disable its cloud features, and the Hugging Face library makes no calls to its Hub when <code>HF_HUB_OFFLINE</code> is set. Check with a network monitor rather than trusting a setting.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the regulatory, security, and compliance drivers of on-premise AI.</p>
+    <p>You can trace where the data goes, who is involved and what agreement covers them, and hand that list to whoever gives legal advice.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">6</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">7</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where privacy, compliance, and data sovereignty (gdpr, hipaa) applies.</li>
-    <li>Author a unit test or verification script exercising privacy, compliance, and data sovereignty (gdpr, hipaa).</li>
-    <li>Document team architectural conventions regarding privacy, compliance, and data sovereignty (gdpr, hipaa).</li>
+    <li>Draw the data path for one real task of yours and mark every copy.</li>
+    <li>Go on to <a href="0005-latency-and-offline-capabilities.html">Lesson 05</a> on speed and working offline.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA).
+    <a href="https://gdpr-info.eu/art-28-gdpr/">GDPR Article 28</a> and <a href="https://gdpr-info.eu/art-44-gdpr/">Article 44</a>; <a href="https://www.law.cornell.edu/cfr/text/45/160.103">45 CFR 160.103</a> (business associate definition) and <a href="https://www.law.cornell.edu/cfr/text/45/164.502">164.502</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is anonymised data still personal data?", "what should I ask a provider about data location?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,125 +106,118 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why do healthcare, defense, and legal enterprises often strictly mandate running open-weights models on-premise?",
-    a: ["Regulatory and legal compliance prohibits transmitting sensitive Protected Health Information (PHI) or classified data to third-party cloud APIs","Local models write better legal briefs","Cloud APIs are prohibited by computer science","Local models run without electricity"],
-    c: 0,
-    why: "Strict data sovereignty regulations forbid transmitting sensitive customer or classified data outside private perimeters."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Cloud API (Third-Party Boundary)",
-            "lines": [
-                  "Prompts traverse public internet",
-                  "Processed on vendor cloud hardware",
-                  "Requires BAA / DPA legal agreements"
-            ]
-      },
-      {
-            "title": "Air-Gapped Local (Zero Egress)",
-            "lines": [
-                  "Runs entirely inside private VPC/Data Center",
-                  "Zero outbound internet connection",
-                  "100% HIPAA, GDPR, & SOC2 compliant"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Inbox",
+      "lines": [
+        "patient writes",
+        "to the clinic"
+      ]
+    },
+    {
+      "title": "2. Script",
+      "lines": [
+        "adds a prompt,",
+        "may log it"
+      ]
+    },
+    {
+      "title": "3. Model",
+      "lines": [
+        "local machine",
+        "or provider"
+      ]
+    },
+    {
+      "title": "4. Storage",
+      "lines": [
+        "summaries and",
+        "backups"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA)",
-      "def execute_flow():",
-      "    # The enterprise case for local models: regulatory c...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "HIPAA (Healthcare)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "GDPR (European Union)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The clinic runs the model on its own computer, but the script saves every prompt to a free online log service. Is the data kept in house?",
+  "a": [
+    "Yes, the model is local",
+    "No, the log service receives it",
+    "Yes, logs are not personal data"
+  ],
+  "c": 1,
+  "why": "The prompt left the building through the log. The service now handles it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Air-gapped local model deployment guarantees zero data {1}, ensuring compliance with strict healthcare and privacy regulations like {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "egress"
-            ],
-            "why": "Outbound transmission of data across perimeters"
-      },
-      {
-            "a": [
-                  "HIPAA"
-            ],
-            "why": "Health Insurance Portability and Accountability Act"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the roles",
+  "lines": [
+    "The clinic decides why data is used: it is the <0>.",
+    "A service acting on its instructions is the <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "controller"
+      ],
+      "why": "The controller sets the purpose."
+    },
+    {
+      "a": [
+        "processor"
+      ],
+      "why": "The processor acts on the controller's behalf."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an 'Air-Gapped' computing environment?",
-      a: ["A secure computing system that is physically isolated from the public internet and all unsecured external networks","A computer cooled by compressed air","A computer on an airplane","A wireless network"],
-      c: 0,
-      why: "Air-gapping ensures physical network disconnection, preventing any unauthorized external communication."
-    },
-    {
-      q: "What is a Business Associate Agreement (BAA) in the context of cloud AI and healthcare?",
-      a: ["A legal contract required under HIPAA holding cloud vendors legally liable for protecting health data privacy","A partnership agreement between businesses","A discount coupon for API usage","A software license"],
-      c: 0,
-      why: "A BAA binds cloud service providers to federal HIPAA security and privacy obligations."
-    },
-    {
-      q: "Why is customer source code considered sensitive intellectual property in software enterprises?",
-      a: ["Source code contains core trade secrets, proprietary algorithms, and internal architecture that must be protected from leakage","Source code is copyrighted by Python","Source code cannot be read by humans","Code expires after 30 days"],
-      c: 0,
-      why: "Source code embodies the primary intellectual and commercial asset of technology companies."
-    },
-    {
-      q: "How does self-hosting open-weights models satisfy GDPR's 'Right to be Forgotten'?",
-      a: ["Customer data is never stored in external model weights and can be permanently erased from internal databases on demand","It deletes the model weights every week","GDPR does not apply to AI","It encrypts the internet"],
-      c: 0,
-      why: "Internal data storage ensures full compliance with user data deletion mandates."
-    }
-  ]);
+  {
+    "q": "What does GDPR Article 28 require between controller and processor?",
+    "a": [
+      "A shared office",
+      "A contract or other binding legal act",
+      "A public list of every prompt the company has sent",
+      "Nothing if the service is popular"
+    ],
+    "c": 1,
+    "why": "Popularity is no basis. The processing terms must be written and binding."
+  },
+  {
+    "q": "A US clinic wants to send patient messages to a model provider. What is needed first?",
+    "a": [
+      "A faster connection",
+      "A business associate agreement",
+      "A lower price",
+      "Nothing for short texts"
+    ],
+    "c": 1,
+    "why": "Length does not matter: a short message can identify a patient and describe their health."
+  },
+  {
+    "q": "Which claim about a local model is correct?",
+    "a": [
+      "It is compliant automatically, whatever the clinic does with it",
+      "It can keep prompts in house, but logs and access still need protection",
+      "It cannot store data",
+      "It needs no passwords"
+    ],
+    "c": 1,
+    "why": "Running locally changes where the maths happens. Every other copy still needs care."
+  },
+  {
+    "q": "A destination is not in your allow list. What should the code do?",
+    "a": [
+      "Send it and check later",
+      "Ask the model",
+      "Refuse",
+      "Pick the cheapest"
+    ],
+    "c": 2,
+    "why": "Unknown means unchecked. Sending first cannot be undone."
+  }
+]);
 </script>
 </body>
 </html>

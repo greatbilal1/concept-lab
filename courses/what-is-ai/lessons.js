@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "foundations", title: "Foundations & Paradigms",
     terms: [
-      { term: "Machine Learning", def: "A programming paradigm where algorithms discover mathematical rules from data rather than following hand-coded logic.", lesson: 1, tags: ["ai","foundations"] },
-      { term: "Probabilistic System", def: "A system whose outputs are governed by statistical probability distributions rather than fixed static paths.", lesson: 2, tags: ["ai","statistics"] },
-      { term: "Supervised Learning", def: "Training a model on paired input-output examples (X -> Y) to predict labels for unseen data.", lesson: 3, tags: ["ml","supervised"] }
+      { term: "Machine Learning", def: "Training a program, called a model, to make predictions or content from data instead of hand-writing the rules.", lesson: 1, tags: ["ai","foundations"] },
+      { term: "Probabilistic System", def: "A system whose output is picked by chance from probabilities, so the same input can give different results.", lesson: 2, tags: ["ai","statistics"] },
+      { term: "Supervised Learning", def: "Learning from examples that come with the correct answers.", lesson: 3, tags: ["ml","supervised"] }
     ]
   },
   {
     id: "lifecycle", title: "Lifecycle & Inference",
     terms: [
-      { term: "Inference", def: "The read-only phase of evaluating a trained model on new inputs using frozen mathematical weights.", lesson: 4, tags: ["ai","lifecycle"] },
-      { term: "Model Weights", def: "The learned numerical parameters inside a neural network that encode statistical patterns and knowledge.", lesson: 1, tags: ["ml","neural-nets"] },
-      { term: "Fine-Tuning", def: "An additional training phase that continues optimization on a domain dataset to adapt an existing model.", lesson: 4, tags: ["ml","training"] }
+      { term: "Inference", def: "Using a trained model on new input. The weights are read, not changed.", lesson: 4, tags: ["ai","lifecycle"] },
+      { term: "Model Weights", def: "The numbers a model multiplies or adds up to produce its output; training sets them.", lesson: 1, tags: ["ml","neural-nets"] },
+      { term: "Fine-Tuning", def: "Further training of an already trained model on extra data.", lesson: 4, tags: ["ml","training"] }
     ]
   },
   {
     id: "limits", title: "Limits & Hallucinations",
     terms: [
-      { term: "Hallucination", def: "The generation of plausible-sounding but factually false, unverified statements by a language model.", lesson: 6, tags: ["ai","safety"] },
-      { term: "Stochasticity", def: "Randomness and probabilistic variation inherent in sampling tokens from a distribution.", lesson: 6, tags: ["ai","math"] },
-      { term: "Grounding", def: "Anchoring model generation to verified facts retrieved from external documents, databases, or tools.", lesson: 6, tags: ["ai","rag"] }
+      { term: "Hallucination", def: "A statement from a model that sounds plausible but is false.", lesson: 6, tags: ["ai","safety"] },
+      { term: "Stochasticity", def: "Chance in how output is produced, for example when picking the next word.", lesson: 6, tags: ["ai","math"] },
+      { term: "Grounding", def: "Giving the model trusted text and asking it to answer from that.", lesson: 6, tags: ["ai","rag"] }
     ]
   },
   {
     id: "architecture", title: "Architecture & Reasoning",
     terms: [
-      { term: "Chain of Thought", def: "A prompting technique encouraging models to generate intermediate reasoning tokens before arriving at an answer.", lesson: 5, tags: ["ai","prompting"] },
-      { term: "Test-Time Compute", def: "Allocating extra inference tokens for a model to deliberate, backtrack, and evaluate multiple reasoning steps.", lesson: 5, tags: ["ai","reasoning"] },
-      { term: "Autonomous Agent", def: "A software system pairing a foundation model with tools, memory, and a ReAct loop to achieve complex goals.", lesson: 8, tags: ["ai","agents"] }
+      { term: "Chain of Thought", def: "Prompting that has a model write intermediate reasoning steps before its answer.", lesson: 5, tags: ["ai","prompting"] },
+      { term: "Test-Time Compute", def: "Extra computation spent while answering, such as generating longer reasoning, rather than during training.", lesson: 5, tags: ["ai","reasoning"] },
+      { term: "Autonomous Agent", def: "A system in which a model directs its own steps and tool use to reach a goal.", lesson: 8, tags: ["ai","agents"] }
     ]
   }
 ];

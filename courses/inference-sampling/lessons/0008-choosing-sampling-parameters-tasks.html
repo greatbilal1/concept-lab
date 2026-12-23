@@ -26,69 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Sampling Recipes</span>
 
   <h1 class="lesson-title">Choosing Sampling Parameters for Code vs Creative Tasks</h1>
-  <p class="lesson-lede">
-    Synthesizing sampling parameters: recommended production configurations for coding, extraction, agents, and creative writing.
-  </p>
+  <p class="lesson-lede">A tutorial says <i>use temperature 0.7</i>. You copy it, and the API answers with error 400. Settings belong to a model, not to a task alone.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Inference, Temperature & Sampling course.</span>
-    <span><b>Mission link</b> Mastering choosing sampling parameters for code vs creative tasks across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Build a request from the task and from what the model accepts</span>
+    <span><b>Mission link</b> Choose settings you can defend and test</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Choosing Sampling Parameters for Code vs Creative Tasks</h2>
-  <p>Configuring sampling parameters is not an aesthetic choice; it is an engineering calibration. The optimal setting depends entirely on the <strong>Entropy of the Task</strong>: does the task demand strict factual precision, or creative lateral exploration?</p>
+  <h2><span class="n">1</span>Start from what the task needs</h2>
+<p>Ask two questions. Is there one right shape for the answer? Do you want different answers from the same prompt? Code, data extraction and labels need one shape and little variety. Names, slogans and story ideas need variety. A chat assistant sits between.</p>
+  <div id="cards1"></div>
+<p>These are starting points to test, not rules. A higher temperature is not the same as creativity, and a low one is no guarantee of correct code. Change one setting at a time. OpenAI's reference advises altering temperature or top_p, not both.</p>
+<p>There is also a length limit, often called <b>max tokens</b>. It does not change which token is picked. It stops generation, and a reply that hits it may be cut off halfway, which breaks JSON and code.</p>
+<p>Variety can also come from the request itself. Asking for five names in one reply lets the model see its earlier suggestions and write something different from them, which five separate calls cannot do. You can also name the variety you want: one playful name, one formal, one that uses a pun. This works whether or not the model accepts a temperature.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing sampling parameters: recommended production configurations for coding, extraction, agents, and creative writing.
-  </div>
+  <h2><span class="n">2</span>Check that the model takes them</h2>
+<p>Sampling settings are not universal. As of December 2026, Anthropic's deprecation page says <code>temperature</code>, <code>top_p</code> and <code>top_k</code> are removed in API version 2026-10-21 and return a 400 error. On earlier API versions, Claude 4.7 and later models reject non-default values. The advice there is to omit them and guide behaviour through the prompt.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and an API key in ANTHROPIC_API_KEY
+import anthropic
 
-  <div id="predict1"></div>
+client = anthropic.Anthropic()
+response = client.messages.create(
+    model="claude-opus-5-6",   # check the docs for current model names
+    max_tokens=1024,
+    # no temperature, top_p or top_k: say what you want in words
+    messages=[{"role": "user", "content": "Give five very different names for a cat cafe."}],
+)
+for block in response.content:
+    if block.type == "text":
+        print(block.text)</code></pre>
+<p>Elsewhere the same names may be accepted, limited to a range, or ignored. So keep settings in one place, per model, and send only what that model supports. Do not scatter numbers through your code.</p>
+  <pre><code data-lang="python">SUPPORTED = {
+    "local-model": {"temperature", "top_p", "top_k"},
+    "prompt-only-model": set(),
+}
+WANTED = {"code": {"temperature": 0}, "ideas": {"temperature": 1.0}}
 
-  <h2><span class="n">2</span>The Sampling Parameter Matrix</h2>
-  <p>Here are the battle-tested production configurations for four core archetypes:</p>
+def settings(model, task):
+    allowed = SUPPORTED[model]
+    return {k: v for k, v in WANTED[task].items() if k in allowed}
 
-  <div id="diagram1"></div>
+for model in SUPPORTED:
+    print(model, settings(model, "code"))</code></pre>
+  <pre><code data-lang="text">local-model {'temperature': 0}
+prompt-only-model {}</code></pre>
+<p>The model names here are placeholders. Fill the table from the reference page of each model you use, and note the date you checked.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>Single Parameter Tuning Priority</h2>
-  <ul><li><strong>1. Code Generation & JSON Extraction (Deterministic):</strong> `temperature=0.0`, `top_p=1.0`, `penalties=0.0`. Eliminates syntax errors, prevents hallucinated keys, and enforces rigid schema adherence.</li><li><strong>2. AI Agent Reasoning & Tool Calling (Analytical):</strong> `temperature=0.1 - 0.2`, `top_p=0.9`. Keeps tool arguments reliable while allowing slight flexibility for multi-step planning.</li><li><strong>3. Technical Documentation & Summarization (Focused):</strong> `temperature=0.3 - 0.5`, `top_p=0.9`, `presence_penalty=0.1`. Clear, professional tone with low hallucination risk.</li><li><strong>4. Creative Writing & Brainstorming (Exploratory):</strong> `temperature=0.8 - 1.0`, `top_p=0.95`, `presence_penalty=0.3`, `frequency_penalty=0.3`. High lexical diversity, engaging prose, and lateral conceptual hops.</li></ul><pre><code># Production Parameter Reference Matrix:
-# Task Type            | Temp | Top-P | Freq | Pres | Notes
-# --------------------------------------------------------------------
-# Code / SQL / JSON    | 0.0  | 1.0   | 0.0  | 0.0  | Pure determinism
-# Tool-Calling Agent   | 0.2  | 0.9   | 0.0  | 0.0  | Reliable parameters
-# Tech Docs / Support  | 0.4  | 0.9   | 0.1  | 0.1  | Clear & grounded
-# Creative Fiction     | 0.9  | 0.95  | 0.3  | 0.3  | Diverse vocabulary</code></pre><div class="callout"><p><strong>The Final Golden Rule:</strong> When in doubt, tune <strong>Temperature</strong> first. Keep Top-P at 0.9-1.0 and penalties at 0.0 until you have a specific, proven reason to adjust them.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the sampling recipe sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Measure, then decide</h2>
+<p>Take a handful of real inputs. Run each several times with one setting, then with another, and count what you care about: how many replies parse, how many are correct, how many are different. A single good reply tells you almost nothing, because the next draw may differ.</p>
+  <div id="trace3"></div>
+<p>Keep the inputs and the counts. When a provider releases a new model or removes a parameter, you can run the same set again and see at once what changed, without arguing from memory.</p>
+  <div id="fill4"></div>
+<p>Decide what would count as a pass before you look at the outputs, otherwise it is easy to prefer whichever you read last. For extraction that might be that every reply parses and the date is right. For names it might be that no two are near copies of each other. Write the bar down with the results.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Inference, Temperature & Sampling course.</p>
+    <p>You can pick a starting point, check support, and measure the result.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where choosing sampling parameters for code vs creative tasks applies.</li>
-    <li>Author a unit test or verification script exercising choosing sampling parameters for code vs creative tasks.</li>
-    <li>Document team architectural conventions regarding choosing sampling parameters for code vs creative tasks.</li>
+    <li>Write down the settings your own project sends and check each against the model's reference page.</li>
+    <li>Look back over the <a href="../reference/inference-sampling-cheatsheet.html">cheat sheet</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Choosing Sampling Parameters for Code vs Creative Tasks.
+    <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">Anthropic: Model deprecations</a>, under API parameter deprecations (checked December 2026).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I get variety without temperature?", "which settings suit JSON output?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +120,154 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Which parameter configuration is optimal for an agent executing automated code generation and JSON extraction?",
-    a: ["temperature=0.0, top_p=1.0, frequency_penalty=0.0, presence_penalty=0.0","temperature=1.5, top_p=0.5, frequency_penalty=2.0","temperature=0.8, top_p=0.2, presence_penalty=1.5","All parameters set to 10.0"],
-    c: 0,
-    why: "Code and structured data require zero temperature, no penalties, and deterministic greedy decoding."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "One right answer",
+      "body": "Low variety: temperature near 0, no penalties."
+    },
+    {
+      "title": "Conversation",
+      "body": "Start from the provider's default, and change it only if tests say so."
+    },
+    {
+      "title": "Many ideas",
+      "body": "More variety: a higher temperature, or ask for several options in the prompt."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Code & JSON (Zero Entropy)",
-            "lines": [
-                  "Temp: 0.0, Top-P: 1.0, Penalties: 0.0",
-                  "Zero syntax errors, 100% deterministic"
-            ]
-      },
-      {
-            "title": "Agent Tool Calling (Low Entropy)",
-            "lines": [
-                  "Temp: 0.2, Top-P: 0.9, Penalties: 0.0",
-                  "Stable tool arguments, focused planning"
-            ]
-      },
-      {
-            "title": "Creative Writing (High Entropy)",
-            "lines": [
-                  "Temp: 0.9, Top-P: 0.95, Penalties: 0.3",
-                  "Rich vocabulary, high conceptual diversity"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In the script above, what does settings(\"prompt-only-model\", \"ideas\") return?",
+  "a": [
+    "{'temperature': 1.0}",
+    "An empty dictionary",
+    "An error"
+  ],
+  "c": 1,
+  "why": "Its supported set is empty, so every wanted setting is filtered out. The request is then built from the prompt alone."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Choosing Sampling Parameters for Code vs Creative Tasks",
-      "def execute_flow():",
-      "    # Synthesizing sampling parameters: recommended prod...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Choosing Sampling Parameters for Code vs Creative Tasks"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Primary Knob: Temperature"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Secondary Knob: Top-P"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Count, do not guess",
+  "code": [
+    "replies = [\"mat\", \"mat\", \"sofa\", \"mat\", \"moon\"]",
+    "correct = 0",
+    "for r in replies:",
+    "    if r in (\"mat\", \"sofa\"):",
+    "        correct += 1",
+    "different = len(set(replies))"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "correct": "0"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "correct": "1"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "correct": "2"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "correct": "3"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "correct": "4"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "different": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "For structured code and data extraction, use temperature {1} with zero penalties, while creative tasks benefit from temperature {2} and slight penalties."
-],
-    blanks: [
-      {
-            "a": [
-                  "0.0"
-            ],
-            "why": "Zero temperature greedy decoding"
-      },
-      {
-            "a": [
-                  "0.8"
-            ],
-            "why": "Higher exploratory temperature"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Choose the direction",
+  "lines": [
+    "For extracting a date, you want <0> variety.",
+    "If a model rejects temperature, steer it with the <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "low",
+        "little",
+        "less"
+      ],
+      "why": "There is one right answer."
+    },
+    {
+      "a": [
+        "prompt"
+      ],
+      "why": "Words are the control that remains."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should frequency and presence penalties be avoided during JSON schema generation?",
-      a: ["Penalties punish repeating keys like 'name', 'type', or brackets, causing the model to invent broken or mangled JSON syntax","Penalties make JSON files too large","JSON is only supported in Python","Penalties turn off internet access"],
-      c: 0,
-      why: "Structured data requires repeating identical keys and punctuation; penalties break schema validity."
-    },
-    {
-      q: "What is the single most important parameter to adjust when a model produces repetitive, boring responses in chat?",
-      a: ["Increase temperature from 0.2 to 0.7-0.8 and add a slight presence penalty (e.g. 0.2)","Set temperature to 0.0","Turn off the computer","Delete the system prompt"],
-      c: 0,
-      why: "Modest temperature increases and presence penalties encourage topic diversity."
-    },
-    {
-      q: "How does setting temperature=0.2 benefit autonomous coding agents that invoke tools?",
-      a: ["It prevents erratic syntax errors while giving the model slight flexibility in multi-step plan formulation","It makes tool calls free","It compiles code into assembly","It allows tools to run without permissions"],
-      c: 0,
-      why: "Low temperature keeps tool argument schemas stable while allowing reasoned planning."
-    },
-    {
-      q: "What parameter controls the maximum length of generated text?",
-      a: ["max_tokens (or max_completion_tokens)","temperature","top_p","seed"],
-      c: 0,
-      why: "max_tokens caps the number of output tokens the model is permitted to generate."
-    }
-  ]);
+  {
+    "q": "What decides first whether you may send a temperature?",
+    "a": [
+      "The task",
+      "The length of the prompt",
+      "The model and API version",
+      "Your random seed"
+    ],
+    "c": 2,
+    "why": "The task says what you would like. The model's reference says what it accepts."
+  },
+  {
+    "q": "A Claude 4.7 or later model returns 400 for temperature 0.2. What is the fix?",
+    "a": [
+      "Remove it and state the need in the prompt",
+      "Send 0 instead, which every model accepts",
+      "Retry until it works",
+      "Add top_k as well to balance it"
+    ],
+    "c": 0,
+    "why": "Non-default values are rejected, and top_k is affected too."
+  },
+  {
+    "q": "A JSON reply stops halfway. Which setting do you check first?",
+    "a": [
+      "Presence penalty",
+      "Max tokens",
+      "The seed",
+      "Top-k"
+    ],
+    "c": 1,
+    "why": "The length limit cuts output off. The others affect which tokens are chosen."
+  },
+  {
+    "q": "How should you compare two settings?",
+    "a": [
+      "Read one reply from each",
+      "Trust a tutorial's numbers",
+      "Pick the higher value for quality",
+      "Run many inputs and count results"
+    ],
+    "c": 3,
+    "why": "Output varies, so one reply is not evidence."
+  }
+]);
 </script>
 </body>
 </html>

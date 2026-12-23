@@ -26,67 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Temperature</span>
 
   <h1 class="lesson-title">Temperature: Controlling Sharpness of the Distribution</h1>
-  <p class="lesson-lede">
-    The mechanics of temperature: dividing logits before Softmax to control the entropy and sharpness of the distribution.
-  </p>
+  <p class="lesson-lede">Greedy always says <i>mat</i>. You would like <i>sofa</i> now and then, without <i>banana</i> turning up all over the place. One number sets that balance.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematical and behavioral mechanics of the temperature parameter.</span>
-    <span><b>Mission link</b> Mastering temperature: controlling sharpness of the distribution across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Apply a temperature to logits and predict what it does to the odds</span>
+    <span><b>Mission link</b> The setting you will meet most often</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Temperature: Controlling Sharpness of the Distribution</h2>
-  <p><strong>Temperature ($T$)</strong> is the most widely used knob in generative AI. It is borrowed directly from statistical thermodynamics (the Boltzmann distribution). Temperature controls the <strong>entropy (randomness)</strong> of token sampling by scaling logits <em>before</em> they enter the Softmax function:</p>
+  <h2><span class="n">1</span>First, roll the dice</h2>
+<p><b>Sampling</b> means drawing a token at random, where each token's chance is its probability. With our six words, <i>mat</i> comes up about 59 times in 100 and <i>sofa</i> about 22. Python's <code>random.choices</code> does this draw for us, given a list of weights.</p>
+<p><b>Temperature</b>, written T, is a number you divide every logit by before softmax. Nothing else changes. A T of 1 leaves the scores as they were. A T below 1 makes the gaps between scores bigger, so the favourite gets more of the probability. A T above 1 makes the gaps smaller, so the others get more of a chance.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The mechanics of temperature: dividing logits before Softmax to control the entropy and sharpness of the distribution.
-  </div>
+logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5, "moon": 0.0, "banana": -1.0}
 
-  <div id="predict1"></div>
+def probs(logits, t):
+    scaled = {w: x / t for w, x in logits.items()}
+    top = max(scaled.values())
+    powers = {w: math.exp(x - top) for w, x in scaled.items()}
+    total = sum(powers.values())
+    return {w: p / total for w, p in powers.items()}
 
-  <h2><span class="n">2</span>Temperature Logit Scaling Effect</h2>
-  $$P(w_i) = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}}$$
+print("word     T=0.5  T=1.0  T=2.0")
+for word in logits:
+    row = "  ".join(f"{probs(logits, t)[word]:.3f}" for t in (0.5, 1.0, 2.0))
+    print(f"{word:7}  {row}")</code></pre>
+  <pre><code data-lang="text">word     T=0.5  T=1.0  T=2.0
+mat      0.839  0.589  0.387
+sofa     0.114  0.217  0.235
+floor    0.042  0.131  0.183
+roof     0.006  0.048  0.111
+moon     0.000  0.011  0.052
+banana   0.000  0.004  0.032</code></pre>
+<p>Read the table by row. For <i>mat</i>, lowering T to 0.5 lifts it from 0.589 to about 0.84. Raising T to 2 drops it below 0.4. For <i>banana</i> the direction is reversed: it is nearly impossible at 0.5 and has a real chance at 2.</p>
+<p>The order of the words never changes. Temperature cannot make <i>moon</i> more likely than <i>mat</i>. It only decides how much the leader leads by.</p>
+  <div id="cards1"></div>
+<p>Work one case by hand to see why this happens. <i>mat</i> and <i>sofa</i> differ by 1. Divide both scores by 0.5 and they become 8 and 6, a difference of 2, so <i>mat</i> is now about 7.4 times as likely as <i>sofa</i> where it was 2.7 times before. Divide by 2 instead and they become 2 and 1.5, a difference of 0.5, and the ratio falls to about 1.6.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>Zero is a special case</h2>
+<p>You cannot divide by zero, so a temperature of exactly 0 has to be handled on purpose. Software that accepts it usually means greedy: take the top token. The Hugging Face library is strict here. Its temperature processor raises an error for 0 and tells you to turn sampling off instead.</p>
+<p>Temperature does not add knowledge. A higher setting will not make a model more clever, and a lower one will not make a wrong answer right. It changes which of the model's existing options get picked.</p>
+  <div id="trace2"></div>
+<p>The trace looks at only two words. Their scores differ by 1. At T=0.5 the difference acts like 2, and at T=2 it acts like 0.5, so <i>mat</i> takes a bigger or smaller share of the pair.</p>
+  <div id="predict3"></div>
+<p>The effect also builds up over a long answer. Every token is another draw, so even a small chance of a strange word at one step becomes likely somewhere across hundreds of steps. That is why a high temperature can look fine in one short reply and fall apart in a long one. Judge a setting on outputs of the length you really need, and run more than one of them, since each run is a different draw.</p>
 
-  <h2><span class="n">3</span>The Temperature Dial</h2>
-  <p>Let us observe how temperature alters the exact same logits $[10.0, 5.0, 1.0]$:</p><ul><li><strong>Low Temperature ($T = 0.2$ - Cold & Sharp):</strong> Scaled logits: $[50.0, 25.0, 5.0]$. The difference is magnified astronomically! Softmax probability for token 1 is $99.99999\%$. The model becomes nearly deterministic, confident, and factual.</li><li><strong>Standard Temperature ($T = 1.0$ - Natural):</strong> Scaled logits: $[10.0, 5.0, 1.0]$. The model reflects its true unvarnished training probabilities ($99.3\%$, $0.7\%$).</li><li><strong>High Temperature ($T = 2.0$ - Hot & Flat):</strong> Scaled logits: $[5.0, 2.5, 0.5]$. The peak is flattened! Token 1 drops to $88\%$, and lower-ranked tokens get a fighting chance. The model becomes creative, diverse—and eventually hallucinatory gibberish at $T > 1.5$.</li></ul><pre><code># The Temperature Spectrum:
-# T = 0.0:  Deterministic, analytical, exact (Code, Math, JSON)
-# T = 0.3:  Focused, conservative, low hallucination (Technical docs)
-# T = 0.7:  Balanced creativity and coherence (Standard chat, blogging)
-# T = 1.2+: High variance, poetic, unpredictable (Brainstorming, wild fiction)</code></pre><div class="callout"><p><strong>The Temperature Rule:</strong> As temperature approaches $0$, the distribution becomes a single sharp spike (Argmax). As temperature approaches $\infty$, the distribution flattens into pure uniform noise.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the temperature sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: a sampler with temperature</h2>
+<p>Build the two cases: greedy at zero, a weighted draw otherwise.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematical and behavioral mechanics of the temperature parameter.</p>
+    <p>You can divide logits by T and explain sharper and flatter.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where temperature: controlling sharpness of the distribution applies.</li>
-    <li>Author a unit test or verification script exercising temperature: controlling sharpness of the distribution.</li>
-    <li>Document team architectural conventions regarding temperature: controlling sharpness of the distribution.</li>
+    <li>Add T=0.1 and T=10 columns to the table and predict them first.</li>
+    <li>Go on to <a href="0004-top-k-sampling.html">Lesson 04</a>, which stops banana from being picked at all.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Temperature: Controlling Sharpness of the Distribution.
+    <a href="https://github.com/huggingface/transformers/blob/main/src/transformers/generation/logits_process.py">transformers: logits_process.py</a>, the class TemperatureLogitsWarper, which divides the scores by the temperature and rejects 0.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "why is it called temperature?", "what temperature should I start with?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,139 +115,154 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens mathematically to the probability distribution when temperature is set very low (e.g. T = 0.2)?",
-    a: ["The distribution becomes extremely sharp and peaked: the highest logit dominates, approaching greedy decoding","The distribution flattens into complete uniform randomness","All probabilities become negative","The model outputs zero tokens"],
-    c: 0,
-    why: "Low temperature sharpens the distribution, concentrating almost all probability mass on the top token."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "T near 0",
+      "body": "Almost all the probability sits on the top token. It behaves like greedy."
+    },
+    {
+      "title": "T = 1",
+      "body": "The model's own probabilities, unchanged."
+    },
+    {
+      "title": "T above 1",
+      "body": "A flatter spread. More surprise, and more nonsense."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Low Temperature (T = 0.2)",
-            "lines": [
-                  "Logits divided by 0.2 (Multiplied by 5)",
-                  "Probability spike on #1 candidate",
-                  "Conservative, focused, deterministic"
-            ]
-      },
-      {
-            "title": "Default Temperature (T = 1.0)",
-            "lines": [
-                  "Logits unchanged",
-                  "Natural language distribution",
-                  "Balanced coherence and diversity"
-            ]
-      },
-      {
-            "title": "High Temperature (T = 2.0)",
-            "lines": [
-                  "Logits divided by 2 (Flattened)",
-                  "Probability spread across many tokens",
-                  "Creative, diverse, but prone to gibberish"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Same scores, three temperatures",
+  "code": [
+    "import math",
+    "for t in [0.5, 1.0, 2.0]:",
+    "    a = math.exp(4.0 / t)",
+    "    b = math.exp(3.0 / t)",
+    "    share = round(a / (a + b), 3)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "t": "0.5"
       }
-]
-  });
+    },
+    {
+      "line": 4,
+      "vars": {
+        "share": "0.881"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "t": "1.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "share": "0.731"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "t": "2.0"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "share": "0.622"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Temperature: Controlling Sharpness of the Distribution",
-      "def execute_flow():",
-      "    # The mechanics of temperature: dividing logits befo...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Temperature: Controlling Sharpness of the Distribution"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "0.0 - 0.2 (Cold)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "0.5 - 0.7 (Warm)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "1.0 - 1.5 (Hot)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "At a very high temperature, such as 100, what do the six probabilities look like?",
+  "a": [
+    "All close to one sixth",
+    "All of it on mat",
+    "All of it on banana"
+  ],
+  "c": 0,
+  "why": "Dividing by 100 makes every score almost zero, so the gaps nearly vanish. The order stays, and banana is still last by a hair."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Lowering temperature divides logits to make the probability distribution {1}, while raising temperature flattens it toward {2} noise."
-],
-    blanks: [
-      {
-            "a": [
-                  "sharp"
-            ],
-            "why": "Concentrated peak on top tokens"
-      },
-      {
-            "a": [
-                  "uniform"
-            ],
-            "why": "Equal probability across all choices"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "choose() ignores the temperature. Make it return the top word when t is 0, and otherwise draw from softmax of the logits divided by t. Use the rng that is passed in.",
+  "starter": "import math, random\n\ndef choose(logits, t, rng):\n    words = list(logits)\n    weights = [math.exp(logits[w]) for w in words]\n    return rng.choices(words, weights)[0]\n\nprint(choose({\"mat\": 4.0, \"sofa\": 3.0}, 1.0, random.Random(1)))\n",
+  "solution": "import math, random\n\ndef choose(logits, t, rng):\n    if t == 0:\n        return max(logits, key=logits.get)\n    words = list(logits)\n    top = max(logits.values())\n    weights = [math.exp((logits[w] - top) / t) for w in words]\n    return rng.choices(words, weights)[0]\n\nprint(choose({\"mat\": 4.0, \"sofa\": 3.0}, 1.0, random.Random(1)))\n",
+  "tests": [
+    {
+      "code": "L = {\"sofa\": 3.0, \"mat\": 4.0}\nassert all(choose(L, 0, random.Random(i)) == \"mat\" for i in range(50))",
+      "message": "At t=0 the top word always wins"
+    },
+    {
+      "code": "L = {\"mat\": 4.0, \"sofa\": 3.0}\nr = random.Random(0)\nn = sum(choose(L, 0.1, r) == \"sofa\" for _ in range(2000))\nassert n < 10",
+      "message": "At t=0.1 sofa is very rare"
+    },
+    {
+      "code": "L = {\"mat\": 4.0, \"sofa\": 3.0}\nr = random.Random(0)\nn = sum(choose(L, 10, r) == \"sofa\" for _ in range(2000))\nassert n > 800",
+      "message": "At t=10 the two are close to even"
+    }
+  ],
+  "hints": [
+    "Handle t == 0 first and return early.",
+    "The weight is math.exp((logit - top) / t)."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What setting of temperature is recommended when writing code or compiling SQL queries with an LLM?",
-      a: ["Low temperature (0.0 to 0.2) to ensure precise syntax and eliminate creative hallucinations","High temperature (1.8)","Negative temperature (-1.0)","Temperature does not affect code"],
-      c: 0,
-      why: "Code requires rigid syntactic precision and deterministic logic; low temperature prevents creative errors."
-    },
-    {
-      q: "What happens if you set temperature to 3.0 or higher during generation?",
-      a: ["The probability distribution becomes almost completely flat, resulting in bizarre, nonsensical, and ungrammatical token salad","The model becomes a superintelligence","The model runs in reverse","The computer processor melts"],
-      c: 0,
-      why: "Excessive temperature flattens probabilities, making random low-frequency tokens just as likely as sensible words."
-    },
-    {
-      q: "Does temperature change the order of token rankings (does token #2 ever have higher probability than token #1)?",
-      a: ["No; temperature scales logits monotonically, so the relative ranking of tokens never changes, only their relative probabilities","Yes; high temperature reverses the order","Yes; temperature shuffles tokens","Only on odd-numbered tokens"],
-      c: 0,
-      why: "Dividing all logits by a positive scalar preserves the monotonic order: if z1 > z2, then z1/T > z2/T."
-    },
-    {
-      q: "Where did the concept of 'Temperature' in Softmax originate?",
-      a: ["Statistical physics and thermodynamics (the Boltzmann distribution modeling energy states of gas molecules)","Meteorology weather forecasting","Cooking ovens","Automobile engines"],
-      c: 0,
-      why: "The Softmax temperature formulation is mathematically identical to the Boltzmann distribution in thermal physics."
-    }
-  ]);
+  {
+    "q": "How is temperature applied?",
+    "a": [
+      "Added to each logit",
+      "Each probability is multiplied by it",
+      "Each logit is divided by it",
+      "It caps the number of tokens"
+    ],
+    "c": 2,
+    "why": "Divide, then softmax. Adding the same number to every logit would change nothing."
+  },
+  {
+    "q": "What does T below 1 do?",
+    "a": [
+      "Gives the leading token a bigger share",
+      "Reorders the tokens",
+      "Removes the tail of unlikely tokens completely",
+      "Makes the model read less text"
+    ],
+    "c": 0,
+    "why": "Gaps grow, so the favourite gains. Nothing is removed; unlikely tokens only become less likely."
+  },
+  {
+    "q": "Why is T=0 handled as a special case?",
+    "a": [
+      "It makes all tokens equally likely",
+      "Dividing by zero is impossible",
+      "It doubles the cost of every request sent",
+      "Softmax needs T above 1"
+    ],
+    "c": 1,
+    "why": "Software treats 0 as greedy or rejects it. Very high T, not zero, evens the tokens out."
+  },
+  {
+    "q": "An answer is factually wrong at T=1. What will a lower T do?",
+    "a": [
+      "Make it correct",
+      "Add the missing facts to the model",
+      "Nothing you can rely on to fix it",
+      "Force a refusal"
+    ],
+    "c": 2,
+    "why": "A low T repeats the model's favourite, which may be the wrong one."
+  }
+]);
 </script>
 </body>
 </html>

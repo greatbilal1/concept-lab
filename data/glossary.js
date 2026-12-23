@@ -10227,7 +10227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Coding Agent",
-    "def": "An autonomous AI system that reasons, uses tools (file edits, terminals), and iterates to achieve software engineering goals.",
+    "def": "A model used in a loop with tools, such as reading files, editing and running commands, that reacts to the results.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10237,7 +10237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReAct Pattern",
-    "def": "An architecture interleaving verbal reasoning ('Thoughts') with environmental tool invocations ('Actions') and feedback ('Observations').",
+    "def": "A method from a 2022 research paper in which a model alternates written reasoning with actions.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10247,7 +10247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agency",
-    "def": "The capacity of an automated system to act independently upon its environment to achieve a specified objective.",
+    "def": "How far a system chooses its own steps and tool use instead of following a fixed, coded path.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10257,7 +10257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Calling",
-    "def": "A mechanism allowing language models to emit structured arguments to invoke predefined host functions.",
+    "def": "The model emits a structured request naming a tool and its arguments; the program or provider runs it and returns the result.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10267,7 +10267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exact String Replacement",
-    "def": "A safe file-editing technique that substitutes a target code block identified by surrounding context lines.",
+    "def": "An edit that gives old and new text, where the old text must match exactly one place.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10277,7 +10277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Lexical Search",
-    "def": "Exact text and regular-expression searching (grep) across files to locate specific symbols and patterns.",
+    "def": "Searching files for exact text or a pattern, for example with grep.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10287,7 +10287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Memory",
-    "def": "Dynamic, in-session state tracking (such as todo lists and scratchpads) used during active execution.",
+    "def": "Notes for the current task, such as a to-do list: what is done, next and decided.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10297,7 +10297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Persistent Memory",
-    "def": "Repository-scoped markdown files documenting architectural rules, conventions, and verified facts across sessions.",
+    "def": "Files such as CLAUDE.md or AGENTS.md that are loaded in new sessions. Guidance, not enforcement.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10307,7 +10307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Compaction",
-    "def": "Summarizing or pruning conversation history when approaching token window limits to preserve capacity.",
+    "def": "Summarizing or clearing parts of a long conversation to free room in the context window.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10317,7 +10317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Thrashing",
-    "def": "A failure mode where an agent makes circular, guessing edits that break tests in an endless loop.",
+    "def": "Repeated edits that keep failing in the same ways without new information.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10327,7 +10327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A mechanism that halts automated agent repair loops after a threshold of failed attempts to request human input.",
+    "def": "A rule that stops a repair loop, for example when the same error repeats, so that something can change.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10337,7 +10337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Human-in-the-Loop",
-    "def": "An engineering workflow where a human guides architecture, sets boundaries, and reviews agent diffs.",
+    "def": "A person sets the goal and limits, approves risky actions and reviews the diff.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10347,7 +10347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Software Specification",
-    "def": "A precise document defining functional requirements, technical constraints, invariants, and acceptance criteria.",
+    "def": "A prompt, or a file it points to, that states the behaviour you will accept in a way that can be checked.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10357,7 +10357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Living Contract",
-    "def": "A specification maintained in version control alongside code and validated by automated tests.",
+    "def": "This course's name for a spec stored with the code, changed in the same commit and checked by something that can fail.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10367,7 +10367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Invariant",
-    "def": "A universal business rule or structural truth that must remain valid across all state transitions.",
+    "def": "Something that stays true for every valid input, such as the shares adding up to the bill.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10377,7 +10377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Functional Requirement",
-    "def": "A specification of what a system must do from the perspective of user capabilities and business outcomes.",
+    "def": "What the system does, as seen by whoever uses it; checkable without reading the source.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10387,7 +10387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Implementation Constraint",
-    "def": "A technical boundary or limitation governing how a requirement must be built (libraries, patterns, performance).",
+    "def": "A limit on how the code may be built, such as standard library only.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10397,7 +10397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Goal",
-    "def": "An explicit statement of what is deliberately excluded from scope to prevent agent over-engineering.",
+    "def": "Something that could reasonably be a goal but is explicitly chosen not to be.",
     "course": "prompting-vs-specification",
     "section": "boundaries",
     "tags": [
@@ -10407,7 +10407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Machine-Verifiable Criterion",
-    "def": "An acceptance criterion that can be objectively proven true or false via an automated command or test.",
+    "def": "An acceptance condition that a command can answer pass or fail with no opinion involved.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10417,7 +10417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Example-Driven Specification",
-    "def": "Using concrete input-output payloads (JSON, code) to eliminate semantic ambiguity in requirements.",
+    "def": "A spec that fixes the meaning of its rules with concrete inputs and expected results.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10427,7 +10427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Reference",
-    "def": "An existing production file in the repository cited in a spec as an exemplary pattern to replicate.",
+    "def": "An existing file in the project that a spec names as the pattern to copy.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10437,7 +10437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Iterative Spec Refinement",
-    "def": "The practice of using agent repository probes to surface hidden friction and sharpen specifications.",
+    "def": "Improving a spec by asking what is unclear, building, and writing each answer back into the file.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -10447,7 +10447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "The gradual divergence of a codebase from its intended design principles due to uncoordinated changes.",
+    "def": "A codebase slowly moving away from its intended design.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -10457,7 +10457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "An explicit limit halting automated agent loops when verification criteria fail repeatedly.",
+    "def": "A stated limit that halts an agent after repeated failed attempts and has it report.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -11427,7 +11427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Machine Learning",
-    "def": "A programming paradigm where algorithms discover mathematical rules from data rather than following hand-coded logic.",
+    "def": "Training a program, called a model, to make predictions or content from data instead of hand-writing the rules.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11437,7 +11437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Probabilistic System",
-    "def": "A system whose outputs are governed by statistical probability distributions rather than fixed static paths.",
+    "def": "A system whose output is picked by chance from probabilities, so the same input can give different results.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11447,7 +11447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervised Learning",
-    "def": "Training a model on paired input-output examples (X -> Y) to predict labels for unseen data.",
+    "def": "Learning from examples that come with the correct answers.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11457,7 +11457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inference",
-    "def": "The read-only phase of evaluating a trained model on new inputs using frozen mathematical weights.",
+    "def": "Using a trained model on new input. The weights are read, not changed.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11467,7 +11467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Weights",
-    "def": "The learned numerical parameters inside a neural network that encode statistical patterns and knowledge.",
+    "def": "The numbers a model multiplies or adds up to produce its output; training sets them.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11477,7 +11477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fine-Tuning",
-    "def": "An additional training phase that continues optimization on a domain dataset to adapt an existing model.",
+    "def": "Further training of an already trained model on extra data.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11487,7 +11487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hallucination",
-    "def": "The generation of plausible-sounding but factually false, unverified statements by a language model.",
+    "def": "A statement from a model that sounds plausible but is false.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11497,7 +11497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stochasticity",
-    "def": "Randomness and probabilistic variation inherent in sampling tokens from a distribution.",
+    "def": "Chance in how output is produced, for example when picking the next word.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11507,7 +11507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Grounding",
-    "def": "Anchoring model generation to verified facts retrieved from external documents, databases, or tools.",
+    "def": "Giving the model trusted text and asking it to answer from that.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11517,7 +11517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chain of Thought",
-    "def": "A prompting technique encouraging models to generate intermediate reasoning tokens before arriving at an answer.",
+    "def": "Prompting that has a model write intermediate reasoning steps before its answer.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [
@@ -11527,7 +11527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-Time Compute",
-    "def": "Allocating extra inference tokens for a model to deliberate, backtrack, and evaluate multiple reasoning steps.",
+    "def": "Extra computation spent while answering, such as generating longer reasoning, rather than during training.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [
@@ -11537,7 +11537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Agent",
-    "def": "A software system pairing a foundation model with tools, memory, and a ReAct loop to achieve complex goals.",
+    "def": "A system in which a model directs its own steps and tool use to reach a goal.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [
@@ -11557,7 +11557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Feature Matrix",
-    "def": "A 2D matrix (X) where rows represent individual instances and columns represent measured input variables.",
+    "def": "The table of inputs, called X: one row per example, one column per feature.",
     "course": "machine-learning",
     "section": "problem",
     "tags": [
@@ -11567,7 +11567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Leakage",
-    "def": "A flaw where information from validation or test datasets inadvertently contaminates the training phase.",
+    "def": "Building a model with information that would not be available at prediction time, such as averages computed from test rows.",
     "course": "machine-learning",
     "section": "problem",
     "tags": [
@@ -11577,7 +11577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mean Squared Error",
-    "def": "A regression loss function computing the average of squared differences between predictions and targets.",
+    "def": "The average of the squared differences between predictions and labels, so large misses weigh heavily.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11587,7 +11587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Entropy Loss",
-    "def": "A classification loss function penalizing differences between predicted probabilities and ground-truth classes.",
+    "def": "Also called log loss: minus the logarithm of the probability given to what actually happened.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11597,7 +11597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Gradient Descent",
-    "def": "An optimization algorithm that iteratively adjusts model weights in the direction of steepest downward slope.",
+    "def": "Repeatedly measuring the slope of the loss and stepping the parameters against it.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11607,7 +11607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Overfitting",
-    "def": "A failure mode where a model memorizes training noise and fails to generalize to unseen test data.",
+    "def": "Matching the training set so closely that predictions on new data fail.",
     "course": "machine-learning",
     "section": "regularization",
     "tags": [
@@ -11627,7 +11627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Early Stopping",
-    "def": "Halting the training loop at the exact epoch where validation loss reaches its minimum before rising.",
+    "def": "Ending training before the model fully converges, typically when validation loss starts to rise.",
     "course": "machine-learning",
     "section": "regularization",
     "tags": [
@@ -11637,7 +11637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "F1-Score",
-    "def": "The harmonic mean of precision and recall, balancing false alarms against missed detections.",
+    "def": "The harmonic mean of precision and recall; it stays low if either one is low.",
     "course": "machine-learning",
     "section": "metrics-ops",
     "tags": [
@@ -11657,7 +11657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "XGBoost",
-    "def": "An optimized gradient boosted decision tree library that dominates machine learning on tabular data.",
+    "def": "A library that builds ensembles of decision trees whose scores are added together.",
     "course": "machine-learning",
     "section": "metrics-ops",
     "tags": [
@@ -11667,7 +11667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Artificial Neuron",
-    "def": "A mathematical building block computing a weighted sum of inputs plus bias passed through a non-linear activation.",
+    "def": "Multiplies each input by a weight, adds them and a bias, and passes the total through an activation.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11677,7 +11677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ReLU",
-    "def": "Rectified Linear Unit (max(0, x)) — the standard activation function providing constant gradient 1.0 for positive inputs.",
+    "def": "Rectified linear unit, max(0, x). Its slope is 1 for positive inputs and 0 for negative ones.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11687,7 +11687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Universal Approximation Theorem",
-    "def": "The mathematical proof that feedforward networks with non-linear activations can approximate any continuous function.",
+    "def": "With enough neurons in one hidden layer and a non-linear activation, a network can approximate any continuous function. It does not say training will find the weights.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11697,7 +11697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Layer Perceptron",
-    "def": "A feedforward neural network comprising multiple fully connected layers of neurons.",
+    "def": "A network of fully connected layers: inputs, one or more hidden layers and an output layer.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11707,7 +11707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Softmax",
-    "def": "A function that normalizes raw logits into a valid probability distribution that sums to 1.0.",
+    "def": "Turns raw scores into positive numbers that sum to 1.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11717,7 +11717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Loss Landscape",
-    "def": "The non-convex mathematical surface defining loss across high-dimensional parameter space.",
+    "def": "The loss seen as a surface over all the parameters. With hidden layers it is generally non-convex.",
     "course": "neural-networks",
     "section": "forward-loss",
     "tags": [
@@ -11727,7 +11727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Backpropagation",
-    "def": "An algorithm using the calculus chain rule in reverse to compute exact parameter gradients for all weights efficiently.",
+    "def": "Computes the gradient of every parameter by multiplying local slopes from the loss backwards.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11737,7 +11737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AdamW",
-    "def": "An adaptive optimization algorithm that decouples weight decay regularization from momentum step updates.",
+    "def": "A version of Adam that applies weight decay separately from the gradient step.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11747,7 +11747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Learning Rate Warmup",
-    "def": "A schedule gradually ramping learning rate from zero to protect early random weights from destructive gradient shock.",
+    "def": "Starting with a small learning rate and raising it over the first part of training.",
     "course": "neural-networks",
     "section": "backprop",
     "tags": [
@@ -11757,7 +11757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vanishing Gradient",
-    "def": "The exponential decay of error gradients across deep layers, causing early layers to cease learning.",
+    "def": "A gradient that shrinks as it is multiplied back through many layers, so early layers learn very slowly.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [
@@ -11767,7 +11767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Residual Skip Connection",
-    "def": "An architectural shortcut (y = F(x) + x) providing an uninterrupted gradient highway across deep layers.",
+    "def": "A block that outputs F(x) + x, giving the gradient a direct route back.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [
@@ -11777,7 +11777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Representation Learning",
-    "def": "The capability of deep networks to automatically discover hierarchical feature abstractions directly from raw data.",
+    "def": "Training that finds its own useful description of the input in the hidden layers.",
     "course": "neural-networks",
     "section": "stability",
     "tags": [
@@ -11907,7 +11907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Transformer",
-    "def": "A parallel neural network architecture based entirely on self-attention mechanisms without recurrent loops.",
+    "def": "A neural network built from attention and per-word feed-forward layers, with no recurrence.",
     "course": "transformers-attention",
     "section": "attention-core",
     "tags": [
@@ -11917,7 +11917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Self-Attention",
-    "def": "An operation where every token in a sequence computes pairwise attention weights over all other tokens in parallel.",
+    "def": "Each token of a sequence scores the tokens of that same sequence and takes a weighted mix of them.",
     "course": "transformers-attention",
     "section": "attention-core",
     "tags": [
@@ -11927,7 +11927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "QKV Projections",
-    "def": "Queries (seeking), Keys (advertising), and Values (content) derived from token embeddings via learned matrices.",
+    "def": "Query, key and value vectors, made by multiplying a token vector by three learned matrices.",
     "course": "transformers-attention",
     "section": "attention-core",
     "tags": [
@@ -11937,7 +11937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scaled Dot-Product",
-    "def": "Computing attention as softmax(Q K^T / sqrt(d_k)) V, scaling to prevent vanishing gradients.",
+    "def": "softmax(Q K^T / sqrt(d_k)) V. The division keeps large dot products from saturating softmax.",
     "course": "transformers-attention",
     "section": "math-heads",
     "tags": [
@@ -11947,7 +11947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Head Attention",
-    "def": "Splitting embedding dimensions into parallel heads to track multiple relational subspaces simultaneously.",
+    "def": "Several smaller attentions run side by side, each with its own matrices; their outputs are joined and mixed.",
     "course": "transformers-attention",
     "section": "math-heads",
     "tags": [
@@ -11957,7 +11957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "FlashAttention",
-    "def": "A GPU SRAM-tiled attention algorithm computing exact self-attention with high IO efficiency and speed.",
+    "def": "An exact attention algorithm that works in tiles to move less data between GPU memory levels.",
     "course": "transformers-attention",
     "section": "math-heads",
     "tags": [
@@ -11967,7 +11967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Permutation Invariance",
-    "def": "The mathematical property where shuffling input order produces identically shuffled outputs.",
+    "def": "A result that does not change when the input order changes. Self-attention without positions is permutation equivariant: shuffled input gives the same outputs, shuffled.",
     "course": "transformers-attention",
     "section": "order-masks",
     "tags": [
@@ -11977,7 +11977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RoPE",
-    "def": "Rotary Position Embedding — rotating Query and Key vectors in complex space to represent relative token distance naturally.",
+    "def": "Rotary position embedding: rotates query and key vectors by position, so scores depend on the offset between tokens.",
     "course": "transformers-attention",
     "section": "order-masks",
     "tags": [
@@ -11987,7 +11987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Causal Masking",
-    "def": "Masking future tokens with -infinity in decoders to enforce strictly autoregressive past-only attention.",
+    "def": "Setting scores for later positions to -infinity so each token attends only to itself and earlier ones.",
     "course": "transformers-attention",
     "section": "order-masks",
     "tags": [
@@ -11997,7 +11997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoder-Only",
-    "def": "A transformer architecture using causal masking to generate text autoregressively (GPT, Llama).",
+    "def": "A Transformer that uses causal attention and predicts one token at a time, as GPT does.",
     "course": "transformers-attention",
     "section": "block-arch",
     "tags": [
@@ -12007,7 +12007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Feed-Forward Network",
-    "def": "The point-wise MLP sub-layer in a transformer block that acts as a key-value factual memory store.",
+    "def": "The sub-layer that transforms each token separately: expand, apply a nonlinearity, shrink back.",
     "course": "transformers-attention",
     "section": "block-arch",
     "tags": [
@@ -12017,7 +12017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RMSNorm",
-    "def": "Root Mean Square Normalization — a streamlined, high-performance variant of LayerNorm used in modern LLMs.",
+    "def": "Normalization that divides by the root mean square without subtracting the mean.",
     "course": "transformers-attention",
     "section": "block-arch",
     "tags": [
@@ -12147,7 +12147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token",
-    "def": "A statistical subword fragment of text (roughly 4 characters or 0.75 words in English) processed by LLMs.",
+    "def": "A piece of text a model works with: a word, part of a word, a character or a byte. How much text one covers depends on the model and language.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12157,7 +12157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Fill Phase",
-    "def": "The parallel GPU forward pass that processes all input prompt tokens simultaneously before generation begins.",
+    "def": "The stage where the model processes the input prompt before it produces the first output token.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12167,7 +12167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoding Phase",
-    "def": "The sequential autoregressive generation of output tokens, requiring one GPU forward pass per token.",
+    "def": "The stage where the model writes its output, one token after another.",
     "course": "tokens-context",
     "section": "tokens",
     "tags": [
@@ -12177,7 +12177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Time-to-First-Token",
-    "def": "The elapsed duration from sending a request until the first generated token streams back from the model.",
+    "def": "The time from sending a prompt until the first piece of output appears.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12187,7 +12187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tokens-Per-Second",
-    "def": "The generation throughput speed measuring how many output tokens the model emits per second.",
+    "def": "How many output tokens arrive each second once writing has started.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12197,7 +12197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quadratic Attention",
-    "def": "The O(N^2) memory and compute scaling of self-attention where doubling sequence length quadruples cost.",
+    "def": "Full self-attention, whose time and memory grow with the square of the sequence length: double the length, about four times the work.",
     "course": "tokens-context",
     "section": "latency",
     "tags": [
@@ -12207,7 +12207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "FlashAttention",
-    "def": "An exact, IO-aware tiled self-attention algorithm computing attention in GPU SRAM without HBM memory bottlenecks.",
+    "def": "An exact attention algorithm that splits the work into tiles to cut reads and writes between large GPU memory and fast on-chip memory.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12217,7 +12217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Needle-in-a-Haystack",
-    "def": "A benchmark evaluating retrieval accuracy when a specific fact is inserted at varying depths in long text.",
+    "def": "A test that plants a known fact at chosen depths in long filler text and checks whether the model can retrieve it.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12227,7 +12227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sliding Window Attention",
-    "def": "An attention pattern restricting attention to a local window of W tokens, converting complexity to linear O(N * W).",
+    "def": "Attention limited to nearby tokens, so work grows in a straight line with length. Distant tokens are not seen directly.",
     "course": "tokens-context",
     "section": "optimization",
     "tags": [
@@ -12237,7 +12237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Summarization Buffer",
-    "def": "A conversation management pattern condensing older evicted turns into a pinned summary block.",
+    "def": "A running summary of evicted turns, sent ahead of the recent turns.",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [
@@ -12247,7 +12247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Output Reserve",
-    "def": "Unused context window capacity intentionally reserved for the model's generated answer tokens.",
+    "def": "Room deliberately left in the context window for the reply.",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [
@@ -12257,7 +12257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Map-Reduce Summarization",
-    "def": "An architectural pattern summarizing large documents by processing chunks in parallel and reducing summaries.",
+    "def": "Processing chunks separately (map), then combining the partial results (reduce).",
     "course": "tokens-context",
     "section": "architecture",
     "tags": [
@@ -12267,7 +12267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Logits",
-    "def": "The unnormalized raw output scores produced by multiplying the final hidden state by the vocabulary matrix.",
+    "def": "The raw scores a model gives, one for each token in its vocabulary, before they are turned into probabilities.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12277,7 +12277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Softmax Function",
-    "def": "An exponential normalization function converting real-valued logits into a probability distribution summing to 1.0.",
+    "def": "Takes e to the power of each score and divides by the total, giving positive numbers that add up to 1.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12287,7 +12287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Greedy Decoding",
-    "def": "A deterministic decoding strategy that selects the single token with the highest probability (argmax) at each step.",
+    "def": "Always choosing the highest scoring token. No random draw is made.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12297,7 +12297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Temperature",
-    "def": "A hyperparameter dividing logits before Softmax to control the entropy, sharpness, and randomness of the distribution.",
+    "def": "A number the logits are divided by before softmax. Below 1 sharpens the distribution, above 1 flattens it.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12307,7 +12307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Top-K Sampling",
-    "def": "A truncation filter zeroing out all tokens outside the top K most probable candidates before sampling.",
+    "def": "Keeping only the K highest scoring tokens, rescaling their probabilities and drawing from them.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12317,7 +12317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Top-P (Nucleus)",
-    "def": "A dynamic sampling method keeping the smallest pool of top tokens whose cumulative probability mass exceeds P.",
+    "def": "Keeping the smallest set of top tokens whose probabilities add up to at least P.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12327,7 +12327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Frequency Penalty",
-    "def": "A logit deduction proportional to how many times a token has appeared, discouraging repetitive phrase loops.",
+    "def": "An amount subtracted from a token's score once for every time it has already appeared.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12337,7 +12337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Presence Penalty",
-    "def": "A flat one-shot logit penalty applied to any token that has appeared at least once, encouraging new topics.",
+    "def": "A flat amount subtracted from the score of any token that has appeared at least once.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12347,7 +12347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Logit Bias",
-    "def": "A dictionary adding or subtracting fixed numerical scores to specific token IDs to compel or ban them.",
+    "def": "A number you choose, added to the score of particular token IDs to favour or suppress them.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12357,7 +12357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Random Seed",
-    "def": "An initialization integer that locks down pseudo-random number generator state for reproducible sampling.",
+    "def": "The starting number of a pseudo-random generator. The same seed gives the same sequence in the same setup.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [
@@ -12367,7 +12367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Fingerprint",
-    "def": "A response identifier indicating the backend serving hardware and model weight configuration.",
+    "def": "A field in some OpenAI responses that identifies the backend setup. If it changes, outputs may change.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [
@@ -12377,7 +12377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Max Tokens",
-    "def": "A hard upper bound capping the maximum number of output tokens a model is permitted to generate.",
+    "def": "A limit on how many tokens a reply may have. A reply that reaches it can be cut off.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [
@@ -12387,7 +12387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Frontier Model",
-    "def": "A flagship foundation model (GPT-4o, Claude 3.5 Sonnet) delivering state-of-the-art reasoning and coding capabilities.",
+    "def": "A vendor's most capable tier at a given time. A loose label, not a standard.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12397,7 +12397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mid-Tier Workhorse",
-    "def": "A high-speed, cost-efficient model (GPT-4o-mini, Haiku) delivering 90% intelligence at 10% cost.",
+    "def": "A model between the largest and smallest, used for everyday work where it passes your tests.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12407,7 +12407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Cascading",
-    "def": "An architectural pattern routing requests to small models first and escalating to frontier models only on failure.",
+    "def": "Sending a request to a cheaper model first and to a stronger one only when a check rejects the first answer.",
     "course": "model-selection",
     "section": "tiers",
     "tags": [
@@ -12417,7 +12417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SWE-bench",
-    "def": "An authoritative software engineering benchmark evaluating models on resolving real-world GitHub repository bug issues.",
+    "def": "A benchmark of real GitHub issues from Python repositories that a model must resolve by editing the code.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12427,7 +12427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Benchmark Contamination",
-    "def": "The inadvertent inclusion of benchmark test problems in pre-training data, causing false memorization.",
+    "def": "Test problems, or close rephrasings, appearing in training data and inflating scores.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12437,7 +12437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "MMLU",
-    "def": "Massive Multitask Language Understanding — a multi-subject multiple-choice benchmark evaluating general knowledge.",
+    "def": "Massive Multitask Language Understanding: multiple-choice questions across 57 subjects.",
     "course": "model-selection",
     "section": "benchmarks",
     "tags": [
@@ -12447,7 +12447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blended Token Cost",
-    "def": "The effective unit price of an AI operation combining input and higher-priced output token volumes.",
+    "def": "The combined price of one request from its input and output tokens, which are priced separately.",
     "course": "model-selection",
     "section": "economics",
     "tags": [
@@ -12457,7 +12457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Batch API",
-    "def": "An asynchronous processing tier offering a 50% discount for non-realtime workloads completed within 24 hours.",
+    "def": "Asynchronous processing of many requests. Anthropic's charges 50% less and expires batches not finished in 24 hours (December 2026).",
     "course": "model-selection",
     "section": "economics",
     "tags": [
@@ -12477,7 +12477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Open Weights",
-    "def": "Models whose trained parameters are publicly downloadable for private self-hosting (Llama, Mistral).",
+    "def": "Published model parameters you can run yourself. Usually without the training data or code.",
     "course": "model-selection",
     "section": "governance",
     "tags": [
@@ -12487,7 +12487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Llama Community License",
-    "def": "A commercial license permitting free usage below a 700 million monthly active user threshold.",
+    "def": "Meta's licence for Llama models, with duties such as attribution and a separate licence above 700 million monthly users (Llama 4).",
     "course": "model-selection",
     "section": "governance",
     "tags": [
@@ -12497,7 +12497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Matrix",
-    "def": "An enterprise decision framework mapping features to designated models, fallbacks, SLAs, and cost budgets.",
+    "def": "A table giving each feature a model, a tested fallback, pass conditions and an owner.",
     "course": "model-selection",
     "section": "governance",
     "tags": [
@@ -12507,7 +12507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "llama.cpp",
-    "def": "A pure C/C++ inference engine supporting state-of-the-art quantization across Apple Silicon and NVIDIA hardware.",
+    "def": "An inference engine written in C/C++ that loads GGUF model files and can serve them over an OpenAI-style API.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12517,7 +12517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ollama",
-    "def": "A developer-friendly CLI and local REST server packaging llama.cpp into a simple Docker-like interface.",
+    "def": "A command line and local server for pulling and running models; it listens on 127.0.0.1:11434 by default.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12527,7 +12527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "vLLM",
-    "def": "A high-throughput LLM serving engine utilizing PagedAttention to eliminate KV-cache memory fragmentation.",
+    "def": "A serving engine for many simultaneous requests; PagedAttention manages KV cache memory in blocks to waste less of it.",
     "course": "local-vs-cloud-models",
     "section": "runtimes",
     "tags": [
@@ -12537,7 +12537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unified Memory",
-    "def": "An architecture (Apple Silicon) where CPU and GPU dynamically share a single high-bandwidth memory pool.",
+    "def": "One memory pool shared by CPU and GPU, as on Apple silicon; the operating system uses it too.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12547,7 +12547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GGUF",
-    "def": "A universal single-file container format used by llama.cpp to bundle weights, metadata, and tokenizers.",
+    "def": "A single-file binary model format for GGML-based runtimes, holding weights and the information needed to load them.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12557,7 +12557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AWQ",
-    "def": "Activation-aware Weight Quantization — protecting the salient 1% of weights from quantization to preserve accuracy.",
+    "def": "Activation-aware Weight Quantization: a low-bit method that uses activations to find and protect important weights.",
     "course": "local-vs-cloud-models",
     "section": "memory",
     "tags": [
@@ -12567,7 +12567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Air-Gapping",
-    "def": "Physical network isolation of computing hardware from the public internet for absolute data security.",
+    "def": "Keeping a machine with no network connection to the outside.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12577,7 +12577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Total Cost of Ownership",
-    "def": "A comprehensive financial model incorporating hardware CapEx, power, cooling, and DevOps engineering payroll.",
+    "def": "All costs of running something: hardware, power, staff time and replacement.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12587,7 +12587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Sovereignty",
-    "def": "Legal requirements dictating that digital data remains stored and processed within specific national borders.",
+    "def": "Rules about where data is kept and processed and which country's law covers it.",
     "course": "local-vs-cloud-models",
     "section": "compliance",
     "tags": [
@@ -12597,7 +12597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hybrid Architecture",
-    "def": "A system routing queries dynamically between fast, private local models and powerful cloud frontier models.",
+    "def": "A setup where code routes each request to a local or a cloud model.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [
@@ -12607,7 +12607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scale-to-Zero",
-    "def": "Serverless cloud infrastructure that dynamically terminates GPU containers when idle to eliminate wasted costs.",
+    "def": "Running no workers when there are no requests; the next request waits for a cold start.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [
@@ -12617,7 +12617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tensor Parallelism",
-    "def": "Sharding individual weight matrices across multiple GPUs in a node to execute forward passes in parallel.",
+    "def": "Splitting the work of each model layer across several GPUs.",
     "course": "local-vs-cloud-models",
     "section": "architectures",
     "tags": [

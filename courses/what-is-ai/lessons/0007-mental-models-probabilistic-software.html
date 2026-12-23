@@ -26,68 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Mental Models</span>
 
   <h1 class="lesson-title">Mental Models for Working with Probabilistic Software</h1>
-  <p class="lesson-lede">
-    Adopting the right mental models: treating models as stochastic engines, fuzzy processors, and reasoning APIs.
-  </p>
+  <p class="lesson-lede">The model is asked for one word, "junk" or "real". It replies "Sure! This looks like junk to me." What does your program do now?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the essential engineering mental models for building probabilistic software.</span>
-    <span><b>Mission link</b> Mastering mental models for working with probabilistic software across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Wrap a model's reply in a check, pick an action by risk, and measure accuracy on known examples</span>
+    <span><b>Mission link</b> How to build something dependable from a part that varies</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Mental Models for Working with Probabilistic Software</h2>
-  <p>Engineers trained in classical software engineering struggle when first building AI applications because their instincts are tuned for determinism. When a deterministic function fails, you look for a bug in the code. When a probabilistic model fails, you must understand the nature of stochastic variance.</p>
+  <h2><span class="n">1</span>Treat the reply as untrusted input</h2>
+<p>You already know not to trust what a stranger types into a web form. A model's reply deserves the same care. It can have extra words, a different spelling, or a confident mistake. So the program around the model does the strict part.</p>
+<p>First, decide exactly which replies are acceptable. Then send everything else somewhere safe.</p>
+  <pre><code data-lang="python">def check(reply):
+    if reply not in ["junk", "real", "unsure"]:
+        return "ask a person"
+    return reply
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Adopting the right mental models: treating models as stochastic engines, fuzzy processors, and reasoning APIs.
-  </div>
+for reply in ["junk", "real", "Sure! This looks like junk to me.", "JUNK"]:
+    print(repr(reply), "-&gt;", check(reply))</code></pre>
+  <pre><code data-lang="text">'junk' -&gt; junk
+'real' -&gt; real
+'Sure! This looks like junk to me.' -&gt; ask a person
+'JUNK' -&gt; ask a person</code></pre>
+<p>Only the exact allowed words get through. <code>JUNK</code> is sent to a person, which is strict. You could lower-case the reply first; that is a decision to make on purpose. Some model services can also restrict replies to a format you define, but your own check is still useful, because a well-formed answer can still be wrong.</p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Mental Model Comparison</h2>
-  <p>Three essential mental models for probabilistic software engineering:</p>
-
+  <h2><span class="n">2</span>Match the action to the risk</h2>
+<p>Ask what happens if the answer is wrong. Moving junk to a folder can be undone. Deleting it cannot. Sending money to whoever a message names is worse again. The harder a mistake is to undo, the more checking should come before it.</p>
   <div id="diagram1"></div>
+  <div id="trace2"></div>
 
-  <h2><span class="n">3</span>The Self-Healing Repair Loop</h2>
-  <ul><li><strong>1. The Untrusted Microservice:</strong> Treat an LLM API call like calling a third-party microservice run by an eccentric genius. It will usually give great answers, but it might return invalid JSON, time out, or answer a different question entirely. Defend your boundaries!</li><li><strong>2. The Fuzzy Parser:</strong> LLMs are peerless at transforming messy, unstructured human text into structured schemas. Use them at the boundary, not as your core database.</li><li><strong>3. Guardrails over Hope:</strong> Never 'hope' the model obeys your prompt. Enforce output schemas with Pydantic/Zod, run post-generation assertions, and implement automated retry repair loops.</li></ul><pre><code># The Resilient LLM Wrapper Architecture:
-# 1. Input Sanitization -> Filter prompt injection & clean input
-# 2. Model Invocation   -> LLM generates structured JSON
-# 3. Schema Gate        -> Pydantic validates payload
-#    - If PASS          -> Route to deterministic business logic
-#    - If FAIL          -> Trigger automated repair loop with error feedback!</code></pre><div class="callout"><p><strong>The Defensive Law:</strong> The model is the engine; your application is the chassis. Strong chassis design keeps the car on the road regardless of road bumps.</p></div>
+  <h2><span class="n">3</span>Measure on examples you know</h2>
+<p>Lesson 02 counted passes for one question. For a whole task, keep a set of messages whose correct label you know, run the system on all of them, and count matches. Anthropic's testing guide advises defining success in measurable terms and automating the grading where you can, for instance with exact matching. Include the awkward cases: a real message with the word prize, an empty message, a message in another language.</p>
+<p>A check on the form of a reply cannot tell you how often the content is right. A reply can be exactly the word you allowed and still be the wrong one for that message. To learn how often that happens, you have to compare answers with labels that a person has confirmed.</p>
+  <pre><code data-lang="python">def model(message):
+    return "junk" if "prize" in message else "real"
 
-  <div id="trace1"></div>
+tests = [("win a prize", "junk"), ("meeting on tuesday", "real"), ("quiz prize night friday", "real"), ("fr33 pr1ze", "junk")]
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the mental model sentence</p>
+correct = 0
+for message, label in tests:
+    got = model(message)
+    correct += got == label
+    print(message, "|", got, "| wanted", label)
+print(f"{correct}/{len(tests)} correct")</code></pre>
+  <pre><code data-lang="text">win a prize | junk | wanted junk
+meeting on tuesday | real | wanted real
+quiz prize night friday | junk | wanted real
+fr33 pr1ze | real | wanted junk
+2/4 correct</code></pre>
+<p>The stand-in model here is the keyword rule, and the test set exposes both of its weaknesses. After any change, run the same set again. If the count drops, you know before your members do.</p>
+  <div id="predict3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: build the gate</h2>
+<p>Write the check so that harmless variations pass and everything else goes to a person.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the essential engineering mental models for building probabilistic software.</p>
+    <p>You can validate a reply, route doubtful cases to a person, and measure accuracy.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where mental models for working with probabilistic software applies.</li>
-    <li>Author a unit test or verification script exercising mental models for working with probabilistic software.</li>
-    <li>Document team architectural conventions regarding mental models for working with probabilistic software.</li>
+    <li>Write five test messages with labels for an inbox of your own, including two hard ones.</li>
+    <li>Go on to <a href="0008-modern-ai-landscape.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Mental Models for Working with Probabilistic Software.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Anthropic: Define success criteria and build evaluations</a>, on measurable criteria and automated grading.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how big should a test set be?", "when is a person needed?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +120,149 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Which mental model is most effective for an engineer integrating an LLM into an application?",
-    a: ["Treating the model as an unreliable, brilliant external microservice with high latency and fuzzy outputs that requires strict validation","Treating the model as an infallible god","Treating the model as a relational database","Treating the model as a text compiler"],
-    c: 0,
-    why: "Viewing models as untrusted fuzzy microservices ensures you wrap them in defensive validation and error handling."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "The Oracle Model (Naive)",
-            "lines": [
-                  "'AI is magic, trust its output'",
-                  "Zero validation, crashes in production"
-            ]
-      },
-      {
-            "title": "Untrusted Microservice (Robust)",
-            "lines": [
-                  "Expect occasional invalid JSON",
-                  "Validate with Pydantic, retry on error",
-                  "100% resilient production uptime"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Model",
+      "lines": [
+        "suggests junk"
+      ]
+    },
+    {
+      "title": "2. Check",
+      "lines": [
+        "allowed word?"
+      ]
+    },
+    {
+      "title": "3. Act",
+      "lines": [
+        "move, do not",
+        "delete"
+      ]
+    },
+    {
+      "title": "Doubt",
+      "lines": [
+        "a person looks"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Mental Models for Working with Probabilistic Software",
-      "def execute_flow():",
-      "    # Adopting the right mental models: treating models ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Mental Models for Working with Probabilistic Software"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Attempt 1: Malformed JSON"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Feedback Turn"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Validated Success"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Route one reply",
+  "code": [
+    "reply = \"Probably junk\"",
+    "allowed = [\"junk\", \"real\"]",
+    "if reply in allowed:",
+    "    action = \"move to \" + reply",
+    "else:",
+    "    action = \"ask a person\"",
+    "print(action)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "reply": "'Probably junk'"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "action": "'ask a person'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Treating an AI model as an untrusted external {1} ensures developers wrap model outputs in strict validation {2} and retry loops."
-],
-    blanks: [
-      {
-            "a": [
-                  "microservice"
-            ],
-            "why": "External distributed network service"
-      },
-      {
-            "a": [
-                  "gates"
-            ],
-            "why": "Schemas, assertions, and checks"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A change fixes \"quiz prize night\" but now calls \"win a prize\" real. The other two answers are as before. What is the new score?",
+  "a": [
+    "1/4",
+    "2/4",
+    "3/4"
+  ],
+  "c": 1,
+  "why": "Before, it got 2 of 4. One case was gained and one lost, so the total is unchanged: check individual cases too."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Accept \"junk\" or \"real\" in any letter case and with spaces around them. Return the clean lower-case word. Anything else returns \"ask a person\".",
+  "starter": "def check(reply):\n    return reply\n\nprint(check(\" Junk \"))\n",
+  "solution": "def check(reply):\n    word = reply.strip().lower()\n    if word in [\"junk\", \"real\"]:\n        return word\n    return \"ask a person\"\n\nprint(check(\" Junk \"))\n",
+  "tests": [
+    {
+      "code": "assert check(\" Junk \") == \"junk\"",
+      "message": "Spaces and capitals are cleaned"
+    },
+    {
+      "code": "assert check(\"real\") == \"real\"",
+      "message": "A clean reply passes"
+    },
+    {
+      "code": "assert check(\"this is junk\") == \"ask a person\"",
+      "message": "A sentence is not accepted"
+    },
+    {
+      "code": "assert check(\"\") == \"ask a person\"",
+      "message": "An empty reply is not accepted"
+    }
+  ],
+  "hints": [
+    "strip() removes spaces and lower() removes capitals.",
+    "Compare the cleaned word with the whole allowed list, not with part of the reply."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should an engineer never pipe an LLM's raw text response directly into an SQL database?",
-      a: ["The model output could contain unvalidated data, formatting errors, or malicious SQL injection payloads","SQL databases cannot store text","LLM text is encrypted","It breaks the computer monitor"],
-      c: 0,
-      why: "Unvalidated model outputs must never touch persistence layers without schema validation."
-    },
-    {
-      q: "What is a 'Self-Healing JSON Repair Loop'?",
-      a: ["An automated pattern where a schema validation error is fed back to the model with an instruction to correct the JSON","A database backup tool","A feature in JavaScript","An algorithm that deletes bad files"],
-      c: 0,
-      why: "Repair loops allow models to self-correct formatting errors using compiler feedback."
-    },
-    {
-      q: "What role does an LLM play best in a modern software architecture?",
-      a: ["A semantic bridge translating messy, unstructured inputs into structured, typed data for deterministic systems","The central relational database","The operating system kernel","The primary network router"],
-      c: 0,
-      why: "Models excel as semantic translators between ambiguous human intent and structured software."
-    },
-    {
-      q: "How does defensive architecture prevent user-facing outages when an LLM provider experiences downtime?",
-      a: ["By implementing timeouts, fallback rules, graceful degradation, and cached responses","By deleting the application","By asking users to wait 3 days","By restarting the server continuously"],
-      c: 0,
-      why: "Defensive fallback patterns ensure application resilience during upstream API outages."
-    }
-  ]);
+  {
+    "q": "Why check the reply in code?",
+    "a": [
+      "It can be in an unexpected form or wrong",
+      "Code makes the model learn from the mistake",
+      "It removes the need for any testing at all",
+      "It changes the model's weights"
+    ],
+    "c": 0,
+    "why": "The check protects the program from what comes back. It teaches the model nothing."
+  },
+  {
+    "q": "Which action needs the most care before doing it?",
+    "a": [
+      "Adding a label",
+      "Permanently deleting mail",
+      "Moving mail to a folder",
+      "Showing a suggestion"
+    ],
+    "c": 1,
+    "why": "Deletion cannot be undone. The other three are easy to reverse or ignore."
+  },
+  {
+    "q": "Why does a test set keep awkward cases?",
+    "a": [
+      "To make the score look as high as possible",
+      "Easy cases are against the rules of testing",
+      "That is where mistakes tend to show",
+      "They make each run faster"
+    ],
+    "c": 2,
+    "why": "A set of only easy messages can score perfectly and still hide the failures members will see."
+  },
+  {
+    "q": "The reply is valid JSON with label \"real\". Is it correct?",
+    "a": [
+      "Yes, valid format means correct content",
+      "Yes, unless the program crashes",
+      "Only if it is short",
+      "Not necessarily: check it against facts"
+    ],
+    "c": 3,
+    "why": "Format and truth are separate. A neat answer can still be the wrong one."
+  }
+]);
 </script>
 </body>
 </html>

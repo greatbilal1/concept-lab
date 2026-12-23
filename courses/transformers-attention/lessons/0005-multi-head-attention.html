@@ -26,68 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Multi-Head</span>
 
   <h1 class="lesson-title">Multi-Head Attention: Attending to Multiple Relationships</h1>
-  <p class="lesson-lede">
-    Why one attention head is not enough: Multi-Head Attention allows models to focus on multiple relationships simultaneously.
-  </p>
+  <p class="lesson-lede"><code>bites</code> has two questions: who is doing it, and to whom? One set of weights can only give one answer, and asking both at once gets a muddle.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand why multi-head attention is essential for capturing rich linguistic relationships.</span>
-    <span><b>Mission link</b> Mastering multi-head attention: attending to multiple relationships across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Split attention into heads and track the sizes at each step</span>
+    <span><b>Mission link</b> How one layer can follow several relationships</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Multi-Head Attention: Attending to Multiple Relationships</h2>
-  <p>A single attention mechanism can only focus on one thing at a time. If the word 'bank' attends strongly to 'river' to resolve its geographic meaning, it cannot simultaneously attend to 'overflowed' to resolve its subject-verb grammar.</p>
+  <h2><span class="n">1</span>Two questions, one row of weights</h2>
+<p>A single attention head produces one set of weights for each word. Suppose <code>bites</code> wants to know its subject and its object. If one head asks for both, it puts about half its weight on <code>dog</code> and half on <code>man</code>, then averages their values. The result says <i>some blend of dog and man</i>, and which was which is gone.</p>
+<p>Two heads can keep them apart. Each head has its own query, key and value matrices, so each asks its own question. In the toy below, the keys say <i>first position</i> or <i>last position</i>, which you can think of as information added by positions (next lesson). One query hunts for the subject, the other for the object.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Why one attention head is not enough: Multi-Head Attention allows models to focus on multiple relationships simultaneously.
-  </div>
+def softmax(xs):
+    e = [math.exp(x) for x in xs]
+    return [round(v / sum(e), 2) for v in e]
 
+keys = {"dog": [1, 0], "bites": [0, 0], "man": [0, 1]}   # [is first, is last]
+queries = {"one head": [3, 3], "subject head": [6, 0], "object head": [0, 6]}
+
+for name, q in queries.items():
+    print(f"{name:13}", softmax([q[0]*k[0] + q[1]*k[1] for k in keys.values()]))</code></pre>
+  <pre><code data-lang="text">one head      [0.49, 0.02, 0.49]
+subject head  [1.0, 0.0, 0.0]
+object head   [0.0, 0.0, 1.0]</code></pre>
+<p>The single head splits its attention almost evenly. Each specialised head points firmly at one word. Their results are then <b>concatenated</b>, meaning placed end to end, so both answers survive side by side. The paper puts it this way: several heads let the model attend to information from different representation subspaces at different positions, where a single head would average it away.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Multi-Head Attention Splitting</h2>
-  <p>The solution is <strong>Multi-Head Attention</strong> (typically 8, 16, or 32 heads):</p>
+  <h2><span class="n">2</span>Splitting without paying more</h2>
+<p>You might expect eight heads to cost eight times as much. The original Transformer avoids that by making each head smaller. Its vectors have <code>d_model = 512</code> numbers, and it uses <code>h = 8</code> heads of <code>d_k = d_v = 512 / 8 = 64</code> numbers each. The paper says the total cost is similar to one full-size head.</p>
+  <div id="trace2"></div>
+<p>After concatenating, one more learned matrix, usually called <code>W_O</code>, mixes the heads' outputs and produces the layer's result of size <code>d_model</code>. Without it, each head's findings would sit in its own slice and never be combined.</p>
+  <div id="diagram3"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Concatenation and Output Projection</h2>
-  <ul><li><strong>Subspace Splitting:</strong> The 768-dimensional embedding space is split into 12 distinct 64-dimensional subspaces ($d_k = 768 / 12 = 64$).</li><li><strong>Parallel Heads:</strong> Each head runs its own independent scaled dot-product attention in its own subspace.</li><li><strong>Specialization:</strong> Head 1 tracks syntactic subject-verb agreement; Head 2 tracks pronoun coreference; Head 3 tracks positional proximity; Head 4 tracks semantic synonyms.</li><li><strong>Concatenation & Projection:</strong> The outputs of all 12 heads are concatenated back into a 768-dimensional vector and multiplied by an output projection matrix $W_O$.</li></ul><pre><code># Multi-Head Attention Architecture:
-# MultiHead(Q, K, V) = Concat(head_1, head_2, ... head_h) @ W_O
-# where each head_i = Attention(Q @ W_Q_i, K @ W_K_i, V @ W_V_i)
-
-# Total compute cost is IDENTICAL to single-head attention because
-# each head operates on a fraction of the total dimension (d_model / h)!</code></pre><div class="callout"><p><strong>Free Richness:</strong> Multi-head attention does not increase computational cost; it simply reshapes the matrix multiplication into parallel subspace slices!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the multi-head attention sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What do heads actually learn?</h2>
+<p>Nobody assigns a head to <i>subject</i> or <i>object</i>. Our labels are a teaching device. The matrices start as random numbers and training shapes them. Researchers can look afterwards: Clark and colleagues studied BERT and found particular heads that attend to the direct objects of verbs, determiners of nouns, objects of prepositions and words that refer to the same thing, with remarkably high accuracy.</p>
+<p>The same study says that no single head performs well at many relations. That supports the idea of specialisation, but it is an observation about one model, not a rule that every head has a neat job. Many heads are hard to describe in words, and an attention weight on its own does not prove why the model produced an answer.</p>
+<p>There is also a practical limit on how finely you can split. With <code>d_model</code> fixed, more heads means fewer numbers in each, so each head can compare less. The number of heads is a design choice made before training.</p>
+  <div id="fill4"></div>
+<p>To sum up the mechanics: project the words once per head, run the same scaled dot-product attention from Lesson 04 in each head, join the outputs and mix them with <code>W_O</code>. Nothing new happens inside a head. The gain comes from having several independent sets of weights for the same sentence.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand why multi-head attention is essential for capturing rich linguistic relationships.</p>
+    <p>Several small attentions run side by side and their outputs are joined</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where multi-head attention: attending to multiple relationships applies.</li>
-    <li>Author a unit test or verification script exercising multi-head attention: attending to multiple relationships.</li>
-    <li>Document team architectural conventions regarding multi-head attention: attending to multiple relationships.</li>
+    <li>Add a third query to the Python toy that looks for <code>bites</code> itself.</li>
+    <li>Go on to <a href="0006-positional-encodings-order.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Multi-Head Attention: Attending to Multiple Relationships.
+    <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> (Vaswani et al., 2017), section 3.2.2. The study of heads is <a href="https://arxiv.org/abs/1906.04341">What Does BERT Look At?</a> (Clark et al., 2019).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can some heads be removed after training?", "why concatenate instead of average?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,129 +107,145 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is Multi-Head Attention superior to a single large attention mechanism?",
-    a: ["Different heads can specialize in tracking different relationships simultaneously (e.g. grammar, coreference, rhyming, factual links)","Multi-head attention uses fewer parameters","Multi-head attention eliminates the need for GPUs","Single-head attention is illegal in PyTorch"],
-    c: 0,
-    why: "Multiple heads allow the model to jointly attend to information from different representation subspaces."
-  });
+  "q": "Two heads each return a vector of 4 numbers. What size is the concatenated result?",
+  "a": [
+    "4",
+    "8",
+    "16"
+  ],
+  "c": 1,
+  "why": "Concatenation places the vectors end to end: 4 + 4 = 8. Averaging would have given 4."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Head 1 (Grammar Lens)",
-            "lines": [
-                  "Attends: 'dog' -> 'barks'",
-                  "Tracks syntactic subject-verb agreement"
-            ]
-      },
-      {
-            "title": "Head 2 (Coreference Lens)",
-            "lines": [
-                  "Attends: 'it' -> 'dog'",
-                  "Tracks pronoun antecedent resolution"
-            ]
-      },
-      {
-            "title": "Head 3 (Semantic Lens)",
-            "lines": [
-                  "Attends: 'dog' -> 'veterinarian'",
-                  "Tracks domain topical association"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the sizes",
+  "code": [
+    "d_model = 512",
+    "heads = 8",
+    "d_k = d_model // heads",
+    "concatenated = heads * d_k"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "d_model": "512"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "heads": "8"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "d_k": "64"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "concatenated": "512"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Multi-Head Attention: Attending to Multiple Relationships",
-      "def execute_flow():",
-      "    # Why one attention head is not enough: Multi-Head A...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Multi-Head Attention: Attending to Multiple Relationships"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Head Outputs (12 x 64D)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Output Projection (W_O)"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Project",
+      "lines": [
+        "own q, k, v",
+        "for each head"
+      ]
+    },
+    {
+      "title": "2. Attend",
+      "lines": [
+        "heads run in",
+        "parallel"
+      ]
+    },
+    {
+      "title": "3. Concat",
+      "lines": [
+        "end to end"
+      ]
+    },
+    {
+      "title": "4. W_O",
+      "lines": [
+        "mix into",
+        "d_model numbers"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Multi-Head Attention splits the embedding dimension into parallel {1}, allowing the model to track multiple semantic {2} simultaneously."
-],
-    blanks: [
-      {
-            "a": [
-                  "heads"
-            ],
-            "why": "Parallel attention mechanisms"
-      },
-      {
-            "a": [
-                  "relationships"
-            ],
-            "why": "Linguistic, grammatical, and topical associations"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Fill in the size",
+  "lines": [
+    "With d_model = 768 and 12 heads, each head works with <0> numbers."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "64"
+      ],
+      "why": "768 / 12 = 64. The heads' outputs concatenate back to 768."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does the computational cost of 12 heads of dimension 64 compare to a single head of dimension 768?",
-      a: ["The total computational operations are nearly identical because 12 * 64 equals 768","12 heads take 12x more compute","Single head takes 12x more compute","12 heads cannot run on GPUs"],
-      c: 0,
-      why: "Subspace projection keeps total floating-point operations equal to a single full-width head."
-    },
-    {
-      q: "What happens after all attention heads have computed their individual outputs?",
-      a: ["Their output vectors are concatenated horizontally and projected through an output weight matrix W_O","They are averaged into a single number","They are saved to a text file","They are deleted"],
-      c: 0,
-      why: "Concatenation followed by linear projection blends the insights of all heads into a single vector."
-    },
-    {
-      q: "How many attention heads does a standard modern transformer layer typically have?",
-      a: ["Between 8 and 128 heads depending on model width and parameter scale","Exactly 1 head","1 million heads","0 heads"],
-      c: 0,
-      why: "Frontier models typically configure between 32 and 128 heads per layer."
-    },
-    {
-      q: "What empirical observation did researchers make when visualizing trained attention heads?",
-      a: ["Individual heads spontaneously specialize into distinct linguistic functions (e.g. tracking direct objects, punctuation, or names)","All heads learn the exact same thing","Heads only pay attention to spaces","Heads stop working after 10 tokens"],
-      c: 0,
-      why: "Trained heads exhibit clear specialization for syntax, coreference, and domain relationships."
-    }
-  ]);
+  {
+    "q": "What differs between two heads of one layer?",
+    "a": [
+      "Their learned matrices",
+      "The sentence they read",
+      "The softmax function",
+      "The order in which they must run"
+    ],
+    "c": 0,
+    "why": "Both see the same input; different projections give different queries, keys and values."
+  },
+  {
+    "q": "In the original model, how big is each of the 8 heads?",
+    "a": [
+      "512",
+      "8",
+      "64",
+      "4096"
+    ],
+    "c": 2,
+    "why": "512 / 8 = 64, so the total work stays close to that of one large head."
+  },
+  {
+    "q": "What is the job of W_O?",
+    "a": [
+      "It hides future words",
+      "It mixes the concatenated head outputs",
+      "It adds positions to the words",
+      "It picks the single best head and drops the others"
+    ],
+    "c": 1,
+    "why": "All heads are kept, and W_O combines their findings. Masking and positions are separate steps."
+  },
+  {
+    "q": "What can be said about what heads learn?",
+    "a": [
+      "Each is assigned a grammar rule by hand",
+      "All heads learn the same thing",
+      "Every head has one clear human label",
+      "Some heads track recognisable relations"
+    ],
+    "c": 3,
+    "why": "Studies of BERT found such heads, but that does not make every head readable."
+  }
+]);
 </script>
 </body>
 </html>

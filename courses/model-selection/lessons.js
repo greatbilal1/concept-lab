@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "tiers", title: "Tiers & Landscape",
     terms: [
-      { term: "Frontier Model", def: "A flagship foundation model (GPT-4o, Claude 3.5 Sonnet) delivering state-of-the-art reasoning and coding capabilities.", lesson: 1, tags: ["models","landscape"] },
-      { term: "Mid-Tier Workhorse", def: "A high-speed, cost-efficient model (GPT-4o-mini, Haiku) delivering 90% intelligence at 10% cost.", lesson: 1, tags: ["models","efficiency"] },
-      { term: "Model Cascading", def: "An architectural pattern routing requests to small models first and escalating to frontier models only on failure.", lesson: 1, tags: ["routing","architecture"] }
+      { term: "Frontier Model", def: "A vendor's most capable tier at a given time. A loose label, not a standard.", lesson: 1, tags: ["models","landscape"] },
+      { term: "Mid-Tier Workhorse", def: "A model between the largest and smallest, used for everyday work where it passes your tests.", lesson: 1, tags: ["models","efficiency"] },
+      { term: "Model Cascading", def: "Sending a request to a cheaper model first and to a stronger one only when a check rejects the first answer.", lesson: 1, tags: ["routing","architecture"] }
     ]
   },
   {
     id: "benchmarks", title: "Benchmarks & Evaluation",
     terms: [
-      { term: "SWE-bench", def: "An authoritative software engineering benchmark evaluating models on resolving real-world GitHub repository bug issues.", lesson: 2, tags: ["benchmarks","coding"] },
-      { term: "Benchmark Contamination", def: "The inadvertent inclusion of benchmark test problems in pre-training data, causing false memorization.", lesson: 2, tags: ["evals","pitfalls"] },
-      { term: "MMLU", def: "Massive Multitask Language Understanding — a multi-subject multiple-choice benchmark evaluating general knowledge.", lesson: 2, tags: ["benchmarks","evals"] }
+      { term: "SWE-bench", def: "A benchmark of real GitHub issues from Python repositories that a model must resolve by editing the code.", lesson: 2, tags: ["benchmarks","coding"] },
+      { term: "Benchmark Contamination", def: "Test problems, or close rephrasings, appearing in training data and inflating scores.", lesson: 2, tags: ["evals","pitfalls"] },
+      { term: "MMLU", def: "Massive Multitask Language Understanding: multiple-choice questions across 57 subjects.", lesson: 2, tags: ["benchmarks","evals"] }
     ]
   },
   {
     id: "economics", title: "Economics & Latency",
     terms: [
-      { term: "Blended Token Cost", def: "The effective unit price of an AI operation combining input and higher-priced output token volumes.", lesson: 4, tags: ["economics","pricing"] },
-      { term: "Batch API", def: "An asynchronous processing tier offering a 50% discount for non-realtime workloads completed within 24 hours.", lesson: 4, tags: ["api","pricing"] },
-      { term: "Speculative Decoding", def: "An inference optimization using a small draft model to generate candidates verified in parallel by a larger model.", lesson: 3, tags: ["inference","optimization"] }
+      { term: "Blended Token Cost", def: "The combined price of one request from its input and output tokens, which are priced separately.", lesson: 4, tags: ["economics","pricing"] },
+      { term: "Batch API", def: "Asynchronous processing of many requests. Anthropic's charges 50% less and expires batches not finished in 24 hours (December 2026).", lesson: 4, tags: ["api","pricing"] },
+      { term: "Time to First Token", def: "The time from sending a prompt until the first token of the answer is generated.", lesson: 3, tags: ["latency"] }
     ]
   },
   {
     id: "governance", title: "Licensing & Governance",
     terms: [
-      { term: "Open Weights", def: "Models whose trained parameters are publicly downloadable for private self-hosting (Llama, Mistral).", lesson: 5, tags: ["licensing","open-source"] },
-      { term: "Llama Community License", def: "A commercial license permitting free usage below a 700 million monthly active user threshold.", lesson: 6, tags: ["licensing","legal"] },
-      { term: "Model Matrix", def: "An enterprise decision framework mapping features to designated models, fallbacks, SLAs, and cost budgets.", lesson: 8, tags: ["architecture","governance"] }
+      { term: "Open Weights", def: "Published model parameters you can run yourself. Usually without the training data or code.", lesson: 5, tags: ["licensing","open-source"] },
+      { term: "Llama Community License", def: "Meta's licence for Llama models, with duties such as attribution and a separate licence above 700 million monthly users (Llama 4).", lesson: 6, tags: ["licensing","legal"] },
+      { term: "Model Matrix", def: "A table giving each feature a model, a tested fallback, pass conditions and an owner.", lesson: 8, tags: ["architecture","governance"] }
     ]
   }
 ];

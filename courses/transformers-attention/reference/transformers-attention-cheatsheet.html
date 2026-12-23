@@ -33,54 +33,55 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Scaled Dot-Product Attention Equation</a>
-    <a href="#sec-2">Causal Attention Masking</a>
-    <a href="#sec-3">Modern Pre-LN Transformer Block</a>
-    <a href="#sec-4">RoPE Relative Rotary Injection</a>
+    <a href="#sec-1">Attention</a>
+    <a href="#sec-2">Heads</a>
+    <a href="#sec-3">Positions</a>
+    <a href="#sec-4">Causal mask</a>
+    <a href="#sec-5">Block (pre-LN)</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Scaled Dot-Product Attention Equation</h2>
+  <h2 id="sec-1"><span class="n">1</span>Attention</h2>
   <div class="snippet">
-    <div class="lbl">The universal transformer formula</div>
-    <pre><code># Attention(Q, K, V) = softmax(Q @ K.T / sqrt(d_k)) @ V
-import numpy as np
-def self_attention(Q, K, V):
-    d_k = Q.shape[-1]
-    scores = np.matmul(Q, K.T) / np.sqrt(d_k)
-    weights = np.exp(scores) / np.sum(np.exp(scores), axis=-1, keepdims=True)
-    return np.matmul(weights, V)</code></pre>
+    <div class="lbl">One query against all keys</div>
+    <pre><code>def attention(q, keys, values):
+    scores = [sum(a*b for a, b in zip(q, k)) / math.sqrt(len(q)) for k in keys]
+    e = [math.exp(s) for s in scores]
+    weights = [x / sum(e) for x in e]
+    return [sum(w*v[i] for w, v in zip(weights, values)) for i in range(len(values[0]))]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-scaled-dot-product-attention-math.html">Lesson 04 — Scaled Dot-Product Attention: Math and Mechanics</a>.</p>
+  <p class="see">See <a href="../lessons/0004-scaled-dot-product-attention-math.html">Lesson 04</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Causal Attention Masking</h2>
+  <h2 id="sec-2"><span class="n">2</span>Heads</h2>
   <div class="snippet">
-    <div class="lbl">Autoregressive triangular mask</div>
-    <pre><code>import numpy as np
-# Prevent attending to future tokens (upper triangle masked to -inf):
-seq_len = 5
-mask = np.triu(np.full((seq_len, seq_len), -np.inf), k=1)
-# scores_with_mask = scores + mask</code></pre>
+    <div class="lbl">Sizes</div>
+    <pre><code>d_k = d_model // heads        # 512 // 8 = 64
+output = concat(head_outputs) @ W_O</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-encoder-vs-decoder-bert-gpt.html">Lesson 07 — Encoder vs Decoder Architectures (BERT vs GPT)</a>.</p>
+  <p class="see">See <a href="../lessons/0005-multi-head-attention.html">Lesson 05</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Modern Pre-LN Transformer Block</h2>
+  <h2 id="sec-3"><span class="n">3</span>Positions</h2>
   <div class="snippet">
-    <div class="lbl">RMSNorm + Residual shortcuts</div>
-    <pre><code># 1. Token Communication:
-x = x + attention(rmsnorm1(x))
-# 2. Token Factual Computation (MLP):
-x = x + feed_forward(rmsnorm2(x))</code></pre>
+    <div class="lbl">Sinusoidal, or rotate q and k</div>
+    <pre><code>angle = pos / 10000 ** (i / d_model)   # i = 0, 2, 4, ...
+pe[i], pe[i+1] = sin(angle), cos(angle)
+# RoPE: rotate q and k by position; the score depends on the offset</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-complete-transformer-block.html">Lesson 08 — Residual Connections, LayerNorm, and Feed-Forward Networks</a>.</p>
+  <p class="see">See <a href="../lessons/0006-positional-encodings-order.html">Lesson 06</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>RoPE Relative Rotary Injection</h2>
+  <h2 id="sec-4"><span class="n">4</span>Causal mask</h2>
   <div class="snippet">
-    <div class="lbl">Rotary position rotation</div>
-    <pre><code># Rotates Query and Key vectors in 2D pairs by angle m * theta:
-# dot_product(Q_m, K_n) depends strictly on relative offset (m - n)!
-# Scales seamlessly to 128k+ long contexts.</code></pre>
+    <div class="lbl">Position i sees j only if j <= i</div>
+    <pre><code>score = score if j &lt;= i else -math.inf</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-positional-encodings-order.html">Lesson 06 — Positional Encodings: Giving Sequences a Sense of Order</a>.</p>
+  <p class="see">See <a href="../lessons/0007-encoder-vs-decoder-bert-gpt.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Block (pre-LN)</h2>
+  <div class="snippet">
+    <div class="lbl">Residual around each sub-layer</div>
+    <pre><code>x = x + attention(norm(x))
+x = x + feed_forward(norm(x))</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-complete-transformer-block.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
