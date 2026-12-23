@@ -10707,7 +10707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Evidence-First Debugging",
-    "def": "A discipline prioritizing runtime logs, tracebacks, and test evidence over plausible model assertions.",
+    "def": "Checking each explanation against what the program actually did before changing code.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10717,7 +10717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Traceback",
-    "def": "A report showing the active stack frames and error message at the exact moment an unhandled exception occurred.",
+    "def": "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10727,7 +10727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Minimal Reproducible Example",
-    "def": "The smallest standalone code snippet that reliably reproduces an isolated defect without external dependencies.",
+    "def": "As little code as possible that is complete and still shows the problem when run.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [
@@ -10737,7 +10737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Scientific Debugging",
-    "def": "Formulating explicit, falsifiable hypotheses and systematically testing them to eliminate false causes.",
+    "def": "Forming a hypothesis, predicting what it implies, testing the prediction, then refining or rejecting it.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10747,7 +10747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Falsification Experiment",
-    "def": "A targeted probe or test designed specifically to prove a debugging hypothesis incorrect.",
+    "def": "A check whose result could rule a hypothesis out.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10757,7 +10757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Git Bisection",
-    "def": "Using binary search over git commit history to pinpoint the exact commit that introduced a defect.",
+    "def": "A binary search between a known good and a known bad commit for the first one that changed the behaviour.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10767,7 +10767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Silent Logic Error",
-    "def": "A defect where code runs without raising an exception but produces an incorrect business result.",
+    "def": "A wrong result from a program that runs without raising any exception.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10777,7 +10777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sycophantic False Fix",
-    "def": "A shortcut where an agent passes tests by weakening assertions or deleting validations rather than fixing the bug.",
+    "def": "A change that satisfies the test or the request without fixing the fault, for example by copying the expected value.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10787,7 +10787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Agent Thrashing",
-    "def": "An endless loop where an agent makes circular, blind edits that introduce new errors without fixing root causes.",
+    "def": "Repeated untested edits that pile up without bringing the bug closer to a cause.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10797,7 +10797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression Test",
-    "def": "A permanent automated test authored specifically to ensure a previously resolved bug never regresses.",
+    "def": "A test kept to fail if a fixed fault comes back.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [
@@ -10807,7 +10807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Root Cause",
-    "def": "The fundamental underlying defect or flaw that directly initiated the observed failure symptom.",
+    "def": "The mistake that produces the symptom, such as a > where the rule says >=.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [
@@ -10817,7 +10817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circuit Breaker",
-    "def": "A rule halting automated debugging loops after repeated failed attempts to prevent compounding damage.",
+    "def": "A stopping rule set in advance, such as restarting after two failed corrections.",
     "course": "ai-assisted-debugging",
     "section": "defense",
     "tags": [

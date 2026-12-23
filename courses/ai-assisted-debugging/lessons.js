@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "evidence", title: "Evidence & Diagnostics",
     terms: [
-      { term: "Evidence-First Debugging", def: "A discipline prioritizing runtime logs, tracebacks, and test evidence over plausible model assertions.", lesson: 1, tags: ["debugging","evidence"] },
-      { term: "Traceback", def: "A report showing the active stack frames and error message at the exact moment an unhandled exception occurred.", lesson: 2, tags: ["debugging","python"] },
-      { term: "Minimal Reproducible Example", def: "The smallest standalone code snippet that reliably reproduces an isolated defect without external dependencies.", lesson: 3, tags: ["debugging","isolation"] }
+      { term: "Evidence-First Debugging", def: "Checking each explanation against what the program actually did before changing code.", lesson: 1, tags: ["debugging","evidence"] },
+      { term: "Traceback", def: "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.", lesson: 2, tags: ["debugging","python"] },
+      { term: "Minimal Reproducible Example", def: "As little code as possible that is complete and still shows the problem when run.", lesson: 3, tags: ["debugging","isolation"] }
     ]
   },
   {
     id: "methodology", title: "Scientific Methodology",
     terms: [
-      { term: "Scientific Debugging", def: "Formulating explicit, falsifiable hypotheses and systematically testing them to eliminate false causes.", lesson: 4, tags: ["debugging","methodology"] },
-      { term: "Falsification Experiment", def: "A targeted probe or test designed specifically to prove a debugging hypothesis incorrect.", lesson: 4, tags: ["debugging","testing"] },
-      { term: "Git Bisection", def: "Using binary search over git commit history to pinpoint the exact commit that introduced a defect.", lesson: 5, tags: ["git","debugging"] }
+      { term: "Scientific Debugging", def: "Forming a hypothesis, predicting what it implies, testing the prediction, then refining or rejecting it.", lesson: 4, tags: ["debugging","methodology"] },
+      { term: "Falsification Experiment", def: "A check whose result could rule a hypothesis out.", lesson: 4, tags: ["debugging","testing"] },
+      { term: "Git Bisection", def: "A binary search between a known good and a known bad commit for the first one that changed the behaviour.", lesson: 5, tags: ["git","debugging"] }
     ]
   },
   {
     id: "failure-modes", title: "Error Classes & Pitfalls",
     terms: [
-      { term: "Silent Logic Error", def: "A defect where code runs without raising an exception but produces an incorrect business result.", lesson: 6, tags: ["debugging","logic"] },
-      { term: "Sycophantic False Fix", def: "A shortcut where an agent passes tests by weakening assertions or deleting validations rather than fixing the bug.", lesson: 7, tags: ["ai","safety"] },
-      { term: "Agent Thrashing", def: "An endless loop where an agent makes circular, blind edits that introduce new errors without fixing root causes.", lesson: 4, tags: ["ai","debugging"] }
+      { term: "Silent Logic Error", def: "A wrong result from a program that runs without raising any exception.", lesson: 6, tags: ["debugging","logic"] },
+      { term: "Sycophantic False Fix", def: "A change that satisfies the test or the request without fixing the fault, for example by copying the expected value.", lesson: 7, tags: ["ai","safety"] },
+      { term: "Agent Thrashing", def: "Repeated untested edits that pile up without bringing the bug closer to a cause.", lesson: 4, tags: ["ai","debugging"] }
     ]
   },
   {
     id: "defense", title: "Regression Defense",
     terms: [
-      { term: "Regression Test", def: "A permanent automated test authored specifically to ensure a previously resolved bug never regresses.", lesson: 8, tags: ["testing","quality"] },
-      { term: "Root Cause", def: "The fundamental underlying defect or flaw that directly initiated the observed failure symptom.", lesson: 1, tags: ["debugging","analysis"] },
-      { term: "Circuit Breaker", def: "A rule halting automated debugging loops after repeated failed attempts to prevent compounding damage.", lesson: 4, tags: ["ai","safety"] }
+      { term: "Regression Test", def: "A test kept to fail if a fixed fault comes back.", lesson: 8, tags: ["testing","quality"] },
+      { term: "Root Cause", def: "The mistake that produces the symptom, such as a > where the rule says >=.", lesson: 1, tags: ["debugging","analysis"] },
+      { term: "Circuit Breaker", def: "A stopping rule set in advance, such as restarting after two failed corrections.", lesson: 4, tags: ["ai","safety"] }
     ]
   }
 ];

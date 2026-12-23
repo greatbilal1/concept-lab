@@ -26,71 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Repro Isolation</span>
 
   <h1 class="lesson-title">Isolating Minimal Reproducible Examples for the Agent</h1>
-  <p class="lesson-lede">
-    Crafting minimal reproducible examples (MREs) that isolate the defect from surrounding project complexity.
-  </p>
+  <p class="lesson-lede">The wrong total appears only on the live site, after login, with a full basket of 40 items. You could paste 2,000 lines of shop code. Or you could find the few lines that are enough to show the fault.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to isolate complex bugs into minimal reproducible examples.</span>
-    <span><b>Mission link</b> Mastering isolating minimal reproducible examples for the agent across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Shrink a failing input to the smallest one that still fails</span>
+    <span><b>Mission link</b> A small failure leaves a model, and you, fewer places to be wrong</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Isolating Minimal Reproducible Examples for the Agent</h2>
-  <p>Complex bugs in enterprise systems often involve 10 cooperating classes, database queries, and background queues. Asking an agent to debug this entire distributed beast in context will consume 60,000 tokens and invite confusion.</p>
+  <h2><span class="n">1</span>Minimal, complete, reproducible</h2>
+<p>Stack Overflow's help center describes a good example with three words. <b>Minimal</b>: as little code as possible that still produces the same problem. <b>Complete</b>: every part someone needs is included. <b>Reproducible</b>: you have run it and seen the problem. It was written for asking people, and it fits an AI model just as well.</p>
+<p>For the shop, complete means the function and the input. Reproducible means a line that fails when you run it, not a story about what a customer saw. Minimal means no database, no web framework, no login. Those are only needed if the failure disappears without them, which would itself be an important clue.</p>
+<p>The method is mechanical. Remove something. Run again. If it still fails, leave it out. If it stops failing, put it back. Here the basket is shrunk by code:</p>
+  <pre><code data-lang="python">def total(lines):
+    out = 0
+    for price, qty in lines:
+        amount = price * qty
+        if qty &gt; 10:
+            amount = amount * 90 // 100
+        out += amount
+    return out
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Crafting minimal reproducible examples (MREs) that isolate the defect from surrounding project complexity.
-  </div>
+def expected(lines):
+    return sum(p * q * (90 if q &gt;= 10 else 100) // 100 for p, q in lines)
 
-  <div id="predict1"></div>
+def fails(lines):
+    return total(lines) != expected(lines)
 
-  <h2><span class="n">2</span>Creating an MRE</h2>
-  <p>The professional debugging superpower is <strong>Isolation</strong>: creating a <strong>Minimal Reproducible Example (MRE)</strong>. You strip away the database, the HTTP routes, and the Celery workers until you have a standalone 15-line script that reproduces the exact failure:</p>
-
+basket = [(250, 2), (800, 10), (120, 12), (999, 1)]
+for item in list(basket):
+    smaller = [x for x in basket if x != item]
+    if fails(smaller):
+        basket = smaller
+    print("tried without", item, "-&gt; keep", basket)</code></pre>
+  <pre><code data-lang="text">tried without (250, 2) -&gt; keep [(800, 10), (120, 12), (999, 1)]
+tried without (800, 10) -&gt; keep [(800, 10), (120, 12), (999, 1)]
+tried without (120, 12) -&gt; keep [(800, 10), (999, 1)]
+tried without (999, 1) -&gt; keep [(800, 10)]</code></pre>
+<p>Four lines became one: 10 items at 800 cents. That single tuple tells you more than the whole basket, because nothing else is left to blame. The number 10 stands out.</p>
+<p>The check needs a way to say "wrong". Here it is <code>expected</code>, a slow and obvious version of the rule. It is not the fix, only a referee. If you cannot write a referee, use a known value: this basket must cost 7200.</p>
   <div id="diagram1"></div>
+<p>Shrinking by hand is worth doing even when you have an assistant. You learn which part matters, and you can tell whether its answer is about that part. You can also ask an agent to build the reproduction for you, as a failing test, before it changes anything. Then run it yourself and check that it fails for the reason you reported, not because of a typo or a missing import.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>The Isolation Benefit</h2>
-  <pre><code># Minimal Reproducible Example (repro_bug.py)
-# Problem: DateTime offset calculation fails on leap years
-from datetime import datetime
-from dateutil.relativedelta import relativedelta
-
-# Standalone trigger without any database or web framework:
-start_date = datetime(2024, 2, 29) # Leap day
-result = start_date + relativedelta(years=1)
-print(result) # CRASH: ValueError: day is out of range for month!</code></pre><p>When you feed this 8-line script to an agent, there is zero noise. The agent diagnoses the calendar boundary calculation in seconds, writes the fix, and you can transplant the verified solution back into your application.</p><div class="callout"><p><strong>The Isolation Principle:</strong> If you can isolate a bug into a 20-line standalone script, any modern language model will solve it on the first attempt.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the MRE sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Practice: build the shrinker</h2>
+<p>The loop above can be a function you reuse on any list: rows of a file, items in a queue, lines of a config.</p>
+  <div id="lab3"></div>
+<p>Some failures will not shrink so neatly. If the result changes from run to run, first fix whatever varies: pass in the date instead of reading the clock, give a random generator a fixed seed, and replace a network reply with the saved text of a real one. Each replacement is also a test of your understanding. When the failure disappears after you freeze the date, you have learned that the date matters, and that is worth telling the assistant.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to isolate complex bugs into minimal reproducible examples.</p>
+    <p>You can remove parts one at a time and keep only what the failure needs</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where isolating minimal reproducible examples for the agent applies.</li>
-    <li>Author a unit test or verification script exercising isolating minimal reproducible examples for the agent.</li>
-    <li>Document team architectural conventions regarding isolating minimal reproducible examples for the agent.</li>
+    <li>Take a real failing input and halve it until halving stops it failing.</li>
+    <li>Go on to <a href="0004-hypothesis-generation-elimination.html">Lesson 04</a> to explain what is left.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Isolating Minimal Reproducible Examples for the Agent.
+    <a href="https://stackoverflow.com/help/minimal-reproducible-example">Stack Overflow: How to create a Minimal, Reproducible Example</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if the bug only happens sometimes?", "how do I remove a database from the example?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +113,110 @@ print(result) # CRASH: ValueError: day is out of range for month!</code></pre><p
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a Minimal Reproducible Example (MRE)?",
-    a: ["The smallest possible standalone code snippet that reliably demonstrates the specific bug without extraneous dependencies","A full 50,000-line repository backup","A unit test that always passes","A screenshot of an error dialog"],
-    c: 0,
-    why: "An MRE strips away all unrelated code, leaving only the pure, minimal trigger of the bug."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Full Application (Complex)",
-            "lines": [
-                  "HTTP routes, DB connections, ORM",
-                  "50,000 tokens of noise"
-            ]
-      },
-      {
-            "title": "Strip Extraneous Code",
-            "lines": [
-                  "Remove DB, replace with dict",
-                  "Remove web framework"
-            ]
-      },
-      {
-            "title": "Minimal Repro (10 lines)",
-            "lines": [
-                  "Standalone pure logic trigger",
-                  "100% focused agent diagnostic"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Whole shop",
+      "lines": [
+        "login, database,",
+        "40-item basket"
+      ]
+    },
+    {
+      "title": "One function",
+      "lines": [
+        "total(basket)",
+        "4 lines"
+      ]
+    },
+    {
+      "title": "One line",
+      "lines": [
+        "total([(800, 10)])",
+        "8000, not 7200"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Isolating Minimal Reproducible Examples for the Agent",
-      "def execute_flow():",
-      "    # Crafting minimal reproducible examples (MREs) that...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Isolating Minimal Reproducible Examples for the Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Debugging in Monolith"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Debugging via MRE"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You remove the login code and the failure goes away. What now?",
+  "a": [
+    "Delete the login code for good",
+    "Ignore it, the example is smaller",
+    "Keep it in the example: the failure depends on it"
+  ],
+  "c": 2,
+  "why": "A part whose removal stops the failure is part of the cause or of its conditions."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A minimal reproducible example isolates the bug by stripping away external dependencies down to the smallest {1} that triggers the {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "script"
-            ],
-            "why": "Standalone concise code file"
-      },
-      {
-            "a": [
-                  "defect"
-            ],
-            "why": "Bug or unexpected behavior"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "shrink should drop every item the failure does not need. It currently stops too early and returns after the first try. Fix it.",
+  "starter": "def shrink(items, fails):\n    for item in list(items):\n        smaller = [x for x in items if x is not item]\n        if fails(smaller):\n            items = smaller\n        return items\n\nprint(shrink([3, 5, -1, 8], lambda xs: any(x < 0 for x in xs)))\n",
+  "solution": "def shrink(items, fails):\n    for item in list(items):\n        smaller = [x for x in items if x is not item]\n        if fails(smaller):\n            items = smaller\n    return items\n\nprint(shrink([3, 5, -1, 8], lambda xs: any(x < 0 for x in xs)))\n",
+  "tests": [
+    {
+      "code": "assert shrink([3, 5, -1, 8], lambda xs: any(x < 0 for x in xs)) == [-1]",
+      "message": "Only the negative number is needed"
+    },
+    {
+      "code": "assert shrink([1, 2, 3, 4], lambda xs: 2 in xs and 4 in xs) == [2, 4]",
+      "message": "Keeps both items when both are needed"
+    }
+  ],
+  "hints": [
+    "Look at the indentation of the last line.",
+    "return belongs after the loop, not inside it."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does an agent solve bugs vastly faster when provided with an MRE?",
-      a: ["The model context contains zero distracting boilerplate, allowing its attention to focus 100% on the buggy logic","MREs run on faster CPUs","MREs bypass Python syntax rules","MREs delete the database"],
-      c: 0,
-      why: "Stripping extraneous noise maximizes signal density on the exact failure mechanism."
-    },
-    {
-      q: "What is the first step in creating a Minimal Reproducible Example?",
-      a: ["Identify the minimal inputs and single function call that triggers the exception","Rewrite the application in Rust","Delete all git branches","Restart the computer"],
-      c: 0,
-      why: "Isolating the trigger inputs and function call forms the foundation of an MRE."
-    },
-    {
-      q: "How does creating an MRE benefit the developer before even showing it to the AI?",
-      a: ["The process of simplification often reveals the root cause directly to the developer","It increases cloud hosting credits","It formats the developer's hard drive","It satisfies HR requirements"],
-      c: 0,
-      why: "Isolating variables often makes the underlying logical flaw immediately obvious."
-    },
-    {
-      q: "Once an agent fixes an MRE, what should you do with the solution?",
-      a: ["Transplant the verified fix into production code and turn the MRE into a permanent unit test","Discard the test and never commit it","Publish the MRE to social media","Delete the production repository"],
-      c: 0,
-      why: "The MRE serves as the ideal basis for a permanent regression unit test."
-    }
-  ]);
+  {
+    "q": "What does \"complete\" mean for a reproducible example?",
+    "a": [
+      "It contains everything needed to run it and see the problem",
+      "It contains the whole application",
+      "It already has the fix",
+      "It is finished and reviewed by a second person on the team"
+    ],
+    "c": 0,
+    "why": "Complete is about nothing missing. Including the whole application works against minimal."
+  },
+  {
+    "q": "You remove a part and the bug remains. What do you do?",
+    "a": [
+      "Put it back",
+      "Leave it out",
+      "Restart the whole process from the full application",
+      "Fix that part anyway"
+    ],
+    "c": 1,
+    "why": "The bug does not need it. Putting it back only adds noise."
+  },
+  {
+    "q": "Why run the example before sending it?",
+    "a": [
+      "Running it warms the cache",
+      "The model cannot run code under any circumstances",
+      "To confirm it really shows the problem",
+      "To make it shorter"
+    ],
+    "c": 2,
+    "why": "An untested example may fail for another reason or not at all. Some tools can run code, but that does not replace your check."
+  },
+  {
+    "q": "An agent writes a failing test for your bug. What should you check first?",
+    "a": [
+      "That the test is long",
+      "That it passes",
+      "Its style",
+      "That it fails for the reported reason"
+    ],
+    "c": 3,
+    "why": "A test can be red because of an import error. It must not pass yet either, since nothing is fixed."
+  }
+]);
 </script>
 </body>
 </html>
