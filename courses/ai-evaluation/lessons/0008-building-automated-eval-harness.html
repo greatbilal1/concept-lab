@@ -26,78 +26,85 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Eval Harness</span>
 
   <h1 class="lesson-title">Building an Automated AI Evaluation Harness</h1>
-  <p class="lesson-lede">
-    Synthesizing evaluation: building a production-grade Python evaluation harness with CLI, reports, and regression gates.
-  </p>
+  <p class="lesson-lede">You now have cases, graders and a gate, spread over five scripts that each load data their own way. One crashes on the first API timeout and reports nothing.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the AI Evaluation & Testing course.</span>
-    <span><b>Mission link</b> Mastering building an automated ai evaluation harness across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Build a small eval harness that runs every case, survives errors and reports by category</span>
+    <span><b>Mission link</b> Put the whole course in one program you can reuse</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Building an Automated AI Evaluation Harness</h2>
-  <p>We have explored the full science of AI evaluation: the vibes trap, golden dataset curation, deterministic vs model-based graders, bias-resistant judge engineering, reference metrics, CI/CD integration, and production feedback flywheels.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing evaluation: building a production-grade Python evaluation harness with CLI, reports, and regression gates.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Evaluation Harness Pipeline</h2>
-  <p>Now, we synthesize these into a <strong>Complete Automated Evaluation Harness</strong>:</p>
-
+  <h2><span class="n">1</span>Four parts, kept apart</h2>
+<p>An <b>eval harness</b> is the program that loads cases, sends each to the system under test, grades the reply and reports. Keep those parts separate. Cases are data. The system is a function that takes text and returns text. Graders are functions that take a case and a reply. The report only reads results. With that shape you can swap a model without touching a grader, or add a grader without touching the dataset.</p>
+<p>One rule matters more than features: a crash in one case must not lose the others. Catch the error, record it against that case and carry on. Keep errors apart from failures too. A failure says the reply was bad. An error says there was no reply to judge, perhaps because of a timeout, and fixing it is a different job. Counting errors as passes would be worse still, so the gate should treat any error as not passed.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Engineering with Mathematical Certainty</h2>
-  <ul><li><strong>1. Dataset Loader:</strong> Ingests versioned `.jsonl` golden benchmark records.</li><li><strong>2. Concurrency Runner:</strong> Executes model completions concurrently using `asyncio` to test 100 cases in 15 seconds.</li><li><strong>3. Multi-Tier Grading Engine:</strong> Runs fast deterministic schema assertions first; passes passing outputs to an LLM judge for qualitative rubric scoring.</li><li><strong>4. Metrics Aggregator & Reporter:</strong> Computes pass rates, mean scores, 95th-percentile latency, and total token expenditure.</li><li><strong>5. CI Exit Code Gate:</strong> Returns exit code `0` if all thresholds are satisfied; returns `1` to block the PR if regressions occur!</li></ul><pre><code># The Complete Evaluation Harness in Python (eval_runner.py):
-async def run_evaluation_harness(dataset_path, candidate_prompt, threshold=0.90):
-    dataset = load_golden_dataset(dataset_path)
-    # Run all 50 cases concurrently across async workers:
-    results = await asyncio.gather(*[
-        evaluate_case(item, candidate_prompt) for item in dataset
-    ])
-    
-    summary = compute_summary_metrics(results)
-    print_eval_report(summary)
-    
-    if summary["accuracy"] < threshold or summary["schema_pass_rate"] < 1.0:
-        print("EVAL FAILED: Regression detected!")
-        sys.exit(1) # Blocks CI merge!
-    print("EVAL PASSED: High confidence release!")
-    sys.exit(0)</code></pre><div class="callout"><p><strong>The Final Truth:</strong> The difference between an amateur AI hobbyist and an enterprise AI engineer is the Evaluation Harness. With a robust eval harness, you engineer with mathematical certainty.</p></div>
+  <h2><span class="n">2</span>The whole thing</h2>
+<p>Model calls mostly wait on the network, so running several at once saves time. Python's <code>ThreadPoolExecutor</code> does this without extra packages. Its <code>map</code> may run calls at the same time and hands back results in the order of the inputs. If a function raises, the exception appears when you reach that result, which is why the <code>try</code> belongs inside the function each thread runs.</p>
+  <pre><code data-lang="python">from concurrent.futures import ThreadPoolExecutor
 
-  <div id="trace1"></div>
+CASES = [
+    {"id": "r1", "category": "returns", "input": "return a helmet?", "must": "30 days"},
+    {"id": "h1", "category": "hours", "input": "open sunday?", "must": "closed"},
+    {"id": "p1", "category": "repairs", "input": "how long?", "must": "3 days"},
+]
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the evaluation harness sentence</p>
+def bot(text):
+    if text == "how long?":
+        raise TimeoutError("model did not answer")
+    return {"return a helmet?": "Bring it in!", "open sunday?": "We are closed Sundays."}[text]
 
-  <div id="fill1"></div>
+def run_case(case):
+    try:
+        reply = bot(case["input"])
+    except Exception as error:
+        return {**case, "status": "error", "detail": str(error)}
+    status = "pass" if case["must"] in reply else "fail"
+    return {**case, "status": status, "detail": reply}
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    results = list(pool.map(run_case, CASES))
+
+for r in results:
+    print(r["id"], r["category"], r["status"], "|", r["detail"])
+print("exit", 0 if all(r["status"] == "pass" for r in results) else 1)</code></pre>
+  <pre><code data-lang="text">r1 returns fail | Bring it in!
+h1 hours pass | We are closed Sundays.
+p1 repairs error | model did not answer
+exit 1</code></pre>
+  <div id="trace2"></div>
+<p>The output gives you three different next steps: fix the returns reply, leave hours alone, and find out why the repair question timed out. Saving each reply in <code>detail</code> means you can read what happened without paying to run it again.</p>
+<p>Before adding more, decide what a run should record: the dataset version, the model name, the prompt version, the date and every result. Two scores are only comparable when you know what differed between them. Then add retries for errors, a limit on simultaneous calls that respects your provider's rate limits, and a comparison with the previous run that lists newly failing ids. Established tools do these things as well; building the small version first shows you what to expect from them.</p>
+  <div id="predict3"></div>
+  <div id="lab4"></div>
+<p>Reading results matters as much as producing them. After each run, open the failed cases and sort them into three piles: the bot was wrong, the grader was wrong, or the case itself is out of date. Each pile has a different fix, and only the first is a problem with your system. A harness that makes this easy to do will get used.</p>
+<p>Keep the harness boring. It should be short enough that a new colleague can read it in one sitting, with no hidden state between cases. If one case depends on the reply to an earlier one, running them in parallel will produce confusing results, so give every case everything it needs. When a conversation has several turns, store the whole history inside that single case.</p>
+<p>Cost belongs in the report too. Record how long each call took and, if your provider returns it, how many tokens it used. A version that scores two points higher and takes twice as long may not be the one you want, and you can only weigh that if both numbers sit side by side.</p>
+<p>Start with the simplest storage that works, such as one file of results per run. You can compare two files with a few lines of code, and move to a database only when that stops being enough.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the AI Evaluation & Testing course.</p>
+    <p>You can write a harness with separate cases, system, graders and report.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where building an automated ai evaluation harness applies.</li>
-    <li>Author a unit test or verification script exercising building an automated ai evaluation harness.</li>
-    <li>Document team architectural conventions regarding building an automated ai evaluation harness.</li>
+    <li>Run the harness on your own cases, with a plain function standing in for the model.</li>
+    <li>Go back to the <a href="../course.html">course map</a> and review the glossary.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Building an Automated AI Evaluation Harness.
+    <a href="https://docs.python.org/3/library/concurrent.futures.html">Python docs: concurrent.futures</a>, on <code>Executor.map</code>, its exceptions and thread pools.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I limit calls to a rate limit?", "which eval tools exist?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,137 +121,172 @@ async def run_evaluation_harness(dataset_path, candidate_prompt, threshold=0.90)
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What architectural components make up a complete production AI evaluation harness?",
-    a: ["Dataset loader, runner concurrency loop, deterministic & model graders, metric aggregation reporter, and CI exit code gates","Just an Excel spreadsheet","A single prompt in ChatGPT","A web browser bookmark"],
-    c: 0,
-    why: "An evaluation harness provides an end-to-end testing platform: dataset loading, execution, grading, and reporting."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Golden Dataset",
-            "lines": [
-                  "Load 100 verified JSONL cases",
-                  "Clean edge cases & production logs"
-            ]
-      },
-      {
-            "title": "2. Async Execution",
-            "lines": [
-                  "Runs 20 concurrent workers",
-                  "Evaluates full suite in 15 seconds"
-            ]
-      },
-      {
-            "title": "3. Multi-Tier Grading",
-            "lines": [
-                  "Deterministic schemas -> LLM rubrics",
-                  "Computes binary pass & qualitative scores"
-            ]
-      },
-      {
-            "title": "4. CI Reporting & Gate",
-            "lines": [
-                  "Prints accuracy & cost summary",
-                  "Exits 0 (Pass) or 1 (Blocks regression)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Load",
+      "lines": [
+        "cases from a file"
+      ]
+    },
+    {
+      "title": "2. Run",
+      "lines": [
+        "call the system",
+        "catch errors"
+      ]
+    },
+    {
+      "title": "3. Grade",
+      "lines": [
+        "pass or fail"
+      ]
+    },
+    {
+      "title": "4. Report",
+      "lines": [
+        "per category,",
+        "exit code"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Building an Automated AI Evaluation Harness",
-      "def execute_flow():",
-      "    # Synthesizing evaluation: building a production-gra...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Building an Automated AI Evaluation Harness"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Amateur Development"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Professional Engineering"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Tally the statuses",
+  "code": [
+    "tally = {\"pass\": 0, \"fail\": 0, \"error\": 0}",
+    "for status in [\"fail\", \"pass\", \"error\"]:",
+    "    tally[status] += 1"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "tally": "{'pass': 0, 'fail': 0, 'error': 0}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "status": "'fail'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "tally": "{'pass': 0, 'fail': 1, 'error': 0}"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "status": "'pass'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "tally": "{'pass': 1, 'fail': 1, 'error': 0}"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "status": "'error'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "tally": "{'pass': 1, 'fail': 1, 'error': 1}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An automated evaluation harness executes benchmark cases concurrently, evaluates them with multi-tier {1}, and returns binary exit {2} to gate CI deployments."
-],
-    blanks: [
-      {
-            "a": [
-                  "graders"
-            ],
-            "why": "Deterministic and model-based scoring engines"
-      },
-      {
-            "a": [
-                  "codes"
-            ],
-            "why": "Exit code 0 or 1"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Remove the <code>try<\/code> from <code>run_case<\/code>. What happens to this run?",
+  "a": [
+    "The repair case is marked as a fail",
+    "The exception surfaces and no result list is produced",
+    "The bot is called again automatically"
+  ],
+  "c": 1,
+  "why": "<code>list(pool.map(...))<\/code> re-raises the exception while collecting, so the list is never assigned."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Write <code>report<\/code> so it returns a dictionary from category to pass rate. Errors count as not passed.",
+  "starter": "def report(results):\n    return {}\n\nprint(report([{\"category\": \"returns\", \"status\": \"pass\"}]))\n",
+  "solution": "def report(results):\n    groups = {}\n    for r in results:\n        groups.setdefault(r[\"category\"], []).append(r[\"status\"] == \"pass\")\n    return {name: sum(v) / len(v) for name, v in groups.items()}\n\nprint(report([{\"category\": \"returns\", \"status\": \"pass\"}]))\n",
+  "tests": [
+    {
+      "code": "assert report([{\"category\":\"a\",\"status\":\"pass\"},{\"category\":\"a\",\"status\":\"fail\"}]) == {\"a\":0.5}",
+      "message": "One of two passing is 0.5"
+    },
+    {
+      "code": "assert report([{\"category\":\"a\",\"status\":\"error\"}]) == {\"a\":0}",
+      "message": "An error is not a pass"
+    },
+    {
+      "code": "assert report([{\"category\":\"a\",\"status\":\"pass\"},{\"category\":\"b\",\"status\":\"fail\"}]) == {\"a\":1,\"b\":0}",
+      "message": "Categories are scored separately"
+    }
+  ],
+  "hints": [
+    "Collect True or False per category first.",
+    "<code>sum<\/code> of booleans counts the True values."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What exit code should an automated evaluation harness return when a pull request degrades accuracy below the allowable threshold?",
-      a: ["Exit code 1 (or any non-zero exit code), which signals a failure to CI and blocks the merge","Exit code 0","Exit code 200","Exit code 404"],
-      c: 0,
-      why: "Non-zero exit codes signal failure to CI environments like GitHub Actions, blocking pull requests."
-    },
-    {
-      q: "Why is running evaluation test cases concurrently with asyncio essential?",
-      a: ["Sequential evaluation of 100 cases taking 2 seconds each takes over 3 minutes; async concurrency finishes in under 15 seconds","It makes Python run in C","Asyncio eliminates API bills","Asyncio writes tests automatically"],
-      c: 0,
-      why: "Concurrent requests maximize API throughput, making continuous testing practical in fast CI pipelines."
-    },
-    {
-      q: "What metrics should be included in the final evaluation report summary?",
-      a: ["Schema pass rate, factual accuracy score, p95 latency, total token consumption, and dollar cost comparison against baseline","The developer's typing speed","The number of lines of CSS","The computer monitor brand"],
-      c: 0,
-      why: "Comprehensive summaries cover quality, reliability, latency, and cost."
-    },
-    {
-      q: "What is the ultimate mark of maturity in production AI engineering?",
-      a: ["Automated evaluation harnesses, continuous CI regression gates, and data flywheels that prove software quality scientifically","Using the largest model available regardless of cost","Writing prompts without testing","Refusing to measure metrics"],
-      c: 0,
-      why: "Scientific measurement, automated gates, and disciplined testing define mature software engineering."
-    }
-  ]);
+  {
+    "q": "Why keep errors separate from failures?",
+    "a": [
+      "An error means there was no reply to judge",
+      "Errors should be counted as passes so the run stays green",
+      "Failures cannot be graded",
+      "It makes the run faster"
+    ],
+    "c": 0,
+    "why": "They need different fixes. Treating errors as passes would hide problems."
+  },
+  {
+    "q": "Where should the try and except go?",
+    "a": [
+      "Around the whole report, so that nothing can crash it",
+      "Inside the function that runs one case",
+      "In the dataset file",
+      "Only around the exit code"
+    ],
+    "c": 1,
+    "why": "That way one failing call is recorded and the rest continue."
+  },
+  {
+    "q": "In what order does Executor.map return results?",
+    "a": [
+      "Fastest first",
+      "Random",
+      "The order of the inputs",
+      "Failures first, then passes"
+    ],
+    "c": 2,
+    "why": "For completion order Python offers as_completed instead."
+  },
+  {
+    "q": "What should each run record to be comparable later?",
+    "a": [
+      "Only the final percentage",
+      "The colour of the report",
+      "The number of threads and nothing else",
+      "Dataset, model and prompt versions with results"
+    ],
+    "c": 3,
+    "why": "A percentage without its context cannot be explained or compared."
+  }
+]);
 </script>
 </body>
 </html>

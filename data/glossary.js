@@ -13827,7 +13827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vibe-Based Testing",
-    "def": "The unscientific anti-pattern of manually checking 2-3 casual examples in a playground and guessing at quality.",
+    "def": "Judging a change by trying a few questions by hand and seeing whether the answers look right.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13837,7 +13837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Golden Dataset",
-    "def": "A curated, representative, and human-verified benchmark set of inputs and expected ground truths.",
+    "def": "A set of inputs with expected answers or rules that a person has checked.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13847,7 +13847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Regression",
-    "def": "A performance or accuracy drop on previously passing test cases caused by a prompt or model change.",
+    "def": "A test case that passed before a change and fails after it.",
     "course": "ai-evaluation",
     "section": "vibes-datasets",
     "tags": [
@@ -13857,7 +13857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Deterministic Grader",
-    "def": "A code assertion (JSON schema, regex, exit code) that evaluates objective criteria at zero cost.",
+    "def": "Ordinary code that checks a reply, such as a match, a pattern or a JSON parse. The same input gives the same verdict.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13867,7 +13867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "LLM-as-a-Judge",
-    "def": "Using a frontier model to score qualitative outputs against a structured grading rubric.",
+    "def": "Using a model to grade another model's output against written instructions.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13877,7 +13877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Verbosity Bias",
-    "def": "The systemic tendency of model judges to award higher scores to longer, wordier responses.",
+    "def": "A judge favouring a longer reply even when the extra words add nothing.",
     "course": "ai-evaluation",
     "section": "graders",
     "tags": [
@@ -13887,7 +13887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "BERTScore",
-    "def": "An evaluation metric computing token embedding cosine similarity to recognize valid synonyms and paraphrasing.",
+    "def": "A metric that matches tokens of a text and a reference by the similarity of their contextual embeddings.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13897,7 +13897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ROUGE",
-    "def": "Recall-Oriented Understudy for Gifting Evaluation — an n-gram overlap metric standard in summarization.",
+    "def": "Recall-Oriented Understudy for Gisting Evaluation: overlap measures for comparing summaries with references.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13907,7 +13907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Evaluation",
-    "def": "Embedding automated benchmark test suites into CI/CD pipelines to gate and block regressive PRs.",
+    "def": "Running the eval suite automatically on changes, so a failure can block a merge.",
     "course": "ai-evaluation",
     "section": "reference-metrics",
     "tags": [
@@ -13917,7 +13917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quality Flywheel",
-    "def": "The continuous loop of capturing production user failure signals and promoting them into golden eval datasets.",
+    "def": "Turning confirmed failures from real use into test cases, so fixed mistakes stay fixed.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -13927,7 +13927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Implicit Feedback",
-    "def": "Behavioral user signals (copying text, accepting code, regenerating) that reveal satisfaction without surveys.",
+    "def": "Clues from what users do, such as asking again, rather than what they rate or write.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -13937,7 +13937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Eval Harness",
-    "def": "An automated testing software platform that loads datasets, runs models concurrently, grades outputs, and reports metrics.",
+    "def": "A program that loads cases, runs the system, grades the replies and reports.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [

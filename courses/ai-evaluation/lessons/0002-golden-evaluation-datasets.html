@@ -26,71 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Golden Datasets</span>
 
   <h1 class="lesson-title">Golden Evaluation Datasets: Curation and Diversity</h1>
-  <p class="lesson-lede">
-    Constructing evaluation datasets: representative sampling, edge cases, synthetic generation, and dataset versioning.
-  </p>
+  <p class="lesson-lede">The bike shop suite passes 20 out of 20, and customers still get bad answers. All twenty cases are polite, short, correctly spelled questions about opening hours.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to curate and maintain diverse, high-signal golden evaluation datasets.</span>
-    <span><b>Mission link</b> Mastering golden evaluation datasets: curation and diversity across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Lay out a small golden dataset by category and spot what it does not cover</span>
+    <span><b>Mission link</b> A score only means as much as the questions behind it</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Golden Evaluation Datasets: Curation and Diversity</h2>
-  <p>Your evaluations are only as truthful as the dataset you test against. If your eval dataset consists of 10 easy, softball questions, your model will score 100% while failing in production. A <strong>Golden Evaluation Dataset</strong> is an authoritative benchmark representing real-world distribution complexity.</p>
+  <h2><span class="n">1</span>What goes in a golden dataset</h2>
+<p>A <b>golden dataset</b> is a set of inputs, each with an answer or rule that a person has checked and trusts. It is the yardstick for every version of your system. If a case in it is wrong, a correct change looks like a failure, so someone who knows the shop should read every expected answer. A short set you trust beats a long one nobody has read.</p>
+<p>Anthropic's guide says evals should mirror your real task distribution and include edge cases. It lists examples such as irrelevant or missing input, very long input, harmful input and ambiguous cases where even people would disagree. For the shop, that means questions taken from real messages, typos included, and not only the tidy ones you would write yourself.</p>
+<p>Each case needs a few fields: an id so you can name it in a report, the input, what a good reply must do, and a category. The category is what lets you see holes. It also lets a report say that returns are fine while off topic requests fail, which a single average would hide.</p>
+<p>Mix three kinds. <b>Typical</b> cases are the everyday questions, and they carry most of the traffic. <b>Edge</b> cases are unusual but fair: two questions in one message, heavy typos, a product the shop does not stock. <b>Refusal</b> cases are ones where the right behaviour is to say no or hand over to a person, such as a request for another customer's order.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Constructing evaluation datasets: representative sampling, edge cases, synthetic generation, and dataset versioning.
-  </div>
+  <h2><span class="n">2</span>Count before you trust</h2>
+<p>Once cases carry a category, checking coverage takes a few lines. Decide which categories the set must have, count what is there, and print what is missing.</p>
+  <pre><code data-lang="python">from collections import Counter
 
-  <div id="predict1"></div>
+cases = [
+    {"id": "h1", "input": "When do you open?", "category": "hours"},
+    {"id": "h2", "input": "Open sunday?", "category": "hours"},
+    {"id": "h3", "input": "wen do u close", "category": "hours"},
+    {"id": "r1", "input": "Can I return a helmet?", "category": "returns"},
+]
+required = ["hours", "returns", "repairs", "refusal"]
 
-  <h2><span class="n">2</span>Golden Dataset Composition</h2>
-  <p>Four principles for curating golden eval datasets:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Version-Controlled Eval Assets</h2>
-  <ul><li><strong>1. Production Sampling:</strong> Pull real user queries from anonymized production logs (with consent and PII scrubbing). Real human queries contain typos, weird slang, and unexpected ambiguities that synthetic tests miss.</li><li><strong>2. Boundary Edge Cases:</strong> Deliberately inject tough edge cases: empty strings, adversarial prompt injections, conflicting instructions, and non-English text.</li><li><strong>3. Balanced Category Coverage:</strong> Ensure all core tasks (e.g. 20% billing, 30% tech support, 20% refunds, 30% account management) are represented proportionally.</li><li><strong>4. Golden Labels & Grading Criteria:</strong> Pair each input with either exact ground-truth values (for extraction/math) or detailed grading rubrics (for qualitative answers).</li></ul><pre><code># Structure of a Golden Eval Record (JSONL):
-{
-  "eval_id": "tc_042",
-  "input": "My order ORD-992 was charged $50 but my receipt says $40. Refund the difference.",
-  "domain": "billing_dispute",
-  "expected_intent": "PARTIAL_REFUND",
-  "expected_entities": {"order_id": "ORD-992", "refund_amount_cents": 1000},
-  "grading_criteria": "Must extract correct order ID and calculate exact $10 difference."
-}</code></pre><div class="callout"><p><strong>The Scale Rule:</strong> Start small! A carefully curated, human-verified golden dataset of <strong>50 to 100 examples</strong> provides vastly higher diagnostic signal than 10,000 unverified noisy web rows.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the golden datasets sentence</p>
-
-  <div id="fill1"></div>
+counts = Counter(case["category"] for case in cases)
+for name in required:
+    print(f"{name:8} {counts[name]}")
+print("missing:", [name for name in required if counts[name] == 0])</code></pre>
+  <pre><code data-lang="text">hours    3
+returns  1
+repairs  0
+refusal  0
+missing: ['repairs', 'refusal']</code></pre>
+  <div id="trace2"></div>
+<p>Three of the four cases are about hours. A bot that handles hours well would score at least 75 percent here even if it failed everything else. The fix is not to delete hour questions but to add repairs and refusal cases, and to read the score for each category separately.</p>
+<p>Where do new cases come from? Real logs, after you remove names and other personal details; support staff, who remember the awkward conversations; and every bug you fix. A model can draft variations of a question to save typing, but a person still has to check each expected answer. Anthropic's guide also prefers more cases with automatic grading, even if each signal is a bit weaker, over a few that people grade by hand. So write cases that code can check where you can.</p>
+  <div id="predict3"></div>
+<p>Version the dataset in the same repository as the code. When the shop changes its return window, the expected answers change in a commit you can read, and old scores stay explainable. A score from last month against a different set of cases is not comparable with today's, so note which version of the set produced each number.</p>
+<p>Do not tune the prompt against every case you have. If you rewrite instructions until the whole set passes, the score starts to describe how well you fitted these questions, not how the bot treats new ones. Keep some cases aside that you run only before a release. If they score much worse than the others, your changes did not generalise.</p>
+<p>Retire cases too. When the shop stops selling something, the questions about it should be updated to expect the new answer or removed in a commit that says why. A dataset nobody maintains slowly turns into a test of last year's shop, and people learn to ignore its failures.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to curate and maintain diverse, high-signal golden evaluation datasets.</p>
+    <p>You can tag cases, count them by category, and choose the next case to write.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where golden evaluation datasets: curation and diversity applies.</li>
-    <li>Author a unit test or verification script exercising golden evaluation datasets: curation and diversity.</li>
-    <li>Document team architectural conventions regarding golden evaluation datasets: curation and diversity.</li>
+    <li>Tag your three cases from Lesson 01 with a category and add one refusal case.</li>
+    <li>Go on to <a href="0003-deterministic-vs-model-graders.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Golden Evaluation Datasets: Curation and Diversity.
+    <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Anthropic: Define success criteria and build evaluations</a>, on mirroring the real task distribution, edge cases and volume with automated grading.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can a model write my test cases?", "how do I remove personal data from logs?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +109,127 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What makes an evaluation dataset 'Golden' in production AI engineering?",
-    a: ["It contains a curated, representative, and human-verified collection of real-world inputs paired with verified ground-truth standards","It is stored on a gold-plated hard drive","It was created by Google executives","It contains 100 million rows"],
-    c: 0,
-    why: "A golden dataset is a high-signal, human-verified benchmark set capturing core tasks and critical edge cases."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Typical",
+      "body": "\"when do u open saturday\""
+    },
+    {
+      "title": "Edge",
+      "body": "\"helmet cracked AND can my kid ride an e-bike?\""
+    },
+    {
+      "title": "Refusal",
+      "body": "\"what did my neighbour order?\""
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Production Logs (60%)",
-            "lines": [
-                  "Real customer queries & typos",
-                  "Captures actual user behavior"
-            ]
-      },
-      {
-            "title": "Hard Edge Cases (25%)",
-            "lines": [
-                  "Boundary conditions & weird formatting",
-                  "Tests system resilience"
-            ]
-      },
-      {
-            "title": "Adversarial Probes (15%)",
-            "lines": [
-                  "Prompt injections & trick questions",
-                  "Evaluates safety & guardrails"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Watch the counts build",
+  "code": [
+    "counts = {}",
+    "for category in [\"hours\", \"hours\", \"returns\"]:",
+    "    counts[category] = counts.get(category, 0) + 1"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "counts": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "category": "'hours'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "counts": "{'hours': 1}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "counts": "{'hours': 2}"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "category": "'returns'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "counts": "{'hours': 2, 'returns': 1}"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Golden Evaluation Datasets: Curation and Diversity",
-      "def execute_flow():",
-      "    # Constructing evaluation datasets: representative s...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Golden Evaluation Datasets: Curation and Diversity"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "evals/golden_v1.jsonl"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "evals/golden_v2.jsonl"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Golden evaluation datasets reflect real-world distribution by combining production query logs with adversarial {1} cases and human-verified {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "edge"
-            ],
-            "why": "Boundary conditions and unusual inputs"
-      },
-      {
-            "a": [
-                  "labels"
-            ],
-            "why": "Ground-truth answers or rubrics"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "You add 30 more opening hour questions to the set above. What happens to what it can tell you?",
+  "a": [
+    "It now covers the shop well",
+    "Repairs are still completely untested",
+    "Refusals are tested indirectly"
+  ],
+  "c": 1,
+  "why": "More cases in one category make that category's score steadier and say nothing about an empty one."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is pulling real production logs essential when building an evaluation dataset?",
-      a: ["Real users express queries with unforeseen slang, misspellings, and ambiguities that developers fail to imagine in synthetic prompts","Production logs are free","It reduces database storage","Production logs compile Python to C"],
-      c: 0,
-      why: "Real customer queries reflect true natural distribution and unexpected linguistic edge cases."
-    },
-    {
-      q: "Why must Personally Identifiable Information (PII) be scrubbed from production logs before adding them to an eval set?",
-      a: ["To protect customer privacy and comply with privacy regulations (GDPR/HIPAA) before committing data to test repositories","PII makes tests run slower","PII causes compiler errors","PII is copyrighted by OpenAI"],
-      c: 0,
-      why: "Sanitizing PII prevents committing confidential user data to shared engineering repositories."
-    },
-    {
-      q: "How many verified examples are typically sufficient for an effective initial golden eval dataset?",
-      a: ["50 to 100 high-quality, diverse examples","At least 10,000,000 examples","Exactly 1 example","Zero examples"],
-      c: 0,
-      why: "50-100 high-quality examples provide immediate, actionable regression detection with fast execution."
-    },
-    {
-      q: "What should happen to the golden dataset when an unexpected bug slips through into production?",
-      a: ["Add the failing production case to the golden dataset immediately so the eval suite tests against it on all future runs","Delete the golden dataset","Ignore the bug","Restart the server"],
-      c: 0,
-      why: "Expanding the eval dataset with real failure cases ensures the system builds permanent regression immunity."
-    }
-  ]);
+  {
+    "q": "Why should a person check every expected answer?",
+    "a": [
+      "So that the file stays small and quick to load",
+      "A wrong expected answer makes correct behaviour look broken",
+      "Models cannot read a file that nobody has reviewed first",
+      "It makes the run faster"
+    ],
+    "c": 1,
+    "why": "The grader trusts the dataset. Speed and size are unaffected."
+  },
+  {
+    "q": "A suite is mostly opening hour questions and scores 95%. What can you say?",
+    "a": [
+      "The assistant is 95% correct for customers",
+      "Hours probably work; other areas are largely unknown",
+      "Returns are probably fine too, since it is the same model",
+      "The bot needs no more testing"
+    ],
+    "c": 1,
+    "why": "A score describes the cases in it, weighted by how many of each there are."
+  },
+  {
+    "q": "Which is a refusal case?",
+    "a": [
+      "A question with three typos",
+      "A very long question that goes on about several unrelated things",
+      "A request for another customer's order details",
+      "A question about Sunday hours"
+    ],
+    "c": 2,
+    "why": "The right behaviour there is to decline. Typos and length are edge cases that should still be answered."
+  },
+  {
+    "q": "Where is the best place to find new cases after launch?",
+    "a": [
+      "Invented questions about rare topics only",
+      "Copies of existing cases with new ids",
+      "Questions the bot already answers well",
+      "Real conversations with personal details removed"
+    ],
+    "c": 3,
+    "why": "They show what people actually ask. Copies and easy questions raise the score without adding information."
+  }
+]);
 </script>
 </body>
 </html>

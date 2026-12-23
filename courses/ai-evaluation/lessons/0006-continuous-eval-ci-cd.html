@@ -26,79 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · CI/CD Evals</span>
 
   <h1 class="lesson-title">Continuous Evaluation in CI/CD Pipelines</h1>
-  <p class="lesson-lede">
-    Automating evaluations: embedding eval suites into GitHub Actions, regression gates, and blocking PRs that degrade accuracy.
-  </p>
+  <p class="lesson-lede">The suite exists. It catches the lost return window. Nobody ran it, because the change was "just a wording tweak".</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to automate continuous AI evaluations in CI/CD pipelines.</span>
-    <span><b>Mission link</b> Mastering continuous evaluation in ci/cd pipelines across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Turn eval results into an exit code that blocks a bad pull request</span>
+    <span><b>Mission link</b> A check only protects you if it runs without being remembered</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Continuous Evaluation in CI/CD Pipelines</h2>
-  <p>In traditional software engineering, you never merge a pull request if unit tests are red. In modern AI engineering, the exact same law applies: <strong>Never merge a prompt or model change if the Eval Suite fails</strong>.</p>
+  <h2><span class="n">1</span>A gate is an exit code</h2>
+<p><b>Continuous evaluation</b> means running your eval suite automatically on changes, the way unit tests run. A CI system does not understand your scores. It understands whether a command succeeded: GitHub's documentation says an exit status of 0 marks success and any other exit code means failure. So the eval script's job is to end with the right number.</p>
+<p>Deciding what counts as failure is the real work. Requiring 100 percent sounds safe, but a suite with model calls and model judges can vary between runs, and a gate that fails at random gets ignored or switched off. Requiring an average alone is also weak: one serious failure can hide inside 98 percent.</p>
+<p>A common design uses two rules together. <b>Critical</b> cases, such as never revealing another customer's order, must all pass. The rest must reach a threshold you chose by looking at what the current version scores. That second number is the <b>baseline</b>. Raise the threshold when the system improves; do not lower it to get a change through without saying why.</p>
+  <pre><code data-lang="python">def gate(results, threshold=0.8):
+    critical = [r["id"] for r in results if r["critical"] and not r["passed"]]
+    rate = sum(r["passed"] for r in results) / len(results)
+    ok = not critical and rate &gt;= threshold
+    print(f"rate={rate:.0%} critical_failures={critical}")
+    return 0 if ok else 1
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Automating evaluations: embedding eval suites into GitHub Actions, regression gates, and blocking PRs that degrade accuracy.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Continuous Evaluation Pipeline</h2>
-  <p>A production <strong>Continuous Evaluation CI/CD Pipeline</strong> (GitHub Actions):</p>
-
+results = [{"id": f"c{i}", "critical": False, "passed": True} for i in range(9)]
+results.append({"id": "leak", "critical": True, "passed": False})
+print("exit code", gate(results))</code></pre>
+  <pre><code data-lang="text">rate=90% critical_failures=['leak']
+exit code 1</code></pre>
+<p>Nine of ten pass, above the threshold, and the change is still blocked. In a real script the last line is <code>sys.exit(gate(results))</code>.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>PR Markdown Metric Comment</h2>
-  <ul><li><strong>1. PR Trigger:</strong> Developer modifies `prompts/system_v2.txt` or updates a model parameter in a pull request.</li><li><strong>2. Automated Eval Runner:</strong> GitHub Actions spins up an ephemeral runner, executes the candidate prompt across the 50-example golden dataset.</li><li><strong>3. Delta Comparison:</strong> Compares accuracy, schema compliance, latency, and cost against the `main` baseline branch.</li><li><strong>4. Hard CI Gate:</strong> If accuracy drops by more than 1.0% or schema validity drops below 100%, <strong>the build turns RED and blocks merging!</strong></li></ul><pre><code># GitHub Actions CI Workflow (.github/workflows/evals.yml):
-name: AI Evaluation Suite
-on: [pull_request]
+  <h2><span class="n">2</span>Wire it into pull requests</h2>
+<p>On GitHub a workflow file in <code>.github/workflows/</code> runs the script when a pull request is opened or updated. This one assumes your script is called <code>run_evals.py</code> and uses only the standard library. A script that calls a model also needs its package installed and an API key stored as a repository secret.</p>
+  <pre><code data-lang="yaml"># .github/workflows/evals.yml
+name: Evals
+on: pull_request
 jobs:
-  run-evals:
+  evals:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Run Prompt Benchmarks
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          python -m evals.run_suite --baseline=main --candidate=HEAD --threshold=0.95
-      - name: Post Eval Summary to PR
-        uses: actions/github-script@v7
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
         with:
-          script: post_eval_table_comment()</code></pre><div class="callout"><p><strong>The Pull Request Table:</strong> Configure CI to post a markdown comparison table directly as a PR comment, showing reviewers exact accuracy and cost deltas at a glance!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the continuous evaluation sentence</p>
-
-  <div id="fill1"></div>
+          python-version: '3.x'
+      - run: python run_evals.py</code></pre>
+<p>A red mark does not stop a merge by itself. In the repository's branch protection settings, make the job a <b>required status check</b>. GitHub then requires it to report a successful, skipped or neutral status before the protected branch can change. Note that skipped counts as acceptable, so be careful with conditions that skip the job.</p>
+<p>Model calls cost money and time. A practical split is a small fast set on every pull request, with critical cases always included, and the full set on a schedule or before a release. Run it when prompts, model names, or retrieval settings change, not only code, and keep those in the repository so that a change to them is a pull request too. Save each run's results, so that when the gate fails you can read the replies and not only the number.</p>
+  <div id="predict2"></div>
+  <div id="lab3"></div>
+<p>Decide early what the pipeline does when the model service is down. An error is not a pass, so the gate should fail, but the message should say clearly that calls failed, so nobody hunts for a bad prompt. Retrying a failed request once or twice is reasonable. Retrying a wrong answer until it passes is not, because it hides exactly the behaviour you are testing for.</p>
+<p>If some cases are unstable, run them several times and record how often they pass. A case that passes three times in five is telling you something real about the bot. Keep it visible in the report instead of deleting it to make the build green.</p>
+<p>Finally, make the failure readable. Print the id, the question, the reply and the rule that broke for each failed case. A developer who can see the problem in the log will fix it; one who sees only a percentage is likely to run the job again and hope.</p>
+<p>Review the gate itself now and then. If it has not failed in months, either the system is very stable or the cases no longer reach the parts that change.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to automate continuous AI evaluations in CI/CD pipelines.</p>
+    <p>You can gate a change on critical cases and an overall rate, and run that gate in CI.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where continuous evaluation in ci/cd pipelines applies.</li>
-    <li>Author a unit test or verification script exercising continuous evaluation in ci/cd pipelines.</li>
-    <li>Document team architectural conventions regarding continuous evaluation in ci/cd pipelines.</li>
+    <li>Add <code>sys.exit</code> to your own eval script and check it with <code>echo $?</code>.</li>
+    <li>Go on to <a href="0007-ab-testing-user-feedback-ground-truth.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Continuous Evaluation in CI/CD Pipelines.
+    <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">GitHub Docs: About protected branches</a>, on required status checks. Exit codes: <a href="https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes">Setting exit codes for actions</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if my evals are flaky?", "how do I keep the API key safe in CI?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,124 +115,119 @@ jobs:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why should AI evaluation suites be integrated directly into automated Continuous Integration (CI) pipelines?",
-    a: ["To mathematically prevent any prompt, model, or code change that degrades accuracy from being merged into production","To slow down the deployment process","To make GitHub bills higher","It is required by computer hardware"],
-    c: 0,
-    why: "Continuous evaluation in CI enforces automated quality gates, blocking regressions before they reach users."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Prompt Edit PR",
-            "lines": [
-                  "Developer updates prompt template",
-                  "Opens pull request on GitHub"
-            ]
-      },
-      {
-            "title": "2. CI Eval Suite Runs",
-            "lines": [
-                  "Executes 50 golden benchmark cases",
-                  "Calculates accuracy, latency, & cost deltas"
-            ]
-      },
-      {
-            "title": "3. The Binary Gate",
-            "lines": [
-                  "Accuracy >= Baseline: GREEN (Merge allowed)",
-                  "Accuracy drops > 1%: RED (Blocked!)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Pull request",
+      "lines": [
+        "prompt or code",
+        "changes"
+      ]
+    },
+    {
+      "title": "2. Run evals",
+      "lines": [
+        "all cases"
+      ]
+    },
+    {
+      "title": "3. Gate",
+      "lines": [
+        "exit 0 or 1"
+      ]
+    },
+    {
+      "title": "4. Merge rule",
+      "lines": [
+        "required check",
+        "must pass"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Continuous Evaluation in CI/CD Pipelines",
-      "def execute_flow():",
-      "    # Automating evaluations: embedding eval suites into...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Continuous Evaluation in CI/CD Pipelines"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Metric Comparison Table"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "All critical cases pass and the rate is 75% with a threshold of 0.8. What is the exit code of <code>gate<\/code>?",
+  "a": [
+    "0",
+    "1",
+    "75"
+  ],
+  "c": 1,
+  "why": "The rate is below the threshold, so <code>ok<\/code> is false and the function returns 1."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Continuous evaluation integrates benchmark suites into CI pipelines, using automated {1} gates to block pull requests that introduce accuracy {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "quality"
-            ],
-            "why": "Mandatory pass/fail criteria"
-      },
-      {
-            "a": [
-                  "regressions"
-            ],
-            "why": "Performance drops and failures"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This gate only looks at the average. Make it return 1 when any critical case fails, or when the pass rate is under the threshold.",
+  "starter": "def gate(results, threshold=0.8):\n    rate = sum(r[\"passed\"] for r in results) / len(results)\n    return 0 if rate >= threshold else 1\n\nprint(gate([{\"critical\": True, \"passed\": False}] + [{\"critical\": False, \"passed\": True}] * 9))\n",
+  "solution": "def gate(results, threshold=0.8):\n    rate = sum(r[\"passed\"] for r in results) / len(results)\n    critical = any(r[\"critical\"] and not r[\"passed\"] for r in results)\n    return 0 if rate >= threshold and not critical else 1\n\nprint(gate([{\"critical\": True, \"passed\": False}] + [{\"critical\": False, \"passed\": True}] * 9))\n",
+  "tests": [
+    {
+      "code": "assert gate([{\"critical\":True,\"passed\":False}]+[{\"critical\":False,\"passed\":True}]*9)==1",
+      "message": "A critical failure blocks"
+    },
+    {
+      "code": "assert gate([{\"critical\":True,\"passed\":True}]*5)==0",
+      "message": "All passing returns 0"
+    },
+    {
+      "code": "assert gate([{\"critical\":False,\"passed\":False}]*5)==1",
+      "message": "A low rate blocks"
+    }
+  ],
+  "hints": [
+    "<code>any(...)<\/code> finds a failing critical case.",
+    "Both conditions must hold to return 0."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens in a mature AI engineering workflow when a prompt change increases accuracy on one task but drops it by 5% on another?",
-      a: ["The automated CI eval gate fails, alerting the author to the regression before the code can be merged to production","The PR is merged anyway","The computer restarts","The developer is fired"],
-      c: 0,
-      why: "CI evaluation gates catch cross-task regressions that manual checking overlooks."
-    },
-    {
-      q: "Why is posting an automated eval comparison table directly to the PR comment valuable?",
-      a: ["Reviewers can inspect empirical performance, latency, and cost deltas immediately without running tests locally","It makes the PR look colorful","It saves hard drive space","It is required by git"],
-      c: 0,
-      why: "Transparent evaluation tables give code reviewers immediate quantitative evidence of impact."
-    },
-    {
-      q: "What threshold is standard for JSON schema validation in production eval suites?",
-      a: ["100% pass rate (zero schema validation errors permitted)","50% pass rate","75% pass rate","Schema validation is not tested"],
-      c: 0,
-      why: "In production backends, schema compliance is non-negotiable; even 1% errors crash pipelines."
-    },
-    {
-      q: "How can you protect API keys during automated evaluation runs in GitHub Actions?",
-      a: ["Store them in GitHub Actions Encrypted Secrets, injecting them strictly into the ephemeral test runner environment","Hardcode them in the YAML file","Post them in the PR comment","Save them in the README"],
-      c: 0,
-      why: "Repository secrets keep API keys secure and hidden from public git history."
-    }
-  ]);
+  {
+    "q": "How does a CI step know the evals failed?",
+    "a": [
+      "The command exits with a non-zero code",
+      "The script prints the word FAIL somewhere in its output",
+      "The pass rate appears in the log",
+      "A reviewer reads the output"
+    ],
+    "c": 0,
+    "why": "Printed text is for people. The exit code is what the runner reads."
+  },
+  {
+    "q": "Why keep critical cases separate from the average?",
+    "a": [
+      "Critical cases run much faster when they are on their own",
+      "One serious failure can hide in a high average",
+      "Averages cannot be computed for them",
+      "They need no expected answer"
+    ],
+    "c": 1,
+    "why": "A data leak in one case of fifty still leaves 98 percent."
+  },
+  {
+    "q": "What makes a failing check block the merge?",
+    "a": [
+      "Naming the workflow Evals",
+      "Running it on a schedule as well as on requests",
+      "Marking it as a required status check",
+      "Adding more cases to the suite"
+    ],
+    "c": 2,
+    "why": "Without the branch rule the failure is only advice."
+  },
+  {
+    "q": "Which change should also trigger the evals?",
+    "a": [
+      "A new team member",
+      "A renamed meeting",
+      "An unrelated logo file",
+      "A change to the model name"
+    ],
+    "c": 3,
+    "why": "A different model can change every reply while the code stays the same."
+  }
+]);
 </script>
 </body>
 </html>
