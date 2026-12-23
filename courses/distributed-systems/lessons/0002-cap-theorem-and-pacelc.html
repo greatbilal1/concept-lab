@@ -23,72 +23,78 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 02</span> · CAP & PACELC</span>
+  <span class="lesson-kicker"><span class="n">Lesson 02</span> · CAP &amp; PACELC</span>
 
   <h1 class="lesson-title">The CAP Theorem and PACELC: Consistency vs Availability</h1>
-  <p class="lesson-lede">
-    Fundamental trade-offs: the CAP Theorem (Consistency, Availability, Partition Tolerance) and the PACELC extension (Latency vs Consistency).
-  </p>
+  <p class="lesson-lede">There is one seat left. Your ticket shop keeps a copy of the count in Paris and another in Tokyo, and the link between them has just broken. A buyer clicks in each city. What should the two copies say?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate distributed storage trade-offs using the CAP and PACELC theorems.</span>
-    <span><b>Mission link</b> Mastering the cap theorem and pacelc: consistency vs availability across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Say what a system gives up during a partition and on a normal day</span>
+    <span><b>Mission link</b> Choose per feature, not per slogan</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The CAP Theorem and PACELC: Consistency vs Availability</h2>
-  <p>In 2000, Eric Brewer formulated the most famous theorem in distributed systems: the <strong>CAP Theorem</strong>. It proves that any distributed data store can guarantee at most two out of three properties:</p>
+  <h2><span class="n">1</span>The forced choice</h2>
+<p>Copying data to two places protects you when one place dies, and lets buyers read from somewhere close. It also creates a question that a single copy never had: what happens when the copies cannot talk? Such a break is a <b>network partition</b>. Both machines are running, and both can reach their local users, but messages between them do not arrive.</p>
+<p>A copy that receives a purchase now has two options. It can refuse, because it cannot be sure the seat is still free. Every buyer who does get an answer then gets a correct one, at the price of some getting no sale. Or it can accept, using what it knows. Everyone is served, but the two sides may sell the same seat. The first behaviour keeps <b>consistency</b>, meaning the copies act like a single up-to-date copy. The second keeps <b>availability</b>, meaning requests still get served.</p>
+  <pre><code data-lang="python">class Copy:
+    def __init__(self):
+        self.seats = 1
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Fundamental trade-offs: the CAP Theorem (Consistency, Availability, Partition Tolerance) and the PACELC extension (Latency vs Consistency).
-  </div>
+def buy(here, other, linked, mode):
+    if not linked and mode == "CP":
+        return "refused: cannot reach the other copy"
+    if here.seats == 0:
+        return "sold out"
+    here.seats -= 1
+    if linked:
+        other.seats = here.seats
+    return "sold"
 
+for mode in ["CP", "AP"]:
+    paris, tokyo = Copy(), Copy()
+    print(mode, "| Paris:", buy(paris, tokyo, False, mode))
+    print(mode, "| Tokyo:", buy(tokyo, paris, False, mode))</code></pre>
+  <pre><code data-lang="text">CP | Paris: refused: cannot reach the other copy
+CP | Tokyo: refused: cannot reach the other copy
+AP | Paris: sold
+AP | Tokyo: sold</code></pre>
+<p>With CP behaviour nothing was sold, although a seat existed. With AP behaviour it was sold twice. Neither output is a bug: each follows from a decision somebody has to make. This is the heart of the <b>CAP theorem</b>. It is often phrased as "pick two of three", but partitions are not something you can choose to switch off on a real network. The practical question is what you do when one happens.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The CAP Theorem Choice</h2>
-  <ul><li><strong>C — Consistency (Linearizability):</strong> Every read receives the most recent write or an error. All nodes see the exact same data at the same instant.</li><li><strong>A — Availability:</strong> Every non-failing node returns a non-error response for every request (no timeouts or rejections).</li><li><strong>P — Partition Tolerance:</strong> The system continues to operate despite arbitrary dropped packets or network splits between nodes.</li></ul>
+  <h2><span class="n">2</span>The other half: a normal day</h2>
+<p>Partitions are occasional. Daniel Abadi pointed out that replicated databases face a second choice all the time, even when every link works. To keep Tokyo exactly current, a sale in Paris must wait for Tokyo to hear about it, and that round trip takes time. To answer fast, Paris replies first and tells Tokyo afterwards, so a Tokyo reader can briefly see the old count.</p>
+<p>He combined both choices into <b>PACELC</b>: if there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency. A system gets a letter for each half.</p>
+  <div id="diagram2"></div>
+<p>In the 2012 article, the default versions of Dynamo, Cassandra and Riak are classed as PA/EL, while VoltDB and BigTable are PC/EC. These describe defaults at that time. Many databases let you change the setting, sometimes per request, so check the current documentation instead of memorising labels.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The PACELC Theorem</h2>
-  <p><strong>Why 'Pick 2' is a Misunderstanding:</strong> You <strong>cannot choose CA</strong>! In the real physical world, networks <em>will</em> partition (P is non-negotiable). Therefore, when a partition occurs, your true choice is binary: <strong>CP or AP</strong>:</p><ul><li><strong>CP Systems (Consistency over Availability):</strong> When a network partition divides the cluster, reject writes or block reads on isolated nodes to prevent reading stale data. E.g. <strong>PostgreSQL with synchronous replication, ZooKeeper, etcd, MongoDB (strict)</strong>.</li><li><strong>AP Systems (Availability over Consistency):</strong> Keep accepting writes on both sides of the partition! Nodes will temporarily diverge, and resolve conflicts later (Eventual Consistency). E.g. <strong>Amazon DynamoDB, Apache Cassandra, Couchbase</strong>.</li><li><strong>The PACELC Extension (Abadi):</strong> <em>If there is a Partition (P), trade off Availability (A) vs Consistency (C); Else (E), trade off Latency (L) vs Consistency (C).</em></li></ul><pre><code># The CAP Partition Dilemma:
-# Node 1 (US-East) <── [NETWORK PARTITION CUTS FIBER!] ──> Node 2 (EU-West)
-# User writes X=5 to Node 1.
-# User reads X from Node 2.
-#
-# If CP: Node 2 returns ERROR ("Partition active, cannot verify latest write!") -> CONSISTENT, BUT UNAVAILABLE!
-# If AP: Node 2 returns X=4 (Stale data, but answers immediately!)              -> AVAILABLE, BUT INCONSISTENT!</code></pre><div class="callout"><p><strong>The Business Decision:</strong> Banks and financial ledgers choose <strong>CP</strong> (never show an incorrect balance). Social media feeds and shopping carts choose <strong>AP</strong> (always allow the user to like a post or add to cart).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the CAP theorem sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Choose for your shop</h2>
+<p>One product can want both answers. Selling a numbered seat is a place where a wrong answer costs real trouble, so refusing for a while may be better. Showing how many people viewed the event can be stale without harm, so it can stay available and fast. Ask of each piece of data: what happens if two sides disagree for a minute?</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate distributed storage trade-offs using the CAP and PACELC theorems.</p>
+    <p>In a partition pick consistency or availability; otherwise the tension is latency against consistency.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the cap theorem and pacelc: consistency vs availability applies.</li>
-    <li>Author a unit test or verification script exercising the cap theorem and pacelc: consistency vs availability.</li>
-    <li>Document team architectural conventions regarding the cap theorem and pacelc: consistency vs availability.</li>
+    <li>Add a third mode that sells only in Paris during a partition. Who can still buy?</li>
+    <li>Go on to <a href="0003-consensus-algorithms-raft-paxos.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The CAP Theorem and PACELC: Consistency vs Availability.
+    <a href="https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf">Consistency Tradeoffs in Modern Distributed Database System Design</a> (Daniel J. Abadi, 2012), PACELC and the system classifications.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a bank transfer always CP?", "how does a node know it is partitioned?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,124 +112,110 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What does the CAP Theorem mathematically prove about distributed data stores?",
-    a: ["In the presence of a network Partition (P), a distributed system must choose between Consistency (C) and Availability (A); it cannot have both","A system can have Consistency, Availability, and Partition tolerance all at 100%","Computers can only do three things","Databases cannot be distributed"],
-    c: 0,
-    why: "The CAP Theorem proves that during a network partition, a system must trade off between strong consistency and availability."
-  });
+  "q": "The link is healthy again, and both cities had accepted a sale in AP mode. What repairs the double sale?",
+  "a": [
+    "The network does, once it reconnects",
+    "Your program has to, for example with a refund",
+    "CAP guarantees the copies agree on one buyer"
+  ],
+  "c": 1,
+  "why": "Reconnecting only lets the copies compare notes. Deciding who keeps the seat is application logic."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "CP Systems (Consistency)",
-            "lines": [
-                  "Rejects writes on partitioned nodes",
-                  "Guarantees zero stale reads",
-                  "Used for: Banking, ledgers, etcd"
-            ]
-      },
-      {
-            "title": "AP Systems (Availability)",
-            "lines": [
-                  "Answers requests on all nodes",
-                  "Accepts eventual consistency / stale reads",
-                  "Used for: Social feeds, shopping carts, DNS"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Partition?",
+      "lines": [
+        "yes: A or C",
+        "no: L or C"
+      ]
+    },
+    {
+      "title": "PA/EL",
+      "lines": [
+        "stay available",
+        "and stay fast"
+      ]
+    },
+    {
+      "title": "PC/EC",
+      "lines": [
+        "stay consistent",
+        "pay in latency"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The CAP Theorem and PACELC: Consistency vs Availability",
-      "def execute_flow():",
-      "    # Fundamental trade-offs: the CAP Theorem (Consisten...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The CAP Theorem and PACELC: Consistency vs Availability"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "If Partition (P)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Else (E) Normal Operation"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The CAP theorem proves that when network partitions occur, distributed systems must choose between strong {1} and high {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "consistency"
-            ],
-            "why": "All nodes seeing identical latest state"
-      },
-      {
-            "a": [
-                  "availability"
-            ],
-            "why": "Every request receiving a successful non-error response"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the choice",
+  "lines": [
+    "The seat sale refuses buyers when the link is down: it chose <0>.",
+    "The view counter answers from the local copy to be quick: on a normal day it chose low <1>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "consistency"
+      ],
+      "why": "It gives up serving some requests to avoid selling the seat twice."
+    },
+    {
+      "a": [
+        "latency"
+      ],
+      "why": "It answers before the other copy is updated."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is 'CA' (Consistency + Availability without Partition Tolerance) impossible in distributed systems?",
-      a: ["Physical networks inevitably experience latency, packet drops, and partitions; a distributed system cannot opt out of network partitions","CA is illegal in computer science","Computers only have 2 network cards","CA requires quantum computing"],
-      c: 0,
-      why: "Network partitions are unavoidable physical realities, forcing a choice between C and A during partitions."
-    },
-    {
-      q: "What type of system is Apache Cassandra according to the CAP theorem?",
-      a: ["An AP system designed for high availability and partition tolerance, using tunable eventual consistency","A CP system","A single-node database","A relational database"],
-      c: 0,
-      why: "Cassandra prioritizes availability and partition tolerance, replicating data eventually across nodes."
-    },
-    {
-      q: "Why do consensus engines like etcd and ZooKeeper choose CP (Consistency)?",
-      a: ["They manage critical cluster state (Kubernetes leader election, configuration) where split-brain or stale data causes catastrophic corruption","CP is faster than AP","They have no network interface","They only run on Linux"],
-      c: 0,
-      why: "Cluster coordination requires absolute linearizable consistency to avoid split-brain states."
-    },
-    {
-      q: "What does the 'PACELC' theorem add to Brewer's original CAP theorem?",
-      a: ["It explains that even when the network is healthy (no partition), a system must still trade off between Latency (L) and Consistency (C)","It adds security to CAP","It proves CAP is wrong","It is an encryption algorithm"],
-      c: 0,
-      why: "PACELC models the trade-off between latency and consistency during normal non-partitioned operation."
-    }
-  ]);
+  {
+    "q": "What is a network partition?",
+    "a": [
+      "One server losing its disk and being replaced later",
+      "Data split by key across servers",
+      "Running nodes that cannot reach each other",
+      "A database table cut in two"
+    ],
+    "c": 2,
+    "why": "Both sides are alive but their messages do not arrive. Splitting data by key is partitioning, a different idea covered in Lesson 04."
+  },
+  {
+    "q": "In the simulation, what did the CP shop give up?",
+    "a": [
+      "Sales while the link was down",
+      "Correct seat counts in both of the cities",
+      "The ability to reconnect",
+      "Its copy in Tokyo"
+    ],
+    "c": 0,
+    "why": "It refused both buyers, so its counts stayed correct. Refusing is the availability it paid."
+  },
+  {
+    "q": "What does the EL in PA/EL mean?",
+    "a": [
+      "Errors are logged on every node",
+      "Else, favour low latency",
+      "Every link is checked",
+      "Elect a new leader"
+    ],
+    "c": 1,
+    "why": "It describes normal operation: answer quickly and accept that copies may lag."
+  },
+  {
+    "q": "No partition is happening. Is there any trade-off left?",
+    "a": [
+      "No, CAP says copies only differ during failures",
+      "Only when disks fill up",
+      "No, both copies are instant",
+      "Yes, waiting for other copies takes time"
+    ],
+    "c": 3,
+    "why": "CAP says nothing about this case, which is exactly the gap PACELC fills."
+  }
+]);
 </script>
 </body>
 </html>

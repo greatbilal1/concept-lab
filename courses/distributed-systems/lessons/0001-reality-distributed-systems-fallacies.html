@@ -26,68 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Network Fallacies</span>
 
   <h1 class="lesson-title">The Reality of Distributed Systems: Network Fallacies and Partial Failure</h1>
-  <p class="lesson-lede">
-    The harsh physics of distributed computing: the 8 Fallacies of Distributed Computing, partial failure, and why networks are unreliable.
-  </p>
+  <p class="lesson-lede">You press Pay on a ticket site. The page spins, then says the request timed out. Did you pay? The honest answer is that neither you nor the website's front end can tell from the timeout alone.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the physical reality of distributed systems, partial failure, and network fallacies.</span>
-    <span><b>Mission link</b> Mastering the reality of distributed systems: network fallacies and partial failure across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Make a payment request safe to retry with an idempotency key</span>
+    <span><b>Mission link</b> Every later lesson copes with this same uncertainty</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Reality of Distributed Systems: Network Fallacies and Partial Failure</h2>
-  <p>Writing software on a single computer is predictable: if the CPU executes a function, the memory is right there on the motherboard. If the computer crashes, everything crashes together. But in a <strong>Distributed System</strong>—where dozens of servers cooperate over a network—<strong>partial failure is the norm</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The harsh physics of distributed computing: the 8 Fallacies of Distributed Computing, partial failure, and why networks are unreliable.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Single Machine vs Distributed System</h2>
-  <p>The Classic <strong>Fallacies of Distributed Computing</strong> (Peter Deutsch et al.):</p>
-
+  <h2><span class="n">1</span>Parts fail on their own</h2>
+<p>A program on one machine mostly fails as a whole. If it crashes, everything in it stops together. A system spread over several machines can fail in pieces: the ticket service is fine, the payment service is slow, and the cable between them is dropping messages. This is <b>partial failure</b>. The parts that still work have to decide what to do while knowing very little about the parts that went quiet.</p>
+<p>We will follow one tiny ticket shop through the whole course. Here it has one job: charge a customer for order A1. A function call inside one program either returns or raises, and you know which. A call across a network has a third outcome: nothing comes back. You stop waiting after some <b>timeout</b>, but giving up tells you about your own patience, not about what happened on the other side.</p>
   <div id="diagram1"></div>
+<p>From the caller's side, all three failures can look identical. That is why the eight <b>fallacies of distributed computing</b>, assumptions credited to L. Peter Deutsch and others at Sun Microsystems, begin with "the network is reliable" and "latency is zero". The others are that bandwidth is infinite, the network is secure, topology does not change, there is one administrator, transport cost is zero and the network is homogeneous. Each is comfortable to believe on a laptop, where calls never leave the machine.</p>
 
-  <h2><span class="n">3</span>The Three States of an RPC Call</h2>
-  <ul><li><strong>1. 'The network is reliable':</strong> False! Packets drop, Wi-Fi fluctuates, and undersea cables get cut. Networks will partition without warning.</li><li><strong>2. 'Latency is zero':</strong> False! Every cross-network RPC adds milliseconds of latency that compound across service chains.</li><li><strong>3. 'Bandwidth is infinite':</strong> False! Saturating network switches creates packet queues, bufferbloat, and dropped connections.</li><li><strong>4. 'The network is secure':</strong> False! Anyone on the network wire can inspect or inject packets unless encrypted via TLS.</li><li><strong>5. 'Topology doesn't change':</strong> False! Cloud nodes autoscale, IPs get reassigned, and routers fail over.</li></ul><pre><code># The Distributed Asymmetry: 
-# When Service A calls Service B over the network and receives NO response:
-# Did Service B fail to receive the request?
-# Did Service B execute the request, but the response packet got lost on the way back?
-# Is Service B running slowly and still processing?
-# In a distributed system, A DOES NOT KNOW! This is the fundamental challenge.</code></pre><div class="callout"><p><strong>The Golden Rule of Distribution:</strong> You cannot assume state across a network. Build systems designed for timeout, retry, and non-blocking asynchronous communication.</p></div>
+  <h2><span class="n">2</span>Run the two losses</h2>
+<p>No real network is needed to see the problem. In this simulation, <code>send</code> can lose either the request on the way there or the reply on the way back. Watch what the shop recorded in each case.</p>
+  <pre><code data-lang="python">class Shop:
+    def __init__(self):
+        self.charges = []
+    def charge(self, order_id, euros):
+        self.charges.append((order_id, euros))
+        return "ok"
 
-  <div id="trace1"></div>
+def send(shop, order_id, euros, lose):
+    if lose == "request":
+        raise TimeoutError
+    reply = shop.charge(order_id, euros)
+    if lose == "reply":
+        raise TimeoutError
+    return reply
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the distributed fallacies sentence</p>
+for lose in ["request", "reply"]:
+    shop = Shop()
+    try:
+        send(shop, "A1", 40, lose)
+    except TimeoutError:
+        print(lose, "lost: caller sees TimeoutError, charges =", shop.charges)
+        send(shop, "A1", 40, None)
+    print("  after one retry:", shop.charges)</code></pre>
+  <pre><code data-lang="text">request lost: caller sees TimeoutError, charges = []
+  after one retry: [('A1', 40)]
+reply lost: caller sees TimeoutError, charges = [('A1', 40)]
+  after one retry: [('A1', 40), ('A1', 40)]</code></pre>
+<p>The caller saw the same <code>TimeoutError</code> twice. In the first case nothing had happened and the retry was right. In the second the money had already moved, and the same retry charged the customer again. Not retrying is no better, because then the first customer never pays and never gets a ticket.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Make repeating harmless</h2>
+<p>You cannot remove the uncertainty, but you can make it stop mattering. An operation is <b>idempotent</b> when doing it twice has the same effect as doing it once. Setting a seat's status to sold is idempotent. Adding 40 euros to a list of charges is not.</p>
+<p>To make the charge idempotent, the caller creates a key once per purchase and sends the same key with every attempt. The shop remembers which keys it has handled. A repeat gets the stored answer without doing the work again. In a real service, recording the key and making the charge must succeed or fail together, for example in one database transaction. Otherwise a crash between the two brings the problem back.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the physical reality of distributed systems, partial failure, and network fallacies.</p>
+    <p>A timeout means unknown, so retries must be safe to repeat.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the reality of distributed systems: network fallacies and partial failure applies.</li>
-    <li>Author a unit test or verification script exercising the reality of distributed systems: network fallacies and partial failure.</li>
-    <li>Document team architectural conventions regarding the reality of distributed systems: network fallacies and partial failure.</li>
+    <li>Change <code>send</code> so it loses the reply twice in a row, and check your key still protects the customer.</li>
+    <li>Go on to <a href="0002-cap-theorem-and-pacelc.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Reality of Distributed Systems: Network Fallacies and Partial Failure.
+    <a href="https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing">Fallacies of distributed computing</a> (Wikipedia), the list of eight and who is credited with it.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long should a timeout be?", "how long should the shop keep old keys?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,131 +116,114 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the single most defining characteristic of a Distributed System compared to a single machine?",
-    a: ["Partial failure: individual components, nodes, or network links can fail independently while the rest of the system continues executing in an uncertain state","Distributed systems run without power","Distributed systems have zero latency","Distributed systems use only one computer"],
-    c: 0,
-    why: "Partial failure is the core reality: nodes fail unpredictably and networks experience arbitrary delays and partitions."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Single Machine (Predictable)",
-            "lines": [
-                  "Shared motherboard bus & memory",
-                  "Deterministic: either whole app runs or whole app dies",
-                  "Zero network packet drops internally"
-            ]
-      },
-      {
-            "title": "Distributed System (Uncertain)",
-            "lines": [
-                  "Nodes communicate across untrusted networks",
-                  "Partial failure: Node 3 dies, Node 4 times out",
-                  "System must reach consensus despite partitions!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Request",
+      "lines": [
+        "may be lost",
+        "or delayed"
+      ]
+    },
+    {
+      "title": "2. Work",
+      "lines": [
+        "shop may crash",
+        "before or after"
+      ]
+    },
+    {
+      "title": "3. Reply",
+      "lines": [
+        "may be lost",
+        "work is done"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Reality of Distributed Systems: Network Fallacies and Partial Failure",
-      "def execute_flow():",
-      "    # The harsh physics of distributed computing: the 8 ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Reality of Distributed Systems: Network Fallacies and Partial Failure"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "State 1: SUCCESS"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "State 2: FAILURE"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "State 3: TIMEOUT (UNKNOWN)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The shop crashes after saving the charge but before replying. What can the caller conclude from its timeout?",
+  "a": [
+    "The charge failed, so retrying is safe",
+    "The charge may or may not have happened",
+    "The charge worked, so never retry"
+  ],
+  "c": 1,
+  "why": "A timeout carries no information about how far the other side got. Both confident answers are guesses."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The defining reality of distributed systems is {1} failure, where individual network links or servers fail unpredictably, shattering the fallacy that networks are {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "partial"
-            ],
-            "why": "Incomplete component failure"
-      },
-      {
-            "a": [
-                  "reliable"
-            ],
-            "why": "Dependable without failure"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Make Shop.charge remember each key. A second call with the same key must return \"ok\" without adding another charge.",
+  "starter": "class Shop:\n    def __init__(self):\n        self.charges = []\n        self.seen = {}\n\n    def charge(self, key, euros):\n        self.charges.append(euros)\n        return \"ok\"\n\nshop = Shop()\nshop.charge(\"A1\", 40)\nshop.charge(\"A1\", 40)\nprint(shop.charges)\n",
+  "solution": "class Shop:\n    def __init__(self):\n        self.charges = []\n        self.seen = {}\n\n    def charge(self, key, euros):\n        if key not in self.seen:\n            self.charges.append(euros)\n            self.seen[key] = \"ok\"\n        return self.seen[key]\n\nshop = Shop()\nshop.charge(\"A1\", 40)\nshop.charge(\"A1\", 40)\nprint(shop.charges)\n",
+  "tests": [
+    {
+      "code": "s = Shop(); s.charge(\"x\", 5); s.charge(\"x\", 5)\nassert s.charges == [5]",
+      "message": "The same key charges once"
+    },
+    {
+      "code": "s = Shop(); s.charge(\"x\", 5); s.charge(\"y\", 5)\nassert s.charges == [5, 5]",
+      "message": "Two different purchases both charge"
+    },
+    {
+      "code": "s = Shop(); s.charge(\"x\", 5)\nassert s.charge(\"x\", 5) == \"ok\"",
+      "message": "A repeat still gets an answer"
+    }
+  ],
+  "hints": [
+    "Look the key up in self.seen before appending.",
+    "Store the reply under the key, and return the stored value."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Partial Failure' in distributed systems engineering?",
-      a: ["A condition where some nodes or network links fail while other parts of the system continue running, creating an uncertain global state","When a computer screen breaks in half","When half the code is deleted","When electricity is turned off halfway"],
-      c: 0,
-      why: "Partial failure is the defining challenge of distributed computing where components fail independently."
-    },
-    {
-      q: "Why is 'The network is reliable' considered a fallacy in modern software engineering?",
-      a: ["Physical networks experience transient packet loss, congestion, cable cuts, and routing flaps that cause unexpected communication drops","Networks never work","Networks are illegal","Cables are too slow"],
-      c: 0,
-      why: "Physical and logical networks are inherently prone to transient partitions and dropped packets."
-    },
-    {
-      q: "If Service A calls Service B to transfer funds and times out after 5 seconds, what must Service A assume?",
-      a: ["Service A must assume the state is UNKNOWN: the transfer may have succeeded, failed, or be mid-execution, requiring idempotent inquiry","Service A assumes it definitely succeeded","Service A assumes it definitely failed","Service A shuts down"],
-      c: 0,
-      why: "Timeouts are ambiguous; the request may have completed before the response was lost in transit."
-    },
-    {
-      q: "How does designing for partial failure improve enterprise system resilience?",
-      a: ["Services use circuit breakers, timeouts, and fallbacks so that the failure of one downstream microservice does not collapse the entire application","It makes systems run without memory","It eliminates the need for testing","It reduces server costs to zero"],
-      c: 0,
-      why: "Fault-tolerant architectures isolate component failures, preventing systemic cascading crashes."
-    }
-  ]);
+  {
+    "q": "A request times out. What do you know?",
+    "a": [
+      "The other service has crashed",
+      "The request never arrived there",
+      "Only that no reply came in time",
+      "The work was rolled back"
+    ],
+    "c": 2,
+    "why": "The service may be slow, the reply may be lost, or the request may never have arrived. Nothing rolls back just because you stopped waiting."
+  },
+  {
+    "q": "Which operation is idempotent?",
+    "a": [
+      "Set order A1 to paid",
+      "Add 1 to the tickets sold",
+      "Append a charge to a list",
+      "Send another receipt email"
+    ],
+    "c": 0,
+    "why": "Setting a value twice leaves the same state. Each of the others piles up with every repeat."
+  },
+  {
+    "q": "When should the caller create the idempotency key?",
+    "a": [
+      "A fresh one on every attempt, so attempts differ",
+      "Once per purchase, reused on each retry",
+      "After the first reply arrives",
+      "Never, the server can guess repeats"
+    ],
+    "c": 1,
+    "why": "A new key per attempt looks like a new purchase and charges again. Guessing from amount and time would block two real purchases."
+  },
+  {
+    "q": "Which is one of the classic fallacies?",
+    "a": [
+      "Disks never fill up",
+      "Code has no bugs",
+      "Clocks are slow",
+      "Latency is zero"
+    ],
+    "c": 3,
+    "why": "The list is about network assumptions. Full disks and bugs are real problems, but they are not on it."
+  }
+]);
 </script>
 </body>
 </html>
