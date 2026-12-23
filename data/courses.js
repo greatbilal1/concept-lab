@@ -1206,7 +1206,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "From a single API call to a small app: input, prompt, model call, output handling and error paths.",
     chips: ["API call", "Prompt", "Output"], colors: { c1: "#6366f1", c2: "#22c55e" }, stageArt: "flow",
-    status: "live", draft: true, href: "courses/first-llm-application/course.html",
+    status: "live", href: "courses/first-llm-application/course.html",
     lessons: { href: "courses/first-llm-application/course.html", label: "Guided lessons" },
     glossary: "courses/first-llm-application/reference/first-llm-application-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
