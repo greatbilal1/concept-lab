@@ -24,6 +24,7 @@
      - every lesson's quiz has exactly 4 questions
      - every quiz question has at least one option
      - every widget mount call has a matching empty <div id="…">
+     - the quiz shuffle keeps the correct answer correct
    ============================================================ */
 
 "use strict";
@@ -341,6 +342,21 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
     });
   });
 });
+
+/* ---------- quiz shuffle keeps the right answer ---------- */
+
+const quizWindow = {};
+new Function("window", fs.readFileSync(path.join(ROOT, "assets/js/teach/quiz.js"), "utf8"))(quizWindow);
+const seenPositions = new Set();
+for (let i = 0; i < 500; i++) {
+  const s = quizWindow.TeachQuiz.shuffle({ a: ["w", "x", "right", "z"], c: 2 });
+  if (s.a[s.c] !== "right" || s.a.slice().sort().join() !== "right,w,x,z") {
+    fail("TeachQuiz.shuffle lost track of the correct answer");
+    break;
+  }
+  seenPositions.add(s.c);
+}
+if (seenPositions.size !== 4) fail("TeachQuiz.shuffle does not use every position");
 
 /* ---------- report ---------- */
 

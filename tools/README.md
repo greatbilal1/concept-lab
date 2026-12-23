@@ -147,9 +147,10 @@ adding or updating Tabler icons.
 
 ---
 
-## Quiz template & checklist
+## Lesson standard and quiz template
 
-See [`QUIZ_TEMPLATE.md`](./QUIZ_TEMPLATE.md) for a copy-paste quiz snippet and
+See [`LESSON_STANDARD.md`](./LESSON_STANDARD.md) for what makes a lesson good
+enough to publish, and [`QUIZ_TEMPLATE.md`](./QUIZ_TEMPLATE.md) for a copy-paste quiz snippet and
 the full pre-commit checklist.
 
 ---

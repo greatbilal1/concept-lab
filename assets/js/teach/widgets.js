@@ -47,6 +47,7 @@
     if (!h || !cfg) return;
     h.innerHTML = "";
     h.classList.add("predict");
+    cfg = global.TeachQuiz.shuffle(cfg);
 
     h.appendChild(el("span", "p-label", cfg.label || "Predict first"));
     h.appendChild(el("p", "p-q", cfg.q));
