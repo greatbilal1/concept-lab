@@ -33,58 +33,83 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Deterministic Threshold Gating</a>
-    <a href="#sec-2">Deterministic Model Ingestion</a>
-    <a href="#sec-3">Chain-of-Thought Reasoning Pattern</a>
-    <a href="#sec-4">Grounded Generation Protocol</a>
+    <a href="#sec-1">Rule or learned model</a>
+    <a href="#sec-2">Test a reply that varies</a>
+    <a href="#sec-3">Which kind of learning</a>
+    <a href="#sec-4">Training and inference</a>
+    <a href="#sec-5">Probe for fragility</a>
+    <a href="#sec-6">Reduce made-up answers</a>
+    <a href="#sec-7">Gate the reply</a>
+    <a href="#sec-8">Place a product</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Deterministic Threshold Gating</h2>
+  <h2 id="sec-1"><span class="n">1</span>Rule or learned model</h2>
   <div class="snippet">
-    <div class="lbl">Bridging probabilities to code</div>
-    <pre><code>prediction = model.predict(email)
-if prediction.spam_prob &gt;= 0.90:
-    quarantine_email(email)
-elif prediction.spam_prob &gt;= 0.50:
-    route_to_human_review(email)
-else:
-    deliver_to_inbox(email)</code></pre>
+    <div class="lbl">If you can write the exact rule, write it. If not, learn weights from sorted examples.</div>
+    <pre><code>weights[word] += 1   # junk example
+weights[word] -= 1   # real example</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-deterministic-vs-probabilistic.html">Lesson 02 — Deterministic Software vs Probabilistic Systems</a>.</p>
+  <p class="see">See <a href="../lessons/0001-from-rules-to-learning.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Deterministic Model Ingestion</h2>
+  <h2 id="sec-2"><span class="n">2</span>Test a reply that varies</h2>
   <div class="snippet">
-    <div class="lbl">Zero temperature for tests</div>
-    <pre><code># In automated test runners, enforce greedy decoding:
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[...],
-    temperature=0.0,  # Eliminates stochastic randomness!
-    seed=42
-)</code></pre>
+    <div class="lbl">Check properties, not exact wording, and count the pass rate over many runs.</div>
+    <pre><code>def passes(text):
+    return "Tuesday" in text and len(text) &lt; 60</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-deterministic-vs-probabilistic.html">Lesson 02 — Deterministic Software vs Probabilistic Systems</a>.</p>
+  <p class="see">See <a href="../lessons/0002-deterministic-vs-probabilistic.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Chain-of-Thought Reasoning Pattern</h2>
+  <h2 id="sec-3"><span class="n">3</span>Which kind of learning</h2>
   <div class="snippet">
-    <div class="lbl">Decomposing complex problems</div>
-    <pre><code>"Solve this step by step:
-1. State given assumptions.
-2. Work through intermediate formulas.
-3. Verify units and edge cases.
-4. Provide final answer in JSON."</code></pre>
+    <div class="lbl">Answers in the data: supervised. No answers: unsupervised. Rewards for actions: reinforcement.</div>
+    <pre><code>labels      -&gt; supervised
+no labels   -&gt; unsupervised (find groups)
+rewards     -&gt; reinforcement</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-reasoning-vs-statistical-association.html">Lesson 05 — What AI Cannot Do: Reasoning vs Statistical Association</a>.</p>
+  <p class="see">See <a href="../lessons/0003-supervised-unsupervised-rl.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Grounded Generation Protocol</h2>
+  <h2 id="sec-4"><span class="n">4</span>Training and inference</h2>
   <div class="snippet">
-    <div class="lbl">Defeating hallucinations with RAG</div>
-    <pre><code>"Answer the user question using strictly the facts provided
-in the &lt;context&gt; tags below.
-If the context does not contain the answer, reply: 'Information not found.'
-Do NOT speculate or extrapolate."</code></pre>
+    <div class="lbl">Training sets the weights. Inference reads them. A new fact goes in the input.</div>
+    <pre><code>weights = train(examples)          # writes
+score = predict(weights, message)  # reads</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-hallucinations-and-stochasticity.html">Lesson 06 — Hallucinations and Stochasticity Explained</a>.</p>
+  <p class="see">See <a href="../lessons/0004-training-vs-inference.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Probe for fragility</h2>
+  <div class="snippet">
+    <div class="lbl">A right answer to one wording does not show the next will work.</div>
+    <pre><code>1. ask the original
+2. change only the numbers
+3. add a detail that should not matter</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-reasoning-vs-statistical-association.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Reduce made-up answers</h2>
+  <div class="snippet">
+    <div class="lbl">These lower the number of made-up answers; they do not remove them.</div>
+    <pre><code>Answer using only the text below.
+If it does not contain the answer, say "I don't know."</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-hallucinations-and-stochasticity.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Gate the reply</h2>
+  <div class="snippet">
+    <div class="lbl">Accept only allowed values; send the rest to a person.</div>
+    <pre><code>word = reply.strip().lower()
+if word not in ["junk", "real"]:
+    word = "ask a person"</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-mental-models-probabilistic-software.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Place a product</h2>
+  <div class="snippet">
+    <div class="lbl">Use the simplest one that does the job.</div>
+    <pre><code>perception: input  -&gt; label
+generation: request -&gt; new content
+agency:     goal   -&gt; actions (workflow if the path is fixed)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-modern-ai-landscape.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

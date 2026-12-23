@@ -11427,7 +11427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Machine Learning",
-    "def": "A programming paradigm where algorithms discover mathematical rules from data rather than following hand-coded logic.",
+    "def": "Training a program, called a model, to make predictions or content from data instead of hand-writing the rules.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11437,7 +11437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Probabilistic System",
-    "def": "A system whose outputs are governed by statistical probability distributions rather than fixed static paths.",
+    "def": "A system whose output is picked by chance from probabilities, so the same input can give different results.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11447,7 +11447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Supervised Learning",
-    "def": "Training a model on paired input-output examples (X -> Y) to predict labels for unseen data.",
+    "def": "Learning from examples that come with the correct answers.",
     "course": "what-is-ai",
     "section": "foundations",
     "tags": [
@@ -11457,7 +11457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Inference",
-    "def": "The read-only phase of evaluating a trained model on new inputs using frozen mathematical weights.",
+    "def": "Using a trained model on new input. The weights are read, not changed.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11467,7 +11467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Weights",
-    "def": "The learned numerical parameters inside a neural network that encode statistical patterns and knowledge.",
+    "def": "The numbers a model multiplies or adds up to produce its output; training sets them.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11477,7 +11477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fine-Tuning",
-    "def": "An additional training phase that continues optimization on a domain dataset to adapt an existing model.",
+    "def": "Further training of an already trained model on extra data.",
     "course": "what-is-ai",
     "section": "lifecycle",
     "tags": [
@@ -11487,7 +11487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hallucination",
-    "def": "The generation of plausible-sounding but factually false, unverified statements by a language model.",
+    "def": "A statement from a model that sounds plausible but is false.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11497,7 +11497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stochasticity",
-    "def": "Randomness and probabilistic variation inherent in sampling tokens from a distribution.",
+    "def": "Chance in how output is produced, for example when picking the next word.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11507,7 +11507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Grounding",
-    "def": "Anchoring model generation to verified facts retrieved from external documents, databases, or tools.",
+    "def": "Giving the model trusted text and asking it to answer from that.",
     "course": "what-is-ai",
     "section": "limits",
     "tags": [
@@ -11517,7 +11517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Chain of Thought",
-    "def": "A prompting technique encouraging models to generate intermediate reasoning tokens before arriving at an answer.",
+    "def": "Prompting that has a model write intermediate reasoning steps before its answer.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [
@@ -11527,7 +11527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Test-Time Compute",
-    "def": "Allocating extra inference tokens for a model to deliberate, backtrack, and evaluate multiple reasoning steps.",
+    "def": "Extra computation spent while answering, such as generating longer reasoning, rather than during training.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [
@@ -11537,7 +11537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Agent",
-    "def": "A software system pairing a foundation model with tools, memory, and a ReAct loop to achieve complex goals.",
+    "def": "A system in which a model directs its own steps and tool use to reach a goal.",
     "course": "what-is-ai",
     "section": "architecture",
     "tags": [

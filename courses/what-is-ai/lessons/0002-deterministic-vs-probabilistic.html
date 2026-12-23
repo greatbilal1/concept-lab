@@ -26,74 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Probabilistic Systems</span>
 
   <h1 class="lesson-title">Deterministic Software vs Probabilistic Systems</h1>
-  <p class="lesson-lede">
-    The architectural differences between deterministic code and probabilistic AI models.
-  </p>
+  <p class="lesson-lede">Ask a calculator for 2 + 2 twice and you get 4 twice. Ask a chat assistant to answer a club member twice and you may get two different replies. Is that a bug?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand how to architect resilient systems around probabilistic AI models.</span>
-    <span><b>Mission link</b> Mastering deterministic software vs probabilistic systems across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Test a system whose output varies, by checking properties and counting a pass rate</span>
+    <span><b>Mission link</b> You cannot trust what you cannot test</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Deterministic Software vs Probabilistic Systems</h2>
-  <p>In traditional software engineering, functions are <strong>deterministic</strong>: `add(2, 2)` will return `4` today, tomorrow, and a billion years from now. If deterministic code returns different results on identical inputs, you have a concurrency bug or memory corruption.</p>
+  <h2><span class="n">1</span>Same input, same output?</h2>
+<p>A function is <b>deterministic</b> when the same input always gives the same output. The junk scorer from Lesson 01 is like this: its weights are fixed, so one message always gets one score. Learned does not mean random.</p>
+<p>Now the club wants help writing replies. A language model builds a reply one piece at a time. At each step it has a list of possible next words, each with a probability, and software picks one. If it picks by chance, two runs can differ. Google's glossary notes that large language models are usually nondeterministic.</p>
+<p>We can imitate the picking with Python's <code>random</code> module. The probabilities below are made up for the lesson.</p>
+  <pre><code data-lang="python">import random
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The architectural differences between deterministic code and probabilistic AI models.
-  </div>
+words = ["Tuesday", "Friday", "Monday"]
+chances = [0.8, 0.15, 0.05]
 
-  <div id="predict1"></div>
+for run in range(5):
+    rng = random.Random(run)
+    day = rng.choices(words, weights=chances)[0]
+    print(f"run {run}: The meeting is on {day}.")</code></pre>
+  <pre><code data-lang="text">run 0: The meeting is on Friday.
+run 1: The meeting is on Tuesday.
+run 2: The meeting is on Monday.
+run 3: The meeting is on Tuesday.
+run 4: The meeting is on Tuesday.</code></pre>
+<p>Most runs say Tuesday, the likely word. Now and then another day appears, and the sentence is just as fluent. Nothing crashed, and no error was raised. This is why a single good try tells you very little.</p>
 
-  <h2><span class="n">2</span>Deterministic vs Probabilistic</h2>
-  <p>Modern AI and generative models are fundamentally <strong>probabilistic systems</strong>:</p>
-
+  <h2><span class="n">2</span>Can you switch the chance off?</h2>
+<p>Many model services have a setting called <b>temperature</b>. Lower values make the model stick to the most probable words; higher values give more variety. It is tempting to set it to zero and call the system deterministic. Anthropic's glossary warns against that: even at temperature 0, results are not fully deterministic, and identical inputs can produce different outputs across calls.</p>
+<p>So low temperature reduces variety. It does not promise identical text, and it says nothing about whether the text is true. A model can give the same wrong day every time.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Threshold Gating Pattern</h2>
-  <ul><li><strong>Probability Distributions:</strong> When a language model predicts text, it calculates a probability for every token in its vocabulary (e.g. 'cat' = 72%, 'dog' = 18%, 'airplane' = 0.001%).</li><li><strong>Sampling & Stochasticity:</strong> The actual output selected depends on sampling temperature and random seeds. The exact same prompt can yield different phrasing across calls.</li><li><strong>Confidence Scores:</strong> Classifiers output confidence percentages (e.g. '87% chance of spam') rather than binary truths.</li></ul><pre><code># Deterministic vs Probabilistic Thinking
-# Deterministic: return user.is_active
-# Output: True (100% certainty, zero deviation)
+  <h2><span class="n">3</span>Test properties, not exact text</h2>
+<p>An ordinary test says: the output must equal this string. That breaks as soon as the model says "We meet on Tuesday" instead of "The meeting is on Tuesday". A better test names what must be true of any good reply: it contains the right day, it names no other day, and it is short.</p>
+<p>Then run many times and count. The share that passes is the <b>pass rate</b>, and it is a number you can compare before and after a change.</p>
+  <pre><code data-lang="python">import random
 
-# Probabilistic: model.predict_intent("cancel my plan")
-# Output:
-{
-  "cancel_subscription": 0.94,
-  "pause_account": 0.05,
-  "technical_support": 0.01
-}
-# Application code must handle thresholds (e.g. if cancel > 0.85)!</code></pre><div class="callout"><p><strong>Architectural Principle:</strong> When integrating AI into applications, wrap probabilistic model outputs in deterministic validation gates (schemas, thresholds, invariants).</p></div>
+def reply(seed):
+    day = random.Random(seed).choices(["Tuesday", "Friday", "Monday"], weights=[0.8, 0.15, 0.05])[0]
+    start = random.Random(seed + 1000).choice(["We meet on", "The meeting is on"])
+    return f"{start} {day}."
 
-  <div id="trace1"></div>
+def passes(text):
+    return "Tuesday" in text and len(text) &lt; 60
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the probabilistic systems sentence</p>
-
-  <div id="fill1"></div>
+results = [passes(reply(seed)) for seed in range(1000)]
+print(sum(results), "of", len(results), "passed")</code></pre>
+  <pre><code data-lang="text">808 of 1000 passed</code></pre>
+<p>The count is close to the 800 in 1000 that the chances suggest, but it is not exactly that. A second batch of a thousand would give a slightly different number. Decide in advance what rate is good enough for the job. A reply that a person reads before sending can live with more errors than one sent automatically.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand how to architect resilient systems around probabilistic AI models.</p>
+    <p>You can check a varying reply by its properties and measure how often it passes.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where deterministic software vs probabilistic systems applies.</li>
-    <li>Author a unit test or verification script exercising deterministic software vs probabilistic systems.</li>
-    <li>Document team architectural conventions regarding deterministic software vs probabilistic systems.</li>
+    <li>Write two properties that every reply to "when is the meeting?" should have.</li>
+    <li>Go on to <a href="0003-supervised-unsupervised-rl.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Deterministic Software vs Probabilistic Systems.
+    <a href="https://platform.claude.com/docs/en/about-claude/glossary">Anthropic glossary</a>, under "Temperature", on randomness and why temperature 0 is not fully deterministic.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many runs are enough?", "is randomness ever useful?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,131 +118,140 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What does it mean for an AI system to be 'probabilistic'?",
-    a: ["Given the exact same input, outputs are governed by statistical probability distributions rather than a guaranteed single static path","The system only works on Tuesdays","The code was written by a probability professor","The software requires physical dice to run"],
-    c: 0,
-    why: "Probabilistic models output probability distributions over possible answers rather than fixed static paths."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Deterministic (Traditional)",
-            "lines": [
-                  "2 + 2 = 4 (Always)",
-                  "Binary Pass / Fail logic",
-                  "100% reproducible execution"
-            ]
-      },
-      {
-            "title": "Probabilistic (AI / ML)",
-            "lines": [
-                  "Outputs probability distributions",
-                  "Sampling temperature introduces variation",
-                  "Thresholds govern action gates"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Model",
+      "lines": [
+        "Tuesday 0.80",
+        "Friday 0.15",
+        "Monday 0.05"
+      ]
+    },
+    {
+      "title": "2. Pick",
+      "lines": [
+        "one word is",
+        "chosen"
+      ]
+    },
+    {
+      "title": "3. Check",
+      "lines": [
+        "does the reply",
+        "pass our test?"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Deterministic Software vs Probabilistic Systems",
-      "def execute_flow():",
-      "    # The architectural differences between deterministi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Deterministic Software vs Probabilistic Systems"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Model Prediction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Decision Threshold"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Ambiguity Zone"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Count passes",
+  "code": [
+    "replies = [\"We meet on Tuesday.\", \"We meet on Friday.\", \"The meeting is on Tuesday.\"]",
+    "passed = 0",
+    "for text in replies:",
+    "    if \"Tuesday\" in text:",
+    "        passed += 1",
+    "print(passed, \"of\", len(replies))"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "passed": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "text": "'We meet on Tuesday.'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "passed": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "text": "'We meet on Friday.'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "text": "'The meeting is on Tuesday.'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "passed": "2"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Unlike deterministic code, AI models output continuous {1} distributions that require application {2} to take discrete actions."
-],
-    blanks: [
-      {
-            "a": [
-                  "probability"
-            ],
-            "why": "Statistical likelihood scores"
-      },
-      {
-            "a": [
-                  "thresholds"
-            ],
-            "why": "Numerical cutoffs like >= 0.85"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "A test compares each reply with the exact string \"We meet on Tuesday.\" The model replies \"The meeting is on Tuesday.\" What happens?",
+  "a": [
+    "The test passes",
+    "The test fails",
+    "The test is skipped"
+  ],
+  "c": 1,
+  "why": "The strings differ, even though the reply is correct. The test is checking wording instead of meaning."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What parameter in LLM inference controls the randomness of token selection from the probability distribution?",
-      a: ["Temperature","Clock frequency","Bandwidth","RAM latency"],
-      c: 0,
-      why: "Temperature flattens or sharpens the softmax probability distribution during sampling."
-    },
-    {
-      q: "What should application code do when a model's prediction confidence falls into an ambiguous middle zone (e.g. 50-70%)?",
-      a: ["Route the item to a human review queue or request user confirmation before proceeding","Delete the user account","Assume 100% confidence and execute","Crash the application with an exception"],
-      c: 0,
-      why: "Routing low-confidence predictions to human review prevents catastrophic automated false positives."
-    },
-    {
-      q: "Why is testing probabilistic software different from testing deterministic functions?",
-      a: ["Assertions cannot expect identical byte-for-byte strings; tests must evaluate semantic meaning, schemas, and statistical distributions","Probabilistic software cannot be tested","Tests must be written in C","Tests only run once a month"],
-      c: 0,
-      why: "Probabilistic outputs require semantic evaluation, property-based checks, and schema validation."
-    },
-    {
-      q: "How can you make language model generation completely deterministic for automated unit tests?",
-      a: ["Set temperature=0.0 and fix the random seed parameter","Unplug the internet cable","Run tests on Apple Silicon","Increase prompt word count"],
-      c: 0,
-      why: "Temperature 0 (greedy decoding) with a fixed seed produces deterministic argmax token selection."
-    }
-  ]);
+  {
+    "q": "Why can a language model give two different replies to one question?",
+    "a": [
+      "It forgets the first question",
+      "Its weights change between each pair of requests",
+      "It may pick next words by chance",
+      "The question is read backwards"
+    ],
+    "c": 2,
+    "why": "Picking from probabilities allows different results. Ordinary use of a model does not rewrite its weights."
+  },
+  {
+    "q": "What does temperature 0 give you?",
+    "a": [
+      "Correct answers",
+      "Less variety, with no promise of identical text",
+      "Identical text on every call, guaranteed by the service",
+      "Shorter replies"
+    ],
+    "c": 1,
+    "why": "Anthropic states that results are still not fully deterministic. Temperature also does not check facts."
+  },
+  {
+    "q": "Which test suits a reply whose wording varies?",
+    "a": [
+      "It equals one exact sentence",
+      "It is the same length as last time",
+      "A single run looks fine to you",
+      "It contains the right day and no other"
+    ],
+    "c": 3,
+    "why": "Check what must be true. One run that looks fine tells you little about the next hundred."
+  },
+  {
+    "q": "95 of 100 runs pass. What should you conclude?",
+    "a": [
+      "It passed about 95% here",
+      "It will never fail again",
+      "Exactly 5 will fail next time",
+      "The test is broken"
+    ],
+    "c": 0,
+    "why": "A pass rate is a measurement from a sample. Another batch can differ a little."
+  }
+]);
 </script>
 </body>
 </html>

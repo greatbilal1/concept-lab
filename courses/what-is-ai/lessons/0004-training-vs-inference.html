@@ -26,72 +26,73 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Lifecycle</span>
 
   <h1 class="lesson-title">The Training Phase vs The Inference Phase</h1>
-  <p class="lesson-lede">
-    The critical distinction between training (gradient descent, massive compute) and inference (evaluation, frozen weights).
-  </p>
+  <p class="lesson-lede">You tell a chat assistant your club meets on Tuesdays. In a fresh chat it has no idea. Did it not learn?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the vital architectural distinction between training and inference.</span>
-    <span><b>Mission link</b> Mastering the training phase vs the inference phase across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Say what changes during training, what stays fixed during inference, and where new facts go</span>
+    <span><b>Mission link</b> Stops the most common wrong belief about AI systems</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Training Phase vs The Inference Phase</h2>
-  <p>A widespread misconception among users is that when you chat with an AI model, it is 'learning' from your conversation in real time. In reality, modern deep learning has an absolute separation between two distinct lifecycles: <strong>Training</strong> and <strong>Inference</strong>.</p>
+  <h2><span class="n">1</span>Two different jobs</h2>
+<p><b>Training</b> is the job of finding good weights from data. <b>Inference</b> is the job of using those weights to answer something new. Google's glossary puts it the same way: training determines the weights, and inference uses the learned weights to make predictions.</p>
+<p>Our junk scorer splits neatly into the two jobs. A label of 1 means junk, and -1 means a real message.</p>
+  <pre><code data-lang="python">def train(examples):
+    weights = {}
+    for message, label in examples:
+        for word in message.split():
+            weights[word] = weights.get(word, 0) + label
+    return weights
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The critical distinction between training (gradient descent, massive compute) and inference (evaluation, frozen weights).
-  </div>
+def predict(weights, message):
+    return sum(weights.get(word, 0) for word in message.split())
 
-  <div id="predict1"></div>
+examples = [("win a free prize", 1), ("claim your prize", 1), ("meeting on tuesday", -1)]
+weights = train(examples)
+before = dict(weights)
 
-  <h2><span class="n">2</span>Training vs Inference Lifecycle</h2>
-  <ul><li><strong>1. The Training Phase (Creation & Optimization):</strong> Thousands of high-end GPUs (NVIDIA H100s) run for months. Billions of text tokens pass through the model. Gradients are computed, backpropagation runs, and weights are adjusted continuously. This phase costs tens of millions of dollars.</li><li><strong>2. The Inference Phase (Serving & Execution):</strong> The trained weights are <strong>frozen</strong>. The model acts as a giant static mathematical formula: $y = f(x; W)$. Given an input prompt, it performs forward-pass matrix multiplications and emits tokens. Zero weights change!</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>In-Context Memory vs Weight Learning</h2>
-  <pre><code># Training vs Inference Specs:
-# TRAINING:
-# Compute:   16,000 H100 GPUs for 90 days
-# State:     Weights MUTATE continuously via gradient descent
-# Output:    Final checkpoint file (.safetensors, 140GB)
-
-# INFERENCE:
-# Compute:   1 to 8 GPUs serving API calls
-# State:     Weights FROZEN (Read-Only in RAM)
-# Output:    Next-token probability distributions in milliseconds</code></pre><p>When an agent appears to 'remember' things in a conversation, that is not weight updates; that is simply the conversation history being passed into its active context window on every prompt.</p><div class="callout"><p><strong>Read-Only Physics:</strong> A model deployed to production does not learn from its mistakes on its own. To update its knowledge permanently, you must fine-tune or re-train its weights in a separate training run.</p></div>
-
+print(predict(weights, "free prize inside"))
+print("weights changed:", weights != before)</code></pre>
+  <pre><code data-lang="text">3
+weights changed: False</code></pre>
+<p><code>train</code> read the examples and built the weights. <code>predict</code> only read them. You can call it a million times and the weights stay the same. The word <code>inside</code> was never seen, so it added nothing, and it still adds nothing afterwards.</p>
   <div id="trace1"></div>
+<p>In real models the weights are far more numerous and training uses a more careful method than counting, but the split is the same. Training a large model is a long, costly run done ahead of time. Inference happens each time somebody sends a request.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the training vs inference sentence</p>
+  <h2><span class="n">2</span>Where does a new fact go?</h2>
+<p>If the weights do not change while you chat, how does a model use what you just said? Your words are part of the <b>input</b>. In a chat application, the earlier messages are normally sent again with each new one, so the model can read them. Start a fresh chat and they are not sent. Some products add a memory feature that saves notes and puts them into later inputs; that is still input, not new weights.</p>
+<p>This also matters for privacy and trust. Whether a service later uses your chats to train a future model is a separate question, decided by its settings and terms, not by how a single reply is produced. Read those terms before you paste in members' personal details, and share only what the task needs.</p>
+<p>To change the weights you need more training. Further training of an already trained language model on extra data is called <b>fine-tuning</b>. It is useful for changing how a model behaves or writes. For a fact that changes, such as this week's meeting room, it is usually simpler to put the current fact in the input.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: retrain with a correction</h2>
+<p>A member complains: "free tea on tuesday" is being treated as junk. Fix it the learned way, by adding an example and training again. Do not edit any weight by hand.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the vital architectural distinction between training and inference.</p>
+    <p>Training sets the weights; inference uses them without changing them.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the training phase vs the inference phase applies.</li>
-    <li>Author a unit test or verification script exercising the training phase vs the inference phase.</li>
-    <li>Document team architectural conventions regarding the training phase vs the inference phase.</li>
+    <li>In any chat assistant, state a made-up fact, ask about it, then ask again in a new chat (with memory features off).</li>
+    <li>Go on to <a href="0005-reasoning-vs-statistical-association.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Training Phase vs The Inference Phase.
+    <a href="https://developers.google.com/machine-learning/glossary">Google Machine Learning Glossary</a>, entries "inference", "training" and "weight".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is memory the same as training?", "why is training so costly?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,125 +109,166 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens to a model's internal weights during the inference phase when serving user queries?",
-    a: ["Nothing; weights are completely frozen and static; the model does not learn or remember from standard queries","Weights update after every message","Weights are deleted to save RAM","Weights are re-trained from scratch"],
-    c: 0,
-    why: "Inference is strictly read-only evaluation. Weights are frozen; the model does not update its parameters during inference."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Training Phase (Write)",
-            "lines": [
-                  "Compute: 10,000 GPUs, 3 months",
-                  "Gradients update billions of weights",
-                  "Produces static weight checkpoint"
-            ]
-      },
-      {
-            "title": "Inference Phase (Read)",
-            "lines": [
-                  "Compute: 1-8 GPUs, milliseconds",
-                  "Weights FROZEN (read-only)",
-                  "Evaluates forward pass: y = f(x; W)"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Training Phase vs The Inference Phase",
-      "def execute_flow():",
-      "    # The critical distinction between training (gradien...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Training Phase vs The Inference Phase"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Conversation Context"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Weight Knowledge"
-            }
+  "label": "Training writes, inference reads",
+  "code": [
+    "weights = {}",
+    "for word in [\"free\", \"prize\"]:",
+    "    weights[word] = 1",
+    "score = 0",
+    "for word in [\"prize\", \"inside\"]:",
+    "    score += weights.get(word, 0)",
+    "print(score, weights)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "weights": "{}"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "weights": "{'free': 1}"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "weights": "{'free': 1, 'prize': 1}"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "score": "1"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While training updates model weights via gradient descent, inference is a {1} operation where weights are completely {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "read-only"
-            ],
-            "why": "Non-mutating evaluation"
-      },
-      {
-            "a": [
-                  "frozen"
-            ],
-            "why": "Static and unchanging parameters"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Train",
+      "lines": [
+        "examples in",
+        "weights out"
+      ]
+    },
+    {
+      "title": "2. Freeze",
+      "lines": [
+        "weights are",
+        "saved"
+      ]
+    },
+    {
+      "title": "3. Infer",
+      "lines": [
+        "input + weights",
+        "give output"
+      ]
+    },
+    {
+      "title": "Fine-tune",
+      "lines": [
+        "more examples",
+        "new weights"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "A model's training data ended before your club changed its meeting day. You ask it for the day, giving no other information. What can it use?",
+  "a": [
+    "Today's club calendar",
+    "Only what it learned or can guess",
+    "Your past chats with other apps"
+  ],
+  "c": 1,
+  "why": "Nothing new was put into the input and the weights have not changed, so the calendar is out of reach."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Add labelled examples so that \"free tea\" scores 0 or less, while \"claim prize\" still scores above 0.",
+  "starter": "def train(examples):\n    weights = {}\n    for message, label in examples:\n        for word in message.split():\n            weights[word] = weights.get(word, 0) + label\n    return weights\n\ndef predict(weights, message):\n    return sum(weights.get(word, 0) for word in message.split())\n\nexamples = [(\"win a free prize\", 1), (\"claim your prize\", 1), (\"meeting on tuesday\", -1)]\nweights = train(examples)\nprint(predict(weights, \"free tea\"))\n",
+  "solution": "def train(examples):\n    weights = {}\n    for message, label in examples:\n        for word in message.split():\n            weights[word] = weights.get(word, 0) + label\n    return weights\n\ndef predict(weights, message):\n    return sum(weights.get(word, 0) for word in message.split())\n\nexamples = [(\"win a free prize\", 1), (\"claim your prize\", 1), (\"meeting on tuesday\", -1)]\nexamples.append((\"free tea after the meeting\", -1))\nweights = train(examples)\nprint(predict(weights, \"free tea\"))\n",
+  "tests": [
+    {
+      "code": "assert predict(weights, \"free tea\") <= 0",
+      "message": "free tea is no longer junk"
+    },
+    {
+      "code": "assert predict(weights, \"claim prize\") > 0",
+      "message": "Prize claims are still junk"
+    },
+    {
+      "code": "assert weights == train(examples)",
+      "message": "The weights come from training on the examples"
+    }
+  ],
+  "hints": [
+    "Append a (message, -1) pair to examples before calling train.",
+    "Put the word tea in your real message."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does a model not permanently remember a correction you gave it yesterday in a new chat session?",
-      a: ["Model weights are frozen during inference; corrections only exist in the transient context window of that specific session","The model deliberately ignores users","The computer hard drive erases user chats","Models can only remember numbers"],
-      c: 0,
-      why: "Inference does not mutate weights; context memory is ephemeral to the active session."
-    },
-    {
-      q: "What is the primary computational operation performed during LLM inference?",
-      a: ["Forward-pass matrix multiplications across model layers to calculate token probabilities","Running git commits in the cloud","Compiling Python source code to C","Searching Google in the background"],
-      c: 0,
-      why: "Inference executes forward matrix multiplications through transformer layers."
-    },
-    {
-      q: "What is 'Fine-Tuning' in the model lifecycle?",
-      a: ["Taking an existing pre-trained model and running an additional targeted training pass on a domain dataset to adjust weights","Adjusting the monitor brightness","Tuning the guitar strings","Renaming the model file on disk"],
-      c: 0,
-      why: "Fine-tuning continues training on specific domain data to update weights for a target task."
-    },
-    {
-      q: "Why is training an LLM drastically more expensive than running inference?",
-      a: ["Training requires processing trillions of tokens and calculating gradients for billions of parameters across thousands of GPUs","Training requires paying royalty fees to English authors","Training requires buying physical books","Inference is subsidized by governments"],
-      c: 0,
-      why: "Gradient calculation and optimizer state across trillions of tokens requires massive distributed supercomputers."
-    }
-  ]);
+  {
+    "q": "What happens to the weights during inference?",
+    "a": [
+      "They are read, not changed",
+      "They are reset to zero each time",
+      "They grow with every question you ask",
+      "They are chosen by the user"
+    ],
+    "c": 0,
+    "why": "Inference uses the weights. Changing them takes another round of training."
+  },
+  {
+    "q": "Why does a chat seem to remember your earlier message?",
+    "a": [
+      "It was trained on it instantly",
+      "It is sent again as part of the input",
+      "The weights store each chat",
+      "It guessed it"
+    ],
+    "c": 1,
+    "why": "The history is in the input. Nothing was written into the model while you typed."
+  },
+  {
+    "q": "What is fine-tuning?",
+    "a": [
+      "Lowering the temperature setting",
+      "Editing the prompt until it works well",
+      "Further training on extra data",
+      "Removing words from the input"
+    ],
+    "c": 2,
+    "why": "Fine-tuning changes the weights. Prompt edits and temperature only change how inference runs."
+  },
+  {
+    "q": "This week's room number changes often. What is the simplest choice?",
+    "a": [
+      "Train a new model from nothing each week",
+      "Fine-tune after each change",
+      "Hope the model already knows it",
+      "Put the current number in the input"
+    ],
+    "c": 3,
+    "why": "Input is cheap to update and easy to check. Retraining for one small fact is far more work."
+  }
+]);
 </script>
 </body>
 </html>

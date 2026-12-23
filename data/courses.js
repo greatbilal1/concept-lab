@@ -1062,7 +1062,7 @@ window.COURSES = [
     tag: "AI / ML", category: "ai", level: "intermediate", tier: 7,
     desc: "What we mean by intelligence in software, and the difference between rules, learning and generation.",
     chips: ["Rules", "Learning", "Generation"], colors: { c1: "#6366f1", c2: "#ec4899" }, stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/what-is-ai/course.html",
+    status: "live", href: "courses/what-is-ai/course.html",
     lessons: { href: "courses/what-is-ai/course.html", label: "Guided lessons" },
     glossary: "courses/what-is-ai/reference/what-is-ai-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
