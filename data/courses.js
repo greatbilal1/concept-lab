@@ -1535,7 +1535,7 @@ window.COURSES = [
     tag: "AI SECURITY", category: "ai-security", level: "advanced", tier: 10,
     desc: "Direct and indirect injection, data exfiltration and why untrusted text must never be treated as instructions.",
     chips: ["Injection", "Exfiltration", "Trust"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/prompt-injection/course.html",
+    status: "live", href: "courses/prompt-injection/course.html",
     lessons: { href: "courses/prompt-injection/course.html", label: "Guided lessons" },
     glossary: "courses/prompt-injection/reference/prompt-injection-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
