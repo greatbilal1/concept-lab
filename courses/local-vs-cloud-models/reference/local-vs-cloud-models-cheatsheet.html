@@ -33,58 +33,94 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Local Model Invocation with Ollama</a>
-    <a href="#sec-2">Inference VRAM Sizing Formula</a>
-    <a href="#sec-3">vLLM High-Throughput Serving Command</a>
-    <a href="#sec-4">Hybrid Privacy Masking Architecture</a>
+    <a href="#sec-1">Three runtimes</a>
+    <a href="#sec-2">Will it fit?</a>
+    <a href="#sec-3">Quantization</a>
+    <a href="#sec-4">Privacy</a>
+    <a href="#sec-5">Speed</a>
+    <a href="#sec-6">Cost</a>
+    <a href="#sec-7">Routing</a>
+    <a href="#sec-8">Rented GPUs</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Local Model Invocation with Ollama</h2>
+  <h2 id="sec-1"><span class="n">1</span>Three runtimes</h2>
   <div class="snippet">
-    <div class="lbl">OpenAI-compatible local endpoint</div>
-    <pre><code>from openai import OpenAI
-# Point client to local Ollama server:
-client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
-response = client.chat.completions.create(
-    model="llama3:8b",
-    messages=[{"role": "user", "content": "Hello local AI!"}]
-)</code></pre>
+    <div class="lbl">Pick by job</div>
+    <pre><code>Ollama    one machine, least setup (127.0.0.1:11434)
+llama.cpp direct control of a GGUF file
+vLLM      many requests at once on server GPUs
+Local model: http://localhost:11434/v1</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0001-running-models-locally-ollama-vllm.html">Lesson 01 — Running Models Locally: Ollama, vLLM, and llama.cpp</a>.</p>
+  <p class="see">See <a href="../lessons/0001-running-models-locally-ollama-vllm.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Inference VRAM Sizing Formula</h2>
+  <h2 id="sec-2"><span class="n">2</span>Will it fit?</h2>
   <div class="snippet">
-    <div class="lbl">Quick memory estimation</div>
-    <pre><code># Formula: VRAM_GB ≈ (Parameters_in_Billions * Bytes_per_Weight) * 1.2
-# 4-bit (0.5 bytes): 8B * 0.5 * 1.2 ≈ 4.8 GB VRAM
-# 4-bit (0.5 bytes): 70B * 0.5 * 1.2 ≈ 42.0 GB VRAM
-# 16-bit (2.0 bytes): 70B * 2.0 * 1.2 ≈ 168.0 GB VRAM</code></pre>
+    <div class="lbl">Estimate, then measure</div>
+    <pre><code>weights GB = billions of parameters x bits / 8
+8B x 16 bits = 16 GB
+8B x 4.9 bits = 4.9 GB
+Add room for the KV cache and the system.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-hardware-requirements-vram-unified-memory.html">Lesson 02 — Hardware Requirements: VRAM, Unified Memory, and Quantization</a>.</p>
+  <p class="see">See <a href="../lessons/0002-hardware-requirements-vram-unified-memory.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>vLLM High-Throughput Serving Command</h2>
+  <h2 id="sec-3"><span class="n">3</span>Quantization</h2>
   <div class="snippet">
-    <div class="lbl">Production server deployment</div>
-    <pre><code># Serve Llama 3 70B sharded across 2 GPUs with vLLM:
-python3 -m vllm.entrypoints.openai.api_server \
-    --model meta-llama/Meta-Llama-3-70B-Instruct \
-    --tensor-parallel-size 2 \
-    --gpu-memory-utilization 0.95 \
-    --max-model-len 8192</code></pre>
+    <div class="lbl">Fewer bits per weight</div>
+    <pre><code>GGUF  single-file format
+AWQ   protects important weights, chosen using activations
+bits/weight: Q8_0 8.5, Q5_K_M 5.7, Q4_K_M 4.89
+Test on your own task before choosing.</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-deploying-private-models-cloud-gpus.html">Lesson 08 — Deploying Private Open-Source Models to Cloud GPUs</a>.</p>
+  <p class="see">See <a href="../lessons/0003-quantization-explained-gguf-awq.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Hybrid Privacy Masking Architecture</h2>
+  <h2 id="sec-4"><span class="n">4</span>Privacy</h2>
   <div class="snippet">
-    <div class="lbl">Sanitizing prompts locally before cloud dispatch</div>
-    <pre><code># 1. Local Model scrubs PII:
-clean_prompt = local_model.scrub_pii(user_raw_input)
-# 2. Cloud Model processes clean prompt:
-cloud_response = cloud_client.generate(clean_prompt)
-# 3. Local Model restores entities:
-final_text = local_model.restore_pii(cloud_response)</code></pre>
+    <div class="lbl">Ask before sending</div>
+    <pre><code>Map every copy: inbox, script, logs, model, backups
+GDPR: contract with processors (Art. 28), transfer rules (Art. 44)
+HIPAA: business associate agreement before sending patient data
+Unknown destination: refuse</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-hybrid-architectures-local-cloud.html">Lesson 07 — Hybrid Architectures: Local Drafting, Cloud Reasoning</a>.</p>
+  <p class="see">See <a href="../lessons/0004-privacy-compliance-data-sovereignty.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Speed</h2>
+  <div class="snippet">
+    <div class="lbl">Ollama timing fields</div>
+    <pre><code>load_duration, prompt_eval_duration, eval_duration (ns)
+tokens/s = eval_count / eval_duration x 1e9
+keep_alive default 5m; -1 keeps loaded, 0 unloads</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-latency-and-offline-capabilities.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Cost</h2>
+  <div class="snippet">
+    <div class="lbl">Count everything</div>
+    <pre><code>cloud = tokens in x price in + tokens out x price out
+local = hardware / months + power + staff time
+payback months = hardware / (cloud - running), only if positive</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-tco-cloud-bills-vs-hardware-costs.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Routing</h2>
+  <div class="snippet">
+    <div class="lbl">Order of checks</div>
+    <pre><code>1. urgent     -&gt; a person
+2. sensitive  -&gt; local
+3. hard and online and allowed -&gt; cloud
+4. otherwise  -&gt; local</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-hybrid-architectures-local-cloud.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Rented GPUs</h2>
+  <div class="snippet">
+    <div class="lbl">Deploying vLLM</div>
+    <pre><code>docker run --runtime nvidia --gpus all -p 8000:8000 --ipc=host \
+  vllm/vllm-openai:latest --model Qwen/Qwen3-0.6B
+--api-key does not protect every path: use a private network or gateway
+Tensor parallelism only if one GPU is too small
+Scale-to-zero saves idle cost, adds cold starts</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-deploying-private-models-cloud-gpus.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

@@ -26,70 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Private Cloud Deployment</span>
 
   <h1 class="lesson-title">Deploying Private Open-Source Models to Cloud GPUs</h1>
-  <p class="lesson-lede">
-    Deploying private open models to serverless GPU infrastructure: vLLM, Docker, Ray, Modal, RunPod, and Kubernetes.
-  </p>
+  <p class="lesson-lede">The clinic's desk computer is too small for a bigger open model. Renting a GPU by the second sounds like the answer. What are you then responsible for?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Local Models vs Cloud Models course.</span>
-    <span><b>Mission link</b> Mastering deploying private open-source models to cloud gpus across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Sketch a private model server on rented GPUs, including its lock, its sleep setting and its cold start</span>
+    <span><b>Mission link</b> Rented GPUs are a middle path between a desk machine and a model API</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Deploying Private Open-Source Models to Cloud GPUs</h2>
-  <p>If you want the privacy and control of open-weights models, but your company does not want to buy physical server racks or manage physical data centers, the solution is <strong>Private Cloud GPU Deployment</strong>.</p>
+  <h2><span class="n">1</span>Between your desk and an API</h2>
+<p>You can run an open-weight model on a GPU in someone's data centre. You choose the model and the software, and you send prompts to your own server. The hosting company still owns the machine, so lesson 04 applies: check the contract, the region and the logs. "Private" describes your setup, not a promise.</p>
+<p>vLLM publishes a container image. Its documentation starts a server like this, with a model cache mounted and port 8000 published. The <code>--ipc=host</code> flag lets the container use the host's shared memory.</p>
+  <pre><code data-lang="bash"># Needs: Docker, an NVIDIA GPU and the NVIDIA container runtime
+docker run --runtime nvidia --gpus all \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  -p 8000:8000 --ipc=host \
+  vllm/vllm-openai:latest --model Qwen/Qwen3-0.6B</code></pre>
+<p>The model here is deliberately tiny, good for checking that the server works before you pay for a large one.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Deploying private open models to serverless GPU infrastructure: vLLM, Docker, Ray, Modal, RunPod, and Kubernetes.
-  </div>
-
+  <h2><span class="n">2</span>Lock the door</h2>
+<p>A server with a public address will be found. vLLM accepts <code>--api-key</code> or the <code>VLLM_API_KEY</code> variable, but its documentation warns that the key protects only some path prefixes, such as <code>/v1</code>. Other endpoints, including <code>/invocations</code>, which also runs inference, are not checked. It says not to rely on the key alone. Put the server on a private network or behind a gateway that checks every path.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Private Cloud Deployment Topology</h2>
-  <p>Modern MLOps provides serverless and managed GPU infrastructure (Modal, RunPod, Together AI, AWS SageMaker, Kubernetes with KServe) that allows you to deploy containerized models in minutes:</p>
+  <h2><span class="n">3</span>When one GPU is not enough</h2>
+<p>vLLM's guidance is: if the model fits on one GPU, do not distribute it. If it needs several GPUs in one machine, use <b>tensor parallelism</b>, which splits the work of each layer across them, set with <code>--tensor-parallel-size</code>. The number of attention heads must divide evenly by that size. Across several machines it combines this with pipeline parallelism.</p>
+  <div id="fill2"></div>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">4</span>Sleep or stay warm</h2>
+<p><b>Serverless</b> GPU platforms can scale to zero: when no requests arrive, no worker runs. Runpod's documentation says you pay while workers run, including the idle timeout they wait after a request and the cold start. Modal likewise scales to zero and lets you keep containers warm longer with <code>scaledown_window</code> or <code>min_containers</code>.</p>
+<p>The <b>cold start</b> is the wait while a container starts and loads the model, lesson 05's load time, only larger. Keeping one worker always ready removes it and you pay for the idle hours. To estimate, count billed seconds:</p>
+  <pre><code data-lang="python">def billed_seconds(bursts, work, cold, idle):
+    return bursts * (cold + work + idle)
 
-  <h2><span class="n">3</span>Scale-to-Zero Financial Efficiency</h2>
-  <ul><li><strong>1. Containerize with vLLM:</strong> Package the model weights and `vLLM` engine inside a standardized Docker container.</li><li><strong>2. Scale-to-Zero Architecture:</strong> Serverless platforms automatically spin up GPU instances when requests arrive, and <strong>scale down to zero</strong> after 5 minutes of inactivity. You never pay for an idle GPU!</li><li><strong>3. Private VPC Peering:</strong> Peer the GPU cluster directly with your main application backend over a private virtual cloud network (VPC), with zero exposure to the public internet.</li></ul><pre><code># Deploying Llama 3 with vLLM in a Docker Container:
-# Dockerfile:
-FROM vllm/vllm-openai:latest
-ENTRYPOINT ["python3", "-m", "vllm.entrypoints.openai.api_server"]
-CMD ["--model", "meta-llama/Meta-Llama-3-70B-Instruct", \
-     "--tensor-parallel-size", "2", \
-     "--gpu-memory-utilization", "0.95", \
-     "--max-model-len", "8192"]</code></pre><p>This gives your enterprise the ultimate combination: complete ownership of model weights, private VPC networking, automatic scaling, and pay-per-second infrastructure.</p><div class="callout"><p><strong>The Operational Victory:</strong> You have graduated from being an API consumer to being an AI systems architect capable of designing, sizing, and deploying private foundation models at scale.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the private cloud deployment sentence</p>
-
-  <div id="fill1"></div>
+print("8 separate bursts:", billed_seconds(8, 30, 60, 60))
+print("1 batch:", billed_seconds(1, 240, 60, 60))</code></pre>
+  <pre><code data-lang="text">8 separate bursts: 1200
+1 batch: 360</code></pre>
+<p>These times are invented. The same 240 seconds of work costs 1,200 billed seconds as eight bursts and 360 as one batch. Grouping non-urgent messages is cheaper; a patient waiting at the desk cannot be batched. Measure your own cold start and multiply by the price your provider lists.</p>
+<p>Finally, decide who updates the image, rotates the key and reads the logs. If nobody will, an API may be the better choice.</p>
+<p>Before the first real message, write down how you will switch the server off. A forgotten GPU keeps billing, so set a spending alert if your provider offers one, and check the dashboard after your first test.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Local Models vs Cloud Models course.</p>
+    <p>You can start vLLM in a container, protect it, and choose between scale-to-zero and staying warm.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where deploying private open-source models to cloud gpus applies.</li>
-    <li>Author a unit test or verification script exercising deploying private open-source models to cloud gpus.</li>
-    <li>Document team architectural conventions regarding deploying private open-source models to cloud gpus.</li>
+    <li>Price one month of warm against scale-to-zero using a provider's current rates.</li>
+    <li>Return to the <a href="../course.html">course map</a> and review the quiz questions you missed.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Deploying Private Open-Source Models to Cloud GPUs.
+    <a href="https://docs.vllm.ai/en/latest/deployment/docker.html">vLLM Docker documentation</a>. Also <a href="https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server.html">API key limits</a>, <a href="https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html">parallelism</a> and <a href="https://docs.runpod.io/serverless/overview">Runpod serverless</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how long is a cold start?", "should I run my own server or use an API?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,129 +106,77 @@ CMD ["--model", "meta-llama/Meta-Llama-3-70B-Instruct", \
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Serverless GPU' deployment (like Modal, RunPod, or Baseten) for open-weights models?",
-    a: ["Cloud infrastructure that dynamically spins up GPU containers to run inference and scales down to zero when idle, avoiding idle hardware costs","GPUs that run without computer servers","Free GPUs provided by governments","Running models on CPU servers"],
-    c: 0,
-    why: "Serverless GPUs provide on-demand GPU instances that scale to zero when not in use, eliminating idle waste."
-  });
+  "q": "You set an API key and open port 8000 to the internet. Is the server safe?",
+  "a": [
+    "Yes, every path now needs the key",
+    "No, some paths are not checked",
+    "Yes, the model is small"
+  ],
+  "c": 1,
+  "why": "The key covers only certain prefixes, so unauthenticated paths can still run the model."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Application Backend",
-            "lines": [
-                  "Node / Python backend in private VPC",
-                  "Calls model via private DNS"
-            ]
-      },
-      {
-            "title": "Private VPC Peering",
-            "lines": [
-                  "Secure internal network tunnel",
-                  "Zero public internet exposure"
-            ]
-      },
-      {
-            "title": "Serverless vLLM Cluster",
-            "lines": [
-                  "Docker container with Llama 3 70B",
-                  "Autoscales with load, scales to zero when idle"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Deploying Private Open-Source Models to Cloud GPUs",
-      "def execute_flow():",
-      "    # Deploying private open models to serverless GPU in...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Deploying Private Open-Source Models to Cloud GPUs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Dedicated GPU Server"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Serverless GPU (Scale-to-Zero)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Serverless GPU platforms deploy containerized {1} engines inside private VPC networks that scale to {2} when idle."
-],
-    blanks: [
-      {
-            "a": [
-                  "vLLM"
-            ],
-            "why": "High-throughput serving engine"
-      },
-      {
-            "a": [
-                  "zero"
-            ],
-            "why": "Zero instances running during off-hours"
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Four GPUs in one node",
+  "lines": [
+    "vllm serve my-model --tensor-parallel-size <0>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "4"
+      ],
+      "why": "One part per GPU."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Tensor Parallelism' (--tensor-parallel-size) in vLLM deployment?",
-      a: ["Splitting individual weight matrices across multiple GPUs (e.g. 2 or 4 GPUs) to fit large models and execute math in parallel","Running two different models at the same time","Translating tensors into text","A tool for formatting code"],
-      c: 0,
-      why: "Tensor parallelism shards matrix multiplications across multiple GPUs within a single node."
-    },
-    {
-      q: "Why is deploying models inside a private VPC with peering safer than public API endpoints?",
-      a: ["Internal network traffic never traverses the public internet, eliminating exposure to external packet sniffing and unauthorized access","VPCs make models run 10x faster","VPCs are free of charge","Public APIs are illegal in enterprise software"],
-      c: 0,
-      why: "Private VPC peering keeps inference requests strictly contained within the internal corporate network."
-    },
-    {
-      q: "What is 'Cold Start Latency' in serverless GPU deployment?",
-      a: ["The initial delay (typically 15-45 seconds) required to provision the GPU container and load weights into VRAM when waking from zero","The time to warm up the room","The CPU fan starting up","The internet connecting"],
-      c: 0,
-      why: "Waking from zero requires spinning up the container and streaming gigabytes of weights into GPU memory."
-    },
-    {
-      q: "What metric should trigger autoscaling additional GPU instances in an enterprise cluster?",
-      a: ["The number of queued requests in the vLLM waiting queue or average time-to-first-token latency","The time of day","The number of lines of code in the repo","The price of bitcoin"],
-      c: 0,
-      why: "Queue depth directly indicates whether active GPUs are saturated and unable to keep up with incoming request volume."
-    }
-  ]);
+  {
+    "q": "What does scale-to-zero mean?",
+    "a": [
+      "No workers run when there are no requests",
+      "The model has no weights",
+      "Every request is free",
+      "The GPU is bought and kept"
+    ],
+    "c": 0,
+    "why": "Workers stop when idle. You still pay for running time, including cold starts."
+  },
+  {
+    "q": "Why is --api-key alone not enough in vLLM?",
+    "a": [
+      "Keys expire every minute and must be typed again",
+      "Some endpoints are not authenticated",
+      "It disables the model",
+      "It only works offline"
+    ],
+    "c": 1,
+    "why": "Only certain path prefixes are checked. Add a private network or gateway."
+  },
+  {
+    "q": "A model fits on one GPU. What does vLLM's guidance suggest?",
+    "a": [
+      "Split it over eight",
+      "Use one GPU",
+      "Use two machines",
+      "Buy a second model"
+    ],
+    "c": 1,
+    "why": "Distributing adds communication cost and is unnecessary when it already fits."
+  },
+  {
+    "q": "What is the trade-off of keeping one worker warm?",
+    "a": [
+      "No waiting, but you pay while it idles",
+      "Lower cost and longer waits",
+      "It removes the need for any access control",
+      "The model gets smaller"
+    ],
+    "c": 0,
+    "why": "A warm worker avoids cold starts at the price of idle time. It changes nothing about security."
+  }
+]);
 </script>
 </body>
 </html>

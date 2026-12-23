@@ -26,69 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Hybrid Systems</span>
 
   <h1 class="lesson-title">Hybrid Architectures: Local Drafting, Cloud Reasoning</h1>
-  <p class="lesson-lede">
-    The best of both worlds: routing queries dynamically between fast local models and frontier cloud models.
-  </p>
+  <p class="lesson-lede">Most clinic messages are "please move my appointment". A few are long and muddled, and a small local model gets them wrong. Must every message go to the expensive model for the sake of those few?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design hybrid architectures that balance on-premise security with cloud intelligence.</span>
-    <span><b>Mission link</b> Mastering hybrid architectures: local drafting, cloud reasoning across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a router that keeps sensitive and easy work local and sends the rest to the cloud only when allowed</span>
+    <span><b>Mission link</b> Mixing both options can get most of each benefit</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Hybrid Architectures: Local Drafting, Cloud Reasoning</h2>
-  <p>Software engineering is rarely an all-or-nothing choice. You do not have to choose between 100% cloud or 100% local. The most sophisticated enterprise systems deploy <strong>Hybrid Architectures</strong>, getting the speed and privacy of local models combined with the raw intellectual power of frontier cloud APIs.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The best of both worlds: routing queries dynamically between fast local models and frontier cloud models.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Hybrid Architecture Patterns</h2>
-  <p>Three battle-tested Hybrid Architecture patterns:</p>
-
+  <h2><span class="n">1</span>One front door, two models</h2>
+<p>A <b>hybrid</b> setup puts a small piece of code, a <b>router</b>, in front of two models. Because local runtimes and cloud services can accept a similar request (lesson 01), the router mostly chooses an address and a model name.</p>
+<p>Research supports the idea. The Hybrid LLM paper trains a router that sends each query to a small or a large model according to predicted difficulty and a chosen quality level, to save cost while keeping quality. Your first router does not need training. Plain rules are easy to read, test and explain.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>The Resilient Fallback Highway</h2>
-  <ul><li><strong>1. Speculative Drafting & Screening:</strong> A lightweight local model (Llama 3 8B) runs on-device, generating instant drafts, screening for PII, or filtering out spam. Only complex, sanitized requests are forwarded to cloud frontier models.</li><li><strong>2. Privacy Masking Gateway:</strong> A local model scrubs and tokenizes sensitive data (replacing real patient names with synthetic pseudonyms `[PATIENT_42]`) before sending the prompt to a cloud API. Upon response, the local gateway restores the real data.</li><li><strong>3. Dynamic Complexity Routing:</strong> Classify task difficulty locally: 90% of simple requests are answered locally in 200ms for $0.00; the remaining 10% difficult queries escalate to Claude 3.5 Sonnet or o1.</li></ul><pre><code># The Hybrid Privacy Gateway Pattern in Python:
-# 1. User inputs text with sensitive customer data
-# 2. Local Model (Ollama on-premise): Detects PII and masks it:
-#    "John Doe, SSN 123-45-6789" -> "[USER_1], [SSN_1]"
-# 3. Clean Masked Prompt dispatched to Cloud API (GPT-4o) for deep reasoning
-# 4. Local Model unmasks response and serves to customer!
-# Result: 100% Frontier Intelligence with ZERO PII leakage to the cloud!</code></pre><div class="callout"><p><strong>The Architectural Triumph:</strong> Hybrid architectures decouple your system from cloud lock-in while preserving frontier reasoning capabilities where they matter most.</p></div>
+  <h2><span class="n">2</span>Order matters</h2>
+<p>Privacy is a rule, difficulty is a preference. Check the rule first, so that no clever test can override it. Here is a tiny router that uses message length as a rough sign of difficulty:</p>
+  <pre><code data-lang="python">def route(text, sensitive, online, limit=12):
+    if sensitive:
+        return "local"
+    if len(text.split()) &gt; limit and online:
+        return "cloud"
+    return "local"
 
-  <div id="trace1"></div>
+short = "Please move my appointment to Friday."
+long = "I was told to stop one tablet but the letter says two and I am not sure which of them to keep taking now"
+print(route(short, False, True))
+print(route(long, False, True))
+print(route(long, True, True))
+print(route(long, False, False))</code></pre>
+  <pre><code data-lang="text">local
+cloud
+local
+local</code></pre>
+<p>Length is a weak signal. "Chest pain now" is three words and needs a human at once, not a model of any size. Add rules for urgent words that send the message to staff. A router chooses between models; it is not a safety system.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hybrid architecture sentence</p>
+  <h2><span class="n">3</span>Drafting and checking</h2>
+<p>Another pattern has the local model draft and a cloud model review, only for text that may leave. That can cost more than it saves: the cloud still reads the whole input plus the draft. Price it with lesson 06 before building it.</p>
+<p>Whatever you choose, log which route each request took (without storing the private text). Every week, read a sample of the local answers. If many are poor, lower the limit or change the local model. If almost all cloud answers would have been fine locally, raise it. Without that review, a router is a guess that never gets corrected.</p>
+<p>Plan for failure in both directions. If the cloud call times out, decide whether the local model should answer or the message should wait for a person. If the local server is not running, do not silently send sensitive text to the cloud as a substitute: that turns a technical fault into a data leak. Failing with a clear message is better.</p>
+<p>Keep a small set of example messages with the route you expect for each, and run it whenever you change a rule. Include the awkward ones: a short urgent message, a long harmless one, a sensitive one while offline. The set is also how you explain the router to whoever is responsible for patient data.</p>
+<p>Tell the person reading a summary which model wrote it. A receptionist who knows that a summary came from the small local model can check the original when something looks odd, and can report the cases your rules should handle differently.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: a safer router</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design hybrid architectures that balance on-premise security with cloud intelligence.</p>
+    <p>You can write routing rules in the right order, with privacy first, and check whether they work.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where hybrid architectures: local drafting, cloud reasoning applies.</li>
-    <li>Author a unit test or verification script exercising hybrid architectures: local drafting, cloud reasoning.</li>
-    <li>Document team architectural conventions regarding hybrid architectures: local drafting, cloud reasoning.</li>
+    <li>Add your own urgent words and write a test for each.</li>
+    <li>Go on to <a href="0008-deploying-private-models-cloud-gpus.html">Lesson 08</a> to host an open model on a rented GPU.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Hybrid Architectures: Local Drafting, Cloud Reasoning.
+    <a href="https://arxiv.org/abs/2404.14618">Hybrid LLM: Cost-Efficient and Quality-Aware Query Routing</a> (Ding and others, 2024), for routing between small and large models.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "could a small model do the routing?", "what should happen if the local model is down?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,132 +111,159 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Hybrid AI Architecture' in modern software engineering?",
-    a: ["A system that combines local on-premise models for fast drafting, privacy, and screening with cloud frontier models for complex reasoning","A computer that runs on gasoline and electricity","A program written in Python and Java","A model that speaks two languages"],
-    c: 0,
-    why: "Hybrid architectures pair fast local edge models with frontier cloud APIs, balancing cost, privacy, and power."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Pattern 1: Privacy Gateway",
-            "lines": [
-                  "Local model scrubs PII & secrets",
-                  "Sanitized prompt sent to cloud",
-                  "Zero compliance violations"
-            ]
-      },
-      {
-            "title": "Pattern 2: Complexity Router",
-            "lines": [
-                  "Local model answers 85% routine queries",
-                  "Escalates 15% complex tasks to cloud",
-                  "Slashes cloud bills by 80%"
-            ]
-      },
-      {
-            "title": "Pattern 3: Speculative Decoding",
-            "lines": [
-                  "Local model drafts tokens rapidly",
-                  "Cloud model verifies in parallel"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Message",
+      "lines": [
+        "arrives at",
+        "the desk"
+      ]
+    },
+    {
+      "title": "2. Sensitive?",
+      "lines": [
+        "yes: stays",
+        "local"
+      ]
+    },
+    {
+      "title": "3. Hard?",
+      "lines": [
+        "yes: cloud,",
+        "if allowed"
+      ]
+    },
+    {
+      "title": "4. Otherwise",
+      "lines": [
+        "local model",
+        "answers"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Hybrid Architectures: Local Drafting, Cloud Reasoning",
-      "def execute_flow():",
-      "    # The best of both worlds: routing queries dynamical...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Hybrid Architectures: Local Drafting, Cloud Reasoning"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cloud API Available"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Cloud Outage Occurs"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "A sensitive long message",
+  "code": [
+    "sensitive = True",
+    "words = 24",
+    "limit = 12",
+    "if sensitive:",
+    "    target = \"local\"",
+    "elif words > limit:",
+    "    target = \"cloud\"",
+    "else:",
+    "    target = \"local\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "sensitive": "True"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "words": "24"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "target": "'local'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hybrid architectures use local models for privacy masking and {1} drafting, routing complex sanitized queries to frontier {2} models."
-],
-    blanks: [
-      {
-            "a": [
-                  "fast"
-            ],
-            "why": "Low-latency rapid execution"
-      },
-      {
-            "a": [
-                  "cloud"
-            ],
-            "why": "Remote hosted frontier APIs"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Who should decide that a message is sensitive?",
+  "a": [
+    "The cloud model, after reading it",
+    "A rule that runs before anything leaves",
+    "The patient's internet provider"
+  ],
+  "c": 1,
+  "why": "If the cloud model judges sensitivity, the data has already been sent."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Make route return 'staff' for messages containing 'chest pain' (any capitals), else 'local' when sensitive, else 'cloud' when over 12 words and online, else 'local'.",
+  "starter": "def route(text, sensitive, online):\n    if len(text.split()) > 12:\n        return \"cloud\"\n    return \"local\"\n\nprint(route(\"Chest pain now\", False, True))\n",
+  "solution": "def route(text, sensitive, online):\n    if \"chest pain\" in text.lower():\n        return \"staff\"\n    if sensitive:\n        return \"local\"\n    if len(text.split()) > 12 and online:\n        return \"cloud\"\n    return \"local\"\n\nprint(route(\"Chest pain now\", False, True))\n",
+  "tests": [
+    {
+      "code": "assert route(\"Chest pain now\", False, True) == \"staff\"",
+      "message": "Urgent messages go to a person"
+    },
+    {
+      "code": "assert route(\"a \" * 20, True, True) == \"local\"",
+      "message": "Sensitive text never goes to the cloud"
+    },
+    {
+      "code": "assert route(\"a \" * 20, False, False) == \"local\"",
+      "message": "Offline falls back to local"
+    },
+    {
+      "code": "assert route(\"a \" * 20, False, True) == \"cloud\"",
+      "message": "Long, safe, online text goes to the cloud"
+    }
+  ],
+  "hints": [
+    "Order your if statements: urgent, sensitive, then length."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does a local 'Privacy Masking Gateway' protect corporate secrets when calling cloud APIs?",
-      a: ["It replaces real names, credit cards, and confidential terms with synthetic placeholders locally before transmitting the prompt to the cloud","It encrypts the internet cable","It deletes the cloud database","It turns off logging"],
-      c: 0,
-      why: "Local sanitization ensures sensitive entities never leave the corporate network."
-    },
-    {
-      q: "What happens in a hybrid architecture if the cloud provider experiences a major global outage?",
-      a: ["The system gracefully degrades, routing all queries to local on-premise models to maintain service availability","The application crashes completely","The database is deleted","The company goes out of business"],
-      c: 0,
-      why: "Local models act as an automated fallback safety net during cloud provider outages."
-    },
-    {
-      q: "What percentage of typical business queries can be resolved by a modern 8B or 70B local model without cloud escalation?",
-      a: ["Between 70% and 85% of routine extraction, formatting, and classification tasks","Exactly 0%","100% of all possible math","5%"],
-      c: 0,
-      why: "Most enterprise tasks are routine data extraction and formatting, which modern open models handle with ease."
-    },
-    {
-      q: "How does a hybrid model router decide whether to escalate a prompt to a cloud model?",
-      a: ["By evaluating prompt complexity scores, intent classification, or checking if the local model expressed low confidence","By flipping a coin","By measuring the user's internet speed","By checking the day of the week"],
-      c: 0,
-      why: "Intent classifiers and confidence scores route easy queries locally and hard queries to cloud models."
-    }
-  ]);
+  {
+    "q": "Which check should come first of these two?",
+    "a": [
+      "Privacy",
+      "Message length",
+      "The colour of the reply",
+      "Which model is cheaper"
+    ],
+    "c": 0,
+    "why": "A privacy rule must not be overridden by a cost or quality preference."
+  },
+  {
+    "q": "What is the main weakness of routing by length?",
+    "a": [
+      "Counting words is too slow for any server to do",
+      "Short messages can be hard or urgent",
+      "It cannot run locally",
+      "It needs a GPU"
+    ],
+    "c": 1,
+    "why": "Length only hints at difficulty. A few words can carry something serious."
+  },
+  {
+    "q": "The internet is down and a long message arrives. In our router it goes...",
+    "a": [
+      "Nowhere, and is deleted",
+      "To the cloud",
+      "To the local model",
+      "To another clinic"
+    ],
+    "c": 2,
+    "why": "The online check fails, so the message falls through to local."
+  },
+  {
+    "q": "How do you know the threshold is right?",
+    "a": [
+      "Trust the first guess",
+      "Read samples of routed answers and adjust",
+      "Ask the router to mark its own work and accept whatever it says",
+      "Use the longest limit"
+    ],
+    "c": 1,
+    "why": "Only checking real answers shows the errors. A length rule cannot judge itself."
+  }
+]);
 </script>
 </body>
 </html>

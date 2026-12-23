@@ -26,67 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Quantization</span>
 
   <h1 class="lesson-title">Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2)</h1>
-  <p class="lesson-lede">
-    The magic of weight quantization: mapping continuous floats to 4-bit integers, GGUF formats, and AWQ/EXL2 algorithms.
-  </p>
+  <p class="lesson-lede">The same 8B model can be a file of about 32 GB or about 4.9 GB. Nothing was removed from the network. So where did the other 27 GB go?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematics, formats, and accuracy trade-offs of model quantization.</span>
-    <span><b>Mission link</b> Mastering quantization explained: fp16, int8, int4 (gguf, awq, exl2) across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Explain what quantization throws away, and pick a file format to try first</span>
+    <span><b>Mission link</b> Quantization is what makes local models practical on ordinary machines</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2)</h2>
-  <p>To a classical computer programmer, taking a 16-bit floating point number (with 65,536 possible values) and squashing it into a 4-bit integer (which can only represent 16 distinct values: 0 to 15) sounds insane. Surely the code will break!</p>
+  <h2><span class="n">1</span>Rounding with a shared ruler</h2>
+<p>A weight is a number such as 0.4172. Stored in 16 bits it can take many fine values. <b>Quantization</b> stores it with fewer bits, so fewer values are possible. A simple version takes a small group of weights, finds a <b>scale</b> that suits the group, and keeps only a small whole number for each weight. To use a weight, multiply the whole number by the scale.</p>
+<p>With 4 bits there are only 16 levels, here the whole numbers from -8 to 7. Watch what happens to four weights:</p>
+  <pre><code data-lang="python">weights = [0.42, -0.11, 0.07, -0.70]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The magic of weight quantization: mapping continuous floats to 4-bit integers, GGUF formats, and AWQ/EXL2 algorithms.
-  </div>
+def roundtrip(values, bits):
+    top = 2 ** (bits - 1) - 1
+    scale = max(abs(v) for v in values) / top
+    ints = [round(v / scale) for v in values]
+    return ints, [round(i * scale, 2) for i in ints]
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Quantization Precision Hierarchy</h2>
-  <p>Yet in deep learning, <strong>4-bit Quantization</strong> retains virtually 98% of full-precision capability. Why? Because neural networks are biologically inspired, highly distributed, and resilient to noise. Individual weights matter less than the collective geometric pattern.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>AWQ: Protecting Salient Weights</h2>
-  <p>How Quantization Works (Linear Mapping):</p><ul><li><strong>Block Scaling:</strong> Take a small block of 32 or 64 weights. Find the minimum ($W_{min}$) and maximum ($W_{max}$).</li><li><strong>Scale & Zero-Point:</strong> Compute a scale factor $S = (W_{max} - W_{min}) / 15$.</li><li><strong>Integer Quantization:</strong> Map each continuous float to the closest integer from 0 to 15: $Q = \text{round}((W - W_{min}) / S)$.</li><li><strong>Dequantize during math:</strong> Multiply by $S$ during the forward pass to recover the approximate original value.</li></ul><p>Modern Quantization Formats & Algorithms:</p><ul><li><strong>GGUF (llama.cpp):</strong> The universal file format for CPU and Apple Silicon inference. Self-contained, portable single-file container (`model-q4_k_m.gguf`).</li><li><strong>AWQ (Activation-aware Weight Quantization):</strong> Identifies the top 1% most important weights ('salient weights') and protects them from aggressive quantization.</li><li><strong>EXL2 (ExLlamaV2):</strong> State-of-the-art variable-bit quantization optimized for NVIDIA GPUs.</li></ul><pre><code># The Quantization Trade-off Spectrum:
-# FP16 (16-bit): 100% Accuracy baseline | 140 GB VRAM | 1.0x Memory
-# Q8_0 (8-bit):   99.9% Accuracy        |  70 GB VRAM | 0.5x Memory
-# Q4_K_M (4-bit): 98.2% Accuracy (SWEET SPOT!) | 40 GB VRAM | 0.28x Memory
-# Q2_K (2-bit):   Severe brain damage! Accuracy collapses. (Avoid!)</code></pre><div class="callout"><p><strong>The Golden Quant:</strong> `Q4_K_M` (4-bit medium) is the universal industry sweet spot: it saves 72% VRAM with nearly imperceptible degradation in coding or reasoning quality.</p></div>
-
+for bits in (8, 4):
+    ints, back = roundtrip(weights, bits)
+    print(bits, "bits", ints, back)</code></pre>
+  <pre><code data-lang="text">8 bits [76, -20, 13, -127] [0.42, -0.11, 0.07, -0.7]
+4 bits [4, -1, 1, -7] [0.4, -0.1, 0.1, -0.7]</code></pre>
+<p>At 8 bits the numbers come back looking unchanged. At 4 bits some are a little off. A model has billions of weights, so many tiny errors can add up to a different word now and then.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the quantization sentence</p>
+  <h2><span class="n">2</span>Real formats are cleverer</h2>
+<p>Real methods use small blocks, more careful scales, and sometimes keep sensitive parts at higher precision. <b>AWQ</b>, Activation-aware Weight Quantization, starts from the finding that not all weights matter equally. It looks at the activations (the values flowing through the model) to find the important ones and protects them. It targets low-bit weights only.</p>
+<p><b>GGUF</b> is different in kind: it is a file format, not a rounding method. It is a single binary file for GGML-based runtimes such as llama.cpp, holding the weights and the information needed to load them. A GGUF file can contain 16-bit or heavily quantized weights, and the name tells you which: <code>Q8_0</code>, <code>Q5_K_M</code>, <code>Q4_K_M</code>. llama.cpp's table gives about 8.5, 5.7 and 4.89 bits per weight for those three.</p>
+  <div id="cards3"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>What you pay</h2>
+<p>The llama.cpp README says quantization may introduce some accuracy loss, usually measured with perplexity (how surprised the model is by real text) or KL divergence. Those scores are useful for comparing files, but they do not tell you whether a summary of a patient's message keeps the word "worse".</p>
+<p>So test on your task. Take twenty messages, write down what a good summary must mention, and run a Q4 and a Q8 file of the same model. If Q4 loses nothing you care about, keep the smaller one. If it does, try Q5 or Q8 before you blame the model. Smaller files can also be faster, because less data is moved, but measure that on your machine too.</p>
+<p>Making your own file is possible: llama.cpp's <code>llama-quantize</code> takes a high-precision GGUF and writes a smaller one. Most people download a ready-made file.</p>
+  <pre><code data-lang="bash"># Needs: a built copy of llama.cpp and a high-precision GGUF file
+./llama-quantize input-model-f32.gguf q4_k_m 8</code></pre>
+<p>Keep a note of which file you tested, including its Q label. "The 8B model" is not enough to reproduce a result, because two files of the same model can answer differently.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematics, formats, and accuracy trade-offs of model quantization.</p>
+    <p>You can say that quantization stores weights with fewer bits, costs some accuracy, and must be tested on your own task.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where quantization explained: fp16, int8, int4 (gguf, awq, exl2) applies.</li>
-    <li>Author a unit test or verification script exercising quantization explained: fp16, int8, int4 (gguf, awq, exl2).</li>
-    <li>Document team architectural conventions regarding quantization explained: fp16, int8, int4 (gguf, awq, exl2).</li>
+    <li>Change the four weights in the script and find one that rounds to zero at 4 bits.</li>
+    <li>Go on to <a href="0004-privacy-compliance-data-sovereignty.html">Lesson 04</a>: privacy and compliance.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2).
+    <a href="https://arxiv.org/abs/2306.00978">AWQ paper</a> (Lin and others, 2023), for activation-aware quantization. Also the <a href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md">GGUF specification</a> and <a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md">llama.cpp quantize README</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is Q4 good enough for coding?", "why do file names end in K_M?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,133 +106,117 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How can a neural network lose 75% of its precision (from FP16 down to 4-bit integers) and retain over 98% of its intelligence?",
-    a: ["Neural network weights are over-parameterized and robust; weights within a layer cluster closely and can be represented by scale factors and small integer bins","The missing precision is stored on the internet","4-bit math is faster than 16-bit math","The model re-learns missing weights during generation"],
-    c: 0,
-    why: "Neural representations are noise-tolerant; scale-and-offset mapping preserves essential weight geometry."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "FP16 (Full Precision)",
-            "lines": [
-                  "16 bits per weight",
-                  "100% baseline accuracy",
-                  "Massive VRAM footprint"
-            ]
-      },
-      {
-            "title": "Q4_K_M (4-bit Sweet Spot)",
-            "lines": [
-                  "4 bits per weight",
-                  "98.2% accuracy retained",
-                  "72% VRAM reduction (Runs locally!)"
-            ]
-      },
-      {
-            "title": "Q2_K (2-bit Over-Quantized)",
-            "lines": [
-                  "2 bits per weight",
-                  "Severe perplexity degradation",
-                  "Hallucinates gibberish (Avoid)"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2)",
-      "def execute_flow():",
-      "    # The magic of weight quantization: mapping continuo...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Uniform Quantization"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Activation-Aware (AWQ)"
-            }
+  "label": "One weight at 4 bits",
+  "code": [
+    "weight = -0.11",
+    "scale = 0.70 / 7",
+    "stored = round(weight / scale)",
+    "back = stored * scale",
+    "error = abs(weight - back)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "scale": "0.09999999999999999"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "stored": "-1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "back": "-0.09999999999999999"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "error": "0.010000000000000009"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Quantization maps continuous 16-bit weights into discrete {1} integers, with formats like {2} providing portable local inference."
-],
-    blanks: [
-      {
-            "a": [
-                  "4-bit"
-            ],
-            "why": "16-state integer compression"
-      },
-      {
-            "a": [
-                  "GGUF"
-            ],
-            "why": "llama.cpp universal container format"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "One group contains a single very large weight and many small ones. What happens to the small ones at 4 bits?",
+  "a": [
+    "They are stored exactly",
+    "Many round to the same value, often zero",
+    "They become larger than the big one"
+  ],
+  "c": 1,
+  "why": "The scale is set by the largest value, so the steps are too coarse for the small weights."
+});
+
+  TeachWidgets.cards("#cards3", {
+  "cards": [
+    {
+      "title": "GGUF",
+      "body": "A single-file container. Natural choice for llama.cpp."
+    },
+    {
+      "title": "AWQ",
+      "body": "A 4-bit style method that protects important weights. vLLM lists support for it."
+    },
+    {
+      "title": "GPTQ and others",
+      "body": "Further methods. Check which your runtime supports before downloading."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of the GGUF file format in local AI?",
-      a: ["It is a self-contained single-file format that stores model weights, metadata, tokenizer vocabularies, and quantization configurations together","It converts models into video files","It encrypts files with passwords","It runs only on Android phones"],
-      c: 0,
-      why: "GGUF bundles all necessary metadata, tokenizer rules, and quantized tensors into one portable file."
-    },
-    {
-      q: "Why does a 2-bit quantized model (Q2) frequently produce broken, incoherent text?",
-      a: ["2 bits only provide 4 discrete states (0, 1, 2, 3), which is too coarse to capture the nuanced geometry of neural weights","2-bit math is forbidden in Python","2-bit models have no weights","The computer refuses to run 2-bit files"],
-      c: 0,
-      why: "4 states is too coarse to represent weights without catastrophic information loss."
-    },
-    {
-      q: "What does 'AWQ' stand for in modern quantization research?",
-      a: ["Activation-aware Weight Quantization: observing activation distributions to protect the most important 1% of weights from truncation","Apple Wireless Quality","Automated Web Query","Advanced Word Queue"],
-      c: 0,
-      why: "AWQ protects salient weights whose activations have the highest impact on output quality."
-    },
-    {
-      q: "Why is Q4_K_M considered the gold standard quantization level for local deployment?",
-      a: ["It achieves an optimal balance between slashing VRAM requirements by over 70% while retaining over 98% of original model performance","It is the only format supported by Ollama","It runs without a CPU","It was created by Microsoft"],
-      c: 0,
-      why: "Q4_K_M uses mixed 4-bit and 6-bit quantization blocks to maximize fidelity while minimizing size."
-    }
-  ]);
+  {
+    "q": "What does quantization mainly do?",
+    "a": [
+      "Deletes whole layers of the network to save space",
+      "Stores weights using fewer bits",
+      "Encrypts the file",
+      "Retrains the model"
+    ],
+    "c": 1,
+    "why": "The structure stays; only the precision of each stored number falls. Removing layers is a different technique."
+  },
+  {
+    "q": "What is GGUF?",
+    "a": [
+      "A rounding rule",
+      "A graphics card",
+      "A single-file model format",
+      "A benchmark"
+    ],
+    "c": 2,
+    "why": "It is a container. The Q label inside the name tells you the rounding used."
+  },
+  {
+    "q": "What does AWQ use to decide which weights to protect?",
+    "a": [
+      "The alphabet",
+      "Activations in the model",
+      "The size of your disk",
+      "The order in which weights appear inside the file"
+    ],
+    "c": 1,
+    "why": "Activation-aware means it looks at the values flowing through the model, not at file layout."
+  },
+  {
+    "q": "Q4 scores slightly worse on perplexity. Should the clinic reject it?",
+    "a": [
+      "Yes, any loss at all means the file is unusable",
+      "Only test it on the clinic's own messages before deciding",
+      "No, scores never matter",
+      "Yes, and use the cloud"
+    ],
+    "c": 1,
+    "why": "A general score hints at loss but does not show whether your summaries suffer. A small test does."
+  }
+]);
 </script>
 </body>
 </html>
