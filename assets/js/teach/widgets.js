@@ -29,6 +29,11 @@
      Tests run after the program and see its names, plus `output` (what it
      printed) and `source` (its text).
 
+     For SQL on the sample shop database, add sql: true. Tests are still Python:
+       tests: [{ code: "assert same(rows, [('Ada', 5)])", message: "…" }]
+     `rows` and `columns` are the last result, same() ignores the row order,
+     query("SELECT …") reads the database after the learner's changes.
+
      TeachWidgets.trace("#sel", {
        code: ["x = 1", "x = x + 1", "print(x)"],
        steps: [ { line: 0, vars: { x: "1" } }, … ]
@@ -167,11 +172,48 @@
     return runner;
   }
 
+  /* The sample database of every SQL lab. Lessons' checks depend on these rows. */
+  var SHOP_TABLES = [
+    "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT, country TEXT NOT NULL);",
+    "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, price INTEGER NOT NULL);",
+    "CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), " +
+      "product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, amount INTEGER NOT NULL, order_date TEXT NOT NULL);"
+  ].join("\n");
+  var SHOP_ROWS = [
+    "INSERT INTO users VALUES (1, 'Ada', 'ada@example.com', 'UK'), (2, 'Bob', 'bob@example.com', 'US'),",
+    "  (3, 'Chen', NULL, 'US'), (4, 'Dina', 'dina@example.com', 'DE'), (5, 'Eli', 'eli@example.com', 'UK'), (6, 'Fay', NULL, 'DE');",
+    "INSERT INTO products VALUES (1, 'Desk', 'furniture', 200), (2, 'Chair', 'furniture', 120), (3, 'Lamp', 'lighting', 40),",
+    "  (4, 'Notebook', 'stationery', 5), (5, 'Pen', 'stationery', 2), (6, 'Candle', 'lighting', 10);",
+    "INSERT INTO orders VALUES",
+    "  (101, 1, 1, 1, 200, '2025-11-03'), (102, 1, 5, 10, 20, '2025-12-10'), (103, 2, 2, 2, 240, '2025-12-15'),",
+    "  (104, 1, 3, 1, 40, '2026-01-08'), (105, 2, 4, 4, 20, '2026-01-12'), (106, 3, 1, 2, 400, '2026-01-20'),",
+    "  (107, 1, 4, 2, 10, '2026-02-02'), (108, 4, 2, 1, 120, '2026-02-14'), (109, 2, 3, 3, 120, '2026-02-20'),",
+    "  (110, 1, 2, 1, 120, '2026-03-05'), (111, 2, 5, 10, 20, '2026-03-09'), (112, 3, 3, 1, 40, '2026-03-11');"
+  ].join("\n");
+
+  function resultTable(t) {
+    var box = el("div", "l-table");
+    var table = el("table");
+    function row(cells, tag, parent) {
+      var tr = el("tr");
+      cells.forEach(function (c) { tr.appendChild(el(tag, c === null ? "l-null" : null, c === null ? "NULL" : c)); });
+      parent.appendChild(tr);
+    }
+    row(t.columns, "th", table.appendChild(el("thead")));
+    var body = table.appendChild(el("tbody"));
+    t.rows.forEach(function (r) { row(r, "td", body); });
+    box.appendChild(table);
+    box.appendChild(el("span", "l-status", t.more ? "Only the first " + t.rows.length + " rows are shown.\n"
+      : t.rows.length + (t.rows.length === 1 ? " row\n" : " rows\n")));
+    return box;
+  }
+
   function lab(sel, cfg) {
     var h = host(sel);
     if (!h || !cfg) return;
     h.innerHTML = "";
     h.classList.add("lab");
+    if (cfg.sql) cfg.db = SHOP_TABLES + "\n" + SHOP_ROWS;
     h.labConfig = cfg; // read by tools/browser-test.js
 
     var starter = cfg.starter || "";
@@ -192,19 +234,28 @@
     h.appendChild(el("span", "l-label", cfg.label || "Try it"));
     if (cfg.task) h.appendChild(el("p", "l-task", cfg.task));
 
-    Object.keys(cfg.files || {}).forEach(function (name) {
+    function fileBox(name, text) {
       var box = el("details", "l-file");
       box.appendChild(el("summary", null, name));
-      box.appendChild(el("pre", null, cfg.files[name]));
+      box.appendChild(el("pre", null, text));
       h.appendChild(box);
-    });
+      return box;
+    }
+    Object.keys(cfg.files || {}).forEach(function (name) { fileBox(name, cfg.files[name]); });
+    if (cfg.sql) {
+      /* only the names: users (id, name, …), orders (id, user_id → users.id, …) */
+      fileBox("Tables and columns", SHOP_TABLES.replace(/CREATE TABLE | INTEGER| TEXT| PRIMARY KEY| NOT NULL|;/g, "")
+        .replace(/ REFERENCES (\w+)\((\w+)\)/g, " → $1.$2")).open = true;
+      h.appendChild(el("p", "l-note", "This is SQLite. Changes you make stay until you press Reset database, press Stop or leave the page. " +
+        "The checks run your SQL on a fresh copy, so earlier changes do not affect them."));
+    }
 
     var ta = document.createElement("textarea");
     ta.value = saved() || starter;
     ta.rows = Math.min(24, ta.value.split("\n").length + 1);
     ta.spellcheck = false;
     ta.setAttribute("autocapitalize", "off");
-    ta.setAttribute("aria-label", "Python code");
+    ta.setAttribute("aria-label", cfg.sql ? "SQL code" : "Python code");
     ta.addEventListener("input", save);
     h.appendChild(ta);
 
@@ -241,11 +292,15 @@
       out.appendChild(status);
 
       loadRunner().then(function (py) {
-        return py.run({ code: ta.value, files: cfg.files, tests: cfg.tests }, {
+        return py.run({ code: ta.value, files: cfg.files, tests: cfg.tests, db: cfg.db }, {
           onStatus: function (text) { status.textContent = text; },
           onOutput: function (text) {
             status.textContent = "";
             out.insertBefore(document.createTextNode(text), status);
+          },
+          onTable: function (t) {
+            status.textContent = "";
+            out.insertBefore(resultTable(t), status);
           }
         });
       }).catch(function () {
@@ -260,7 +315,7 @@
           if (out.textContent && !/\n$/.test(out.textContent)) out.appendChild(document.createTextNode("\n"));
           out.appendChild(el("span", "l-err", r.error.trimEnd()));
         } else if (!out.textContent) {
-          out.textContent = "The program ran and printed nothing.";
+          out.textContent = cfg.sql ? "Done. There are no rows to show." : "The program ran and printed nothing.";
         }
         r.results.forEach(function (c) {
           checks.appendChild(el("li", c.ok ? "ok" : "no", (c.ok ? "✓ " : "✗ ") + c.message));
@@ -268,10 +323,17 @@
       });
     });
 
-    button("Reset", "quiet", function () {
+    button(cfg.sql ? "Reset code" : "Reset", "quiet", function () {
       if (ta.value !== starter && !global.confirm("Replace your code with the starting code?")) return;
       ta.value = starter;
       save();
+    });
+
+    if (cfg.sql) button("Reset database", "quiet", function () {
+      if (running) { go.click(); return; } // stopping also drops the database
+      if (global.PythonRunner) global.PythonRunner.resetDatabase();
+      checks.innerHTML = "";
+      out.textContent = "The database is back to its starting rows.";
     });
 
     /* hints one at a time, then the solution */

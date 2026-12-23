@@ -13,6 +13,12 @@
      });
      PythonRunner.stop();
 
+   SQL labs use the SQLite that comes with Python. With `db` (the SQL that
+   builds a sample database) in the job, `code` is SQL. Changes stay in that
+   database until resetDatabase(), a stop or a reload. Tests are still Python,
+   but look at a second run on a fresh copy, so earlier changes never matter.
+   A result set goes to onTable({ columns, rows, more }).
+
    widgets.js loads this file the first time someone presses Run.
    Pyodide (about 6 MB) then comes from the jsDelivr CDN and is
    cached by the browser. To update it, change VERSION and both
@@ -31,7 +37,7 @@
   /* Runs one program. Output is sent straight away at first, then in batches,
      so an endless print loop cannot flood the page. */
   var DRIVER = [
-    "import builtins, io, linecache, sys, time, traceback, types",
+    "import builtins, collections, io, json, linecache, sqlite3, sys, time, traceback, types",
     "",
     "class _Out(io.TextIOBase):",
     "    LIMIT = 50_000",
@@ -59,6 +65,19 @@
     "def _no_input(prompt=''):",
     "    raise RuntimeError('input() does not work in this lab. Put the value in the code instead.')",
     "",
+    "def _check(tests, names):",
+    "    results = []",
+    "    for code, message in tests:",
+    "        sys.stdout = io.StringIO()",
+    "        try:",
+    "            exec(code, names)",
+    "            results.append([True, message])",
+    "        except AssertionError:",
+    "            results.append([False, message])",
+    "        except BaseException as e:",
+    "            results.append([False, f'{message} ({type(e).__name__}: {e})'])",
+    "    return results",
+    "",
     "def _lab_run(source, files, tests, send):",
     "    for name, text in files.items():",
     "        with open(name, 'w') as f:",
@@ -78,17 +97,70 @@
     "    finally:",
     "        out.flush()",
     "    main.output, main.source = out.all, source",
-    "    results = []",
-    "    for code, message in tests:",
-    "        sys.stdout = io.StringIO()",
-    "        try:",
-    "            exec(code, main.__dict__)",
-    "            results.append([True, message])",
-    "        except AssertionError:",
-    "            results.append([False, message])",
-    "        except BaseException as e:",
-    "            results.append([False, f'{message} ({type(e).__name__}: {e})'])",
-    "    return ['', results]"
+    "    return ['', _check(tests, main.__dict__)]",
+    "",
+    "_db = None",
+    "",
+    "def _open_db(setup):",
+    "    db = sqlite3.connect(':memory:', isolation_level=None)",
+    "    db.execute('PRAGMA foreign_keys = ON')",
+    "    db.executescript(setup)",
+    "    return db",
+    "",
+    "def _statements(source):",
+    "    start = 0",
+    "    for i, c in enumerate(source):",
+    "        if c == ';' and sqlite3.complete_statement(source[start:i + 1]):",
+    "            yield source[start:i + 1]",
+    "            start = i + 1",
+    "    yield source[start:]",
+    "",
+    "def _cell(value):",
+    "    if value is None:",
+    "        return None",
+    "    if isinstance(value, bytes):",
+    "        value = f\"x'{value[:250].hex()}'\"",
+    "    text = str(value)",
+    "    return text if len(text) <= 500 else text[:500] + '\u2026'",
+    "",
+    "def _run_sql(db, source, send, send_table):",
+    "    columns, rows, error = [], [], ''",
+    "    try:",
+    "        for statement in _statements(source):",
+    "            cur = db.execute(statement)",
+    "            if cur.description:",
+    "                columns = [d[0] for d in cur.description]",
+    "                rows = cur.fetchmany(1000)  # an endless query must not fill the memory",
+    "                send_table(json.dumps({'columns': columns, 'more': len(rows) > 100,",
+    "                                       'rows': [[_cell(v) for v in row] for row in rows[:100]]}))",
+    "            elif cur.rowcount >= 0:",
+    "                send(f\"{cur.rowcount} row{'' if cur.rowcount == 1 else 's'} changed\\n\")",
+    "            cur.close()",
+    "    except sqlite3.Error as e:",
+    "        error = str(e)",
+    "    if db.in_transaction:",
+    "        db.execute('ROLLBACK')",
+    "        send('The changes after BEGIN were undone: there was no COMMIT.\\n')",
+    "    return error, columns, rows",
+    "",
+    "def _lab_sql(source, setup, reset, tests, send, send_table):",
+    "    global _db",
+    "    if reset or _db is None:",
+    "        _db = _open_db(setup)",
+    "    error = _run_sql(_db, source, send, send_table)[0]",
+    "    fresh = _open_db(setup)",
+    "    skip = lambda _: None",
+    "    fresh_error, columns, rows = _run_sql(fresh, source, skip, skip)",
+    "    if fresh_error:",
+    "        return [error or 'This only works because of changes you made earlier. On a fresh database: ' + fresh_error, []]",
+    "    if error:",
+    "        error += '\\nThis comes from changes you made earlier. Press Reset database and run it again.'",
+    "    results = _check(tests, {",
+    "        'columns': columns, 'rows': rows,",
+    "        'same': lambda a, b: collections.Counter(a) == collections.Counter(b),",
+    "        'query': lambda sql: fresh.execute(sql).fetchall()})",
+    "    fresh.close()",
+    "    return [error, results]"
   ].join("\n");
 
   /* This function is turned into text and runs inside the worker. A page opened from
@@ -113,11 +185,15 @@
     }).then(function (py) {
       py.runPython(driver);
       var run = py.globals.get("_lab_run");
+      var runSql = py.globals.get("_lab_sql");
       self.onmessage = function (e) {
         var job = e.data;
         var send = function (text) { postMessage({ type: "out", text: text }); };
+        var sendTable = function (json) { postMessage({ type: "table", table: JSON.parse(json) }); };
         try {
-          var result = run(job.code, py.toPy(job.files), py.toPy(job.tests), send).toJs();
+          var result = (job.db
+            ? runSql(job.code, job.db, job.reset, py.toPy(job.tests), send, sendTable)
+            : run(job.code, py.toPy(job.files), py.toPy(job.tests), send)).toJs();
           postMessage({ type: "done", error: result[0], results: result[1] });
         } catch (err) {
           /* Python itself broke, for example from very deep recursion */
@@ -133,6 +209,7 @@
   var worker = null;
   var ready = false;
   var finish = null; // ends the run in progress
+  var reset = false; // start the next SQL run with a new database
 
   function drop() {
     if (worker) worker.terminate();
@@ -143,7 +220,7 @@
   function stop() {
     if (!finish) return;
     drop();
-    finish({ error: "Stopped.", results: [] });
+    finish({ error: "Stopped.", stopped: true, results: [] });
   }
 
   function run(job, on) {
@@ -154,6 +231,7 @@
       finish = function (result) {
         clearTimeout(timer);
         finish = null;
+        if (job.db && result.stopped) result.error += " The database was reset.";
         resolve(result);
       };
 
@@ -162,15 +240,19 @@
         timer = setTimeout(function () {
           drop();
           finish({
-            error: "Stopped after " + TIME_LIMIT + " seconds. Is there a loop that never ends?",
+            error: "Stopped after " + TIME_LIMIT + " seconds. Is there a " + (job.db ? "query" : "loop") + " that never ends?",
+            stopped: true,
             results: []
           });
         }, TIME_LIMIT * 1000);
         worker.postMessage({
           code: job.code,
           files: job.files || {},
+          db: job.db,
+          reset: reset,
           tests: (job.tests || []).map(function (t) { return [t.code, t.message]; })
         });
+        if (job.db) reset = false;
       }
 
       if (!worker) {
@@ -189,6 +271,8 @@
           start();
         } else if (m.type === "out") {
           on.onOutput(m.text);
+        } else if (m.type === "table") {
+          on.onTable(m.table);
         } else if (m.type === "done") {
           finish({
             error: m.error,
@@ -198,16 +282,16 @@
           drop();
           finish({
             error: m.type === "broken" ? "Python stopped working: " + m.error
-              : "Python could not be loaded. The first run needs an internet connection. Check it and press Run again.",
+              : (job.db ? "The database" : "Python") + " could not be loaded. The first run needs an internet connection. Check it and press Run again.",
             results: []
           });
         }
       };
 
       if (ready) start();
-      else on.onStatus("Loading Python… the first time takes a few seconds.");
+      else on.onStatus("Loading " + (job.db ? "the database" : "Python") + "… the first time takes a few seconds.");
     });
   }
 
-  global.PythonRunner = { run: run, stop: stop };
+  global.PythonRunner = { run: run, stop: stop, resetDatabase: function () { reset = true; } };
 })(window);

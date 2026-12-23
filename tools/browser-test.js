@@ -180,6 +180,36 @@ const TESTS = {
     assert.match(await tab.run("document.querySelector('#lab1 textarea').value"), /^total = 0/);
     for (const name of ["Hint", "Hint", "Show solution"]) await tab.run(button(name) + ".click()");
     assert.match(await tab.run("document.querySelector('#lab1 .l-help').innerText"), /Hint 1[\s\S]*Hint 2[\s\S]*return total/);
+  },
+
+  "a SQL lab shows rows, keeps changes until reset and checks a fresh copy": async (tab) => {
+    const button = (name) => "[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "')";
+    const run = async (sql) => {
+      await tab.run("var t = document.querySelector('#lab1 textarea'); t.value = " + JSON.stringify(sql) + "; " + button("Run") + ".click()");
+      await tab.until("!!" + button("Run"), 30000);
+      return tab.run("document.querySelector('#lab1 .l-out').innerText");
+    };
+    const cells = () => tab.run("[...document.querySelectorAll('#lab1 .l-out td')].map(c => c.textContent)");
+
+    await tab.open("courses/sql-relational-databases/lessons/0005-inserting-updating-and-deleting-records.html");
+    const solution = await tab.run("document.querySelector('#lab1').labConfig.solution");
+    await run("SELECT name, email FROM users WHERE id IN (1, 3) ORDER BY id; -- a; b\nSELECT ';<b>' AS x;");
+    assert.deepStrictEqual(await cells(), ["Ada", "ada@example.com", "Chen", "NULL", ";<b>"]);
+    assert.match(await run("SELECT nme FROM users"), /^no such column: nme$/);
+    assert.match(await run("DELETE FROM products WHERE id = 1"), /^FOREIGN KEY constraint failed$/);
+    assert.match(await run("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n"), /Only the first 100 rows/);
+
+    const add = "INSERT INTO products VALUES (9, 'Rug', 'decor', 60)";
+    assert.match(await run(add), /1 row changed/);
+    assert.match(await run(add), /UNIQUE constraint failed: products.id\nThis comes from changes you made earlier/);
+    assert.match(await run("BEGIN; DELETE FROM orders;"), /12 rows changed[\s\S]*undone/);
+    await run("DELETE FROM orders; DELETE FROM products");
+    await run(solution);
+    assert.strictEqual(await tab.run("document.querySelectorAll('#lab1 .l-checks li.no').length"), 0, "earlier changes affected the checks");
+    assert(await tab.run("document.querySelectorAll('#lab1 .l-checks li.ok').length") > 0, "no checks ran");
+    await tab.run(button("Reset database") + ".click()");
+    await run("SELECT COUNT(*) FROM products");
+    assert.deepStrictEqual(await cells(), ["6"]);
   }
 };
 
@@ -200,7 +230,7 @@ async function main() {
     await tab.open(labs[0].file);
     await tab.run("var s = document.createElement('script'); s.src = '../../../assets/js/teach/python-runner.js'; document.head.append(s)");
     await tab.until("!!window.PythonRunner");
-    const run = (job) => tab.run("PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {} })");
+    const run = (job) => tab.run("PythonRunner.resetDatabase(); PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {}, onTable() {} })");
     for (const { file, cfg } of labs) {
       const start = await run({ ...cfg, code: cfg.starter });
       if (start.error) failures.push(file + "\n      the lab's starting code fails: " + start.error);
