@@ -5,9 +5,11 @@
 
      window.COURSES   (data/courses.js)
      window.GLOSSARY  (data/glossary.js)
+     window.LESSONS   (data/lessons.js)
 
-   It builds a flat index once, then filters it as the user types.
-   No network, no libraries, works from file://.
+   The two larger files load the first time someone uses search.
+   It then builds a flat index once and filters it as the user types.
+   No libraries, works from file://.
 
    Usage (markup):
      <input id="siteSearch" ...>
@@ -20,6 +22,7 @@
   "use strict";
 
   var INDEX = [];
+  var ROOT = document.currentScript.src.split("assets/js/search.js")[0];
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -55,10 +58,22 @@
       addEntry(
         "Course",
         c.title,
-        (c.tag || "") + (c.level ? " · " + c.level : ""),
+        (c.tag || "") + (c.level ? " · " + c.level : "") + (c.draft ? " · Draft" : ""),
         href,
         [c.desc, (c.chips || []).join(" "), (c.tags || []).join(" "), c.category].join(" ")
       );
+    });
+
+    var lessons = global.LESSONS || {};
+    (global.COURSES || []).forEach(function (c) {
+      (lessons[c.id] || []).forEach(function (l) {
+        addEntry(
+          "Lesson",
+          l[2],
+          c.title + " · Lesson " + l[0] + (c.draft ? " · Draft" : ""),
+          "courses/" + c.id + "/lessons/" + l[1]
+        );
+      });
     });
 
     (global.GLOSSARY || []).forEach(function (g) {
@@ -84,13 +99,75 @@
       }
       if (ok) hits.push(e);
     }
-    /* title matches rank first */
-    hits.sort(function (a, b) {
-      var at = a.title.toLowerCase().indexOf(term) !== -1 ? 0 : 1;
-      var bt = b.title.toLowerCase().indexOf(term) !== -1 ? 0 : 1;
-      return at - bt;
-    });
+    hits.sort(function (a, b) { return rank(a, term) - rank(b, term); });
     return hits;
+  }
+
+  /* Lower is better: exact title, title starts with it, title contains it, other text.
+     Ties go to courses, then lessons, then glossary terms; an exact lesson title wins. */
+  function rank(e, term) {
+    var title = e.title.toLowerCase();
+    var at = title.indexOf(term);
+    var kind = e.kind === "Course" ? 1 : e.kind === "Lesson" ? 2 : 3;
+    if (title === term) return e.kind === "Lesson" ? 0 : kind;
+    return (at === 0 ? 10 : at > 0 ? 20 : 30) + kind;
+  }
+
+  var STOP = (" a an and are as at be can could do does did explain for from give have how i in is it its " +
+    "me mean means my of on or please show tell than that the them this to use used vs was what when " +
+    "where which who why will with work works would you your about between difference ");
+
+  /** The words of a question that carry meaning. */
+  function keywords(q) {
+    return (String(q).toLowerCase().match(/[a-z0-9_+#]+/g) || []).filter(function (w) {
+      return w.length > 1 && STOP.indexOf(" " + w + " ") === -1;
+    });
+  }
+
+  /** Best entries for a question in plain words, best first. */
+  function ask(q) {
+    var words = keywords(q);
+    if (!words.length) return [];
+    return INDEX.map(function (e) {
+      var titleWords = keywords(e.title);
+      var inTitle = 0;
+      var found = 0;
+      words.forEach(function (w) {
+        var stem = w.replace(/s$/, "");
+        if (titleWords.some(function (t) { return t.replace(/s$/, "") === stem; })) inTitle++;
+        if (e.hay.indexOf(stem) !== -1) found++;
+      });
+      return { e: e, found: found, inTitle: inTitle,
+        score: inTitle * 3 + found - (titleWords.length - inTitle) * 0.5 };
+    }).filter(function (x) {
+      return x.inTitle > 0 && x.found >= Math.ceil(words.length / 2);
+    }).sort(function (a, b) { return b.score - a.score; })
+      .map(function (x) { return x.e; });
+  }
+
+  /* ---------- loading the larger data files ---------- */
+
+  function loadScript(file) {
+    return new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = ROOT + file;
+      s.onload = s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+
+  var ready = null;
+
+  /** Load what search needs, once. Resolves when the index is complete. */
+  function load() {
+    if (!ready) {
+      ready = Promise.all([
+        global.COURSES || loadScript("data/courses.js"),
+        global.GLOSSARY || loadScript("data/glossary.js"),
+        global.LESSONS || loadScript("data/lessons.js")
+      ]).then(buildIndex);
+    }
+    return ready;
   }
 
   /* ---------- rendering ---------- */
@@ -122,9 +199,14 @@
 
     buildIndex();
 
-    function run() {
+    function render() {
       var term = input.value;
       renderResults(host, query(term), term.trim());
+    }
+
+    function run() {
+      render();
+      load().then(render);
     }
 
     input.addEventListener("input", run);
@@ -143,7 +225,7 @@
     });
   }
 
-  global.Search = { buildIndex: buildIndex, query: query, wire: wire };
+  global.Search = { buildIndex: buildIndex, query: query, wire: wire, load: load, ask: ask, keywords: keywords };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", wire);
