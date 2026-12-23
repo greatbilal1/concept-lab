@@ -200,7 +200,7 @@
     // Reduced motion: draw one representative frame and stop.
     if (reduce.matches) {
       sceneIndex = 0;
-      draw(0.5);
+      draw(scenes[0].still == null ? 0.5 : scenes[0].still);
       const still = {
         play() {},
         pause() {},
