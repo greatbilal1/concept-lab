@@ -26,96 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Docker Compose</span>
 
   <h1 class="lesson-title">Multi-Container Orchestration with Docker Compose</h1>
-  <p class="lesson-lede">
-    Orchestrating microservices: compose.yaml specifications, service dependencies (`depends_on`), environment interpolation, and network topologies.
-  </p>
+  <p class="lesson-lede">Starting shelf now takes a network, a volume and two long commands in the right order. A new teammate gets one flag wrong. And even when the order is right, shelf sometimes crashes because the database is not ready yet.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to define, orchestrate, and manage multi-service application stacks with Docker Compose.</span>
-    <span><b>Mission link</b> Mastering multi-container orchestration with docker compose across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Describe a two-service stack in one file and make the app wait for a healthy database</span>
+    <span><b>Mission link</b> A stack you can start the same way every time</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Multi-Container Orchestration with Docker Compose</h2>
-  <p>Typing four separate `docker run` commands with 15 flags every morning to start your web app, PostgreSQL, Redis, and Celery worker is tedious and error-prone. <strong>Docker Compose</strong> provides declarative, version-controlled multi-container orchestration.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Orchestrating microservices: compose.yaml specifications, service dependencies (`depends_on`), environment interpolation, and network topologies.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Docker Compose Architecture</h2>
-  <p>Key Features of Docker Compose (`compose.yaml`):</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Single Command Lifecycle</h2>
-  <ul><li><strong>1. Declarative Stack Definition:</strong> Define all services, build targets, environment variables, ports, and volumes in a single `compose.yaml` file checked into git.</li><li><strong>2. Automatic Bridge Network:</strong> Compose automatically creates a shared private bridge network for the stack. Services communicate using their service names as DNS hostnames (`http://api:8000`, `postgres:5432`)!</li><li><strong>3. Startup Order & Healthchecks (`depends_on`):</strong> Ensure your API doesn't start until PostgreSQL is not just running, but <strong>healthy and ready to accept connections</strong>!</li><li><strong>4. One-Command Lifecycle:</strong> `docker compose up -d` launches the entire stack in the background; `docker compose down` stops and cleans up everything cleanly.</li></ul><pre><code># Production-Ready compose.yaml Example:
-services:
-  web:
+  <h2><span class="n">1</span>One file for the whole stack</h2>
+<p><b>Docker Compose</b> reads a file, usually <code>compose.yaml</code>, that states which services you want, and creates the containers, networks and volumes to match. The file lives with the code, so the way to run shelf is reviewed and versioned like everything else.</p>
+  <pre><code data-lang="yaml">services:
+  shelf:
     build: .
-    ports:
-      - "8000:8000"
+    ports: ["127.0.0.1:8000:8000"]
     environment:
-      - DATABASE_URL=postgres://app:secret@db:5432/app_db
-      - REDIS_URL=redis://cache:6379/0
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/postgres
     depends_on:
       db:
-        condition: service_healthy # Waits for healthcheck to PASS!
-      cache:
-        condition: service_started
-
+        condition: service_healthy
   db:
-    image: postgres:16-alpine
+    image: postgres:17
     environment:
-      - POSTGRES_USER=app
-      - POSTGRES_PASSWORD=secret
-      - POSTGRES_DB=app_db
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["shelfdata:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app"]
-      interval: 5s
-      timeout: 5s
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
       retries: 5
-
-  cache:
-    image: redis:7-alpine
-
+      start_period: 30s
 volumes:
-  pgdata: # Named volume for persistent database storage!</code></pre><div class="callout"><p><strong>The Healthcheck Condition:</strong> Never use a bare <code>depends_on: [db]</code>. A database container reports 'started' in 50ms, but takes 3 seconds to initialize. Always use <code>condition: service_healthy</code>.</p></div>
+  shelfdata:</code></pre>
+<p>Everything from the last two lessons is here. <code>docker compose up</code> creates a default bridge network named after the project and attaches both services, and each service registers its name, so shelf connects to <code>db:5432</code> without any network lines. Only shelf publishes a port. The database keeps its files in a named volume. The password comes from a variable you set outside the file, so it is not committed with the code.</p>
+<p>Run <code>docker compose up</code> in the folder that holds the file. The same command is used the first time and after a change: Compose compares what is running with what the file asks for and recreates what differs. A recreated service keeps its name but can get a new IP address, which is one more reason the connection string says <code>db</code> and not a number.</p>
+<p>Keep the file honest about differences between machines. Values that change from one place to another, such as the password, come from variables. Things that must be the same everywhere, such as which image the database uses, are written in the file.</p>
+<p>A teammate then needs the repository, the password variable and one command, instead of a page of instructions.</p>
 
+  <h2><span class="n">2</span>Started is not the same as ready</h2>
+<p>By default, Compose waits only for a dependency's container to be <i>running</i> before starting the next one. A database process can be running while it is still initialising, and shelf's first connection then fails.</p>
+<p>The fix has two halves. A <b>healthcheck</b> on <code>db</code> is a command Docker runs repeatedly to ask whether the service works; <code>pg_isready</code> asks PostgreSQL whether it accepts connections. Then <code>depends_on</code> with <code>condition: service_healthy</code> makes Compose hold shelf back until the check passes. There is also <code>service_completed_successfully</code>, for a one-off job such as a schema migration that must finish first.</p>
+<p>This only orders the start. If the database restarts an hour later, nothing here protects shelf, so a real application should still retry its connection.</p>
+<p>Choose the check with care. It should test what the dependent service needs, and it should be cheap, because it runs again and again. The timing fields say how patient to be: <code>interval</code> is the gap between checks, <code>retries</code> how many failures in a row mark the service unhealthy, and <code>start_period</code> a grace time at the beginning during which failures are not counted.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the Docker Compose sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Stopping, and what survives</h2>
+<p><code>docker compose down</code> removes the stack's containers and networks. Named volumes are kept, so your books are still there after the next <code>up</code>. Adding <code>-v</code> also removes the volumes declared in the file, and with them the data. Treat that flag as a delete command.</p>
+<p>A short way to remember the split: containers and the project's networks are rebuilt from the file, so losing them costs nothing. A volume holds information that exists nowhere in the file, so Compose does not remove it unless you ask.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to define, orchestrate, and manage multi-service application stacks with Docker Compose.</p>
+    <p>You can write a compose.yaml with a healthcheck and a matching depends_on condition.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where multi-container orchestration with docker compose applies.</li>
-    <li>Author a unit test or verification script exercising multi-container orchestration with docker compose.</li>
-    <li>Document team architectural conventions regarding multi-container orchestration with docker compose.</li>
+    <li>Write the compose.yaml for an app you know, starting with its healthcheck.</li>
+    <li>Go on to <a href="0007-container-security-distroless-scanning.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Multi-Container Orchestration with Docker Compose.
+    <a href="https://docs.docker.com/compose/how-tos/startup-order/">Docker Docs: Control startup order</a>, on conditions and healthchecks. Networking is covered in <a href="https://docs.docker.com/compose/how-tos/networking/">Networking in Compose</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where do I put the password variable?", "can Compose run a migration before the app?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -132,131 +114,144 @@ volumes:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Docker Compose' and why is it standard for local multi-service development?",
-    a: ["A tool for defining and running multi-container Docker applications using a declarative YAML file with a single command (`docker compose up`)","A tool for making music with computers","A compiler for Dockerfiles","A cloud hosting provider"],
-    c: 0,
-    why: "Docker Compose orchestrates multi-container applications (backend, frontend, database, Redis) using a single declarative YAML file."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Service: web",
-            "lines": [
-                  "Builds local Dockerfile",
-                  "Maps port 8000:8000",
-                  "Depends on healthy database"
-            ]
-      },
-      {
-            "title": "Service: db (Postgres)",
-            "lines": [
-                  "Uses postgres:16-alpine",
-                  "Persistent named volume (pgdata)",
-                  "Healthcheck: pg_isready"
-            ]
-      },
-      {
-            "title": "Service: cache (Redis)",
-            "lines": [
-                  "In-memory cache for sessions & rate limits"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Multi-Container Orchestration with Docker Compose",
-      "def execute_flow():",
-      "    # Orchestrating microservices: compose.yaml specific...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Multi-Container Orchestration with Docker Compose"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "docker compose up -d"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "docker compose down"
-            }
+  "label": "Follow the start-up",
+  "code": [
+    "checks = [False, False, True]",
+    "app = \"waiting\"",
+    "for attempt, ok in enumerate(checks, start=1):",
+    "    db = \"healthy\" if ok else \"starting\"",
+    "    if db == \"healthy\":",
+    "        app = \"started\""
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "app": "'waiting'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "db": "'starting'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "3"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "db": "'healthy'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "app": "'started'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Docker Compose orchestrates multi-container applications declaratively, using {1} conditions to ensure applications wait for databases to become {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "healthcheck"
-            ],
-            "why": "Status probe verifying readiness"
-      },
-      {
-            "a": [
-                  "healthy"
-            ],
-            "why": "Ready to accept incoming connections"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "db has a healthcheck, but shelf uses the short form depends_on: [db]. When may shelf start?",
+  "a": [
+    "Once db passes its check",
+    "Once db's container is running",
+    "Only after you restart it"
+  ],
+  "c": 1,
+  "why": "A healthcheck alone does not make anyone wait. The condition has to ask for service_healthy."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "order(services) returns a start order in which every service comes after the ones it depends on. The starter ignores dependencies. Fix it.",
+  "starter": "def order(services):\n    return list(services)\n\nprint(order({\"shelf\": [\"db\", \"migrate\"], \"migrate\": [\"db\"], \"db\": []}))\n",
+  "solution": "def order(services):\n    done = []\n    def visit(name):\n        if name in done:\n            return\n        for dep in services[name]:\n            visit(dep)\n        done.append(name)\n    for name in services:\n        visit(name)\n    return done\n\nprint(order({\"shelf\": [\"db\", \"migrate\"], \"migrate\": [\"db\"], \"db\": []}))\n",
+  "tests": [
+    {
+      "code": "assert order({\"shelf\": [\"db\", \"migrate\"], \"migrate\": [\"db\"], \"db\": []}) == [\"db\", \"migrate\", \"shelf\"]",
+      "message": "Dependencies come first"
+    },
+    {
+      "code": "assert sorted(order({\"a\": [], \"b\": []})) == [\"a\", \"b\"]",
+      "message": "Independent services are all listed once"
+    },
+    {
+      "code": "assert order({\"web\": [\"cache\"], \"cache\": []}) == [\"cache\", \"web\"]",
+      "message": "Listing order does not matter"
+    }
+  ],
+  "hints": [
+    "Before adding a service, add everything it depends on.",
+    "Write a small recursive function and skip names already added. Assume there are no cycles."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a backend service uses 'depends_on: [db]' without a healthcheck condition?",
-      a: ["The backend starts as soon as the database process launches, often crashing because the database is still initializing and not yet ready to accept connections","The database is deleted","The build hangs forever","Docker crashes"],
-      c: 0,
-      why: "Containers report started before internal daemons are ready; healthcheck conditions ensure readiness."
-    },
-    {
-      q: "What command stops all containers defined in a Compose file and removes the internal network?",
-      a: ["docker compose down","docker stop all","docker kill","docker purge"],
-      c: 0,
-      why: "docker compose down gracefully terminates containers, removes networks, and cleans up the stack."
-    },
-    {
-      q: "How do environment variables in a local '.env' file interact with Docker Compose by default?",
-      a: ["Compose automatically reads the .env file in the project root and interpolates variable values (${DATABASE_URL}) into compose.yaml","Compose deletes the .env file","Compose ignores .env files","Compose converts .env to JSON"],
-      c: 0,
-      why: "Docker Compose automatically parses .env files for variable substitution in compose.yaml."
-    },
-    {
-      q: "What flag is passed to 'docker compose up' to run all containers in the background as detached daemons?",
-      a: ["-d (or --detach)","-b","-bg","--daemon"],
-      c: 0,
-      why: "The -d flag runs containers in the background, freeing the terminal prompt."
-    }
-  ]);
+  {
+    "q": "How does shelf find the database in this Compose file?",
+    "a": [
+      "By a fixed IP address written in the file",
+      "Through localhost",
+      "Through the published host port",
+      "By the service name db"
+    ],
+    "c": 3,
+    "why": "Compose puts both on one network where service names resolve. IP addresses can change on recreation."
+  },
+  {
+    "q": "What does Compose wait for by default with depends_on?",
+    "a": [
+      "The container to be running",
+      "The first successful query from shelf",
+      "Thirty seconds",
+      "A passing healthcheck"
+    ],
+    "c": 0,
+    "why": "Readiness needs a healthcheck plus condition: service_healthy."
+  },
+  {
+    "q": "Which command also deletes the stack's named volumes?",
+    "a": [
+      "docker compose stop",
+      "docker compose down",
+      "docker compose down -v",
+      "docker compose up with a changed port"
+    ],
+    "c": 2,
+    "why": "Plain down keeps volumes. The -v flag removes them."
+  },
+  {
+    "q": "The database restarts while shelf is running. What protects shelf?",
+    "a": [
+      "Retry logic in the app",
+      "The depends_on line",
+      "The named volume",
+      "The published port"
+    ],
+    "c": 0,
+    "why": "depends_on orders start-up. A volume keeps data but does not reconnect anyone."
+  }
+]);
 </script>
 </body>
 </html>

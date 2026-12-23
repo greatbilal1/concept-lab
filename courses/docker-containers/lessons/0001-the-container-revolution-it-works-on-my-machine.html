@@ -26,68 +26,68 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Container Revolution</span>
 
   <h1 class="lesson-title">The Container Revolution: 'It Works on My Machine' No More</h1>
-  <p class="lesson-lede">
-    The packaging revolution: why traditional deployment failed, Linux cgroups and namespaces, and containers vs virtual machines.
-  </p>
+  <p class="lesson-lede">Your program, <b>shelf</b>, lists library books. It runs on your laptop and crashes on a friend's: they have an older Python and are missing a package. You did not change a line of code. So what did you actually ship?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the container revolution, kernel namespaces, and the difference between VMs and containers.</span>
-    <span><b>Mission link</b> Mastering the container revolution: 'it works on my machine' no more across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Say what a container is, what it shares with the host, and what it does not</span>
+    <span><b>Mission link</b> Every later lesson builds on this picture</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Container Revolution: 'It Works on My Machine' No More</h2>
-  <p>Before containers, deploying software was a nightmare. An engineer developed an app on macOS with Python 3.11 and libssl 1.1. They deployed it to an Ubuntu 20.04 server with Python 3.8 and libssl 1.0, and <strong>everything crashed</strong> with missing shared libraries or obscure environment conflicts.</p>
+  <h2><span class="n">1</span>The program is more than its code</h2>
+<p>When shelf runs, it depends on much more than the file you wrote. It needs an interpreter of a certain version, the packages you installed months ago, a few system libraries underneath those packages, some environment variables, and files in particular places. Your laptop supplies all of this silently. Your friend's laptop supplies something slightly different, and the difference shows up as a crash. Writing installation instructions helps, but instructions are followed by people, and people skip steps or already have a conflicting version installed.</p>
+<p>A <b>container image</b> takes the other route. Instead of describing the surroundings, you pack them: the interpreter, the libraries, the packages and your code travel together as one bundle of files. A <b>container</b> is what you get when you run that bundle. The host machine no longer needs the right Python, because the container brings its own.</p>
+  <pre><code data-lang="python">needs = {"python": "3.12", "requests": "2.32"}
+laptop = {"python": "3.12", "requests": "2.32"}
+friend = {"python": "3.9"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The packaging revolution: why traditional deployment failed, Linux cgroups and namespaces, and containers vs virtual machines.
-  </div>
+def missing(host, image):
+    have = {**host, **image}          # the image's files are what the program sees
+    return [name for name, version in needs.items() if have.get(name) != version]
 
-  <div id="predict1"></div>
+print("bare, on laptop:", missing(laptop, {}))
+print("bare, on friend:", missing(friend, {}))
+print("in a container: ", missing(friend, needs))</code></pre>
+  <pre><code data-lang="text">bare, on laptop: []
+bare, on friend: ['python', 'requests']
+in a container:  []</code></pre>
+<p>This is only a model, but it captures the point. The third line is empty not because your friend upgraded anything, but because the program stopped looking at what your friend has installed.</p>
+<p>It helps to use two words strictly from the start. The image is the thing on disk: a fixed set of files plus a note of which program to start. The container is that program running, with a little space of its own for changes. You build or download an image once and can start many containers from it, just as you can run one program several times. Deleting a container leaves the image, and everything else on the machine, as it was.</p>
 
-  <h2><span class="n">2</span>Virtual Machines vs Containers</h2>
-  <p>How <strong>Containers</strong> solve environment drift:</p>
-
+  <h2><span class="n">2</span>A container is a process, not a small computer</h2>
+<p>It is tempting to picture a container as a lightweight virtual machine. Docker's documentation describes it differently: a container is an ordinary process on your computer that runs in isolation. It gets its own filesystem and its own view of the system, and you can limit how much memory and processor time it uses.</p>
+<p>A virtual machine imitates a whole computer, so each one boots a complete operating system with its own kernel. A container does not. It is still a process, so every container on a machine shares that machine's <b>kernel</b>. There is no operating system to boot, which is why containers start quickly. The price is that the wall between containers is built by the shared kernel, while virtual machines are separated by the hypervisor, which gives stronger isolation.</p>
+<p>This also explains something that surprises people on macOS and Windows. Linux containers need a Linux kernel to share, so Docker Desktop runs them inside a Linux virtual machine that it manages for you.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>The 'It Works on My Machine' Solution</h2>
-  <ul><li><strong>1. The Container Artifact:</strong> A container packages your application code, Python interpreter, system packages (`apt/apk`), and configuration into an immutable image. It runs bit-for-bit identically on your laptop, CI/CD runners, and AWS production clusters!</li><li><strong>2. Containers vs Virtual Machines (VMs):</strong> VMs virtualize full hardware and run a complete guest operating system (heavy, 10-30GB, minutes to boot). Containers share the host Linux kernel, using <strong>Linux Namespaces</strong> (for process/network isolation) and <strong>cgroups</strong> (for CPU/memory resource limits). Lightweight, 50MB, boots in <strong>100 milliseconds</strong>!</li><li><strong>3. Process Isolation:</strong> A container is not a mini-computer; it is simply a standard Linux process running with an isolated filesystem, private network stack, and bounded resource limits.</li></ul><pre><code># The Difference Between VMs and Containers:
-# VIRTUAL MACHINE (Heavy): 
-# [App] -> [Bins/Libs] -> [Guest OS (Ubuntu)] -> [Hypervisor] -> [Host OS] -> [Hardware]
-#
-# DOCKER CONTAINER (Lightweight & Fast):
-# [App] -> [Bins/Libs] -> [Docker Engine] -> [Shared Host Linux Kernel] -> [Hardware]</code></pre><div class="callout"><p><strong>The Container Epiphany:</strong> A container is not a virtual machine. It is a native host process running inside an isolated namespace with an isolated filesystem.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the container revolution sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Two kernel features do the work</h2>
+<p>Docker creates a set of <b>namespaces</b> and <b>control groups</b> (cgroups) for each container. They answer two different questions. Namespaces decide what a process can <i>see</i>: the processes in one container cannot see or affect those in another or on the host, and each container gets its own network stack. Cgroups decide how much it can <i>use</i>: they account for and limit memory, processor time and disk input and output, so one runaway container cannot starve the whole machine.</p>
+<p>Keep the two apart. A memory limit does not hide anything, and a namespace does not limit anything. When shelf leaks memory, a cgroup limit is what saves the database beside it. When someone asks whether shelf can list the host's processes, namespaces are the answer.</p>
+  <div id="predict2"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the container revolution, kernel namespaces, and the difference between VMs and containers.</p>
+    <p>You can explain why a container carries its own files and still uses the host's kernel.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the container revolution: 'it works on my machine' no more applies.</li>
-    <li>Author a unit test or verification script exercising the container revolution: 'it works on my machine' no more.</li>
-    <li>Document team architectural conventions regarding the container revolution: 'it works on my machine' no more.</li>
+    <li>List everything one of your own programs relies on that is not in its source files.</li>
+    <li>Go on to <a href="0002-images-union-filesystem-layer-caching.html">Lesson 02</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Container Revolution: 'It Works on My Machine' No More.
+    <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">Docker Docs: What is a container?</a>, on containers as processes and the comparison with virtual machines. Namespaces and cgroups are covered in <a href="https://docs.docker.com/engine/security/">Docker Engine security</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a container a virtual machine?", "why does Docker Desktop need a VM on a Mac?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +104,89 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What core software problem does containerization with Docker solve?",
-    a: ["The 'it works on my machine' defect: packaging application code together with its exact runtime, OS dependencies, and system libraries into an immutable, portable artifact","It makes computers run without electricity","It translates Python into C","It replaces the internet"],
-    c: 0,
-    why: "Containers package code, runtimes, and dependencies together, guaranteeing identical execution across development and production."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Virtual Machine (VM)",
-            "lines": [
-                  "Full guest OS per VM (Ubuntu, Windows)",
-                  "Heavy size: 10GB-50GB | Slow boot: 1-3 mins",
-                  "High RAM & CPU virtualization overhead"
-            ]
-      },
-      {
-            "title": "Docker Container",
-            "lines": [
-                  "Shares host Linux kernel (Namespaces & cgroups)",
-                  "Lightweight size: 50MB-500MB | Boots in 100ms",
-                  "Near-native bare-metal execution speed"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Your containers",
+      "lines": [
+        "own files",
+        "own processes"
+      ]
+    },
+    {
+      "title": "Shared kernel",
+      "lines": [
+        "one for all",
+        "of them"
+      ]
+    },
+    {
+      "title": "Host machine",
+      "lines": [
+        "CPU, memory,",
+        "disk"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Container Revolution: 'It Works on My Machine' No More",
-      "def execute_flow():",
-      "    # The packaging revolution: why traditional deployme...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Container Revolution: 'It Works on My Machine' No More"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Developer Laptop (macOS)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Production Kubernetes (Linux)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Containers achieve lightweight isolation by sharing the host Linux kernel using {1} for process isolation and {2} for CPU and memory resource limits."
-],
-    blanks: [
-      {
-            "a": [
-                  "namespaces"
-            ],
-            "why": "Linux process and network isolation boundary"
-      },
-      {
-            "a": [
-                  "cgroups"
-            ],
-            "why": "Control Groups for hardware resource caps"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "shelf is packed into an image built for Linux. You run it on a Linux server whose kernel is older than your laptop's. Which kernel does the container use?",
+  "a": [
+    "Your laptop's kernel",
+    "The one packed in the image",
+    "The server's own kernel"
+  ],
+  "c": 2,
+  "why": "An image packs files, not a running kernel. The container is a process on the server, so it uses the server's kernel."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What two underlying Linux kernel features make Docker containers possible?",
-      a: ["Namespaces (for isolating processes, networks, and mount points) and cgroups (for limiting CPU and memory usage)","Hypervisors and BIOS","NTFS and FAT32","OpenGL and DirectX"],
-      c: 0,
-      why: "Linux namespaces provide process isolation, while cgroups (control groups) enforce hardware resource boundaries."
-    },
-    {
-      q: "Why do Docker containers start in hundreds of milliseconds compared to minutes for Virtual Machines?",
-      a: ["Containers do not boot a full guest operating system; they execute directly as native processes on the already-running host kernel","Containers use special hardware","Containers run without memory","Containers use quantum computing"],
-      c: 0,
-      why: "Bypassing guest OS kernel boot allows containers to launch almost instantaneously."
-    },
-    {
-      q: "What is a 'Docker Image'?",
-      a: ["An immutable, read-only template composed of layered filesystem snapshots that defines the environment to create a running container","A JPEG picture of a whale","A video file of a software demo","A screenshot of a desktop"],
-      c: 0,
-      why: "Images are the immutable build artifacts from which active container instances are instantiated."
-    },
-    {
-      q: "How does packaging dependencies inside a Docker image prevent production deployment failures?",
-      a: ["It eliminates reliance on pre-installed system packages or libraries on the host server; all required dependencies are packaged inside the image","It rewrites all code in Rust","It makes servers immune to power outages","It connects directly to the satellite"],
-      c: 0,
-      why: "Self-contained dependency packaging guarantees environmental consistency across all deployment targets."
-    }
-  ]);
+  {
+    "q": "What does a container share with the other containers on the same machine?",
+    "a": [
+      "Its environment variables",
+      "The host's kernel",
+      "Its filesystem and every file the others write to it",
+      "Its installed packages"
+    ],
+    "c": 1,
+    "why": "Containers are processes sharing one kernel. Packages and files belong to each container's own filesystem view."
+  },
+  {
+    "q": "Which mechanism stops one container from using all the memory?",
+    "a": [
+      "A control group limit",
+      "A namespace",
+      "The image's filesystem",
+      "The Python version"
+    ],
+    "c": 0,
+    "why": "Cgroups limit resources. Namespaces only control what a process can see."
+  },
+  {
+    "q": "Why does a container start faster than a virtual machine?",
+    "a": [
+      "It skips reading files",
+      "Its image is always stored in memory",
+      "There is no operating system to boot",
+      "It uses a different processor"
+    ],
+    "c": 2,
+    "why": "Starting a container starts a process. A virtual machine first boots its own operating system."
+  },
+  {
+    "q": "shelf needs stronger separation from untrusted code than a shared kernel gives. What helps?",
+    "a": [
+      "A longer container name",
+      "A virtual machine",
+      "A bigger image",
+      "A newer Python inside the container"
+    ],
+    "c": 1,
+    "why": "A virtual machine has its own kernel behind a hypervisor boundary. The other choices change nothing about isolation."
+  }
+]);
 </script>
 </body>
 </html>

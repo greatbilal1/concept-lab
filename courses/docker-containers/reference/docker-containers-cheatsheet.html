@@ -33,70 +33,80 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Production Multi-Stage Python Dockerfile</a>
-    <a href="#sec-2">Docker Compose with Service Healthcheck</a>
-    <a href="#sec-3">Automated Trivy Container Security Scan</a>
-    <a href="#sec-4">Isolated Docker Run Command</a>
+    <a href="#sec-1">Dockerfile: two stages, non-root</a>
+    <a href="#sec-2">Networks and storage</a>
+    <a href="#sec-3">Compose: wait for a healthy database</a>
+    <a href="#sec-4">Harden and scan</a>
+    <a href="#sec-5">Release</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Production Multi-Stage Python Dockerfile</h2>
+  <h2 id="sec-1"><span class="n">1</span>Dockerfile: two stages, non-root</h2>
   <div class="snippet">
-    <div class="lbl">Lean, non-root production pattern</div>
-    <pre><code>FROM python:3.12-slim AS builder
-WORKDIR /build
+    <div class="lbl">Dependencies before code keeps the cache</div>
+    <pre><code>FROM python:3.12 AS build
+WORKDIR /app
 COPY requirements.txt .
-RUN pip wheel --no-cache-dir --wheel-dir=/build/wheels -r requirements.txt
+RUN python -m venv /venv &amp;&amp; /venv/bin/pip install -r requirements.txt
 
 FROM python:3.12-slim
 WORKDIR /app
-RUN useradd -u 1000 appuser
-COPY --from=builder /build/wheels /wheels
-RUN pip install --no-cache /wheels/* && rm -rf /wheels
-COPY --chown=appuser:appuser . .
-USER appuser
-CMD ["python", "main.py"]</code></pre>
+RUN useradd --uid 10001 shelf
+COPY --from=build /venv /venv
+COPY . .
+USER shelf
+CMD ["/venv/bin/python", "shelf.py"]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-production-dockerfiles-multistage-nonroot.html">Lesson 03 — Writing Production Dockerfiles: Multi-Stage Builds & Non-Root Users</a>.</p>
+  <p class="see">See <a href="../lessons/0003-production-dockerfiles-multistage-nonroot.html">Lesson 03 — Writing Production Dockerfiles: Multi-Stage Builds &amp; Non-Root Users</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Docker Compose with Service Healthcheck</h2>
+  <h2 id="sec-2"><span class="n">2</span>Networks and storage</h2>
   <div class="snippet">
-    <div class="lbl">Declarative stack orchestration</div>
+    <div class="lbl">Names, local-only ports, data outside the container</div>
+    <pre><code>docker network create shelfnet
+docker run -d --network shelfnet -p 127.0.0.1:8000:8000 shelf:dev
+docker run --mount source=shelfdata,target=/data shelf:dev
+docker run --mount type=bind,source="$PWD",target=/app,readonly shelf:dev</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-container-networking-bridge-dns-ports.html">Lesson 04 — Container Networking: Port Mapping, Bridge Networks, and DNS</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Compose: wait for a healthy database</h2>
+  <div class="snippet">
+    <div class="lbl">compose.yaml</div>
     <pre><code>services:
-  api:
+  shelf:
     build: .
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: { condition: service_healthy }
   db:
-    image: postgres:16-alpine
-    volumes: [pgdata:/var/lib/postgresql/data]
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["shelfdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
 volumes:
-  pgdata:</code></pre>
+  shelfdata:</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-multi-container-docker-compose.html">Lesson 06 — Multi-Container Orchestration with Docker Compose</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Automated Trivy Container Security Scan</h2>
+  <h2 id="sec-4"><span class="n">4</span>Harden and scan</h2>
   <div class="snippet">
-    <div class="lbl">Blocking critical CVEs in CI</div>
-    <pre><code># Scan image and exit 1 if Critical vulnerabilities found:
-trivy image --exit-code 1 --severity CRITICAL company/api:latest</code></pre>
+    <div class="lbl">Fewer rights, then fail on findings</div>
+    <pre><code>docker run --user 10001:10001 --cap-drop ALL \
+  --security-opt no-new-privileges --read-only --tmpfs /tmp shelf:1.4
+trivy image --severity HIGH,CRITICAL --exit-code 1 shelf:1.4</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0007-container-security-distroless-scanning.html">Lesson 07 — Container Security Hardening: Distroless, Capabilities, and Scanning</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Isolated Docker Run Command</h2>
+  <h2 id="sec-5"><span class="n">5</span>Release</h2>
   <div class="snippet">
-    <div class="lbl">Hardened container execution</div>
-    <pre><code>docker run --rm -i \
-    --network none \
-    --read-only \
-    --tmpfs /tmp:rw,size=64m \
-    --user 1000:1000 \
-    --cap-drop ALL \
-    python:3.12-slim python app.py</code></pre>
+    <div class="lbl">Tag by commit, limit, restart</div>
+    <pre><code>docker build -t registry.example.com/shelf:a1f3 .
+docker push registry.example.com/shelf:a1f3
+docker run -d --restart unless-stopped --memory 256m --cpus 0.5 \
+  registry.example.com/shelf:a1f3</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-container-security-distroless-scanning.html">Lesson 07 — Container Security Hardening: Distroless, Capabilities, and Scanning</a>.</p>
+  <p class="see">See <a href="../lessons/0008-packaging-deploying-production-container.html">Lesson 08 — Packaging and Deploying a Production Containerized Service</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

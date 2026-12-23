@@ -26,77 +26,77 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Container Deployment</span>
 
   <h1 class="lesson-title">Packaging and Deploying a Production Containerized Service</h1>
-  <p class="lesson-lede">
-    Synthesizing containerization: building production images, passing automated Trivy gates, and deploying to cloud registries and runners.
-  </p>
+  <p class="lesson-lede">Friday's release of shelf misbehaves. "Roll back to the previous image," says someone. Both releases were pushed as <code>shelf:latest</code>. Which previous image?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Docker & Containers course.</span>
-    <span><b>Mission link</b> Mastering packaging and deploying a production containerized service across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Name a release so you can run exactly it again, and set limits and restart behaviour</span>
+    <span><b>Mission link</b> Deploying is choosing one exact image and being able to go back</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Packaging and Deploying a Production Containerized Service</h2>
-  <p>We have covered the complete engineering discipline of Docker & Containers: kernel namespaces and cgroups, Union File System layer caching, production multi-stage Dockerfiles, non-root users, container networking and DNS, persistent storage volumes, multi-container Docker Compose, and distroless hardening.</p>
+  <h2><span class="n">1</span>Tags move, digests do not</h2>
+<p>To run shelf on a server, you push the image to a <b>registry</b> and pull it there. An image reference usually ends in a <b>tag</b>, such as <code>shelf:1.4</code>. A tag is a human-readable name, and it can be pointed at different content later: pulling the same tag again fetches whatever is behind it now. <code>latest</code> is only a tag too, used when you give none; it does not promise the newest release.</p>
+<p>A <b>digest</b> is a SHA-256 identifier of exact image content. Referring to <code>name@sha256:…</code> gets that version and no other. The price is that you do not receive updates, including security fixes, until you change the digest yourself. The same applies to the base image in your <code>FROM</code> line.</p>
+<p>A practical habit is to tag every build with the source commit it came from, never reuse that tag, and record the digest you deployed. Then "what is running?" and "what ran on Thursday?" both have answers. The habit is a team rule; a registry may still let someone overwrite a tag.</p>
+  <pre><code data-lang="python">registry = {}                 # tag -&gt; image content
+history = []
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing containerization: building production images, passing automated Trivy gates, and deploying to cloud registries and runners.
-  </div>
+def release(tag, content):
+    registry[tag] = content
+    history.append(tag)
 
-  <div id="predict1"></div>
+for commit, content in [("a1f3", "good code"), ("9c2e", "broken code")]:
+    release("latest", content)
+    release(commit, content)
 
-  <h2><span class="n">2</span>The Production Container Release Pipeline</h2>
-  <p>Now, we synthesize these into an <strong>End-to-End Production Container Pipeline</strong>:</p>
+print("latest is now:", registry["latest"])
+print("previous by commit:", registry["a1f3"])</code></pre>
+  <pre><code data-lang="text">latest is now: broken code
+previous by commit: good code</code></pre>
+  <pre><code data-lang="bash">docker build -t registry.example.com/shelf:a1f3 .
+docker push registry.example.com/shelf:a1f3</code></pre>
+<p>Rolling back then becomes ordinary. You do not rebuild the old code, which could pull newer packages and give a different result. You run the image that was already built and tested, by its commit tag or digest. That only works if the old image is still in the registry, so do not clean up releases you might need to return to.</p>
+<p>A rollback changes the program, not the data. If the new release changed the database tables, the old program may not understand them. Make schema changes that the previous version can live with, and take a backup before any that it cannot.</p>
 
+  <h2><span class="n">2</span>Run it so it stays up, within limits</h2>
+<p>On a single server, a <b>restart policy</b> tells Docker what to do when the container exits. The default, <code>no</code>, leaves it down. <code>on-failure</code> restarts after a non-zero exit code. <code>unless-stopped</code> restarts it, including after the Docker daemon restarts, unless you stopped it yourself.</p>
+<p>Also set limits. <code>--memory</code> is a hard memory limit and <code>--cpus</code> caps processor time; by default there is no processor limit. Keep configuration and secrets out of the image, and pass them in at run time, so the same image moves from testing to production unchanged.</p>
+  <pre><code data-lang="bash">docker run -d --restart unless-stopped --memory 256m --cpus 0.5 \
+  --env-file ./shelf.env -p 127.0.0.1:8000:8000 \
+  registry.example.com/shelf:a1f3</code></pre>
+<p>A restart policy is not a cure. A program that crashes on every start will crash again after each restart, so look at <code>docker logs</code>. Nor does a single server give you a release with no interruption: stopping the old container and starting the new one leaves a gap. Removing that gap takes a proxy or an orchestrator, which is beyond this course.</p>
+<p>After starting a release, check it before you walk away. <code>docker ps</code> shows whether the container stays up or keeps restarting, <code>docker logs</code> shows what the program said, and one real request shows whether it can reach its database. Keep the previous tag written down until those three look right.</p>
+<p>Choose limits from what you observe in testing, with room to spare. A memory limit that is too low gets the program killed under normal load, and a restart policy then hides it behind a series of restarts.</p>
   <div id="diagram1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">3</span>The Power of Immutable Git SHA Tags</h2>
-  <ul><li><strong>1. Build Multi-Stage Hardened Image:</strong> Compile dependencies in a builder stage; assemble final runtime on an unprivileged `USER 1000` base with `.dockerignore` pruning.</li><li><strong>2. Automated Security Verification (Trivy):</strong> Scan image in CI/CD. Fail build if any High/Critical CVE is discovered.</li><li><strong>3. Multi-Service Validation (Docker Compose):</strong> Execute integration test suite across web, database, and Redis services using `compose.yaml` with healthcheck gates.</li><li><strong>4. Tagging & Registry Push:</strong> Tag with immutable git SHA (e.g. `company/api:a849f2b`) and push to AWS ECR or GitHub Container Registry (GHCR). <em>Never rely on mutable `latest` tags in production!</em></li></ul><pre><code># The Complete Production Deployment Script (deploy.sh):
-# 1. Build hardened production image with git SHA tag:
-COMMIT_SHA=$(git rev-parse --short HEAD)
-IMAGE_URI="ghcr.io/company/prod-service:${COMMIT_SHA}"
-
-docker build -t "$IMAGE_URI" .
-
-# 2. Automated Vulnerability Gate
-trivy image --exit-code 1 --severity CRITICAL "$IMAGE_URI"
-
-# 3. Push immutable versioned image to Container Registry
-docker push "$IMAGE_URI"
-
-# 4. Deploy to Kubernetes / ECS cluster with zero downtime!
-echo "Successfully published $IMAGE_URI to production registry!"</code></pre><div class="callout"><p><strong>The Immutable Tag Law:</strong> Never deploy `:latest` to production. Always deploy immutable tags pinned to the git commit SHA. If an issue occurs, you can roll back instantly to the exact prior commit.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the container deployment sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: roll back</h2>
+<p>Practise this before you need it, on a quiet day, so that nobody is learning the steps during a failure.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Docker & Containers course.</p>
+    <p>You can release by a unique tag or digest, limit the container and roll back.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where packaging and deploying a production containerized service applies.</li>
-    <li>Author a unit test or verification script exercising packaging and deploying a production containerized service.</li>
-    <li>Document team architectural conventions regarding packaging and deploying a production containerized service.</li>
+    <li>Write down how you would roll back one of your own services today.</li>
+    <li>You have finished the course. Put one small program of your own in a container and release it by commit tag.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Packaging and Deploying a Production Containerized Service.
+    <a href="https://docs.docker.com/reference/cli/docker/image/pull/">Docker Docs: docker image pull</a>, on tags and digests. Restart policies are in <a href="https://docs.docker.com/engine/containers/start-containers-automatically/">Start containers automatically</a> and limits in <a href="https://docs.docker.com/engine/containers/run/">Running containers</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I find an image's digest?", "when do I need an orchestrator?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,137 +113,117 @@ echo "Successfully published $IMAGE_URI to production registry!"</code></pre><di
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What complete sequence of operations defines a production-grade container release pipeline?",
-    a: ["Multi-stage build, non-root user enforcement, automated vulnerability scanning with Trivy, image signing, and deployment to a container registry","Writing code in Notepad and uploading to FTP","Sending Dockerfiles via email","Running containers without building images"],
-    c: 0,
-    why: "Production release pipelines build lean multi-stage images, enforce non-root security, scan for CVEs, and publish to registries."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Multi-Stage Build",
-            "lines": [
-                  "Prunes build tools, runs as non-root",
-                  "Leaves zero dev dependencies behind"
-            ]
-      },
-      {
-            "title": "2. Trivy Security Gate",
-            "lines": [
-                  "Scans for CVEs in CI pipeline",
-                  "Exits code 1 on Critical vulnerabilities"
-            ]
-      },
-      {
-            "title": "3. Push to GHCR / ECR",
-            "lines": [
-                  "Tagged with immutable git commit SHA",
-                  "Published to production cloud registry"
-            ]
-      },
-      {
-            "title": "4. Rolling Cloud Deploy",
-            "lines": [
-                  "ECS / Kubernetes pulls verified image",
-                  "Zero-downtime rolling update!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Build",
+      "lines": [
+        "tag = commit"
+      ]
+    },
+    {
+      "title": "2. Scan",
+      "lines": [
+        "fail on findings"
+      ]
+    },
+    {
+      "title": "3. Push",
+      "lines": [
+        "note digest"
+      ]
+    },
+    {
+      "title": "4. Run",
+      "lines": [
+        "limits, restart"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Packaging and Deploying a Production Containerized Service",
-      "def execute_flow():",
-      "    # Synthesizing containerization: building production...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Packaging and Deploying a Production Containerized Service"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Deploying :latest (Brittle)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Deploying :a849f2 (Deterministic)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "shelf has restart policy on-failure. Its program finishes normally with exit code 0. What happens?",
+  "a": [
+    "It stays stopped",
+    "The image is pulled again",
+    "It is restarted at once"
+  ],
+  "c": 0,
+  "why": "on-failure reacts only to a non-zero exit code. A restart never pulls a new image by itself."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production container pipelines build multi-stage images, verify security with automated {1} scans, and deploy using immutable {2} commit SHA tags."
-],
-    blanks: [
-      {
-            "a": [
-                  "vulnerability"
-            ],
-            "why": "CVE security testing"
-      },
-      {
-            "a": [
-                  "git"
-            ],
-            "why": "Version control commit hash"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "rollback(history) returns the tag deployed before the current one. history lists deploys oldest first and may repeat the current tag when it was restarted. Return None if there is no earlier one.",
+  "starter": "def rollback(history):\n    return history[-2]\n\nprint(rollback([\"a1f3\", \"9c2e\", \"9c2e\"]))\n",
+  "solution": "def rollback(history):\n    for tag in reversed(history):\n        if tag != history[-1]:\n            return tag\n    return None\n\nprint(rollback([\"a1f3\", \"9c2e\", \"9c2e\"]))\n",
+  "tests": [
+    {
+      "code": "assert rollback([\"a1f3\", \"9c2e\"]) == \"a1f3\"",
+      "message": "Goes back one release"
+    },
+    {
+      "code": "assert rollback([\"a1f3\", \"9c2e\", \"9c2e\"]) == \"a1f3\"",
+      "message": "Repeated deploys of the current tag are skipped"
+    },
+    {
+      "code": "assert rollback([\"a1f3\"]) is None and rollback([]) is None",
+      "message": "Nothing earlier gives None"
+    }
+  ],
+  "hints": [
+    "Walk the list from the newest entry backwards.",
+    "Return the first tag that differs from the last one."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is deploying Docker images tagged as ':latest' considered an enterprise anti-pattern?",
-      a: ["':latest' is a mutable tag that can change unexpectedly, making deployments non-reproducible and rollback to exact prior versions impossible","':latest' is illegal in Kubernetes","':latest' makes images 10x larger","Docker deletes ':latest' images"],
-      c: 0,
-      why: "Mutable ':latest' tags break reproducibility and prevent instant, reliable rollbacks."
-    },
-    {
-      q: "What is an 'Image Registry' (like AWS ECR, Docker Hub, or GitHub Container Registry)?",
-      a: ["A secure, centralized cloud storage service where versioned Docker image artifacts are stored, cataloged, and pulled by production clusters","A list of computer names","A website for buying domains","A database query optimizer"],
-      c: 0,
-      why: "Container registries act as the central distribution hub for versioned container images."
-    },
-    {
-      q: "How does a healthcheck instruction in a Dockerfile or Compose file enable zero-downtime rolling deployments in Kubernetes?",
-      a: ["The orchestrator waits for the new container's healthcheck to pass before terminating the old container, ensuring uninterrupted service for users","It turns off the old container immediately","It deletes the database","It makes servers run for free"],
-      c: 0,
-      why: "Healthchecks ensure that incoming traffic is only routed to newly spawned containers once they are fully initialized."
-    },
-    {
-      q: "What is the ultimate mark of an expert DevOps and container engineer?",
-      a: ["Authoring minimal, secure, non-root multi-stage containers that build fast via layer caching and deploy reliably via immutable pipelines","Writing 1,000-line Dockerfiles","Running all containers as root to avoid errors","Deploying code without testing"],
-      c: 0,
-      why: "Minimal size, non-root execution, fast caching, and immutable tagging define container craftsmanship."
-    }
-  ]);
+  {
+    "q": "What can happen to a tag such as shelf:1.4?",
+    "a": [
+      "It can only ever be pulled once",
+      "It may later point to other content",
+      "It is permanent once pushed",
+      "It expires after one day"
+    ],
+    "c": 1,
+    "why": "Tags are movable names. A digest identifies fixed content."
+  },
+  {
+    "q": "What do you give up by pinning a digest?",
+    "a": [
+      "Automatic updates, including fixes",
+      "The image's layers",
+      "All use of tags in your registry",
+      "The ability to roll back"
+    ],
+    "c": 0,
+    "why": "A pinned reference never changes on its own, so you must update it deliberately."
+  },
+  {
+    "q": "Which policy restarts after a daemon restart but respects a manual stop?",
+    "a": [
+      "on-failure",
+      "unless-stopped",
+      "always, combined with a manual stop",
+      "no"
+    ],
+    "c": 1,
+    "why": "always brings a manually stopped container back when the daemon restarts; on-failure does not restart on daemon restart."
+  },
+  {
+    "q": "Where should the database password live?",
+    "a": [
+      "Inside the source copied into the image",
+      "In the image tag",
+      "Supplied when the container runs",
+      "In a Dockerfile ENV line"
+    ],
+    "c": 2,
+    "why": "Anything baked into an image travels with it to everyone who can pull it."
+  }
+]);
 </script>
 </body>
 </html>
