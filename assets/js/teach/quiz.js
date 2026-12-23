@@ -42,6 +42,21 @@
     });
   }
 
+  /* ---------- best score, kept in this browser ---------- */
+
+  function bestKey() {
+    var d = document.body.dataset;
+    return d.course && d.lesson ? "teachlab:" + d.course + ":quiz:" + d.lesson : "";
+  }
+
+  function readBest(key) {
+    try { return Number(key && localStorage.getItem(key)) || 0; } catch (e) { return 0; }
+  }
+
+  function saveBest(key, n) {
+    try { if (key) localStorage.setItem(key, String(n)); } catch (e) { /* private mode */ }
+  }
+
   function mount(selector, items) {
     var host = typeof selector === "string"
       ? document.querySelector(selector)
@@ -50,12 +65,15 @@
 
     host.innerHTML = "";
     host.classList.add("tq");
+    host.classList.remove("tq-done");
 
     var state = { answered: 0, correct: 0 };
+    var key = bestKey();
 
     var head = el("div", "tq-head");
     head.appendChild(el("span", "tq-title", "Retrieval practice"));
-    var score = el("span", "tq-score", "0 / " + items.length);
+    var score = el("span", "tq-score", "0 / " + items.length +
+      (readBest(key) ? " · best " + readBest(key) : ""));
     head.appendChild(score);
     host.appendChild(head);
 
@@ -101,8 +119,17 @@
           fill.style.width = Math.round((state.answered / items.length) * 100) + "%";
           if (state.answered === items.length) {
             host.classList.add("tq-done");
+            var best = Math.max(state.correct, readBest(key));
+            saveBest(key, best);
             score.textContent = state.correct + " / " + items.length +
-              (state.correct === items.length ? " — perfect" : "");
+              (state.correct === items.length ? " — perfect" : " · best " + best);
+            var again = el("button", "tq-again", "Try again");
+            again.type = "button";
+            again.addEventListener("click", function () {
+              mount(host, items);
+              host.querySelector(".tq-opt").focus();
+            });
+            host.appendChild(again);
           }
         });
         opts.appendChild(btn);
