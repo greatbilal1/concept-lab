@@ -26,70 +26,79 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Task Decomposition</span>
 
   <h1 class="lesson-title">Planning and Task Decomposition: ReAct and Plan-and-Solve</h1>
-  <p class="lesson-lede">
-    Decomposing complex goals: ReAct (step-by-step), Plan-and-Solve (upfront blueprint), and dynamic replanning.
-  </p>
+  <p class="lesson-lede">"Refund my broken order." The agent writes a neat three-step plan: look it up, refund 40, send a receipt. Then the lookup shows the order was already refunded. Should it carry on with the plan?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to apply ReAct, Plan-and-Solve, and dynamic replanning to complex tasks.</span>
-    <span><b>Mission link</b> Mastering planning and task decomposition: react and plan-and-solve across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose between deciding one step at a time and planning first, and replan when a result breaks the plan</span>
+    <span><b>Mission link</b> A plan made before looking can make an agent act on things that are not true</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Planning and Task Decomposition: ReAct and Plan-and-Solve</h2>
-  <p>When an agent faces an ambitious goal (e.g. <em>'Add multi-factor authentication with SMS and TOTP support'</em>), taking random steps without a plan leads to chaos. Agent architectures use two primary planning paradigms:</p>
+  <h2><span class="n">1</span>Two ways to decide</h2>
+<p><b>ReAct</b> interleaves reasoning and acting: a thought, an action, an observation, then the next thought. The paper reports that the reasoning helps the model make and update plans and handle exceptions, while the actions bring in outside information.</p>
+<p><b>Plan first</b> writes the whole list before acting. Plan-and-Solve, described by <a href="https://arxiv.org/abs/2305.04091">Wang and others</a>, is a prompt that asks a model to split a problem into subtasks and then work through them. They tested it on reasoning problems to reduce missed steps. Agent builders borrow the idea for tool work.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Decomposing complex goals: ReAct (step-by-step), Plan-and-Solve (upfront blueprint), and dynamic replanning.
-  </div>
+  <h2><span class="n">2</span>A plan that goes stale</h2>
+<p>Here the plan is a plain list. The first version runs it blindly.</p>
+  <pre><code data-lang="python">ORDERS = {"A17": {"total": 40, "status": "refunded"}}
+PLAN = ["lookup", "refund", "receipt"]
 
-  <div id="predict1"></div>
+def blind():
+    paid = 0
+    for step in PLAN:
+        if step == "refund":
+            paid += ORDERS["A17"]["total"]
+    return paid
 
-  <h2><span class="n">2</span>ReAct vs Plan-and-Solve Paradigms</h2>
-  <ul><li><strong>1. ReAct (Reason + Act - Dynamic Stepping):</strong> The agent does not create a long rigid plan. On every turn, it looks at the immediate state, reasons over the latest observation, and takes the next single step. <em>Best for:</em> Exploratory tasks, debugging, and navigating unfamiliar systems where facts must be discovered on the fly.</li><li><strong>2. Plan-and-Solve (Upfront Blueprint):</strong> The agent dedicates its first turn to writing an explicit, numbered 5-stage blueprint. It then executes each stage systematically. <em>Best for:</em> Well-understood, linear workflows (e.g. creating a CRUD feature across database, service, and API layers).</li><li><strong>3. Dynamic Replanning:</strong> Combining both! The agent writes an initial plan, but updates and re-plans whenever an unexpected roadblock or error is observed.</li></ul>
+def checked():
+    paid, done, plan = 0, [], list(PLAN)
+    while plan:
+        step = plan.pop(0)
+        done.append(step)
+        if step == "lookup" and ORDERS["A17"]["status"] == "refunded":
+            plan = ["tell_customer"]     # replan
+        if step == "refund":
+            paid += ORDERS["A17"]["total"]
+    return paid, done
 
-  <div id="diagram1"></div>
+print("blind refunds:", blind())
+print("checked:", checked())</code></pre>
+  <pre><code data-lang="text">blind refunds: 40
+checked: (0, ['lookup', 'tell_customer'])</code></pre>
+<p>The blind run pays 40 a second time. The checked run reads the lookup result, throws the rest of the plan away and writes a new one. That is <b>replanning</b>.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
 
-  <h2><span class="n">3</span>Dynamic Replanning Loop</h2>
-  <pre><code># The Plan-and-Solve Prompt Directive:
-"Before calling any tools, write a numbered 4-step execution plan:
-1. Search for existing auth middleware.
-2. Define TOTP verification schema.
-3. Implement TOTP verification endpoint.
-4. Write unit tests in tests/test_totp.py.
-
-After writing the plan, execute Step 1!"</code></pre><div class="callout"><p><strong>The Hybrid Advantage:</strong> Write a high-level plan upfront to maintain global direction, but use ReAct dynamic reasoning at each step to adapt to tactical surprises.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the task decomposition sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Which to use</h2>
+<p>You can combine them: plan first so a person or a test can inspect the route, then look at each observation and replan when it contradicts an assumption.</p>
+<p>Make the assumption explicit. "Refund 40" assumes the order is unpaid. A check written as code, such as <code>status != "refunded"</code>, is safer than hoping the model notices. For rules that protect money, put them inside the refund tool too, so no plan can skip them.</p>
+<div class="note warn"><span class="note-label">Watch out</span>Replanning can loop: a new plan hits the same wall and is rebuilt again. Count the replans and stop after a few. Lesson 6 shows how.</div>
+  <div id="fill4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to apply ReAct, Plan-and-Solve, and dynamic replanning to complex tasks.</p>
+    <p>You can plan ahead and still check every result against the plan.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where planning and task decomposition: react and plan-and-solve applies.</li>
-    <li>Author a unit test or verification script exercising planning and task decomposition: react and plan-and-solve.</li>
-    <li>Document team architectural conventions regarding planning and task decomposition: react and plan-and-solve.</li>
+    <li>Add a case to the checked function for an order that is still in transit.</li>
+    <li>Go on to <a href="0004-tool-orchestration-environment-execution.html">Lesson 04</a>, where the tools defend themselves.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Planning and Task Decomposition: ReAct and Plan-and-Solve.
+    <a href="https://arxiv.org/abs/2210.03629">ReAct: Synergizing Reasoning and Acting in Language Models</a> (Yao and others), on interleaving reasoning with actions.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can the user edit the plan before it runs?", "how detailed should a plan be?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,125 +115,151 @@ After writing the plan, execute Step 1!"</code></pre><div class="callout"><p><st
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the difference between ReAct planning and Plan-and-Solve planning in agent architectures?",
-    a: ["ReAct plans one micro-step at a time based on immediate observations; Plan-and-Solve authors an upfront comprehensive multi-step blueprint before acting","ReAct only works in React.js","Plan-and-Solve is illegal in commercial code","There is no difference"],
-    c: 0,
-    why: "Plan-and-Solve generates a full structured plan upfront; ReAct determines steps dynamically one turn at a time."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "One step at a time",
+      "body": "Each choice sees the latest result. One model call per step, and it can wander."
+    },
+    {
+      "title": "Plan first",
+      "body": "The whole route is visible, so you can check or approve it. It goes stale when the world differs from the guess."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "ReAct (Dynamic Opportunism)",
-            "lines": [
-                  "Reasons turn by turn",
-                  "Adapts fluidly to discoveries",
-                  "Risk: Can wander off track on long tasks"
-            ]
-      },
-      {
-            "title": "Plan-and-Solve (Upfront Blueprint)",
-            "lines": [
-                  "Generates complete roadmap upfront",
-                  "Executes steps systematically",
-                  "Risk: Brittle if initial assumptions are false"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Watch the plan change",
+  "code": [
+    "status = \"refunded\"",
+    "plan = [\"lookup\", \"refund\", \"receipt\"]",
+    "done = []",
+    "while plan:",
+    "    step = plan.pop(0)",
+    "    done.append(step)",
+    "    if step == \"lookup\" and status == \"refunded\":",
+    "        plan = [\"tell_customer\"]"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "plan": "['lookup', 'refund', 'receipt']"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "done": "[]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "step": "'lookup'",
+        "plan": "['refund', 'receipt']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "done": "['lookup']"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "plan": "['tell_customer']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "step": "'tell_customer'",
+        "plan": "[]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "done": "['lookup', 'tell_customer']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Planning and Task Decomposition: ReAct and Plan-and-Solve",
-      "def execute_flow():",
-      "    # Decomposing complex goals: ReAct (step-by-step), P...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Planning and Task Decomposition: ReAct and Plan-and-Solve"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Initial Plan: Step 2"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Dynamic Replanning"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Set status to \"delivered\". What is done at the end?",
+  "a": [
+    "lookup, tell_customer",
+    "lookup, refund, receipt",
+    "lookup only"
+  ],
+  "c": 1,
+  "why": "The check does not fire, so the original plan runs to the end. A check costs nothing when the plan was right."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While ReAct plans one step at a time dynamically, Plan-and-Solve generates an upfront {1} that can be updated through dynamic {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "blueprint"
-            ],
-            "why": "Structured multi-step roadmap"
-      },
-      {
-            "a": [
-                  "replanning"
-            ],
-            "why": "Adapting the plan to new discoveries"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Finish the rule",
+  "lines": [
+    "When an observation contradicts the plan, the agent should <0>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "replan"
+      ],
+      "why": "Carrying on acts on a guess that has just been shown to be false."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "When is dynamic ReAct planning superior to rigid upfront planning?",
-      a: ["During complex debugging or codebase exploration where the root cause or existing architecture is completely unknown at the start","When writing a simple 5-line script","When printing a document","When formatting CSS"],
-      c: 0,
-      why: "Exploratory tasks require opportunistic adaptation as new facts are discovered."
-    },
-    {
-      q: "What risk arises if an agent follows a rigid upfront plan without replanning capabilities?",
-      a: ["If step 2 fails due to an invalid assumption, the agent will continue executing steps 3, 4, and 5 on top of a broken foundation","The computer will crash","The plan will delete itself","The agent will write in French"],
-      c: 0,
-      why: "Without replanning, agents blindly pursue outdated plans despite invalidated assumptions."
-    },
-    {
-      q: "How does writing out an explicit plan upfront help human engineers reviewing the agent?",
-      a: ["It allows the human to inspect the intended trajectory early and correct flawed design choices before code is modified","It compiles Python to machine code","It reduces network bandwidth","It turns off the terminal"],
-      c: 0,
-      why: "Reviewing an upfront plan takes seconds, allowing humans to steer architecture before implementation."
-    },
-    {
-      q: "What is 'Plan Pruning' during dynamic execution?",
-      a: ["Removing obsolete or redundant subtasks from the active plan when discoveries prove they are unnecessary","Pruning trees in computer graphics","Deleting git commit history","Formatting code"],
-      c: 0,
-      why: "Pruning removes dead-end tasks, keeping the agent focused on what is strictly required."
-    }
-  ]);
+  {
+    "q": "What does ReAct interleave?",
+    "a": [
+      "Two different language models",
+      "Reasoning and actions",
+      "Training and testing",
+      "Plans and budgets"
+    ],
+    "c": 1,
+    "why": "The name joins reasoning and acting. Each observation can change the next thought."
+  },
+  {
+    "q": "What is the main risk of planning everything up front?",
+    "a": [
+      "It is not able to use any tools",
+      "It needs no model calls",
+      "The plan can go stale",
+      "It always takes longer"
+    ],
+    "c": 2,
+    "why": "The plan was written before the facts arrived. It can use tools perfectly well and still be wrong about them."
+  },
+  {
+    "q": "Plan-and-Solve in the paper is mainly what?",
+    "a": [
+      "A prompting method for reasoning",
+      "A database for storing agent plans",
+      "A rule for approving refunds",
+      "A way to train new models"
+    ],
+    "c": 0,
+    "why": "It asks the model to devise a plan and then carry it out, to cut missed steps. Using it for agents is a borrowed idea."
+  },
+  {
+    "q": "Where should a rule against double refunds live?",
+    "a": [
+      "Only in the very first plan",
+      "In the customer's message",
+      "Inside the refund tool too",
+      "In the model's memory"
+    ],
+    "c": 2,
+    "why": "A plan or a prompt can be skipped or rewritten. Code in the tool runs every time."
+  }
+]);
 </script>
 </body>
 </html>
