@@ -26,69 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Penalties</span>
 
   <h1 class="lesson-title">Frequency and Presence Penalties: Reducing Repetition</h1>
-  <p class="lesson-lede">
-    Preventing loops: how Frequency Penalties (proportional) and Presence Penalties (one-shot) penalize repeated tokens.
-  </p>
+  <p class="lesson-lede">The model has written <i>mat</i> twice and <i>sofa</i> once, and it wants <i>mat</i> again. No filter so far remembers what was already said.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use frequency and presence penalties to eliminate repetitive text loops.</span>
-    <span><b>Mission link</b> Mastering frequency and presence penalties: reducing repetition across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Apply frequency and presence penalties by hand</span>
+    <span><b>Mission link</b> Push back on repetition without banning words</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Frequency and Presence Penalties: Reducing Repetition</h2>
-  <p>One of the most frustrating failure modes in language generation is the <strong>Repetition Loop</strong>: the model gets stuck in a rut, repeatedly using the same phrase (e.g. <em>'delve into', 'testament to', 'furthermore'</em>) or looping on identical sentences.</p>
+  <h2><span class="n">1</span>Two ways to mark a used token</h2>
+<p>A <b>penalty</b> lowers the score of tokens that already appear in the output, before the next token is chosen. OpenAI's documentation describes two, and both are subtractions from the logit.</p>
+<p>The <b>frequency penalty</b> grows with the count: a token used three times is charged three times. The <b>presence penalty</b> is a flat charge paid once, for any token that has been used at all. In symbols, the new score is the old score, minus count times the frequency penalty, minus the presence penalty if the count is above zero.</p>
+  <pre><code data-lang="python">logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5}
+used = ["mat", "sofa", "mat"]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Preventing loops: how Frequency Penalties (proportional) and Presence Penalties (one-shot) penalize repeated tokens.
-  </div>
+def penalise(logits, used, frequency, presence):
+    out = {}
+    for word, score in logits.items():
+        count = used.count(word)
+        out[word] = score - count * frequency - (presence if count else 0)
+    return out
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Frequency vs Presence Penalty</h2>
-  <p>To combat repetition, API providers introduce <strong>Logit Penalties</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Code Generation Caution</h2>
-  <ul><li><strong>Frequency Penalty:</strong> Directly penalizes tokens based on their <strong>count of appearances</strong> in the generated text so far: $\text{logit}_{new} = \text{logit} - (c \times \text{count})$. The more a token is repeated, the harsher its penalty. Discourages repeating the exact same word multiple times!</li><li><strong>Presence Penalty:</strong> Applies a <strong>flat, one-shot penalty</strong> to any token that has appeared at least once: $\text{logit}_{new} = \text{logit} - p$ if $\text{count} > 0$. Encourages introducing new topics and wider vocabulary!</li></ul><pre><code># Applying Logit Penalties in OpenAI API:
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Write an article on renewable energy"}],
-    frequency_penalty=0.5, # Discourages repeating the word 'energy' 50 times
-    presence_penalty=0.3   # Encourages introducing new related subtopics (solar, wind, grid)
-)</code></pre><div class="callout"><p><strong>Warning for Code Generation:</strong> In programming, repeating variable names and keywords (like `def`, `return`, `self`) is mandatory! Setting high penalties on code tasks will cause syntax errors as the model tries to avoid repeating `return`!</p></div>
-
+new = penalise(logits, used, frequency=0.8, presence=0.5)
+for word in logits:
+    print(f"{word:6} {logits[word]:.1f} -&gt; {new[word]:.1f}")
+print("greedy before:", max(logits, key=logits.get))
+print("greedy after: ", max(new, key=new.get))</code></pre>
+  <pre><code data-lang="text">mat    4.0 -&gt; 1.9
+sofa   3.0 -&gt; 1.7
+floor  2.5 -&gt; 2.5
+roof   1.5 -&gt; 1.5
+greedy before: mat
+greedy after:  floor</code></pre>
+<p><i>mat</i> pays 1.6 for two uses plus 0.5 for having appeared. <i>sofa</i> pays 0.8 plus 0.5. <i>floor</i> has not been used, pays nothing and now leads. The penalties changed the winner even with greedy decoding.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
+<p>The penalties are worked out again at every step, from the tokens written so far. That means the charge on a word rises as the answer gets longer: with a frequency penalty of 0.8, a fifth use of <i>mat</i> starts 3.2 points behind where the first did, before the presence charge. They also act on tokens, not on ideas. A model can avoid a penalised word and say the same thing with another one that carries no charge yet.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the penalty sentence</p>
+  <h2><span class="n">2</span>Settings and side effects</h2>
+<p>In OpenAI's Chat Completions reference both values run from -2 to 2 and default to 0. Its guide suggests about 0.1 to 1 to reduce repetition somewhat. Higher values suppress it strongly but can noticeably lower quality, and negative values encourage repetition.</p>
+<p>Why lower quality? A penalty cannot tell a stuck phrase from a word that has to recur. Code repeats brackets, names and indentation. JSON repeats keys and quotes. Prose repeats <i>the</i>. Charge those and the model is pushed towards a worse token. For code and structured output, leave penalties at zero and test before changing them.</p>
+<p>Other tools use other formulas. The <code>repetition_penalty</code> in Hugging Face divides a positive score by the penalty, or multiplies a negative one, and 1.0 means off. So a value of 1.2 there and 1.2 as a frequency penalty have nothing in common. Not every provider or model offers any of these, so check the reference.</p>
+<p>A related tool is <b>logit bias</b>: you give token IDs a fixed number to add to their scores, in OpenAI's reference from -100 to 100. It targets chosen tokens whether or not they have been used.</p>
+  <div id="fill3"></div>
+<p>If you do use a penalty, start small and compare the same inputs with and without it. Read the outputs for two kinds of damage: phrases that still repeat, which suggests the value is too low, and odd synonyms or broken formatting, which suggests it is too high. Fixing the prompt is often worth trying first, for example by asking for five different items rather than hoping a penalty will force them apart.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: both penalties</h2>
+<p>Fix the function so that each penalty does its own job.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use frequency and presence penalties to eliminate repetitive text loops.</p>
+    <p>You can subtract both penalties from a logit and say how they differ.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where frequency and presence penalties: reducing repetition applies.</li>
-    <li>Author a unit test or verification script exercising frequency and presence penalties: reducing repetition.</li>
-    <li>Document team architectural conventions regarding frequency and presence penalties: reducing repetition.</li>
+    <li>Set both penalties negative in the script and see which word wins.</li>
+    <li>Go on to <a href="0007-random-seeds-and-reproducibility.html">Lesson 07</a>, about getting the same answer twice.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Frequency and Presence Penalties: Reducing Repetition.
+    <a href="https://developers.openai.com/api/docs/guides/advanced-usage">OpenAI: Advanced usage</a>, under Frequency and presence penalties, which gives the formula.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does a penalty apply to words in my prompt?", "how do I ban one word?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,125 +114,147 @@ response = client.chat.completions.create(
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the difference between a Frequency Penalty and a Presence Penalty?",
-    a: ["Frequency penalty scales proportionally with how many times a token has appeared; presence penalty applies a flat one-shot penalty if the token appeared at all","Frequency penalty only applies to vowels","Presence penalty measures physical distance","There is no difference"],
-    c: 0,
-    why: "Frequency penalty punishes repeated tokens progressively; presence penalty applies a flat penalty for existing once."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Frequency Penalty (Count-Based)",
-            "lines": [
-                  "Penalizes each repetition: - (c * count)",
-                  "Word used 5 times gets 5x penalty",
-                  "Stops repetitive phrase looping"
-            ]
-      },
-      {
-            "title": "Presence Penalty (One-Shot)",
-            "lines": [
-                  "Flat penalty if count > 0",
-                  "Applies equally regardless of repetition count",
-                  "Encourages branching into fresh topics"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Frequency and Presence Penalties: Reducing Repetition",
-      "def execute_flow():",
-      "    # Preventing loops: how Frequency Penalties (proport...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Frequency and Presence Penalties: Reducing Repetition"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Natural Language (Helpful)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Code Generation (Dangerous!)"
-            }
+  "label": "Charge mat",
+  "code": [
+    "score = 4.0",
+    "count = 2",
+    "score = score - count * 0.8",
+    "if count > 0:",
+    "    score = score - 0.5"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "score": "4.0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "count": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "score": "2.4"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "score": "1.9"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "While frequency penalties scale with token {1} to stop phrase looping, presence penalties apply a flat penalty to encourage new {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "count"
-            ],
-            "why": "Number of times a word has appeared"
-      },
-      {
-            "a": [
-                  "topics"
-            ],
-            "why": "Fresh conceptual vocabulary"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "With frequency 0 and presence 1.0, a word used once and a word used ten times lose how much?",
+  "a": [
+    "1 and 10",
+    "1 each",
+    "nothing"
+  ],
+  "c": 1,
+  "why": "Presence is paid once whatever the count. Only the frequency penalty grows with repeats."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "Name the penalty",
+  "lines": [
+    "The <0> penalty grows with every repeat.",
+    "The <1> penalty is charged once."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "frequency"
+      ],
+      "why": "It multiplies the count."
+    },
+    {
+      "a": [
+        "presence"
+      ],
+      "why": "It only asks whether the token appeared."
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This code charges the presence penalty on every word and ignores the count. Make frequency scale with the count, and charge presence only for used words.",
+  "starter": "def penalise(score, count, frequency, presence):\n    return score - frequency - presence\n\nprint(penalise(4.0, 2, 0.8, 0.5))\n",
+  "solution": "def penalise(score, count, frequency, presence):\n    return score - count * frequency - (presence if count > 0 else 0)\n\nprint(penalise(4.0, 2, 0.8, 0.5))\n",
+  "tests": [
+    {
+      "code": "assert penalise(2.5, 0, 0.8, 0.5) == 2.5",
+      "message": "An unused word is not charged"
+    },
+    {
+      "code": "assert abs(penalise(4.0, 2, 0.8, 0.5) - 1.9) < 1e-9",
+      "message": "Two uses cost 2 x 0.8 plus 0.5"
+    },
+    {
+      "code": "assert abs(penalise(4.0, 5, 0, 0.5) - 3.5) < 1e-9",
+      "message": "Presence alone ignores the count"
+    }
+  ],
+  "hints": [
+    "Multiply count by frequency.",
+    "presence if count > 0 else 0"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should frequency and presence penalties be kept at 0.0 when generating source code or JSON?",
-      a: ["Code inherently requires repeating keywords, variable names, and syntax structures (like 'return', 'self', brackets)","Compilers reject penalized tokens","Penalties make code run slower","Penalties are illegal in Python"],
-      c: 0,
-      why: "Programming languages rely on repeated identifiers and keywords; penalties break valid syntax."
-    },
-    {
-      q: "What range of values is standard for frequency and presence penalties in the OpenAI API?",
-      a: ["Between -2.0 and +2.0 (with standard subtle adjustments between 0.1 and 0.5)","Between 0 and 1,000","Always exactly 10.0","Negative numbers are forbidden"],
-      c: 0,
-      why: "Values between 0.1 and 0.5 gently discourage repetition without distorting grammar."
-    },
-    {
-      q: "What happens if you set frequency_penalty to +2.0 (maximum)?",
-      a: ["The model will aggressively contort grammar and invent bizarre synonyms to avoid repeating any word twice","The model shuts down","The model outputs only numbers","The computer restarts"],
-      c: 0,
-      why: "Extreme penalties force the model to avoid necessary common words, degrading fluency."
-    },
-    {
-      q: "What is a 'Logit Bias' in model sampling APIs?",
-      a: ["A dictionary explicitly adding or subtracting a fixed numerical bias to specific target token IDs","A bias against certain computer brands","A bias in the training dataset","A compiler error"],
-      c: 0,
-      why: "Logit bias allows developers to forcibly ban (-100) or compel (+100) specific tokens."
-    }
-  ]);
+  {
+    "q": "Which penalty depends on how many times a token appeared?",
+    "a": [
+      "Presence",
+      "Frequency",
+      "Logit bias",
+      "Temperature"
+    ],
+    "c": 1,
+    "why": "Presence only checks whether it appeared. Logit bias is a fixed number you choose."
+  },
+  {
+    "q": "A score is 3.0, the count is 2, frequency is 0.5 and presence is 0. The new score is",
+    "a": [
+      "2.0",
+      "2.5",
+      "1.5",
+      "3.0"
+    ],
+    "c": 0,
+    "why": "3.0 minus 2 x 0.5. Answering 2.5 charges only one use."
+  },
+  {
+    "q": "Why can penalties damage code output?",
+    "a": [
+      "They raise the temperature",
+      "They remove the end of the file",
+      "Code must repeat some tokens",
+      "They apply only to English words, not symbols"
+    ],
+    "c": 2,
+    "why": "Brackets and names recur by design. Penalising them pushes towards wrong tokens."
+  },
+  {
+    "q": "Is Hugging Face repetition_penalty the same as OpenAI frequency_penalty?",
+    "a": [
+      "Yes, both subtract the same amount",
+      "Yes, but only when the value is 1.0",
+      "No, one is applied after the text is written",
+      "No, the formulas and neutral values differ"
+    ],
+    "c": 3,
+    "why": "One divides or multiplies, with 1.0 as off. The other subtracts per use, with 0 as off."
+  }
+]);
 </script>
 </body>
 </html>

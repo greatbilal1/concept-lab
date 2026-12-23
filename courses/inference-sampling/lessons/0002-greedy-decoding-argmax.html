@@ -26,68 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Greedy Decoding</span>
 
   <h1 class="lesson-title">Greedy Decoding (Argmax): Deterministic but Repetitive</h1>
-  <p class="lesson-lede">
-    The deterministic baseline: Argmax greedy decoding, its strengths in code/math, and its susceptibility to repetitive loops.
-  </p>
+  <p class="lesson-lede">Always take the most likely word. What could be safer? Run it for long enough and you may get <i>the cat sat on the cat sat on the cat</i>.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the deterministic precision and repetitive limitations of greedy decoding.</span>
-    <span><b>Mission link</b> Mastering greedy decoding (argmax): deterministic but repetitive across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Write a greedy decoding loop and spot the moment it starts to circle</span>
+    <span><b>Mission link</b> Know the baseline that every other setting is compared with</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Greedy Decoding (Argmax): Deterministic but Repetitive</h2>
-  <p>The simplest way to sample from a probability distribution is to not sample at all: simply pick the winner! This is <strong>Greedy Decoding</strong> (or <strong>Argmax</strong>):</p>
+  <h2><span class="n">1</span>Pick the top score, every time</h2>
+<p><b>Greedy decoding</b> takes the token with the highest score at each step, adds it to the text, and asks the model again. In maths this is called <b>argmax</b>: the argument, here the token, that gives the maximum value. No random numbers are involved.</p>
+<p>Because softmax keeps the order of the scores, the biggest logit is also the biggest probability. Greedy code can skip softmax and compare logits directly.</p>
+  <pre><code data-lang="python">logits = {"mat": 4.0, "sofa": 3.0, "floor": 2.5, "roof": 1.5, "moon": 0.0, "banana": -1.0}
+print(max(logits, key=logits.get))</code></pre>
+  <pre><code data-lang="text">mat</code></pre>
+<p>Run this a thousand times and it prints the same word. That makes greedy decoding easy to test and a sensible start for short, narrow answers: a label, a yes or no, one extracted date.</p>
+<p>Each step is a fresh question to the model. The chosen token is added to the end of the text, the model reads the longer text and returns new scores, and the choice is made again. This repeats until the model produces a token that marks the end, or until a length limit stops it. Greedy decoding decides one token at a time and never goes back. A token that looks best now can lead into a sentence that is worse overall than the one a second choice would have started.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The deterministic baseline: Argmax greedy decoding, its strengths in code/math, and its susceptibility to repetitive loops.
-  </div>
+  <h2><span class="n">2</span>Why it circles</h2>
+<p>One step is harmless. The trouble appears over many steps. Below is a toy model that looks only at the last word to decide the next one. Real models look at much more text, but the trap has the same shape.</p>
+  <pre><code data-lang="python">next_word = {
+    "the": {"cat": 2.0, "mat": 1.8},
+    "cat": {"sat": 3.0, "slept": 2.0},
+    "sat": {"on": 4.0, "down": 1.0},
+    "on":  {"the": 5.0},
+    "mat": {"quietly": 1.0},
+}
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Greedy Decoding vs Stochastic Sampling</h2>
-  $$w_t = \arg\max_{w} P(w | w_{<t})$$
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Repetition Degeneration Trap</h2>
-  <p>Greedy decoding is <strong>100% deterministic</strong>: given the exact same prompt, the model will output the exact same tokens every single time.</p><p>Where Greedy Decoding Excels:</p><ul><li><strong>Source Code & Math:</strong> Where there is only one correct syntax or formula. You want <code>'def'</code>, not a creative synonym!</li><li><strong>Automated Testing:</strong> Unit tests require deterministic, reproducible outputs to verify assertions.</li></ul><p>The Fatal Flaw of Greedy Decoding: <strong>Repetitive Degeneration</strong>:</p><pre><code># The Greedy Repetition Loop Trap:
-# Because greedy decoding always picks the most common continuation,
-# it easily gets trapped in localized cyclical loops:
-# "...in addition to this, in addition to this, in addition to this..."
-# Once a repetitive sequence starts, the probability of continuing
-# the repetition becomes overwhelmingly dominant!</code></pre><div class="callout"><p><strong>The Takeaway:</strong> Greedy decoding is ideal for strict code generation, JSON extraction, and math proofs, but produces dull, repetitive prose in creative writing.</p></div>
-
+words = ["the"]
+for step in range(11):
+    scores = next_word[words[-1]]
+    words.append(max(scores, key=scores.get))
+print(" ".join(words))</code></pre>
+  <pre><code data-lang="text">the cat sat on the cat sat on the cat sat on</code></pre>
+<p>After <i>the</i>, the word <i>cat</i> beats <i>mat</i> by only 0.2. Greedy decoding does not care how small the lead is: <i>cat</i> wins every time, and <i>mat</i> is never written. Once the loop returns to a state it has seen, it must make the same choices again, for ever.</p>
   <div id="trace1"></div>
+<p>Real systems hit this too. The Hugging Face documentation says greedy search suits short outputs where creativity is not a priority, and that on longer ones it begins to repeat itself. A paper by Holtzman and others found the same family of problem in methods that chase high probability: text that is bland or stuck in loops.</p>
+  <div id="predict2"></div>
+<p>This also explains why the output is so sensitive to small leads. Changing 1.8 to 2.1 in the table would change every later word, not just one, because each choice decides which row is read next. When you debug repetition, look for the step where the loop first returns to an earlier word, then look at what came second there.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the greedy decoding sentence</p>
+  <h2><span class="n">3</span>Using it in practice</h2>
+<p>In the Hugging Face <code>transformers</code> library, greedy search is the default. You ask for sampling instead with <code>do_sample=True</code>.</p>
+  <pre><code data-lang="python"># Needs: pip install transformers torch (downloads a model)
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
-  <div id="fill1"></div>
+tokenizer = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+inputs = tokenizer("The cat sat on the", return_tensors="pt")
+output = model.generate(**inputs, max_new_tokens=20, do_sample=False, num_beams=1)
+print(tokenizer.batch_decode(output, skip_special_tokens=True)[0])</code></pre>
+<p>Hosted APIs do not usually offer a switch called greedy. Some accept a temperature of 0, which is meant to act the same way, and some newer models accept no sampling settings at all. Lesson 08 looks at that. Even where temperature 0 is accepted, Lesson 07 shows that the same request can still give different answers on a busy server.</p>
+  <div id="fill3"></div>
+<p>Keep greedy in mind as your baseline. When you try another setting later, run the same inputs both ways and compare. If the other setting is not clearly better on your task, the simpler and steadier choice is usually the easier one to test and to explain to a colleague.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the deterministic precision and repetitive limitations of greedy decoding.</p>
+    <p>You can write greedy decoding and explain why it repeats.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where greedy decoding (argmax): deterministic but repetitive applies.</li>
-    <li>Author a unit test or verification script exercising greedy decoding (argmax): deterministic but repetitive.</li>
-    <li>Document team architectural conventions regarding greedy decoding (argmax): deterministic but repetitive.</li>
+    <li>Add a second path to the toy model so that greedy reaches mat, and check that it still ends in a loop.</li>
+    <li>Go on to <a href="0003-temperature-controlling-sharpness.html">Lesson 03</a>, which adds controlled chance.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Greedy Decoding (Argmax): Deterministic but Repetitive.
+    <a href="https://huggingface.co/docs/transformers/generation_strategies">Hugging Face: Generation strategies</a>, under Greedy search and Sampling.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is beam search?", "does a bigger model stop repeating?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,125 +118,182 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Greedy Decoding' (or Argmax sampling)?",
-    a: ["Always selecting the single token with the absolute highest probability at every step, with zero randomness","Selecting tokens based on financial cost","Picking random tokens from the middle","Sorting the text alphabetically"],
-    c: 0,
-    why: "Greedy decoding selects the maximum probability token (argmax) deterministically at each step."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Greedy Decoding (Argmax)",
-            "lines": [
-                  "Always picks token with 64.5% (Highest)",
-                  "100% deterministic, zero randomness",
-                  "Best for: Code, Math, JSON schemas"
-            ]
-      },
-      {
-            "title": "Stochastic Sampling",
-            "lines": [
-                  "Rolls a die weighted by probabilities",
-                  "Can pick 35.4% or 0.002% occasionally",
-                  "Best for: Creative writing, brainstorming"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Greedy Decoding (Argmax): Deterministic but Repetitive",
-      "def execute_flow():",
-      "    # The deterministic baseline: Argmax greedy decoding...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Greedy Decoding (Argmax): Deterministic but Repetitive"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Turn 10"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Turn 15 (Trapped)"
-            }
+  "label": "Watch the loop close",
+  "code": [
+    "best = {\"the\": \"cat\", \"cat\": \"sat\", \"sat\": \"on\", \"on\": \"the\"}",
+    "word = \"the\"",
+    "text = [word]",
+    "for step in range(6):",
+    "    word = best[word]",
+    "    text.append(word)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "word": "'the'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "text": "['the']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'cat'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'sat'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat', 'sat']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'on'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat', 'sat', 'on']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'the'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat', 'sat', 'on', 'the']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'cat'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat', 'sat', 'on', 'the', 'cat']"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "word": "'sat'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "text": "['the', 'cat', 'sat', 'on', 'the', 'cat', 'sat']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Greedy decoding deterministically selects the {1} probability token at each step, making it ideal for {2} and mathematics."
-],
-    blanks: [
-      {
-            "a": [
-                  "highest"
-            ],
-            "why": "Argmax maximum probability"
-      },
-      {
-            "a": [
-                  "code"
-            ],
-            "why": "Programming syntax and logic"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "In the toy model, you raise the score of mat after the from 1.8 to 2.1. What does greedy print after the?",
+  "a": [
+    "cat, because it was first",
+    "mat, every time",
+    "cat and mat in turns"
+  ],
+  "c": 1,
+  "why": "2.1 is now above 2.0, so mat wins each time the last word is the. Greedy never alternates: the same input gives the same choice."
+});
+
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the greedy step",
+  "lines": [
+    "word = <0>(scores, key=scores.<1>)"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "max"
+      ],
+      "why": "We want the largest score."
+    },
+    {
+      "a": [
+        "get"
+      ],
+      "why": "scores.get looks up the score for each word, so max compares scores instead of spelling."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is greedy decoding preferred when generating structured JSON schemas?",
-      a: ["It avoids creative deviations and sticks strictly to the most probable, syntactically valid formatting tokens","It makes JSON files smaller on disk","JSON is only supported at temperature 0","It encrypts the JSON output"],
-      c: 0,
-      why: "Strict schema adherence benefits from deterministic, high-probability token selection."
-    },
-    {
-      q: "What setting in the OpenAI or Anthropic API activates greedy decoding?",
-      a: ["temperature=0.0","temperature=1.0","top_p=1.0","max_tokens=0"],
-      c: 0,
-      why: "Setting temperature to 0.0 forces the model to use deterministic argmax token selection."
-    },
-    {
-      q: "Why does greedy decoding sometimes fail to produce the globally optimal sentence?",
-      a: ["Picking the best word right now might lead to a dead-end on the next word (a greedy choice is locally optimal, not globally optimal)","The model runs out of parameters","The compiler blocks greedy choices","Greedy decoding deletes past words"],
-      c: 0,
-      why: "Greedy algorithms make myopic local choices that may miss higher-probability paths later in the sequence."
-    },
-    {
-      q: "What search algorithm explores multiple candidate sequences simultaneously to overcome greedy myopia?",
-      a: ["Beam Search","Binary Search","Linear Search","Bubble Sort"],
-      c: 0,
-      why: "Beam search maintains the top K most probable sequential hypotheses across generation steps."
-    }
-  ]);
+  {
+    "q": "What does greedy decoding choose at each step?",
+    "a": [
+      "A token drawn by its probability",
+      "The rarest token",
+      "The shortest token in the whole vocabulary",
+      "The highest scoring token"
+    ],
+    "c": 3,
+    "why": "It is argmax. Drawing by probability is sampling, which is a different method."
+  },
+  {
+    "q": "Why can greedy code skip softmax?",
+    "a": [
+      "Softmax keeps the order of the scores",
+      "Logits are already probabilities that add to 1",
+      "Softmax is only used in training",
+      "The top token is always certain"
+    ],
+    "c": 0,
+    "why": "The largest logit is also the largest probability. Logits are still not probabilities."
+  },
+  {
+    "q": "Why does the toy loop never escape?",
+    "a": [
+      "The vocabulary runs out after four words",
+      "A seen state gives the same choice again",
+      "The random seed is fixed",
+      "Softmax rounds mat down to zero each time"
+    ],
+    "c": 1,
+    "why": "With no randomness, the same input leads to the same next word. There is no seed involved."
+  },
+  {
+    "q": "Where is greedy decoding a sensible start?",
+    "a": [
+      "A long story",
+      "Fifty different slogans",
+      "A one word label",
+      "A brainstorm"
+    ],
+    "c": 2,
+    "why": "Short, narrow answers need little variety. The other three ask for length or difference, where greedy does poorly."
+  }
+]);
 </script>
 </body>
 </html>

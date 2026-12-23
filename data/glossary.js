@@ -12267,7 +12267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Logits",
-    "def": "The unnormalized raw output scores produced by multiplying the final hidden state by the vocabulary matrix.",
+    "def": "The raw scores a model gives, one for each token in its vocabulary, before they are turned into probabilities.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12277,7 +12277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Softmax Function",
-    "def": "An exponential normalization function converting real-valued logits into a probability distribution summing to 1.0.",
+    "def": "Takes e to the power of each score and divides by the total, giving positive numbers that add up to 1.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12287,7 +12287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Greedy Decoding",
-    "def": "A deterministic decoding strategy that selects the single token with the highest probability (argmax) at each step.",
+    "def": "Always choosing the highest scoring token. No random draw is made.",
     "course": "inference-sampling",
     "section": "logits-math",
     "tags": [
@@ -12297,7 +12297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Temperature",
-    "def": "A hyperparameter dividing logits before Softmax to control the entropy, sharpness, and randomness of the distribution.",
+    "def": "A number the logits are divided by before softmax. Below 1 sharpens the distribution, above 1 flattens it.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12307,7 +12307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Top-K Sampling",
-    "def": "A truncation filter zeroing out all tokens outside the top K most probable candidates before sampling.",
+    "def": "Keeping only the K highest scoring tokens, rescaling their probabilities and drawing from them.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12317,7 +12317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Top-P (Nucleus)",
-    "def": "A dynamic sampling method keeping the smallest pool of top tokens whose cumulative probability mass exceeds P.",
+    "def": "Keeping the smallest set of top tokens whose probabilities add up to at least P.",
     "course": "inference-sampling",
     "section": "temperature-tail",
     "tags": [
@@ -12327,7 +12327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Frequency Penalty",
-    "def": "A logit deduction proportional to how many times a token has appeared, discouraging repetitive phrase loops.",
+    "def": "An amount subtracted from a token's score once for every time it has already appeared.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12337,7 +12337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Presence Penalty",
-    "def": "A flat one-shot logit penalty applied to any token that has appeared at least once, encouraging new topics.",
+    "def": "A flat amount subtracted from the score of any token that has appeared at least once.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12347,7 +12347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Logit Bias",
-    "def": "A dictionary adding or subtracting fixed numerical scores to specific token IDs to compel or ban them.",
+    "def": "A number you choose, added to the score of particular token IDs to favour or suppress them.",
     "course": "inference-sampling",
     "section": "penalties",
     "tags": [
@@ -12357,7 +12357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Random Seed",
-    "def": "An initialization integer that locks down pseudo-random number generator state for reproducible sampling.",
+    "def": "The starting number of a pseudo-random generator. The same seed gives the same sequence in the same setup.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [
@@ -12367,7 +12367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Fingerprint",
-    "def": "A response identifier indicating the backend serving hardware and model weight configuration.",
+    "def": "A field in some OpenAI responses that identifies the backend setup. If it changes, outputs may change.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [
@@ -12377,7 +12377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Max Tokens",
-    "def": "A hard upper bound capping the maximum number of output tokens a model is permitted to generate.",
+    "def": "A limit on how many tokens a reply may have. A reply that reaches it can be cut off.",
     "course": "inference-sampling",
     "section": "reproducibility",
     "tags": [

@@ -33,66 +33,61 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Deterministic Coding Configuration</a>
-    <a href="#sec-2">Natural Conversational Configuration</a>
-    <a href="#sec-3">Stable Softmax with Temperature</a>
-    <a href="#sec-4">Top-P (Nucleus) Truncation Algorithm</a>
+    <a href="#sec-1">Softmax with temperature</a>
+    <a href="#sec-2">Top-k and top-p</a>
+    <a href="#sec-3">Frequency and presence penalties</a>
+    <a href="#sec-4">Choosing and testing</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Deterministic Coding Configuration</h2>
+  <h2 id="sec-1"><span class="n">1</span>Softmax with temperature</h2>
   <div class="snippet">
-    <div class="lbl">Zero temperature for code & JSON</div>
-    <pre><code>response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[...],
-    temperature=0.0,       # Deterministic greedy decoding
-    top_p=1.0,
-    frequency_penalty=0.0, # Zero penalties to preserve syntax
-    presence_penalty=0.0,
-    seed=42
-)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0008-choosing-sampling-parameters-tasks.html">Lesson 08 — Choosing Sampling Parameters for Code vs Creative Tasks</a>.</p>
+    <div class="lbl">Standard library; T must be above 0, treat 0 as greedy</div>
+    <pre><code>import math
 
-  <h2 id="sec-2"><span class="n">2</span>Natural Conversational Configuration</h2>
-  <div class="snippet">
-    <div class="lbl">Balanced coherence and diversity</div>
-    <pre><code>response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[...],
-    temperature=0.7,
-    top_p=0.9,
-    presence_penalty=0.1
-)</code></pre>
+def probs(logits, t=1.0):
+    top = max(logits)
+    powers = [math.exp((x - top) / t) for x in logits]
+    total = sum(powers)
+    return [p / total for p in powers]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-choosing-sampling-parameters-tasks.html">Lesson 08 — Choosing Sampling Parameters for Code vs Creative Tasks</a>.</p>
+  <p class="see">See <a href="../lessons/0003-temperature-controlling-sharpness.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Stable Softmax with Temperature</h2>
+  <h2 id="sec-2"><span class="n">2</span>Top-k and top-p</h2>
   <div class="snippet">
-    <div class="lbl">NumPy implementation</div>
-    <pre><code>import numpy as np
-def stable_softmax(logits, temperature=1.0):
-    scaled = logits / max(temperature, 1e-5)
-    exp_s = np.exp(scaled - np.max(scaled))
-    return exp_s / np.sum(exp_s)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0001-logits-and-softmax-probabilities.html">Lesson 01 — The Logits Vector and Softmax Probabilities</a>.</p>
+    <div class="lbl">Probabilities sorted from high to low</div>
+    <pre><code>def top_k(probs, k):
+    kept = probs[:k]
+    total = sum(kept)
+    return [x / total for x in kept]
 
-  <h2 id="sec-4"><span class="n">4</span>Top-P (Nucleus) Truncation Algorithm</h2>
-  <div class="snippet">
-    <div class="lbl">Cumulative mass filtering</div>
-    <pre><code>def top_p_filter(probs, p=0.9):
-    sorted_indices = np.argsort(probs)[::-1]
-    sorted_probs = probs[sorted_indices]
-    cum_probs = np.cumsum(sorted_probs)
-    # Keep tokens where previous cumulative sum is &lt; p:
-    cutoff = cum_probs &gt; p
-    cutoff[1:] = cutoff[:-1]
-    cutoff[0] = False
-    sorted_probs[cutoff] = 0.0
-    return sorted_probs / np.sum(sorted_probs)</code></pre>
+def top_p(probs, p):
+    kept, total = [], 0.0
+    for x in probs:
+        kept.append(x)          # the token that reaches p is kept
+        total += x
+        if total &gt;= p:
+            break
+    return [x / total for x in kept]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-top-p-nucleus-sampling.html">Lesson 05 — Top-P (Nucleus) Sampling: Dynamic Cumulative Probability</a>.</p>
+  <p class="see">See <a href="../lessons/0005-top-p-nucleus-sampling.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Frequency and presence penalties</h2>
+  <div class="snippet">
+    <div class="lbl">The formula in OpenAI's documentation</div>
+    <pre><code>new_score = score - count * frequency - (presence if count &gt; 0 else 0)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-frequency-and-presence-penalties.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Choosing and testing</h2>
+  <div class="snippet">
+    <div class="lbl">Check the model's reference before sending any setting</div>
+    <pre><code>one right answer : low variety (temperature near 0, no penalties)
+many ideas       : more variety, or ask for several in the prompt
+rejected setting : omit it and say what you want in the prompt
+tests            : check the fields your code reads, not whole strings
+seed             : repeats a local draw; a hosted model may still differ</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-choosing-sampling-parameters-tasks.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
