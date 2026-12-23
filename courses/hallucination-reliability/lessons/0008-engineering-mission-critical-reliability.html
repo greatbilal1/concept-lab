@@ -26,70 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Reliability Engineering</span>
 
   <h1 class="lesson-title">Engineering Reliability into Mission-Critical AI</h1>
-  <p class="lesson-lede">
-    Synthesizing reliability engineering: multi-layered defense against hallucinations, automated verifiers, and production fail-safes.
-  </p>
+  <p class="lesson-lede">You added an ID list, a quote check, a claim check and a human reviewer. Someone asks: how often does a wrong answer still reach a user? "We have four safeguards" is not an answer.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the Hallucination & Reliability Engineering course.</span>
-    <span><b>Mission link</b> Mastering engineering reliability into mission-critical ai across modern software engineering</span>
+    <span><b>Time</b> ~18 min</span>
+    <span><b>Win</b> Stack checks, measure what slips through, and decide from an agreed budget whether to ship</span>
+    <span><b>Mission link</b> Reliability is a measured number with a decision attached</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Engineering Reliability into Mission-Critical AI</h2>
-  <p>No single technique will make an LLM 100% reliable. The secret to mission-critical AI engineering is <strong>Defense in Depth</strong>: designing a multi-layered system where each layer catches the failure modes of the previous layer.</p>
+  <h2><span class="n">1</span>Layers that catch different things</h2>
+<p><b>Defense in depth</b> means several independent safeguards, so that one failure is caught by another. Each layer from this course sees different errors. The ID list stops invented sources. The dose check stops a wrong number. Review handles what the code cannot read. Two copies of the same check add little, because they miss the same things.</p>
+<p>To find out what your stack catches, label a set of cases by hand. Then run them all and see which wrong answers come out the other end.</p>
+  <pre><code data-lang="python">SECTIONS = {"DOSE", "STORE"}
+CHILD_DOSE = "one"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing reliability engineering: multi-layered defense against hallucinations, automated verifiers, and production fail-safes.
-  </div>
-
+cases = [  # (section, claimed dose, answer is wrong)
+    ("DOSE", "one", False),
+    ("9.4", "one", True),
+    ("DOSE", "two", True),
+    ("STORE", "one", True),
+]
+layers = {
+    "id list": lambda c: c[0] in SECTIONS,
+    "dose check": lambda c: c[1] == CHILD_DOSE,
+}
+left = cases
+for name, passes in layers.items():
+    left = [c for c in left if passes(c)]
+    escaped = sum(c[2] for c in left)
+    print(f"after {name}: {escaped} wrong answer(s) still passing")
+print("escaped:", [c for c in left if c[2]])</code></pre>
+  <pre><code data-lang="text">after id list: 2 wrong answer(s) still passing
+after dose check: 1 wrong answer(s) still passing
+escaped: [('STORE', 'one', True)]</code></pre>
+<p>The last wrong case cites a real section that has nothing to do with dose. Neither layer asks whether the section fits the question, so both let it pass. That is the value of measuring: it shows which layer to write next. It is tempting to multiply each layer's miss rate to estimate the total, but that is valid only if the layers fail independently, and two checks that read the same words often do not. Measure the whole chain.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The 5-Layer Reliability Architecture</h2>
-  <p>The Five-Layer Reliability Architecture:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Reliability Multiplication</h2>
-  <ul><li><strong>Layer 1 (Data & Grounding):</strong> Authoritative RAG retrieval and clean chunking provide verified facts in context.</li><li><strong>Layer 2 (Defensive Prompting):</strong> Quotes-first extraction, non-goals, and explicit permission to say 'I don't know'.</li><li><strong>Layer 3 (Constrained Decoding):</strong> Pydantic v2 schemas and Literal enums make invalid keys and syntax errors structurally impossible.</li><li><strong>Layer 4 (Automated Verifiers):</strong> Lightweight NLI cross-encoders audit extracted claims against source text, blocking ungrounded answers.</li><li><strong>Layer 5 (Human Confirmation):</strong> High-consequence actions (billing, health, data deletion) pause at mandatory human authorization gates.</li></ul><pre><code># The 5-Layer Reliability Pipeline:
-[User Input] 
-  -> [Layer 1: RAG Retrieval (Top Chunks)]
-  -> [Layer 2: Grounded System Prompt (Quotes-First)]
-  -> [Layer 3: Pydantic Constrained Generation (100% Schema Valid)]
-  -> [Layer 4: NLI Entailment Verifier (Blocks Contradictions)]
-  -> [Layer 5: Human Confirmation Gate (If High Consequence)]
-  -> [Grounded, Reliable Delivery to User!]</code></pre><div class="callout"><p><strong>The Final Truth:</strong> Models will always have probabilistic variance. But by wrapping them in multi-layered engineering defenses, you build systems that achieve five-nines (99.999%) operational reliability.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the reliability engineering sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Decide with a budget</h2>
+<p>Google's Site Reliability Engineering book argues that 100% is probably never the right reliability target, and uses an <b>error budget</b>: agree on a target, and the gap between it and 100% is what you may spend. While measured performance is within budget, releases continue. When it is spent, releases pause and effort goes to reliability. The book applies this to uptime. Using it for wrong answers is our adaptation.</p>
+  <div id="trace2"></div>
+<p>Here 1% of 2,000 answers allows 20 wrong ones. The first two batches leave 5. The third takes the budget below zero, so shipping stops. The target itself is a human choice, and for some harms, such as a wrong dose, the honest choice may be that no rate is acceptable without review.</p>
+  <div id="lab3"></div>
+<p>A clean result on a small set is weak evidence: zero escapes in ten cases says little about one case in a thousand. Grow the set from real failures, keep the ones you fixed so they cannot return, and repeat the run after every change of prompt, model or document. That loop, more than any single trick from the earlier lessons, is what makes a system dependable.</p>
+<p>Write the rules down where the team can see them: the target, how it is measured, who may override a stop, and what happens when a wrong answer reaches a user. Retries and fallbacks, which keep a service answering when a call fails, are a separate topic covered in the course on reliable AI systems.</p>
+<p>Choose the measure with care. Escaped wrong answers divided by all answers is easy to explain, but it mixes harmless slips with dangerous ones. Keep a separate count for each severity, with its own limit, so that a hundred correct storage answers cannot hide one wrong dose. Measure the other side too: the share of good answers that your layers block or delay. A system that refuses everything passes any error budget.</p>
+<p>Your labelled cases must also look like real traffic. A set made only of the tricks you already thought of will tell you that those tricks are handled, and little more. Sample real questions, have someone who knows the subject label them, and protect any personal details they contain. Note the date, model and prompt version beside every result, so that a change in the number can be traced to a change in the system.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the Hallucination & Reliability Engineering course.</p>
+    <p>You can count escapes per layer on labelled cases and compare the result with an error budget.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where engineering reliability into mission-critical ai applies.</li>
-    <li>Author a unit test or verification script exercising engineering reliability into mission-critical ai.</li>
-    <li>Document team architectural conventions regarding engineering reliability into mission-critical ai.</li>
+    <li>Add a layer that checks the section fits the question, and confirm the escaped case is now caught.</li>
+    <li>Return to the <a href="../course.html">course map</a> and redo the quizzes you found hard.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Engineering Reliability into Mission-Critical AI.
+    <a href="https://sre.google/sre-book/embracing-risk/">Site Reliability Engineering, chapter 3: Embracing Risk</a> (Google), on targets and error budgets. Applying a budget to wrong answers is our adaptation.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what target suits my product?", "how do I collect failures without storing private data?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,155 +112,155 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is 'Defense in Depth' when engineering reliability in production AI systems?",
-    a: ["Layering multiple independent safeguards (grounded prompts, constrained schemas, NLI verifiers, and human approval gates) so no single failure causes an outage","Running three different operating systems","Putting computers inside thick steel walls","Writing code in assembly language"],
-    c: 0,
-    why: "Defense in depth ensures that if one layer fails (e.g. prompt slip), secondary layers (schemas, verifiers) catch the error."
-  });
+  "q": "Two layers each miss 10% of errors, and both miss the same kinds. About how much of the errors can get past both?",
+  "a": [
+    "1%",
+    "Close to 10%",
+    "20%"
+  ],
+  "c": 1,
+  "why": "Multiplying to 1% assumes independent misses. If both fail on the same cases, the second layer adds almost nothing."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Layer 1: RAG Grounding",
-            "lines": [
-                  "Retrieves authoritative source documents",
-                  "Anchors reasoning in verified facts"
-            ]
-      },
-      {
-            "title": "Layer 2: Defensive Prompting",
-            "lines": [
-                  "Quotes-first, explicit non-goals",
-                  "Permission to say 'I don't know'"
-            ]
-      },
-      {
-            "title": "Layer 3: Constrained Decoding",
-            "lines": [
-                  "Pydantic schemas with extra='forbid'",
-                  "Grammar eliminates structural errors"
-            ]
-      },
-      {
-            "title": "Layer 4: NLI Verifier",
-            "lines": [
-                  "Cross-encoder checks claim entailment",
-                  "Blocks unsupported statements"
-            ]
-      },
-      {
-            "title": "Layer 5: Human Gate",
-            "lines": [
-                  "Mandatory review on critical paths",
-                  "Zero unverified high-consequence actions"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Spend the budget",
+  "code": [
+    "answers = 2000",
+    "allowed_rate = 0.01",
+    "budget = answers * allowed_rate",
+    "for wrong in [8, 7, 9]:",
+    "    budget -= wrong",
+    "    ship = budget > 0"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "budget": "20.0"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "wrong": "8"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "budget": "12.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ship": "True"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "wrong": "7"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "budget": "5.0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "wrong": "9"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "budget": "-4.0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ship": "False"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Engineering Reliability into Mission-Critical AI",
-      "def execute_flow():",
-      "    # Synthesizing reliability engineering: multi-layere...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Engineering Reliability into Mission-Critical AI"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Layer 1 Error Rate: 10%"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "After Layer 3 (Schemas): 2%"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "After Layer 4 (NLI): 0.1%"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "step": "With Layer 5 (Human Gate)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Defense in depth achieves mission-critical reliability by layering RAG grounding, constrained decoding, NLI verifiers, and human {1} into a cohesive {2} pipeline."
-],
-    blanks: [
-      {
-            "a": [
-                  "gates"
-            ],
-            "why": "Approval checkpoints"
-      },
-      {
-            "a": [
-                  "verification"
-            ],
-            "why": "Multi-tier quality assurance"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "can_ship() gets a list of booleans, True meaning a wrong answer escaped. Return True only when the measured rate is within the limit, and never when nothing was measured.",
+  "starter": "def can_ship(results, limit=0.01):\n    return results.count(True) <= limit\n\nprint(can_ship([True] + [False] * 199))\n",
+  "solution": "def can_ship(results, limit=0.01):\n    if not results:\n        return False\n    return results.count(True) / len(results) <= limit\n\nprint(can_ship([True] + [False] * 199))\n",
+  "tests": [
+    {
+      "code": "assert can_ship([True] + [False] * 199) is True",
+      "message": "1 wrong in 200 is within 1%"
+    },
+    {
+      "code": "assert can_ship([True] * 3 + [False] * 97) is False",
+      "message": "3 in 100 is over the limit"
+    },
+    {
+      "code": "assert can_ship([]) is False",
+      "message": "No measurements means no release"
+    }
+  ],
+  "hints": [
+    "Compare a rate, not a count.",
+    "Handle the empty list first."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a prompt slip allows a model to hallucinate a fake category, but Layer 3 (Constrained Decoding) is active?",
-      a: ["The constrained decoding grammar blocks the hallucinated category at the logit level, forcing the model to select a valid enum","The computer restarts","The database is deleted","The code turns into HTML"],
-      c: 0,
-      why: "Constrained decoding acts as a structural backstop, preventing the generation of invalid enum values."
-    },
-    {
-      q: "Why is relying on a single prompt instruction like 'Do not lie' insufficient for enterprise reliability?",
-      a: ["Prompts are probabilistic; without structural schemas, verifiers, and retrieval grounding, models will inevitably confabulate","Prompts use too many tokens","Prompts cannot be saved","Prompts only work in English"],
-      c: 0,
-      why: "Single prompt instructions lack the structural and verification guarantees of multi-layered architectures."
-    },
-    {
-      q: "What is the primary benefit of the 5-layer reliability architecture for business stakeholders?",
-      a: ["It allows enterprises to deploy AI into high-consequence domains with quantifiable safety, auditability, and legal compliance","It makes AI software free","It eliminates the need for software developers","It turns off all computer monitors"],
-      c: 0,
-      why: "Multi-layered defense transforms probabilistic models into dependable enterprise business assets."
-    },
-    {
-      q: "What is the ultimate role of an AI reliability engineer?",
-      a: ["Architecting systems where the strengths of probabilistic reasoning are maximized while the failure modes are systematically trapped and neutralized","Typing code as fast as possible","Memorizing Python documentation","Buying graphics cards"],
-      c: 0,
-      why: "Reliability engineers design the protective architectures that make probabilistic systems robust and trustworthy."
-    }
-  ]);
+  {
+    "q": "Why does adding a second identical check help little?",
+    "a": [
+      "It makes every request noticeably slower to serve",
+      "It misses the same errors as the first",
+      "It confuses the model",
+      "It doubles the budget"
+    ],
+    "c": 1,
+    "why": "Depth comes from layers that fail differently. Speed is a cost, not the reason it adds no safety."
+  },
+  {
+    "q": "When may you multiply the layers' miss rates?",
+    "a": [
+      "Always, whatever the two layers happen to check",
+      "When there are two layers",
+      "Only if their failures are independent",
+      "Never for text"
+    ],
+    "c": 2,
+    "why": "Shared blind spots make the product far too optimistic, so measure the whole chain."
+  },
+  {
+    "q": "In the SRE book's approach, what happens when the error budget is spent?",
+    "a": [
+      "Releases pause and reliability work comes first",
+      "The target is raised to 100%",
+      "The measurements are reset at once",
+      "The team removes monitoring"
+    ],
+    "c": 0,
+    "why": "The budget turns an argument about risk into an agreed rule. Resetting it on demand would remove the rule."
+  },
+  {
+    "q": "Ten test cases show no escapes. What is the right conclusion?",
+    "a": [
+      "The system has been shown never to make this error",
+      "The rate is below 0.1%",
+      "Testing can stop",
+      "The set is too small to show a low rate"
+    ],
+    "c": 3,
+    "why": "Rare errors need many cases before they are likely to appear."
+  }
+]);
 </script>
 </body>
 </html>

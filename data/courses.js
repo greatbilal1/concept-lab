@@ -1377,7 +1377,7 @@ window.COURSES = [
     tag: "AI OPS", category: "ai-ops", level: "advanced", tier: 9,
     desc: "Why models invent things, how to detect it, and the design patterns that make answers checkable.",
     chips: ["Detection", "Grounding", "Checks"], stageArt: "shield-pulse",
-    status: "live", draft: true, href: "courses/hallucination-reliability/course.html",
+    status: "live", href: "courses/hallucination-reliability/course.html",
     lessons: { href: "courses/hallucination-reliability/course.html", label: "Guided lessons" },
     glossary: "courses/hallucination-reliability/reference/hallucination-reliability-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

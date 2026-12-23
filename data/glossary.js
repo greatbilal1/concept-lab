@@ -14067,7 +14067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hallucination",
-    "def": "The generation of plausible-sounding but factually false, unverified statements by a language model.",
+    "def": "An answer from a language model that sounds plausible and is false or unsupported.",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14077,7 +14077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confabulation",
-    "def": "Generating fabricated or distorted memories and facts without conscious intent to deceive.",
+    "def": "Filling a gap with something that fits, with no intention to deceive.",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14087,7 +14087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Natural Language Inference",
-    "def": "An NLP classification task determining whether a hypothesis is Entailed, Contradicted, or Neutral relative to a premise.",
+    "def": "Deciding whether a premise entails a claim, contradicts it, or does neither (neutral).",
     "course": "hallucination-reliability",
     "section": "mechanics",
     "tags": [
@@ -14097,7 +14097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Grounding by Construction",
-    "def": "Designing schemas and interfaces (Literals, IDs) so hallucinations are structurally impossible by grammar design.",
+    "def": "Limiting what the model can produce, for example to a source ID, so that code supplies the facts.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14107,7 +14107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Generator-Verifier",
-    "def": "An architectural pattern where a primary model drafts text and an independent critic model audits factual claims.",
+    "def": "One step drafts an answer and a separate step checks each claim before release.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14117,7 +14117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Entropy",
-    "def": "A confidence metric calculating meaning divergence across multiple stochastic temperature samples.",
+    "def": "How spread out sampled answers are after grouping those with the same meaning. Zero means they agree, not that they are right.",
     "course": "hallucination-reliability",
     "section": "methods",
     "tags": [
@@ -14127,7 +14127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quotes-First Extraction",
-    "def": "Requiring a model to extract verbatim source quotes before synthesizing an answer to anchor attention.",
+    "def": "Asking for word-for-word quotes from the source before the answer, so code can check them.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14137,7 +14137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Uncertainty Permission",
-    "def": "Explicit prompt instructions authorizing the model to reply 'I do not know' when facts are absent.",
+    "def": "Telling the model it may say that it does not know.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14147,7 +14147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Premise Challenge",
-    "def": "Instructing a model to detect and correct false user presuppositions rather than sycophantically agreeing.",
+    "def": "Asking the model to correct a wrong assumption in the question before answering.",
     "course": "hallucination-reliability",
     "section": "prompts",
     "tags": [
@@ -14157,7 +14157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defense in Depth",
-    "def": "Layering multiple independent safeguards (RAG, schemas, NLI, human gates) so single failures are trapped.",
+    "def": "Several safeguards that fail in different ways, measured together.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14167,7 +14167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Audit Trail",
-    "def": "An immutable record storing reviewer identity, timestamps, and source evidence for compliance verification.",
+    "def": "A record of who decided what, when, and on which evidence, protected against quiet edits.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14177,7 +14177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Conformal Prediction",
-    "def": "A statistical framework providing mathematically proven confidence intervals on model prediction sets.",
+    "def": "A method that returns a set of answers with a chosen coverage, assuming calibration and new data share a distribution.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
