@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "attention-core", title: "Attention Core & QKV",
     terms: [
-      { term: "Transformer", def: "A parallel neural network architecture based entirely on self-attention mechanisms without recurrent loops.", lesson: 2, tags: ["transformers","architecture"] },
-      { term: "Self-Attention", def: "An operation where every token in a sequence computes pairwise attention weights over all other tokens in parallel.", lesson: 2, tags: ["transformers","attention"] },
-      { term: "QKV Projections", def: "Queries (seeking), Keys (advertising), and Values (content) derived from token embeddings via learned matrices.", lesson: 3, tags: ["transformers","qkv"] }
+      { term: "Transformer", def: "A neural network built from attention and per-word feed-forward layers, with no recurrence.", lesson: 2, tags: ["transformers","architecture"] },
+      { term: "Self-Attention", def: "Each token of a sequence scores the tokens of that same sequence and takes a weighted mix of them.", lesson: 2, tags: ["transformers","attention"] },
+      { term: "QKV Projections", def: "Query, key and value vectors, made by multiplying a token vector by three learned matrices.", lesson: 3, tags: ["transformers","qkv"] }
     ]
   },
   {
     id: "math-heads", title: "Math & Heads",
     terms: [
-      { term: "Scaled Dot-Product", def: "Computing attention as softmax(Q K^T / sqrt(d_k)) V, scaling to prevent vanishing gradients.", lesson: 4, tags: ["math","attention"] },
-      { term: "Multi-Head Attention", def: "Splitting embedding dimensions into parallel heads to track multiple relational subspaces simultaneously.", lesson: 5, tags: ["transformers","multi-head"] },
-      { term: "FlashAttention", def: "A GPU SRAM-tiled attention algorithm computing exact self-attention with high IO efficiency and speed.", lesson: 4, tags: ["hardware","cuda"] }
+      { term: "Scaled Dot-Product", def: "softmax(Q K^T / sqrt(d_k)) V. The division keeps large dot products from saturating softmax.", lesson: 4, tags: ["math","attention"] },
+      { term: "Multi-Head Attention", def: "Several smaller attentions run side by side, each with its own matrices; their outputs are joined and mixed.", lesson: 5, tags: ["transformers","multi-head"] },
+      { term: "FlashAttention", def: "An exact attention algorithm that works in tiles to move less data between GPU memory levels.", lesson: 4, tags: ["hardware","cuda"] }
     ]
   },
   {
     id: "order-masks", title: "Order & Masking",
     terms: [
-      { term: "Permutation Invariance", def: "The mathematical property where shuffling input order produces identically shuffled outputs.", lesson: 6, tags: ["theory","math"] },
-      { term: "RoPE", def: "Rotary Position Embedding — rotating Query and Key vectors in complex space to represent relative token distance naturally.", lesson: 6, tags: ["transformers","position"] },
-      { term: "Causal Masking", def: "Masking future tokens with -infinity in decoders to enforce strictly autoregressive past-only attention.", lesson: 7, tags: ["transformers","decoders"] }
+      { term: "Permutation Invariance", def: "A result that does not change when the input order changes. Self-attention without positions is permutation equivariant: shuffled input gives the same outputs, shuffled.", lesson: 6, tags: ["theory","math"] },
+      { term: "RoPE", def: "Rotary position embedding: rotates query and key vectors by position, so scores depend on the offset between tokens.", lesson: 6, tags: ["transformers","position"] },
+      { term: "Causal Masking", def: "Setting scores for later positions to -infinity so each token attends only to itself and earlier ones.", lesson: 7, tags: ["transformers","decoders"] }
     ]
   },
   {
     id: "block-arch", title: "Block Architecture",
     terms: [
-      { term: "Decoder-Only", def: "A transformer architecture using causal masking to generate text autoregressively (GPT, Llama).", lesson: 7, tags: ["architecture","llms"] },
-      { term: "Feed-Forward Network", def: "The point-wise MLP sub-layer in a transformer block that acts as a key-value factual memory store.", lesson: 8, tags: ["architecture","mlp"] },
-      { term: "RMSNorm", def: "Root Mean Square Normalization — a streamlined, high-performance variant of LayerNorm used in modern LLMs.", lesson: 8, tags: ["normalization","efficiency"] }
+      { term: "Decoder-Only", def: "A Transformer that uses causal attention and predicts one token at a time, as GPT does.", lesson: 7, tags: ["architecture","llms"] },
+      { term: "Feed-Forward Network", def: "The sub-layer that transforms each token separately: expand, apply a nonlinearity, shrink back.", lesson: 8, tags: ["architecture","mlp"] },
+      { term: "RMSNorm", def: "Normalization that divides by the root mean square without subtracting the mean.", lesson: 8, tags: ["normalization","efficiency"] }
     ]
   }
 ];
