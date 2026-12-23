@@ -12867,7 +12867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Structured Output",
-    "def": "Model output constrained strictly to a machine-readable, deterministic schema (JSON) with zero free-form chatter.",
+    "def": "Model output made to follow a schema you supply, so code can parse it.",
     "course": "structured-outputs",
     "section": "integration",
     "tags": [
@@ -12887,7 +12887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Contract",
-    "def": "An unambiguous formal agreement specifying data shapes, keys, types, and constraints across software boundaries.",
+    "def": "The agreed keys, types and allowed values that both sides rely on.",
     "course": "structured-outputs",
     "section": "integration",
     "tags": [
@@ -12897,7 +12897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Constrained Decoding",
-    "def": "An inference algorithm that dynamically masks vocabulary logits to guarantee 100% adherence to Context-Free Grammars.",
+    "def": "Removing, before each token is chosen, the tokens that could not lead to a valid result.",
     "course": "structured-outputs",
     "section": "decoding",
     "tags": [
@@ -12907,7 +12907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "JSON Mode",
-    "def": "A semi-constrained generation mode guaranteeing syntactically valid JSON without enforcing specific keys or datatypes.",
+    "def": "A provider setting aimed at valid JSON that does not ensure your schema.",
     "course": "structured-outputs",
     "section": "decoding",
     "tags": [
@@ -12937,7 +12937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Zod",
-    "def": "The standard TypeScript-first schema declaration and validation library used for structured outputs in Node.js.",
+    "def": "A TypeScript schema and validation library.",
     "course": "structured-outputs",
     "section": "authoring",
     "tags": [

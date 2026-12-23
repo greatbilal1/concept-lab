@@ -26,74 +26,102 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Self-Correction</span>
 
   <h1 class="lesson-title">The JSON Repair Loop: Self-Correction with Error Feedback</h1>
-  <p class="lesson-lede">
-    Automated error recovery: building self-healing JSON repair loops that feed Pydantic validation errors back to the model.
-  </p>
+  <p class="lesson-lede">A reply comes back with <code>"action": "Refund"</code> and no order ID. You could drop Priya's ticket, or you could tell the model exactly what was wrong.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to build self-healing JSON repair loops that recover from validation errors.</span>
-    <span><b>Mission link</b> Mastering the json repair loop: self-correction with error feedback across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Build a retry loop that sends specific errors back and always stops</span>
+    <span><b>Mission link</b> Recover from bad replies without looping forever</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The JSON Repair Loop: Self-Correction with Error Feedback</h2>
-  <p>Even with constrained decoding, real-world systems occasionally experience validation errors: a string was 101 characters when the limit was 100, an enum had an unexpected character, or custom business validation failed. In amateur software, this throws an unhandled exception. In professional systems, it triggers a <strong>JSON Repair Loop</strong>.</p>
+  <h2><span class="n">1</span>Say what is wrong</h2>
+<p>A <b>repair loop</b> validates a reply and, if it fails, asks again with the error list. It is for checks the provider does not enforce, and for endpoints without schema support. With schema-constrained output, keys and enums should rarely fail.</p>
+  <pre><code data-lang="python">import json
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Automated error recovery: building self-healing JSON repair loops that feed Pydantic validation errors back to the model.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Self-Healing Repair Loop</h2>
-  <p>The Self-Healing Repair Protocol:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Error Recovery Success Rate</h2>
-  <ul><li><strong>1. Attempt Parsing:</strong> The application attempts to validate the model's output using Pydantic: `Model.model_validate(json_data)`.</li><li><strong>2. Catch ValidationError:</strong> If validation fails, capture the exact Pydantic error details (field name, invalid value, expected type).</li><li><strong>3. Feedback Turn:</strong> Send an immediate follow-up message: <em>'Your previous output had validation errors: [Field 'severity' must be one of: 'low', 'high']. Please correct the JSON and return valid output.'</em></li><li><strong>4. Re-Validate:</strong> The model reads the error, understands its exact mistake, and emits corrected JSON in 1 turn!</li></ul><pre><code># The Self-Healing JSON Repair Loop in Python:
-for attempt in range(3):
-    raw_response = call_llm(prompt)
+def problems(text):
     try:
-        return MySchema.model_validate_json(raw_response)
-    except ValidationError as err:
-        if attempt == 2:
-            raise  # Exhausted retries, fail safely
-        # Feed error back to model for self-correction!
-        prompt = f"""Your previous response failed validation:
-{err.json()}
-Correct the errors and return valid JSON matching the schema."""</code></pre><div class="callout"><p><strong>The 99.9% Reliability Seam:</strong> A single self-correction turn resolves over 95% of initial schema validation errors, elevating system reliability to production-grade thresholds.</p></div>
+        t = json.loads(text)
+    except json.JSONDecodeError as e:
+        return [f"not JSON: {e.msg}"]
+    found = []
+    if "order_id" not in t:
+        found.append("order_id is missing")
+    if t.get("action") not in ("refund", "replace"):
+        found.append("action must be refund or replace")
+    return found
 
+print(problems('{"action": "Refund"}'))</code></pre>
+  <pre><code data-lang="text">['order_id is missing', 'action must be refund or replace']</code></pre>
+<p>“order_id is missing” gives the model something to act on; “invalid, try again” does not. Pydantic users get the same detail from <code>ValidationError.errors()</code>, which lists a type, location, message and input for each problem.</p>
+
+  <h2><span class="n">2</span>The loop, with a fake model</h2>
+<p>A fake model with two scripted replies lets you run the loop without an API key.</p>
+  <pre><code data-lang="python">import json
+
+def problems(text):
+    try:
+        t = json.loads(text)
+    except json.JSONDecodeError as e:
+        return [f"not JSON: {e.msg}"]
+    found = []
+    if "order_id" not in t:
+        found.append("order_id is missing")
+    if t.get("action") not in ("refund", "replace"):
+        found.append("action must be refund or replace")
+    return found
+
+REPLIES = ['{"action": "Refund"}', '{"order_id": "A-1042", "action": "refund"}']
+
+def fake_model(messages):
+    return REPLIES[len(messages) // 2]
+
+def extract(email, model, attempts=3):
+    messages = [{"role": "user", "content": email}]
+    for n in range(attempts):
+        reply = model(messages)
+        errors = problems(reply)
+        if not errors:
+            return json.loads(reply)
+        messages.append({"role": "assistant", "content": reply})
+        messages.append({"role": "user", "content": "Fix these: " + "; ".join(errors)})
+    return None
+
+print(extract("Order A-1042 is cracked, refund please.", fake_model))</code></pre>
+  <pre><code data-lang="text">{'order_id': 'A-1042', 'action': 'refund'}</code></pre>
+<p>The conversation keeps the failed reply and the complaint, so the second try can see both.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>When not to repair</h2>
+<p>Read the stop reason first. A cut-off reply needs a higher token limit, not a lecture about braces. A refusal should not be argued with automatically. For Anthropic's <code>schema_enforcement_failed</code>, the documented step is to discard the response, leave it out of the history and send the request again.</p>
+  <div id="diagram3"></div>
 
   <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the JSON repair sentence</p>
-
-  <div id="fill1"></div>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to build self-healing JSON repair loops that recover from validation errors.</p>
+    <p>Validate, feed the errors back, cap the attempts, and hand failures to a person.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the json repair loop: self-correction with error feedback applies.</li>
-    <li>Author a unit test or verification script exercising the json repair loop: self-correction with error feedback.</li>
-    <li>Document team architectural conventions regarding the json repair loop: self-correction with error feedback.</li>
+    <li>Add a counter that logs how often the first reply fails, and which error is most common. Fix the schema or prompt for that one.</li>
+    <li>Go on to <a href="0007-nested-objects-arrays-enums.html">Lesson 07</a>: tickets with several items.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The JSON Repair Loop: Self-Correction with Error Feedback.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">Anthropic: Troubleshooting structured outputs</a>, on stop reasons and what to do after each. Error details are in <a href="https://pydantic.dev/docs/validation/latest/errors/errors/">Pydantic: Error handling</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many retries are sensible?", "should the errors go in the system prompt?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,130 +138,172 @@ Correct the errors and return valid JSON matching the schema."""</code></pre><di
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'JSON Repair Loop' in production LLM applications?",
-    a: ["An automated retry pattern where a Pydantic validation error message is fed back to the model to correct its own formatting mistake","A physical tool for soldering computer circuits","A database repair script","A feature in Microsoft Word"],
-    c: 0,
-    why: "Repair loops feed compiler and schema validation errors back to the model, enabling automated self-correction."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Attempt 1: Model Emits JSON",
-            "lines": [
-                  "Field 'age' output as string 'thirty'",
-                  "Pydantic raises ValidationError"
-            ]
-      },
-      {
-            "title": "Feedback Turn to Model",
-            "lines": [
-                  "Send Pydantic error trace",
-                  "'Field age must be an integer, not string'"
-            ]
-      },
-      {
-            "title": "Attempt 2: Self-Correction",
-            "lines": [
-                  "Model fixes 'age': 30",
-                  "Validation passes 100% cleanly!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The JSON Repair Loop: Self-Correction with Error Feedback",
-      "def execute_flow():",
-      "    # Automated error recovery: building self-healing JS...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The JSON Repair Loop: Self-Correction with Error Feedback"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Single Pass Reliability"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "With 1 Repair Loop"
-            }
+  "label": "Follow the attempts",
+  "code": [
+    "replies = [\"bad\", \"good\"]",
+    "result = None",
+    "for attempt in range(3):",
+    "    reply = replies[attempt]",
+    "    if reply == \"good\":",
+    "        result = reply",
+    "        break"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "result": "None"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "reply": "'bad'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "attempt": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "reply": "'good'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "result": "'good'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The JSON repair loop achieves high reliability by capturing Pydantic {1} errors and feeding them back to the model for automated {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "validation"
-            ],
-            "why": "Schema failure tracebacks"
-      },
-      {
-            "a": [
-                  "self-correction"
-            ],
-            "why": "The model repairing its own mistake"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The email contains no order number and the check demands order_id as text. What do three retries produce?",
+  "a": [
+    "The real order number",
+    "A failure or an invented number",
+    "An automatic question to Priya"
+  ],
+  "c": 1,
+  "why": "Retrying cannot create information. Pressure to pass the check invites invention, so allow null and handle it instead."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Finished?",
+      "lines": [
+        "no: resize or",
+        "report"
+      ]
+    },
+    {
+      "title": "2. Validate",
+      "lines": [
+        "list every",
+        "problem"
+      ]
+    },
+    {
+      "title": "3. Retry",
+      "lines": [
+        "send the list",
+        "a few times"
+      ]
+    },
+    {
+      "title": "4. Give up",
+      "lines": [
+        "a person",
+        "takes it"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This version gives up after one try. Make extract retry up to attempts times, sending the reply and the errors back, and return None if all fail.",
+  "starter": "import json\n\ndef problems(text):\n    try:\n        t = json.loads(text)\n    except json.JSONDecodeError as e:\n        return [f\"not JSON: {e.msg}\"]\n    found = []\n    if \"order_id\" not in t:\n        found.append(\"order_id is missing\")\n    if t.get(\"action\") not in (\"refund\", \"replace\"):\n        found.append(\"action must be refund or replace\")\n    return found\n\nREPLIES = ['{\"action\": \"Refund\"}', '{\"order_id\": \"A-1042\", \"action\": \"refund\"}']\n\ndef fake_model(messages):\n    return REPLIES[len(messages) // 2]\n\ndef extract(email, model, attempts=3):\n    messages = [{\"role\": \"user\", \"content\": email}]\n    reply = model(messages)\n    if problems(reply):\n        return None\n    return json.loads(reply)\n\nprint(extract(\"Order A-1042 is cracked.\", fake_model))\n",
+  "solution": "import json\n\ndef problems(text):\n    try:\n        t = json.loads(text)\n    except json.JSONDecodeError as e:\n        return [f\"not JSON: {e.msg}\"]\n    found = []\n    if \"order_id\" not in t:\n        found.append(\"order_id is missing\")\n    if t.get(\"action\") not in (\"refund\", \"replace\"):\n        found.append(\"action must be refund or replace\")\n    return found\n\nREPLIES = ['{\"action\": \"Refund\"}', '{\"order_id\": \"A-1042\", \"action\": \"refund\"}']\n\ndef fake_model(messages):\n    return REPLIES[len(messages) // 2]\n\ndef extract(email, model, attempts=3):\n    messages = [{\"role\": \"user\", \"content\": email}]\n    for n in range(attempts):\n        reply = model(messages)\n        errors = problems(reply)\n        if not errors:\n            return json.loads(reply)\n        messages.append({\"role\": \"assistant\", \"content\": reply})\n        messages.append({\"role\": \"user\", \"content\": \"Fix these: \" + \"; \".join(errors)})\n    return None\n\nprint(extract(\"Order A-1042 is cracked.\", fake_model))\n",
+  "tests": [
+    {
+      "code": "assert extract(\"x\", fake_model) == {\"order_id\": \"A-1042\", \"action\": \"refund\"}",
+      "message": "The second reply is accepted"
+    },
+    {
+      "code": "seen = []\ndef bad(messages):\n    seen.append(messages[-1][\"content\"])\n    return \"{}\"\nassert extract(\"x\", bad, attempts=3) is None and len(seen) == 3",
+      "message": "Stops after three calls and returns None"
+    },
+    {
+      "code": "seen = []\ndef bad(messages):\n    seen.append(messages[-1][\"content\"])\n    return \"{}\"\nextract(\"x\", bad, attempts=2)\nassert \"order_id is missing\" in seen[1]",
+      "message": "The second call is told what was wrong"
+    }
+  ],
+  "hints": [
+    "Put the call and the check inside for n in range(attempts).",
+    "After a failure, append the assistant reply and then a user message listing the errors."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What specific information should be fed back to the model during a JSON repair loop?",
-      a: ["The exact Pydantic ValidationError message detailing which field failed, the invalid value, and the expected constraint","The user's credit card number","A generic error message saying 'wrong'","The entire computer operating system log"],
-      c: 0,
-      why: "Precise error coordinates (field name and expected type) allow the model to fix its mistake in a single turn."
-    },
-    {
-      q: "How many retry attempts should a production repair loop typically permit before failing?",
-      a: ["2 to 3 attempts (allowing 1 or 2 self-corrections before raising an exception)","10,000 attempts","Infinite attempts","Zero attempts"],
-      c: 0,
-      why: "2-3 attempts resolve virtually all fixable errors without risking runaway token loops."
-    },
-    {
-      q: "Why do language models excel at fixing their own schema mistakes when given validation errors?",
-      a: ["Models can easily compare their previous output against the explicit compiler error message to pinpoint the delta","Models have human emotions","Models dislike failing tests","The compiler rewrites the model weights"],
-      c: 0,
-      why: "Compiler and schema error messages provide rich feedback that models use to condition the correction."
-    },
-    {
-      q: "What should happen if the model fails validation on all 3 repair loop attempts?",
-      a: ["Halt, raise an explicit exception, log the failure for engineering audit, and return a clean HTTP 500/502 to the user","Delete the user database","Restart the server","Pretend it succeeded"],
-      c: 0,
-      why: "Circuit-breaking after maximum attempts prevents infinite loops and alerts developers to flawed schemas."
-    }
-  ]);
+  {
+    "q": "What should the retry message contain?",
+    "a": [
+      "The specific errors found",
+      "Only the words try again",
+      "The whole schema and no errors",
+      "A request to skip validation"
+    ],
+    "c": 0,
+    "why": "Specific errors tell the model what to change. The others leave it guessing or remove the check."
+  },
+  {
+    "q": "Why cap the number of attempts?",
+    "a": [
+      "The first retry always works",
+      "The parser can only run three times",
+      "Some inputs can never pass",
+      "Models forget after three calls"
+    ],
+    "c": 2,
+    "why": "A missing order number stays missing. Without a cap the loop spends money for ever."
+  },
+  {
+    "q": "The reply was cut off at the token limit. What is the right first step?",
+    "a": [
+      "Ask the model to fix its braces",
+      "Retry with a higher limit",
+      "Accept the partial object",
+      "Loosen the schema"
+    ],
+    "c": 1,
+    "why": "The fault is lack of room, not misunderstanding. Feedback about syntax would not give it more."
+  },
+  {
+    "q": "All attempts fail. What should happen to the ticket?",
+    "a": [
+      "Use the last reply anyway",
+      "Fill defaults and refund",
+      "Delete the email",
+      "Pass it to a person"
+    ],
+    "c": 3,
+    "why": "A failed check means the data cannot be trusted. Dropping or guessing both harm the customer."
+  }
+]);
 </script>
 </body>
 </html>

@@ -1234,7 +1234,7 @@ window.COURSES = [
     tag: "AI APPS", category: "ai-apps", level: "intermediate", tier: 8,
     desc: "Schemas, validation and repair loops — making a model return data your program can actually use.",
     chips: ["Schemas", "Validation", "Repair"], colors: { c1: "#14b8a6", c2: "#6366f1" }, stageArt: "layers",
-    status: "live", draft: true, href: "courses/structured-outputs/course.html",
+    status: "live", href: "courses/structured-outputs/course.html",
     lessons: { href: "courses/structured-outputs/course.html", label: "Guided lessons" },
     glossary: "courses/structured-outputs/reference/structured-outputs-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

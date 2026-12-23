@@ -26,74 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Information Extraction</span>
 
   <h1 class="lesson-title">Extracting Structured Data from Unstructured Text</h1>
-  <p class="lesson-lede">
-    Transforming messy unstructured human text (resumes, emails, medical reports) into typed schemas.
-  </p>
+  <p class="lesson-lede">The reply matches your schema exactly: order <code>A-1024</code>, refund. Priya wrote <code>A-1042</code>. Every check you have so far says it is fine.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to extract structured, normalized data from messy human documents.</span>
-    <span><b>Mission link</b> Mastering extracting structured data from unstructured text across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Send a message with a schema, read the result safely, and check extracted values against the source text</span>
+    <span><b>Mission link</b> Turn messy text into fields you can act on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Extracting Structured Data from Unstructured Text</h2>
-  <p>Before generative AI, extracting information from messy PDFs, emails, invoices, or medical records required brittle custom pipelines: regular expressions, template coordinates, and specialized OCR models. If an invoice swapped the placement of the date and total, the entire script failed.</p>
+  <h2><span class="n">1</span>The request</h2>
+<p><b>Extraction</b> means copying facts out of free text into named fields. With Claude's Python SDK you pass a Pydantic class and get an instance back.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic pydantic, and an API key in ANTHROPIC_API_KEY
+from typing import Literal
+import anthropic
+from pydantic import BaseModel
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Transforming messy unstructured human text (resumes, emails, medical reports) into typed schemas.
-  </div>
+class Ticket(BaseModel):
+    order_id: str
+    action: Literal["refund", "replace", "other"]
 
+email = "Hi, it's Priya. Order A-1042 arrived with a cracked lid. I'd like a refund."
+client = anthropic.Anthropic()
+response = client.messages.parse(
+    model="claude-opus-5-6",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": f"Fill a refund ticket from: {email}"}],
+    output_format=Ticket,
+)
+if response.stop_reason == "end_turn":
+    print(response.parsed_output)
+else:
+    print("No usable output:", response.stop_reason)</code></pre>
+<p>The check on <code>stop_reason</code> matters: a refusal or the token limit can end a reply early. The documentation also warns that <code>parse()</code> can raise a validation error if the JSON is cut short, so wrap the call in <code>try</code> in production. Other providers have their own calls and their own names for these signals.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Traditional Regex vs LLM Extraction</h2>
-  <p>Combining <strong>Large Language Models with Structured Outputs</strong> creates the ultimate <strong>Information Extraction Engine</strong>:</p>
+  <h2><span class="n">2</span>Is it really in the text?</h2>
+<p>A schema cannot compare a value with Priya's message. For values that should be copied word for word, such as IDs, your code can:</p>
+  <pre><code data-lang="python">email = "Hi, it's Priya. Order A-1042 arrived with a cracked lid. I'd like a refund."
 
-  <div id="diagram1"></div>
+def not_in_source(ticket, source, copied):
+    return [k for k in copied if ticket[k] and ticket[k] not in source]
 
-  <h2><span class="n">3</span>Normalization in Extraction</h2>
-  <ul><li><strong>Semantic Disambiguation:</strong> The model understands that 'Bill To:', 'Purchaser:', 'Client:', and 'Invoiced To:' all map to the schema attribute `customer_name`.</li><li><strong>Date Normalization:</strong> Translates diverse formats ('March 4th 2026', '04/03/26', 'yesterday') into standardized ISO-8601 strings (`2026-03-04`).</li><li><strong>Currency Normalization:</strong> Parses '$1,450.50', '1450.5 USD', and 'one thousand four hundred dollars' into an exact integer `145050` (cents).</li></ul><pre><code># Semantic Extraction Pipeline:
-raw_email = """Hi team, our client Acme Corp (tax ID US-84920) purchased
-15 Pro Licenses at $40 each on March 15th. Total is $600."""
-
-# Model extracts directly into InvoiceSchema:
-# {
-#   "company": "Acme Corp",
-#   "tax_id": "US-84920",
-#   "items": [{"name": "Pro License", "quantity": 15, "unit_price_cents": 4000}],
-#   "total_cents": 60000,
-#   "invoice_date": "2026-03-15"
-# }</code></pre><div class="callout"><p><strong>The Pipeline Shift:</strong> What once took three months of handcrafted NLP rule engineering now takes a single Pydantic schema and one model API call.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the extraction sentence</p>
-
-  <div id="fill1"></div>
+good = {"order_id": "A-1042", "action": "refund"}
+bad = {"order_id": "A-1024", "action": "refund"}
+print(not_in_source(good, email, ["order_id"]))
+print(not_in_source(bad, email, ["order_id"]))</code></pre>
+  <pre><code data-lang="text">[]
+['order_id']</code></pre>
+<p><code>action</code> is left out of the check on purpose: it is a judgement, so the word need not appear. Judgements are tested with a set of example emails and expected answers.</p>
+  <div id="trace2"></div>
+<p>Passing this test does not prove the value is right: an email that mentions two orders contains both numbers. It only catches values that came from nowhere.</p>
+  <div id="diagram3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to extract structured, normalized data from messy human documents.</p>
+    <p>Check the stop reason, then the shape, then whether each value is really in the text.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where extracting structured data from unstructured text applies.</li>
-    <li>Author a unit test or verification script exercising extracting structured data from unstructured text.</li>
-    <li>Document team architectural conventions regarding extracting structured data from unstructured text.</li>
+    <li>Write five short emails, including one with two orders and one with none, and note the ticket you expect for each.</li>
+    <li>Go on to <a href="0005-handling-missing-fields-nulls.html">Lesson 05</a>: the email with no order number.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Extracting Structured Data from Unstructured Text.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/extract-data">Anthropic: Extracting data with structured outputs</a>, on the parse call with a Pydantic class. Stop reasons are covered in <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">Troubleshooting structured outputs</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I test extraction quality?", "what if the email has two orders?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,124 +118,132 @@ raw_email = """Hi team, our client Acme Corp (tax ID US-84920) purchased
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is an LLM with structured outputs superior to traditional regex for extracting data from unstructured documents?",
-    a: ["LLMs understand context, synonyms, formatting variations, and implied semantics that break rigid regex patterns","LLMs run without CPU power","Regex is forbidden by modern operating systems","LLMs only extract numbers"],
-    c: 0,
-    why: "LLMs perform semantic extraction, identifying entities despite typos, missing labels, and layout variations."
-  });
+  "q": "max_tokens is set far too low and the reply stops mid-object. What should the program do?",
+  "a": [
+    "Parse what arrived and use it",
+    "Add the missing braces and go on",
+    "Treat it as no result and retry with more room"
+  ],
+  "c": 2,
+  "why": "A cut-off reply may be incomplete even after you close the braces. Anthropic's advice is to retry with a higher max_tokens."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Brittle Regex",
-            "lines": [
-                  "Breaks on layout changes",
-                  "Fails on synonyms ('Buyer' vs 'Client')",
-                  "High ongoing maintenance cost"
-            ]
-      },
-      {
-            "title": "LLM Semantic Extraction",
-            "lines": [
-                  "Understands context & meaning",
-                  "Normalizes dates, currencies, & units",
-                  "Resilient to typos and formatting shifts"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Follow the check",
+  "code": [
+    "source = \"Order A-1042 is cracked, refund please.\"",
+    "ticket = {\"order_id\": \"A-1024\", \"item\": \"cracked\"}",
+    "missing = []",
+    "for key in [\"order_id\", \"item\"]:",
+    "    if ticket[key] not in source:",
+    "        missing.append(key)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "missing": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'order_id'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "missing": "['order_id']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "key": "'item'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Extracting Structured Data from Unstructured Text",
-      "def execute_flow():",
-      "    # Transforming messy unstructured human text (resume...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Extracting Structured Data from Unstructured Text"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Raw Input Text"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Schema Output"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "LLM structured extraction parses messy human documents into clean schemas, automatically normalizing dates and currencies into standardized {1} and {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "types"
-            ],
-            "why": "Formal data types like integers and strings"
-      },
-      {
-            "a": [
-                  "formats"
-            ],
-            "why": "Standardized representations like ISO-8601"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Stop reason",
+      "lines": [
+        "Did it finish?"
+      ]
+    },
+    {
+      "title": "2. Shape",
+      "lines": [
+        "Matches the",
+        "schema?"
+      ]
+    },
+    {
+      "title": "3. Source",
+      "lines": [
+        "Copied values",
+        "really there?"
+      ]
+    },
+    {
+      "title": "4. Act",
+      "lines": [
+        "or send to",
+        "a person"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "How does an LLM handle OCR typos (e.g. '0rder' with a zero instead of an O) during structured extraction?",
-      a: ["It uses contextual language modeling to recognize the intended word and extracts the correct data despite surface typos","It crashes with an exception","It deletes the OCR file","It ignores the line"],
-      c: 0,
-      why: "Contextual representations allow models to resolve obvious character-level optical errors seamlessly."
-    },
-    {
-      q: "Why is normalizing currencies into integer cents (e.g. 1500 instead of 15.0) recommended in extracted schemas?",
-      a: ["Integer cents eliminate binary floating-point rounding inaccuracies in financial databases","Integers use fewer bytes on disk","Floats are illegal in banking","JSON cannot store decimals"],
-      c: 0,
-      why: "Integer cents avoid floating-point math inaccuracies in downstream accounting systems."
-    },
-    {
-      q: "What should an extraction schema do if a field is frequently absent in real-world documents?",
-      a: ["Declare the field as Optional with a default of None, rather than making it a mandatory required field","Make the field a random number","Delete the schema","Ask the user to type it in"],
-      c: 0,
-      why: "Optional fields allow extraction to proceed smoothly when documents have missing sections."
-    },
-    {
-      q: "How can you evaluate the accuracy of a structured extraction pipeline?",
-      a: ["Compare extracted JSON objects against human-labeled ground truth using exact field-by-field matching metrics","Ask the model if it made any errors","Count the number of tokens","Check the server uptime"],
-      c: 0,
-      why: "Field-by-field assertion against ground-truth datasets provides quantitative extraction accuracy metrics."
-    }
-  ]);
+  {
+    "q": "Why check stop_reason before using the output?",
+    "a": [
+      "An early stop may break the schema",
+      "It is the field that holds the extracted values",
+      "It shows which model replied",
+      "It counts the input tokens"
+    ],
+    "c": 0,
+    "why": "A refusal or token limit can leave output that does not match. The fields are in the parsed output, not the stop reason."
+  },
+  {
+    "q": "A schema-valid ticket has order_id A-1024 but the email says A-1042. What catches it?",
+    "a": [
+      "A stricter list of required keys in the schema",
+      "additionalProperties: false",
+      "Comparing the value with the email",
+      "Parsing the JSON twice"
+    ],
+    "c": 2,
+    "why": "The shape is already correct. Only a comparison with the source can see the swapped digits."
+  },
+  {
+    "q": "Why is action not checked with a substring test?",
+    "a": [
+      "Enum values are always correct, so no test is needed",
+      "It is inferred, so the word may be absent",
+      "Substring tests fail on lowercase",
+      "The schema already checks its truth"
+    ],
+    "c": 1,
+    "why": "\"I want my money back\" means refund without using the word. An enum restricts the choices but not the choice made."
+  },
+  {
+    "q": "The email mentions orders A-1042 and A-0007. The check passes A-0007. What does that show?",
+    "a": [
+      "The extraction is now proven correct",
+      "The schema was too loose",
+      "The model ignored the email",
+      "Presence is not proof of correctness"
+    ],
+    "c": 3,
+    "why": "Both numbers are in the text. The check only rules out invented values."
+  }
+]);
 </script>
 </body>
 </html>

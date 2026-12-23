@@ -23,35 +23,37 @@ window.TeachLessons = [
    ============================================================ */
 window.TeachGlossary = [
   {
-    id: "integration", title: "Integration & Chaos",
+    id: "integration", title: "Contracts",
     terms: [
-      { term: "Structured Output", def: "Model output constrained strictly to a machine-readable, deterministic schema (JSON) with zero free-form chatter.", lesson: 1, tags: ["structured","json"] },
-      { term: "Conversational Pollution", def: "Unsolicited introductory text ('Sure, here is your data:') that breaks downstream programmatic JSON decoders.", lesson: 1, tags: ["json","pitfalls"] },
-      { term: "Data Contract", def: "An unambiguous formal agreement specifying data shapes, keys, types, and constraints across software boundaries.", lesson: 1, tags: ["architecture","contracts"] }
+      { term: "Structured Output", def: "Model output made to follow a schema you supply, so code can parse it.", lesson: 1 },
+      { term: "Data Contract", def: "The agreed keys, types and allowed values that both sides rely on.", lesson: 1 },
+      { term: "Extraction", def: "Copying facts out of free text into named fields.", lesson: 4 }
     ]
   },
   {
-    id: "decoding", title: "Constrained Decoding",
+    id: "decoding", title: "Generation",
     terms: [
-      { term: "Constrained Decoding", def: "An inference algorithm that dynamically masks vocabulary logits to guarantee 100% adherence to Context-Free Grammars.", lesson: 2, tags: ["decoding","grammars"] },
-      { term: "JSON Mode", def: "A semi-constrained generation mode guaranteeing syntactically valid JSON without enforcing specific keys or datatypes.", lesson: 2, tags: ["api","json"] },
-      { term: "Grammar Masking", def: "Setting the logits of all tokens that would violate the schema grammar to -infinity before sampling.", lesson: 2, tags: ["math","sampling"] }
+      { term: "JSON Mode", def: "A provider setting aimed at valid JSON that does not ensure your schema.", lesson: 2 },
+      { term: "Constrained Decoding", def: "Removing, before each token is chosen, the tokens that could not lead to a valid result.", lesson: 2 },
+      { term: "Stop Reason", def: "The field saying why generation ended; check it before parsing.", lesson: 4 }
     ]
   },
   {
-    id: "authoring", title: "Schema Authoring",
+    id: "authoring", title: "Schemas",
     terms: [
-      { term: "Pydantic v2", def: "The leading Python data validation library that compiles typed classes directly into standard JSON Schema specifications.", lesson: 3, tags: ["pydantic","python"] },
-      { term: "Zod", def: "The standard TypeScript-first schema declaration and validation library used for structured outputs in Node.js.", lesson: 3, tags: ["typescript","zod"] },
-      { term: "Field Description", def: "Metadata attached to a schema property that functions as a micro-prompt guiding the model during generation.", lesson: 3, tags: ["prompting","schemas"] }
+      { term: "JSON Schema", def: "A JSON document that describes what other JSON must look like.", lesson: 3 },
+      { term: "Pydantic", def: "A Python library that builds schemas from classes and validates data against them.", lesson: 3 },
+      { term: "Zod", def: "A TypeScript schema and validation library.", lesson: 3 },
+      { term: "Enum", def: "A fixed list of allowed values.", lesson: 7 },
+      { term: "Nullable", def: "Allowed to be null; separate from whether the key may be left out.", lesson: 5 }
     ]
   },
   {
-    id: "resilience", title: "Resilience & Evolution",
+    id: "resilience", title: "Failures and change",
     terms: [
-      { term: "JSON Repair Loop", def: "An automated self-healing retry pattern feeding schema validation errors back to the model for correction.", lesson: 6, tags: ["resilience","json"] },
-      { term: "Defensive Nullability", def: "Declaring fields as optional (T | None) to give models permission to return null rather than hallucinating fake data.", lesson: 5, tags: ["schemas","safety"] },
-      { term: "Additive Default Rule", def: "The migration rule requiring new schema fields to provide default values to maintain backward compatibility.", lesson: 8, tags: ["migrations","architecture"] }
+      { term: "Repair Loop", def: "Validating a reply and asking again with the specific errors, a limited number of times.", lesson: 6 },
+      { term: "Backward Compatible", def: "New readers can read old data.", lesson: 8 },
+      { term: "Forward Compatible", def: "Old readers can read new data.", lesson: 8 }
     ]
   }
 ];

@@ -26,77 +26,114 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Schema Authoring</span>
 
   <h1 class="lesson-title">Defining Strict Schemas with JSON Schema and Pydantic/Zod</h1>
-  <p class="lesson-lede">
-    Authoring production schemas: Pydantic v2 in Python, Zod in TypeScript, Field constraints, and strict JSON Schema compliance.
-  </p>
+  <p class="lesson-lede">You wrote a schema with <code>order_id</code> and <code>action</code>. A reply of <code>{}</code> passes it. So does one with twelve extra keys.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to author robust Pydantic v2 and Zod schemas that guide structured output generation.</span>
-    <span><b>Mission link</b> Mastering defining strict schemas with json schema and pydantic/zod across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a strict object schema and know what Pydantic and Zod generate for you</span>
+    <span><b>Mission link</b> The schema is the contract everything else relies on</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Defining Strict Schemas with JSON Schema and Pydantic/Zod</h2>
-  <p>To use structured outputs effectively, an engineer must master <strong>Schema Authoring</strong> using modern validation libraries: <strong>Pydantic v2</strong> (Python) or <strong>Zod</strong> (TypeScript). These libraries compile typed classes directly into standard <strong>JSON Schema</strong> specifications understood by LLM constrained decoding engines.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Authoring production schemas: Pydantic v2 in Python, Zod in TypeScript, Field constraints, and strict JSON Schema compliance.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Pydantic v2 Schema Anatomy</h2>
-  <p>Key rules for authoring agent-ready schemas in Pydantic v2:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>TypeScript Zod Equivalent</h2>
-  <ul><li><strong>1. Explicit Field Descriptions:</strong> Use `Field(description="...")`. The model reads these descriptions as instruction prompts for what that specific field should contain!</li><li><strong>2. Bounded Constraints:</strong> Use `gt`, `lt`, `min_length`, and `max_length` to constrain numbers and strings: `Field(ge=0, le=100)`.</li><li><strong>3. Explicit Literals & Enums:</strong> Never use raw `str` if only a fixed set of options is allowed. Use `Literal["low", "medium", "high"]` or standard Python `Enum`.</li><li><strong>4. Strict Schema Mode:</strong> Set `model_config = ConfigDict(strict=True, extra="forbid")` to prevent coercive casting or hallucinated keys.</li></ul><pre><code># Production Pydantic v2 Schema for Structured Extraction:
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Literal
-
-class BugReportSchema(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-
-    title: str = Field(description="Concise 5-10 word summary of the bug")
-    severity: Literal["low", "medium", "high", "critical"] = Field(
-        description="Impact of the bug on user operations"
-    )
-    affected_module: str = Field(description="Component path (e.g. auth, billing, api)")
-    steps_to_reproduce: list[str] = Field(
-        min_length=1, description="Numbered list of reproduction steps"
-    )</code></pre><div class="callout"><p><strong>Field Descriptions as Prompts:</strong> Field descriptions in your Pydantic model are micro-prompts! Write clear descriptions to guide the model on exactly how to populate each attribute.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the schema authoring sentence</p>
-
+  <h2><span class="n">1</span>A schema is loose until you say otherwise</h2>
+<p><b>JSON Schema</b> is a JSON document that describes other JSON. Two defaults surprise people: properties you list are <em>not</em> required, and extra properties are allowed. You tighten both yourself.</p>
+  <pre><code data-lang="json">{
+    "type": "object",
+    "properties": {
+        "order_id": {"type": "string"},
+        "action": {"type": "string", "enum": ["refund", "replace", "other"]},
+    },
+    "required": ["order_id", "action"],
+    "additionalProperties": false,
+}</code></pre>
   <div id="fill1"></div>
+<p>This small checker enforces the two rules plus <code>enum</code>. It is for learning: it ignores types, so use a real validator in production.</p>
+  <pre><code data-lang="python">SCHEMA = {
+    "type": "object",
+    "properties": {
+        "order_id": {"type": "string"},
+        "action": {"type": "string", "enum": ["refund", "replace", "other"]},
+    },
+    "required": ["order_id", "action"],
+    "additionalProperties": False,
+}
+
+def check(schema, ticket):
+    errors = []
+    for key in schema["required"]:
+        if key not in ticket:
+            errors.append(f"missing {key}")
+    for key, value in ticket.items():
+        rule = schema["properties"].get(key)
+        if rule is None:
+            errors.append(f"unexpected {key}")
+        elif "enum" in rule and value not in rule["enum"]:
+            errors.append(f"bad value for {key}")
+    return errors
+
+print(check(SCHEMA, {}))
+print(check(SCHEMA, {"order_id": "A-1042", "action": "Refund", "mood": "cross"}))</code></pre>
+  <pre><code data-lang="text">['missing order_id', 'missing action']
+['bad value for action', 'unexpected mood']</code></pre>
+
+  <h2><span class="n">2</span>Let a library write it</h2>
+<p><b>Pydantic</b> (Python) turns a class into a schema and also checks replies against that class.</p>
+  <pre><code data-lang="python"># Needs: pip install pydantic   (output below was checked with 2.13)
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    order_id: str = Field(description="Order number, like A-1042")
+    action: Literal["refund", "replace", "other"]
+    phone: str | None
+
+schema = Ticket.model_json_schema()
+print(schema["required"])
+# ['order_id', 'action', 'phone']
+print(schema["additionalProperties"])
+# False</code></pre>
+<p>Note that <code>phone</code> may be <code>None</code> and is still required: with no default, the key must be present. The <code>description</code> goes into the schema, where the model can read it, so use it to say what the field means.</p>
+  <div id="predict2"></div>
+<p><b>Zod</b> does the same job in TypeScript. <code>z.object()</code> converts to a schema with every plain field required and <code>additionalProperties: false</code>.</p>
+  <pre><code data-lang="typescript">// Needs: npm install zod   (version 4, for z.toJSONSchema)
+import * as z from "zod";
+
+const Ticket = z.object({
+  order_id: z.string().meta({ description: "Order number, like A-1042" }),
+  action: z.enum(["refund", "replace", "other"]),
+  phone: z.string().nullable(),
+});
+
+const schema = z.toJSONSchema(Ticket);</code></pre>
+  <div id="diagram3"></div>
+
+  <h2><span class="n">3</span>Practice</h2>
+  <div id="lab4"></div>
+<p>This checker already rejects unknown keys, but other validators follow the standard, where extras are allowed until the schema says otherwise. That is why the second test reads the schema itself.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to author robust Pydantic v2 and Zod schemas that guide structured output generation.</p>
+    <p>Name every property, require it, and close the object. Let a library write the schema, then read what it wrote.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where defining strict schemas with json schema and pydantic/zod applies.</li>
-    <li>Author a unit test or verification script exercising defining strict schemas with json schema and pydantic/zod.</li>
-    <li>Document team architectural conventions regarding defining strict schemas with json schema and pydantic/zod.</li>
+    <li>Add a priority field with three allowed values, and decide whether the model can always fill it from Priya's message.</li>
+    <li>Go on to <a href="0004-extracting-data-unstructured-text.html">Lesson 04</a>: sending the message and schema to a model.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Defining Strict Schemas with JSON Schema and Pydantic/Zod.
+    <a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema: object</a>, on properties, required and additionalProperties. See also <a href="https://pydantic.dev/docs/validation/latest/concepts/fields/">Pydantic: Fields</a> and <a href="https://zod.dev/json-schema">Zod: JSON Schema</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should every field be required?", "what is $defs for?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,124 +150,139 @@ class BugReportSchema(BaseModel):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What parameter in Pydantic v2 BaseModel configuration guarantees that all fields are strictly typed without coercive type casting?",
-    a: ["model_config = ConfigDict(strict=True)","strict_mode = True","strict = 1","debug = True"],
-    c: 0,
-    why: "ConfigDict(strict=True) enforces strict type validation without permissive type coercion."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "title: str = Field(...)",
-            "lines": [
-                  "type: 'string'",
-                  "description: Injected into model grammar"
-            ]
-      },
-      {
-            "title": "severity: Literal[...]",
-            "lines": [
-                  "enum: ['low', 'medium', 'high']",
-                  "Constrained decoding permits ONLY these 3 strings!"
-            ]
-      },
-      {
-            "title": "steps: list[str]",
-            "lines": [
-                  "type: 'array', items: {'type': 'string'}",
-                  "Guarantees list structure"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Defining Strict Schemas with JSON Schema and Pydantic/Zod",
-      "def execute_flow():",
-      "    # Authoring production schemas: Pydantic v2 in Pytho...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Defining Strict Schemas with JSON Schema and Pydantic/Zod"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "z.object({ ... })"
-            }
-      }
-]
-  });
-
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In Pydantic v2, field {1} act as micro-prompts that guide the model on how to populate each attribute within the {2} contract."
-],
-    blanks: [
-      {
-            "a": [
-                  "descriptions"
-            ],
-            "why": "Text inside Field(description=...)"
-      },
-      {
-            "a": [
-                  "schema"
-            ],
-            "why": "Data model validation definition"
-      }
-]
-  });
+  "label": "Close the object",
+  "lines": [
+    "\"required\": [\"order_id\", <0>],",
+    "\"additionalProperties\": <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "\"action\"",
+        "action"
+      ],
+      "why": "Without this, a ticket with no action would be valid."
+    },
+    {
+      "a": [
+        "false"
+      ],
+      "why": "false means no keys beyond the listed ones."
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict2", {
+  "q": "You change the line to phone: str | None = None. What happens to the required list?",
+  "a": [
+    "phone drops out of it",
+    "phone stays in it",
+    "The class fails to build"
+  ],
+  "c": 0,
+  "why": "A field with a default is optional, so it is no longer listed as required."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Class",
+      "lines": [
+        "Pydantic or",
+        "Zod type"
+      ]
+    },
+    {
+      "title": "2. Schema",
+      "lines": [
+        "sent with the",
+        "request"
+      ]
+    },
+    {
+      "title": "3. Reply",
+      "lines": [
+        "JSON text"
+      ]
+    },
+    {
+      "title": "4. Validate",
+      "lines": [
+        "same class",
+        "checks it"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "This schema accepts an empty ticket and stray keys. Edit SCHEMA so both are reported, without touching check.",
+  "starter": "def check(schema, ticket):\n    errors = []\n    for key in schema[\"required\"]:\n        if key not in ticket:\n            errors.append(f\"missing {key}\")\n    for key, value in ticket.items():\n        rule = schema[\"properties\"].get(key)\n        if rule is None:\n            errors.append(f\"unexpected {key}\")\n        elif \"enum\" in rule and value not in rule[\"enum\"]:\n            errors.append(f\"bad value for {key}\")\n    return errors\n\nSCHEMA = {\n    \"type\": \"object\",\n    \"properties\": {\n        \"order_id\": {\"type\": \"string\"},\n        \"action\": {\"type\": \"string\", \"enum\": [\"refund\", \"replace\", \"other\"]},\n    },\n    \"required\": [],\n}\n\nprint(check(SCHEMA, {}))\n",
+  "solution": "def check(schema, ticket):\n    errors = []\n    for key in schema[\"required\"]:\n        if key not in ticket:\n            errors.append(f\"missing {key}\")\n    for key, value in ticket.items():\n        rule = schema[\"properties\"].get(key)\n        if rule is None:\n            errors.append(f\"unexpected {key}\")\n        elif \"enum\" in rule and value not in rule[\"enum\"]:\n            errors.append(f\"bad value for {key}\")\n    return errors\n\nSCHEMA = {\n    \"type\": \"object\",\n    \"properties\": {\n        \"order_id\": {\"type\": \"string\"},\n        \"action\": {\"type\": \"string\", \"enum\": [\"refund\", \"replace\", \"other\"]},\n    },\n    \"required\": [\"order_id\", \"action\"],\n    \"additionalProperties\": False,\n}\n\nprint(check(SCHEMA, {}))\n",
+  "tests": [
+    {
+      "code": "assert check(SCHEMA, {}) == [\"missing order_id\", \"missing action\"]",
+      "message": "An empty ticket reports both fields"
+    },
+    {
+      "code": "assert SCHEMA.get(\"additionalProperties\") is False",
+      "message": "The object is closed to extra keys"
+    }
+  ],
+  "hints": [
+    "List both property names in required.",
+    "Add \"additionalProperties\": False next to required."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is using Literal['A', 'B'] superior to raw str when a field has fixed categorical values?",
-      a: ["Constrained decoding limits the model to only emitting the exact tokens 'A' or 'B', making invalid string values impossible","Literal strings run 10x faster","Literal strings are encrypted","Raw str is deprecated in Python 3"],
-      c: 0,
-      why: "Literals compile to JSON Schema enums, restricting the sampling grammar to valid choices."
-    },
-    {
-      q: "How does an LLM know what to put inside a specific schema field?",
-      a: ["The model reads the field name, datatype, and the Field(description='...') text in the compiled JSON Schema","The model guesses randomly","The field values are stored in the database","The user types it in manually"],
-      c: 0,
-      why: "Field descriptions provide semantic guidance directly inside the JSON Schema contract."
-    },
-    {
-      q: "What is the TypeScript equivalent of Python's Pydantic library for schema definition?",
-      a: ["Zod","React","Express","Webpack"],
-      c: 0,
-      why: "Zod is the standard TypeScript-first schema declaration and validation library."
-    },
-    {
-      q: "What happens if a field is declared as 'Optional[int]' in Pydantic?",
-      a: ["The field can contain either a valid integer or null, but cannot contain an arbitrary string","The field is ignored by the model","The field deletes itself","The model crashes on null"],
-      c: 0,
-      why: "Optional fields allow null values while preserving strict type constraints on non-null values."
-    }
-  ]);
+  {
+    "q": "A schema lists order_id under properties and has no required list. Is {} valid?",
+    "a": [
+      "No, listed properties are required",
+      "Yes, listing does not require",
+      "Only if the type is missing",
+      "Only with additionalProperties false"
+    ],
+    "c": 1,
+    "why": "In JSON Schema, properties are optional unless required names them."
+  },
+  {
+    "q": "What does additionalProperties: false do?",
+    "a": [
+      "Makes all properties optional",
+      "Forbids null values",
+      "Removes unused properties",
+      "Rejects keys that are not listed"
+    ],
+    "c": 3,
+    "why": "It closes the object. It neither deletes data nor says anything about null."
+  },
+  {
+    "q": "In Pydantic v2, what is phone: str | None with no default?",
+    "a": [
+      "Required, and may be None",
+      "Optional, defaulting to None",
+      "Required, and must be text",
+      "Ignored by the schema"
+    ],
+    "c": 0,
+    "why": "The type allows None; the missing default makes the key required. Pydantic v1 behaved differently."
+  },
+  {
+    "q": "Why add a description to order_id?",
+    "a": [
+      "It enforces the number format",
+      "It renames the key in replies",
+      "It tells the model what the field means",
+      "It makes the field required"
+    ],
+    "c": 2,
+    "why": "A description is guidance, not enforcement. Use a pattern or your own code to check the format."
+  }
+]);
 </script>
 </body>
 </html>
