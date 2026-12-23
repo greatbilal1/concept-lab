@@ -27,68 +27,113 @@
 
   <h1 class="lesson-title">Why LLMs Need External Knowledge: Hallucinations and Knowledge Cutoffs</h1>
   <p class="lesson-lede">
-    Why foundation models need external knowledge: static knowledge cutoffs, hallucination risks, and private enterprise data.
+    A library puts an AI model behind its help page. A visitor asks how long laptops can be borrowed. The model has never seen the library's handbook, yet it answers at once, in a clear and confident sentence. The answer is wrong. Where does a mistake like that come from?
   </p>
 
   <div class="lesson-meta">
     <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand why RAG is the foundational architecture for enterprise AI knowledge retrieval.</span>
-    <span><b>Mission link</b> Mastering why llms need external knowledge: hallucinations and knowledge cutoffs across modern software engineering</span>
+    <span><b>Win</b> Tell which questions a model can answer from memory and which need a document</span>
+    <span><b>Mission link</b> Why RAG exists at all</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Why LLMs Need External Knowledge: Hallucinations and Knowledge Cutoffs</h2>
-  <p>A pre-trained foundation model is an extraordinary reasoning engine, but its factual memory has two profound flaws:</p>
+  <h2><span class="n">1</span>A tiny model that makes things up</h2>
+  <p>
+    A <b>large language model</b> (LLM) writes by adding a likely next piece of text,
+    again and again. Real ones are huge, but you can see the problem in a toy that
+    fits on one screen. This one counts which word follows which in three sentences,
+    then continues a new sentence:
+  </p>
+  <pre><code data-lang="python">from collections import Counter, defaultdict
 
+training = ("books can be borrowed for 21 days . "
+            "films can be borrowed for 21 days . "
+            "games can be borrowed for 14 days .").split()
+
+next_words = defaultdict(Counter)
+for word, following in zip(training, training[1:]):
+    next_words[word][following] += 1
+
+text = "laptops can be borrowed for".split()
+for _ in range(2):
+    likely = next_words[text[-1]].most_common(1)[0][0]
+    text.append(likely)
+print(" ".join(text))</code></pre>
+  <div id="predict1"></div>
+  <div id="trace1"></div>
+  <p>It prints a smooth, confident and wrong sentence:</p>
+  <pre><code data-lang="text">laptops can be borrowed for 21 days</code></pre>
+  <p>
+    Nothing broke. The word "laptops" was never in the training text, so the toy used
+    the pattern it had seen most often after "for". A confident answer that is not true
+    is called a <b>hallucination</b>. A real LLM looks at far more than the last word, but
+    it shares this gap: producing likely text is not the same as looking up a fact.
+  </p>
+
+  <h2><span class="n">2</span>Three kinds of fact a model can miss</h2>
+  <ul>
+    <li><b>Private facts.</b> The library's handbook was never published, so no model was trained on it.</li>
+    <li><b>New facts.</b> Training data stops at a date called the <b>knowledge cutoff</b>. If the
+      loan period changed last week, the model cannot have learned it. Model makers publish these dates; see
+      <a href="https://platform.claude.com/docs/en/models/overview">Anthropic's model table</a> for an example.</li>
+    <li><b>Rare facts.</b> A fact can be public, and older than the cutoff, and still be missed. Kandpal and
+      colleagues found that models answer a question more accurately when more documents
+      about it were in the training data.</li>
+  </ul>
+
+  <h2><span class="n">3</span>The fix: let it read first</h2>
+  <p>
+    You could ask a person about a handbook they have never seen, or hand them the right page
+    and then ask. <b>Retrieval-augmented generation</b> (RAG) does the second:
+  </p>
+  <div id="diagram1"></div>
   <div class="note">
     <span class="note-label">Key idea</span>
-    Why foundation models need external knowledge: static knowledge cutoffs, hallucination risks, and private enterprise data.
+    RAG does not change what the model learned. It changes what the model can <b>read</b>
+    while it answers.
   </div>
+  <div class="note warn">
+    <span class="note-label">Watch out</span>
+    RAG lowers the risk of made-up answers. It does not remove it: the search can fetch the
+    wrong page, and the model can misread the right one. Lesson 08 shows how to tell those apart.
+  </div>
+  <p>
+    You do not always need it. If all your documents fit in the prompt, you can send all of them.
+    In 2024 <a href="https://www.anthropic.com/engineering/contextual-retrieval">Anthropic suggested</a>
+    trying that first for collections under 200,000 tokens, about 500 pages. A <b>token</b> is a short
+    piece of text, often part of a word.
+  </p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Closed-Book vs Open-Book (RAG)</h2>
-  <ul><li><strong>1. The Knowledge Cutoff:</strong> A model trained up to October 2023 knows nothing about events, security patches, or market prices in 2026. Re-training the model every week would cost millions of dollars!</li><li><strong>2. Private Data Blindness:</strong> A frontier model knows everything on the public internet, but it knows zero facts about your company's internal wiki, private GitHub code, or customer contracts.</li></ul>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Three RAG Pillars</h2>
-  <p><strong>Retrieval-Augmented Generation (RAG)</strong> solves this elegantly: instead of trying to cram all human facts into neural weights, we treat the model as an <strong>open-book reasoning engine</strong>.</p><pre><code># The Open-Book Analogy:
-# Closed-Book (No RAG): Memorize 10,000 encyclopedia volumes.
-#                       Prone to forgetting, mixing up dates, and hallucination.
-#
-# Open-Book (RAG):      Keep the encyclopedias on a fast library shelf (Vector DB).
-#                       When a question is asked, fetch the 2 most relevant pages,
-#                       hand them to the student, and say: "Answer using these pages!"</code></pre><p>By retrieving real documents and injecting them into the prompt, the model's outputs are grounded in verifiable, private, and up-to-date facts with near-zero hallucination.</p><div class="callout"><p><strong>The Core RAG Rule:</strong> Separate <em>reasoning capability</em> (which lives in model weights) from <em>factual information</em> (which lives in your external database).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the RAG foundation sentence</p>
-
+  <h2><span class="n">4</span>Practice: memory or lookup?</h2>
+  <p>
+    For each question, decide whether a model could reasonably answer from <b>memory</b> or needs
+    a <b>lookup</b> in a document. Type one of those two words.
+  </p>
   <div id="fill1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand why RAG is the foundational architecture for enterprise AI knowledge retrieval.</p>
+    <p>You can explain why a model gives a fluent wrong answer, and sort a question into "memory" or "lookup" by asking whether the fact is private, new or rare.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where why llms need external knowledge: hallucinations and knowledge cutoffs applies.</li>
-    <li>Author a unit test or verification script exercising why llms need external knowledge: hallucinations and knowledge cutoffs.</li>
-    <li>Document team architectural conventions regarding why llms need external knowledge: hallucinations and knowledge cutoffs.</li>
+    <li>Run the toy model on your computer. Add <code>laptops can be borrowed for 7 days .</code> to its training text once. It still says 21. Work out why, using the counts.</li>
+    <li>Write down five questions people ask about your own work or school. Mark each one memory or lookup.</li>
+    <li>Go on to <a href="0002-rag-pipeline-architecture.html">Lesson 02, The RAG Pipeline Architecture</a>, where you build the whole "read first" system in about 20 lines.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Why LLMs Need External Knowledge: Hallucinations and Knowledge Cutoffs.
+    <a href="https://arxiv.org/abs/2211.08411">Large Language Models Struggle to Learn Long-Tail Knowledge</a> (Kandpal and others, 2023). Its summary covers the link between how often a fact appears in training data and how well models answer, and why retrieval helps.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "does a newer model still need RAG?", "why not just train the model on my documents?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,128 +151,109 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What are the two primary limitations of foundation models that Retrieval-Augmented Generation (RAG) resolves?",
-    a: ["Static knowledge cutoffs (models don't know current events) and lack of access to private, proprietary enterprise data","Models cannot generate text","Models run out of RAM after 5 minutes","Models cannot multiply numbers"],
+    q: "The toy never saw the word \"laptops\". What will it print?",
+    a: ["laptops can be borrowed for 21 days", "laptops can be borrowed for 14 days", "An error, because the word is unknown"],
     c: 0,
-    why: "RAG connects models to current, external, and private data without expensive model re-training."
+    why: "After \"for\" it saw 21 twice and 14 once, so it picks 21. It has no way to notice that laptops are new to it."
+  });
+
+  TeachWidgets.trace("#trace1", {
+    label: "Step through the last loop",
+    code: [
+      "from collections import Counter, defaultdict",
+      "",
+      "training = (\"books can be borrowed for 21 days . \"",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\"films can be borrowed for 21 days . \"",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\"games can be borrowed for 14 days .\").split()",
+      "",
+      "next_words = defaultdict(Counter)",
+      "for word, following in zip(training, training[1:]):",
+      "\u00a0\u00a0\u00a0\u00a0next_words[word][following] += 1",
+      "",
+      "text = \"laptops can be borrowed for\".split()",
+      "for _ in range(2):",
+      "\u00a0\u00a0\u00a0\u00a0likely = next_words[text[-1]].most_common(1)[0][0]",
+      "\u00a0\u00a0\u00a0\u00a0text.append(likely)",
+      "print(\" \".join(text))"
+    ],
+    steps: [
+      { line: 10, vars: { text: "'laptops can be borrowed for'" } },
+      { line: 12, vars: { "text[-1]": "'for'", counts: "{'21': 2, '14': 1}", likely: "'21'" } },
+      { line: 13, vars: { text: "'laptops can be borrowed for 21'" } },
+      { line: 12, vars: { "text[-1]": "'21'", counts: "{'days': 2}", likely: "'days'" } },
+      { line: 13, vars: { text: "'laptops can be borrowed for 21 days'" } }
+    ]
   });
 
   TeachWidgets.diagram("#diagram1", {
     boxes: [
-      {
-            "title": "Closed-Book (Pure LLM)",
-            "lines": [
-                  "Relies solely on training weights",
-                  "Suffers from knowledge cutoffs & hallucinations",
-                  "Blind to private company data"
-            ]
-      },
-      {
-            "title": "Open-Book (RAG Pipeline)",
-            "lines": [
-                  "Retrieves fresh documents from Vector DB",
-                  "Injects facts into prompt context",
-                  "Grounded, verifiable, zero cutoff lag"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Why LLMs Need External Knowledge: Hallucinations and Knowledge Cutoffs",
-      "def execute_flow():",
-      "    # Why foundation models need external knowledge: sta...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Why LLMs Need External Knowledge: Hallucinations and Knowledge Cutoffs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Freshness"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Privacy"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Verifiability"
-            }
-      }
-]
+      { title: "Question", lines: ["How long can I", "keep a laptop?"] },
+      { title: "Retrieve", lines: ["find the page", "that answers it"] },
+      { title: "Augment", lines: ["put that page", "in the prompt"] },
+      { title: "Generate", lines: ["the model answers", "from the page"] }
+    ]
   });
 
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
+    label: "Type memory or lookup",
     lines: [
-      "Retrieval-Augmented Generation treats the language model as an open-book reasoning engine by injecting retrieved {1} directly into the {2}."
-],
+      "What is the capital of France? <0>",
+      "What did our team decide on Monday? <1>",
+      "How do I sort a list in Python? <2>",
+      "How many laptops are free right now? <3>"
+    ],
     blanks: [
-      {
-            "a": [
-                  "documents"
-            ],
-            "why": "Text chunks and source facts"
-      },
-      {
-            "a": [
-                  "prompt"
-            ],
-            "why": "Active context window input"
-      }
-]
+      { a: ["memory"], why: "Widely published and stable." },
+      { a: ["lookup"], why: "Private." },
+      { a: ["memory"], why: "Written about very often." },
+      { a: ["lookup"], why: "It changes all the time." }
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "What is 'Parametric Memory' in a language model?",
-      a: ["Knowledge and patterns encoded directly into the neural network weights during training","A hard drive attached to the server","The user's conversation history","An external database table"],
+      q: "Why did the toy model say \"21 days\" for laptops?",
+      a: [
+        "It was the most common pattern",
+        "It found 21 in the laptop rules",
+        "It averaged the three loan periods",
+        "It picks a number at random"
+      ],
       c: 0,
-      why: "Parametric memory refers to knowledge baked into the model's parameters (weights)."
+      why: "\"21\" followed \"for\" twice and \"14\" once. There were no laptop rules to find, and nothing was averaged or random."
     },
     {
-      q: "How does RAG solve the problem of private company data confidentiality?",
-      a: ["Private documents remain stored securely in internal databases and are retrieved selectively per authorized user request","It open-sources all company documents","It trains a new model on the public internet","It deletes private files"],
-      c: 0,
-      why: "RAG queries internal databases under strict access control, sharing only necessary chunks in context."
+      q: "A help page changed yesterday. Why might a model still give the old answer?",
+      a: [
+        "The page is too short to be learned",
+        "Its training data is older",
+        "Its prompt was written too politely",
+        "It only reads pages written in code"
+      ],
+      c: 1,
+      why: "A model learns nothing after its knowledge cutoff unless you put the new text in front of it. Page length and tone are not the cause."
     },
     {
-      q: "Why is fine-tuning an LLM inferior to RAG for frequently changing factual knowledge?",
-      a: ["Fine-tuning is expensive, takes hours to days, and is prone to hallucinating facts rather than retrieving exact text","Fine-tuning is illegal for text","Fine-tuning deletes the model","Fine-tuning only works on images"],
-      c: 0,
-      why: "Fine-tuning teaches style and behavior, but is inefficient and unreliable for memorizing dynamic facts."
+      q: "What does RAG change?",
+      a: [
+        "The facts stored inside the model",
+        "The date of the knowledge cutoff",
+        "The text the model can read",
+        "The number of words the model knows"
+      ],
+      c: 2,
+      why: "RAG adds text to the prompt. The trained model, its cutoff and its vocabulary stay as they were."
     },
     {
-      q: "What is 'Source Attribution' in a RAG system?",
-      a: ["The ability of the system to cite the specific document title, page number, or URL that supports each generated claim","The copyright license of the code","The name of the software engineer","The server IP address"],
-      c: 0,
-      why: "Source attribution allows human auditors to verify the exact evidence behind every generated statement."
+      q: "Which question most needs a lookup?",
+      a: [
+        "What does the word library mean?",
+        "Who wrote Romeo and Juliet?",
+        "How many minutes are in a day?",
+        "What is our branch's late fee?"
+      ],
+      c: 3,
+      why: "The fee is private to one library and can change. The other three are common, stable facts."
     }
   ]);
 </script>

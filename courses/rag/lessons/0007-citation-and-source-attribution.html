@@ -27,65 +27,105 @@
 
   <h1 class="lesson-title">Citation and Source Attribution in Generated Answers</h1>
   <p class="lesson-lede">
-    Enforcing verifiable citations: inline source attribution, document IDs, and building clickable reference links in UIs.
+    "A late laptop costs 8 euros a day [2]." The little number looks reassuring. Open source 2 and it says 5 euros. A citation is a promise that someone can check, so check it, starting with code.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce and render verifiable source citations in RAG applications.</span>
-    <span><b>Mission link</b> Mastering citation and source attribution in generated answers across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Write a checker that catches citations to missing sources and wrong numbers</span>
+    <span><b>Mission link</b> Answers people can verify</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Citation and Source Attribution in Generated Answers</h2>
-  <p>In enterprise software, an AI that cannot cite its sources is unusable. In legal analysis, medical diagnosis, or compliance auditing, a user cannot accept an answer on faith; they must be able to click a reference and inspect the <strong>exact paragraph of the source policy</strong>.</p>
+  <h2><span class="n">1</span>Ask for citations</h2>
+  <p>
+    In Lesson 06 every document got a number. To get citations, add one more instruction to that prompt:
+  </p>
+  <pre><code data-lang="text">After each sentence, give the number of the document that supports it,
+like this: [1]. Leave out anything the documents do not support.</code></pre>
+  <p>Your page can then turn each <code>[1]</code> into a link to the passage, so a reader can check it in one click.</p>
 
+  <h2><span class="n">2</span>Three ways a citation goes wrong</h2>
+  <div id="diagram1"></div>
+  <p>
+    This is a real problem, not a rare slip. When Gao and colleagues tested language models on one set of
+    everyday "explain this" questions (called ELI5) in 2023, even the best ones lacked full citation support half of the time.
+  </p>
+
+  <h2><span class="n">3</span>Let code catch the easy ones</h2>
+  <p>The pattern <code>\[(\d+)\]</code> finds a number in square brackets and keeps the number.</p>
+  <pre><code data-lang="python">import re
+
+sources = {
+    1: "Laptops can be borrowed for 7 days.",
+    2: "Late laptops cost 5 euros a day.",
+}
+answer = [
+    "You can keep a laptop for 7 days [1].",
+    "A late laptop costs 8 euros a day [2].",
+    "Renewals are free [4].",
+]
+
+for sentence in answer:
+    cited = [int(n) for n in re.findall(r"\[(\d+)\]", sentence)]
+    claim = re.sub(r"\[\d+\]", "", sentence)
+    numbers = re.findall(r"\d+", claim)
+    text = " ".join(sources.get(n, "") for n in cited)
+    if not cited or any(n not in sources for n in cited):
+        verdict = "no such source"
+    elif any(n not in re.findall(r"\d+", text) for n in numbers):
+        verdict = "number not in source"
+    else:
+        verdict = "passes"
+    print(f"{verdict}: {sentence}")</code></pre>
+  <div id="predict1"></div>
+  <div id="trace1"></div>
+  <pre><code data-lang="text">passes: You can keep a laptop for 7 days [1].
+number not in source: A late laptop costs 8 euros a day [2].
+no such source: Renewals are free [4].</code></pre>
+
+  <h2><span class="n">4</span>What code cannot see</h2>
+  <p>
+    Take the source "Laptops <b>cannot</b> be renewed" and the answer "Laptops can be renewed [3]". The source exists and there
+    is no number to compare, so the checker passes it. Judging <i>meaning</i> takes a person or a second
+    model that compares each sentence with its source.
+  </p>
   <div class="note">
     <span class="note-label">Key idea</span>
-    Enforcing verifiable citations: inline source attribution, document IDs, and building clickable reference links in UIs.
+    "The source exists" and "the source supports the sentence" are two different checks. You need both.
   </div>
+  <p>
+    Some services handle the first one for you. With <a href="https://platform.claude.com/docs/en/build-with-claude/citations">Claude's
+    citations feature</a>, the reply comes with the exact quoted passage and its position, and the pointers are
+    guaranteed to lead to a real place in your documents. Whether the passage backs up the sentence is still yours to check.
+  </p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Inline Citation Architecture</h2>
-  <p>Implementing <strong>Inline Citations</strong> in RAG:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Citations Build Enterprise Trust</h2>
-  <ul><li><strong>1. Tag Documents in Prompt:</strong> Tag each retrieved chunk with a clear numerical identifier: `[Doc 1: Title]`, `[Doc 2: Title]`.</li><li><strong>2. Mandate In-Text Citations:</strong> Instruct the model: <em>'For every claim you make, cite the supporting document using bracketed numbers (e.g. "Refunds are processed within 5 days [Doc 1]").'</em></li><li><strong>3. Frontend Citation Mapping:</strong> In your UI, parse `[Doc 1]` into clickable badges that open a sidebar displaying the exact chunk text, document title, and page number!</li></ul><pre><code># The Citation Instruction Pattern:
-"Every factual statement you make must include an inline citation to its source document ID.
-Example format: 'Users can export up to 10,000 rows [Doc 2]. Pro users have no limit [Doc 1].'
-Do NOT make any claim that cannot be attributed to a specific document ID."</code></pre><div class="callout"><p><strong>Citation Verification:</strong> In automated evals, write assertion tests that check whether cited document IDs actually contain the claims made in the sentence!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the citation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">5</span>Practice: finish the checker</h2>
+  <div id="lab1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce and render verifiable source citations in RAG applications.</p>
+    <p>You can ask for citations, reject ones that point nowhere, catch wrong numbers, and say what still needs a human check.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">6</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">7</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where citation and source attribution in generated answers applies.</li>
-    <li>Author a unit test or verification script exercising citation and source attribution in generated answers.</li>
-    <li>Document team architectural conventions regarding citation and source attribution in generated answers.</li>
+    <li>In the first program, change source 1 to say 14 days. Predict which verdict changes, then run it.</li>
+    <li>Find an AI answer with sources, open two of them, and look for the exact sentence that supports each claim.</li>
+    <li>Go on to <a href="0008-common-rag-failure-modes.html">Lesson 08, Common RAG Failure Modes</a> to find out which stage caused a wrong answer.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Citation and Source Attribution in Generated Answers.
+    <a href="https://arxiv.org/abs/2305.14627">Enabling Large Language Models to Generate Text with Citations</a> (Gao and others, 2023). It introduces a public test for cited answers, and its summary gives the ELI5 result above.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "can a sentence cite two sources?", "what if the model cites nothing?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,128 +142,134 @@ Do NOT make any claim that cannot be attributed to a specific document ID."</cod
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why are inline source citations (e.g. '[Doc 1]', '[Page 4]') essential in enterprise RAG systems?",
-    a: ["They allow human users to audit the exact source passage supporting every claim, providing complete transparency and auditability","They make the response longer","Citations are required by copyright law","They prevent computers from crashing"],
-    c: 0,
-    why: "Citations provide auditability, allowing users to verify claims against the underlying source documents."
+  TeachWidgets.introCards("#diagram1", {
+    cards: [
+      { ico: "🔍", title: "No such source", body: "It cites document 4 when you supplied two." },
+      { ico: "⚠️", title: "Wrong detail", body: "The source exists but says 5 euros, not 8." },
+      { ico: "📄", title: "No citation", body: "A claim arrives with nothing to check it against." }
+    ]
   });
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Generated Sentence",
-            "lines": [
-                  "'Annual plans receive a 20% discount [Doc 2].'",
-                  "Contains explicit inline citation"
-            ]
-      },
-      {
-            "title": "UI Clickable Badge",
-            "lines": [
-                  "User clicks '[Doc 2]'",
-                  "Sidebar opens showing 'PricingPolicy.pdf', Page 3"
-            ]
-      },
-      {
-            "title": "Audit Verification",
-            "lines": [
-                  "User reads original legal paragraph",
-                  "100% confidence & transparency"
-            ]
-      }
-]
+  TeachWidgets.predict("#predict1", {
+    q: "What will the checker say about \"Renewals are free [4].\"?",
+    a: ["passes", "number not in source", "no such source"],
+    c: 2,
+    why: "Only sources 1 and 2 exist. The 4 is a citation, not part of the claim, so it is never compared as a number."
   });
 
   TeachWidgets.trace("#trace1", {
+    label: "Check two sentences",
     code: [
-      "# Tracing Citation and Source Attribution in Generated Answers",
-      "def execute_flow():",
-      "    # Enforcing verifiable citations: inline source attr...",
-      "    return True"
-],
+      "import re",
+      "",
+      "sources = {",
+      "\u00a0\u00a0\u00a0\u00a01: \"Laptops can be borrowed for 7 days.\",",
+      "\u00a0\u00a0\u00a0\u00a02: \"Late laptops cost 5 euros a day.\",",
+      "}",
+      "answer = [",
+      "\u00a0\u00a0\u00a0\u00a0\"You can keep a laptop for 7 days [1].\",",
+      "\u00a0\u00a0\u00a0\u00a0\"A late laptop costs 8 euros a day [2].\",",
+      "\u00a0\u00a0\u00a0\u00a0\"Renewals are free [4].\",",
+      "]",
+      "",
+      "for sentence in answer:",
+      "\u00a0\u00a0\u00a0\u00a0cited = [int(n) for n in re.findall(r\"\\[(\\d+)\\]\", sentence)]",
+      "\u00a0\u00a0\u00a0\u00a0claim = re.sub(r\"\\[\\d+\\]\", \"\", sentence)",
+      "\u00a0\u00a0\u00a0\u00a0numbers = re.findall(r\"\\d+\", claim)",
+      "\u00a0\u00a0\u00a0\u00a0text = \" \".join(sources.get(n, \"\") for n in cited)",
+      "\u00a0\u00a0\u00a0\u00a0if not cited or any(n not in sources for n in cited):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0verdict = \"no such source\"",
+      "\u00a0\u00a0\u00a0\u00a0elif any(n not in re.findall(r\"\\d+\", text) for n in numbers):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0verdict = \"number not in source\"",
+      "\u00a0\u00a0\u00a0\u00a0else:",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0verdict = \"passes\"",
+      "\u00a0\u00a0\u00a0\u00a0print(f\"{verdict}: {sentence}\")"
+    ],
     steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Citation and Source Attribution in Generated Answers"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Uncited AI Answer"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Cited RAG Answer"
-            }
-      }
-]
+      { line: 12, vars: { sentence: "'You can keep a laptop for 7 days [1].'" } },
+      { line: 13, vars: { cited: "[1]" } },
+      { line: 15, vars: { numbers: "['7']" } },
+      { line: 16, vars: { text: "'Laptops can be borrowed for 7 days.'" } },
+      { line: 22, vars: { verdict: "'passes'" } },
+      { line: 12, vars: { sentence: "'A late laptop costs 8 euros a day [2].'" } },
+      { line: 13, vars: { cited: "[2]" } },
+      { line: 15, vars: { numbers: "['8']" } },
+      { line: 16, vars: { text: "'Late laptops cost 5 euros a day.'" } },
+      { line: 20, vars: { verdict: "'number not in source'" } }
+    ]
   });
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Inline source citations provide complete transparency by linking every generated claim directly to its underlying source {1} in the {2}."
-],
-    blanks: [
+  TeachWidgets.lab("#lab1", {
+    label: "Run it, then finish it",
+    task: "check already spots a source that does not exist. Add two more verdicts: \"no citation\" when a sentence cites nothing, and \"wrong number\" when a number in the claim is not in the cited text.",
+    starter: "import re\n\nsources = {1: \"The cafe opens at 9.\", 2: \"Coffee costs 3 euros.\"}\n\ndef check(sentence):\n    cited = [int(n) for n in re.findall(r\"\\[(\\d+)\\]\", sentence)]\n    claim = re.sub(r\"\\[\\d+\\]\", \"\", sentence)\n    if any(n not in sources for n in cited):\n        return \"no such source\"\n    return \"passes\"\n\nfor sentence in [\"The cafe opens at 9 [1].\", \"Coffee costs 4 euros [2].\", \"Tea is free.\", \"Cake is sold [7].\"]:\n    print(check(sentence), \"-\", sentence)\n",
+    solution: "import re\n\nsources = {1: \"The cafe opens at 9.\", 2: \"Coffee costs 3 euros.\"}\n\ndef check(sentence):\n    cited = [int(n) for n in re.findall(r\"\\[(\\d+)\\]\", sentence)]\n    claim = re.sub(r\"\\[\\d+\\]\", \"\", sentence)\n    if not cited:\n        return \"no citation\"\n    if any(n not in sources for n in cited):\n        return \"no such source\"\n    text = \" \".join(sources[n] for n in cited)\n    allowed = re.findall(r\"\\d+\", text)\n    if any(n not in allowed for n in re.findall(r\"\\d+\", claim)):\n        return \"wrong number\"\n    return \"passes\"\n\nfor sentence in [\"The cafe opens at 9 [1].\", \"Coffee costs 4 euros [2].\", \"Tea is free.\", \"Cake is sold [7].\"]:\n    print(check(sentence), \"-\", sentence)\n",
+    tests: [
       {
-            "a": [
-                  "document"
-            ],
-            "why": "Original source text passage"
+        code: "assert check(\"Tea is free.\") == \"no citation\"",
+        message: "A sentence without a citation gives \"no citation\""
       },
       {
-            "a": [
-                  "UI"
-            ],
-            "why": "User interface presentation"
+        code: "assert check(\"Coffee costs 4 euros [2].\") == \"wrong number\"",
+        message: "4 euros against a source saying 3 gives \"wrong number\""
+      },
+      { code: "assert check(\"Cake is sold [7].\") == \"no such source\"", message: "Source 7 gives \"no such source\"" },
+      {
+        code: "assert check(\"The cafe opens at 9 [1].\") == \"passes\"\nassert check(\"It opens at 9 and coffee is 3 euros [1][2].\") == \"passes\"",
+        message: "Correct sentences pass, with one source or two"
       }
-]
+    ],
+    hints: [
+      "An empty list counts as false, so you can write: if not cited",
+      "Join the text of the cited sources, then use re.findall to get its numbers.",
+      "Compare each number in claim with that list."
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "How can a web frontend turn raw text citations like '[Doc 1]' into interactive UI elements?",
-      a: ["By using regex to replace '(Doc N)' with clickable badge components that trigger preview modals displaying the source chunk","By deleting the citation","By converting the text to PDF","By playing an audio file"],
+      q: "Two documents were supplied and the answer cites document 5. What should your code do?",
+      a: [
+        "Reject or flag the citation",
+        "Show document 1 instead",
+        "Search the web for document 5",
+        "Remove the brackets and keep the claim"
+      ],
       c: 0,
-      why: "Parsing citation brackets into interactive components provides seamless document inspection."
+      why: "The citation points nowhere. Hiding it, or pointing it somewhere else, makes an unsupported claim look safe."
     },
     {
-      q: "What is 'Citation Hallucination' in RAG systems?",
-      a: ["When a model cites a document ID (e.g. (Doc 3)) that does not actually contain the information claimed in the sentence","A citation written in Latin","A citation with too many numbers","A broken URL link"],
-      c: 0,
-      why: "Models occasionally hallucinate citation tags that do not substantiate the claim."
+      q: "Which mistake does the checker miss?",
+      a: [
+        "Citing a document that does not exist",
+        "Writing 8 when the source says 5",
+        "Writing \"can\" instead of \"cannot\"",
+        "Writing 21 when the source says 7"
+      ],
+      c: 2,
+      why: "It compares source numbers and digits only. A changed meaning with no digits in it passes."
     },
     {
-      q: "How can you programmatically detect citation hallucinations in an automated test?",
-      a: ["Check whether key named entities and numbers in the cited sentence appear in the text of the referenced chunk","Ask the user if they agree","Count the number of characters","Check the server uptime"],
-      c: 0,
-      why: "Entity and keyword overlap verifies whether the cited chunk actually supports the claim."
+      q: "Why remove the bracketed numbers before looking for numbers in a sentence?",
+      a: [
+        "Brackets are not allowed in Python text",
+        "They would be read as facts",
+        "They make the sentence too long",
+        "The model adds them by accident"
+      ],
+      c: 1,
+      why: "In a sentence ending in a citation to source 2, that 2 is a pointer. Left in, it would be compared with the source as if it were a fact."
     },
     {
-      q: "Why do legal and medical professionals require source citations in AI tools?",
-      a: ["Because professionals are legally and ethically liable for their decisions and must verify facts against authoritative primary sources","Because citations look decorative","Because legal text requires numbers","Because models run faster with citations"],
-      c: 0,
-      why: "Professional liability demands verifiable source backing for all claims."
+      q: "What do Claude's built-in citations guarantee?",
+      a: [
+        "The cited passage proves the claim",
+        "The answer has no mistakes",
+        "Every sentence carries a citation",
+        "The cited passage exists"
+      ],
+      c: 3,
+      why: "The documentation promises valid pointers into your documents. Whether the passage supports the claim still needs checking."
     }
   ]);
 </script>

@@ -1,3 +1,3 @@
 # Mission — Retrieval-Augmented Generation (RAG)
 
-Master the art of grounding language models in private, up-to-date knowledge. Separate parametric reasoning from external facts, build offline ingestion and online query pipelines, implement recursive character chunking with overlap, enrich records with metadata filters, execute nearest-neighbor vector search, construct strictly grounded prompt templates, enforce verifiable inline source citations, and diagnose retrieval vs generation failures.
+Build, check and repair a small RAG system. Learn why a model gives fluent wrong answers, cut documents into chunks that make sense alone, find the right chunks with similarity scores and filters, write a prompt that keeps the model to its sources, check its citations, and trace a wrong answer to the stage that caused it.

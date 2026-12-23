@@ -25,33 +25,42 @@ window.TeachGlossary = [
   {
     id: "fundamentals", title: "RAG Fundamentals",
     terms: [
-      { term: "RAG", def: "Retrieval-Augmented Generation — augmenting LLM prompts with relevant external documents retrieved from a database.", lesson: 1, tags: ["rag","architecture"] },
-      { term: "Parametric Memory", def: "Factual knowledge encoded directly into the neural network weights during pre-training.", lesson: 1, tags: ["ai","memory"] },
-      { term: "Knowledge Cutoff", def: "The chronological date when a model's pre-training dataset ended, after which it has zero knowledge.", lesson: 1, tags: ["models","limits"] }
+      { term: "RAG", def: "Retrieval-augmented generation: find text that is relevant to a question, put it in the prompt, and let the model answer from it.", lesson: 1, tags: ["rag","architecture"] },
+      { term: "Hallucination", def: "A fluent, confident model answer that is not true or not supported by its sources.", lesson: 1, tags: ["models","limits"] },
+      { term: "Parametric Memory", def: "Facts a model absorbed into its internal numbers (parameters) during training, as opposed to text it is shown.", lesson: 1, tags: ["ai","memory"] },
+      { term: "Knowledge Cutoff", def: "The date a model's training data ends. Later facts must be supplied in the prompt.", lesson: 1, tags: ["models","limits"] },
+      { term: "Token", def: "A short piece of text, often part of a word. Models read and write in tokens.", lesson: 1, tags: ["models","text"] }
     ]
   },
   {
     id: "pipeline", title: "Pipeline & Chunking",
     terms: [
-      { term: "Ingestion Pipeline", def: "The offline workflow that parses, chunks, embeds, and indexes documents into a vector database.", lesson: 2, tags: ["data","pipeline"] },
-      { term: "Recursive Splitting", def: "A chunking algorithm that splits on a prioritized hierarchy of natural boundaries (\n\n, \n, period).", lesson: 3, tags: ["chunking","nlp"] },
-      { term: "Chunk Overlap", def: "Repeating a small percentage (10-20%) of text across adjacent chunks to preserve boundary context.", lesson: 4, tags: ["chunking","context"] }
+      { term: "Ingestion Pipeline", def: "The work done before any question arrives: parse documents, cut them into chunks, embed the chunks and index them.", lesson: 2, tags: ["data","pipeline"] },
+      { term: "Embedding", def: "A list of numbers that stands for a text, made so that texts with similar meanings get similar numbers.", lesson: 2, tags: ["embeddings","search"] },
+      { term: "Index", def: "The stored embeddings of all chunks, ready to be searched.", lesson: 2, tags: ["search","pipeline"] },
+      { term: "Chunk", def: "A short passage cut from a document. The unit that is embedded, retrieved and cited.", lesson: 3, tags: ["chunking"] },
+      { term: "Parsing", def: "Pulling the useful text out of a file and leaving out menus, layout and other clutter.", lesson: 3, tags: ["data","pipeline"] },
+      { term: "Recursive Splitting", def: "Cutting at the largest natural break first (blank lines), then line breaks, then spaces, only while a piece is still too long.", lesson: 3, tags: ["chunking","nlp"] },
+      { term: "Chunk Overlap", def: "Repeating the end of one chunk at the start of the next, so a fact on the boundary appears whole at least once.", lesson: 4, tags: ["chunking","context"] },
+      { term: "Metadata", def: "Labels stored with a chunk, such as its source, date and who may read it. Used to filter and to cite.", lesson: 4, tags: ["filtering","data"] }
     ]
   },
   {
     id: "retrieval", title: "Retrieval & Grounding",
     terms: [
-      { term: "Top-K Retrieval", def: "Retrieving the K nearest neighbor document chunks with the highest vector similarity scores.", lesson: 5, tags: ["retrieval","search"] },
-      { term: "Grounding Directive", def: "A strict system prompt instruction requiring the model to answer using only provided context documents.", lesson: 6, tags: ["prompting","safety"] },
-      { term: "Source Attribution", def: "Inline citations linking generated statements directly to verifiable source document IDs and pages.", lesson: 7, tags: ["citations","auditability"] }
+      { term: "Cosine Similarity", def: "A score for how closely two vectors point the same way. 1 means the same direction, 0 means at right angles.", lesson: 5, tags: ["similarity","search"] },
+      { term: "Top-K Retrieval", def: "Returning the k chunks that score best against the question. It returns k chunks even if none are relevant.", lesson: 5, tags: ["retrieval","search"] },
+      { term: "Grounding Directive", def: "A prompt instruction to answer only from the supplied documents, usually with a fallback for when they lack the answer.", lesson: 6, tags: ["prompting","safety"] },
+      { term: "Source Attribution", def: "Marking each statement in an answer with the document that supports it, so a reader can check it.", lesson: 7, tags: ["citations","auditability"] }
     ]
   },
   {
     id: "triage", title: "Search & Triage",
     terms: [
-      { term: "Hybrid Search", def: "Combining sparse lexical keyword search (BM25) with dense semantic vector search for balanced retrieval.", lesson: 8, tags: ["search","hybrid"] },
-      { term: "Retrieval Failure", def: "A RAG defect where the vector database fails to include the correct supporting documents in Top-K.", lesson: 8, tags: ["debugging","rag"] },
-      { term: "Generation Failure", def: "A RAG defect where the model receives the correct chunks but misinterprets or ignores them.", lesson: 8, tags: ["debugging","rag"] }
+      { term: "Hybrid Search", def: "Running keyword search and search by meaning together and combining the results. Keywords catch exact codes and names.", lesson: 8, tags: ["search","hybrid"] },
+      { term: "Missing Content", def: "A failure where no document holds the answer, so no search or prompt can produce it.", lesson: 8, tags: ["debugging","rag"] },
+      { term: "Retrieval Failure", def: "A failure where the answer is in the documents but its chunk was not retrieved.", lesson: 8, tags: ["debugging","rag"] },
+      { term: "Generation Failure", def: "A failure where the right chunk was in the prompt but the model ignored or misread it.", lesson: 8, tags: ["debugging","rag"] }
     ]
   }
 ];

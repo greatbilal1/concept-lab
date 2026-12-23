@@ -27,65 +27,134 @@
 
   <h1 class="lesson-title">Chunk Overlap and Metadata Tagging</h1>
   <p class="lesson-lede">
-    Preventing boundary blindness with chunk overlap (10-20%) and enriching chunks with structured metadata tags.
+    A visitor asks to borrow a laptop, and the assistant says "90 days". The sentence is real, and the search found it correctly. It came from the staff guide. The chunk was missing a label.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to configure chunk overlap and enrich vector records with structured metadata.</span>
-    <span><b>Mission link</b> Mastering chunk overlap and metadata tagging across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Work out where overlapping chunks start, and filter chunks by label before ranking</span>
+    <span><b>Mission link</b> Chunks that survive bad cuts and reach only the right people</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Chunk Overlap and Metadata Tagging</h2>
-  <p>Even with the best text splitters, boundaries must occur somewhere. If a vital fact spans the seam between Chunk 1 and Chunk 2, a query might fail to retrieve either chunk because the complete thought is divided. The simple, universal defense is <strong>Chunk Overlap</strong>.</p>
+  <h2><span class="n">1</span>Overlap: repeat a little</h2>
+  <p>
+    Some text has no headings to cut at, such as a transcript. Fixed sizes are then the simple choice, and some
+    cuts will land in the middle of a fact. <b>Overlap</b> repeats the end of one chunk at the start of the next:
+  </p>
+  <pre><code data-lang="python">def chunk_words(text, size, overlap):
+    words = text.split()
+    step = size - overlap
+    last = max(len(words) - overlap, 1)
+    chunks = []
+    for start in range(0, last, step):
+        piece = " ".join(words[start:start + size])
+        chunks.append(piece)
+    return chunks
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Preventing boundary blindness with chunk overlap (10-20%) and enriching chunks with structured metadata tags.
-  </div>
+rule = "Laptops can be borrowed for 7 days. After that the late fee is 5 euros for each day."
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Chunk Overlap Architecture</h2>
-  <p>By configuring a <strong>10% to 20% overlap</strong> (e.g. a 500-token chunk with a 50-token overlap), the ending of Chunk 1 is repeated at the beginning of Chunk 2:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Metadata-Enriched Document Chunk</h2>
-  <pre><code># The Overlapping Chunk Seam:
-# Chunk 1: [Tokens 0   -> 500]
-# Chunk 2: [Tokens 450 -> 950]  (Tokens 450-500 exist in BOTH chunks!)
-# Chunk 3: [Tokens 900 -> 1400] (Tokens 900-950 exist in BOTH chunks!)</code></pre><p>In addition to overlap, high-performance RAG enriches every chunk with <strong>Structured Metadata</strong>:</p><ul><li><strong>Document Provenance:</strong> `source: "docs/billing.md"`, `title: "Invoice API Guide"`.</li><li><strong>Hierarchy:</strong> `header: "Refund Calculations"`, `section_id: "3.2"`.</li><li><strong>Access Control & Filtering:</strong> `tenant_id: "org_42"`, `role: "admin"`, `updated_at: "2026-03-31"`.</li></ul><p>Metadata allows your vector database to perform <strong>Filtered Vector Search</strong>: <em>'Find chunks semantically similar to "refund", BUT ONLY where tenant_id == org_42 and role == admin.'</em></p><div class="callout"><p><strong>Security Law:</strong> Never rely on vector similarity alone for multi-tenant data isolation! Always filter by tenant_id using explicit database metadata filters.</p></div>
-
+print(chunk_words(rule, size=8, overlap=0))
+print(chunk_words(rule, size=8, overlap=3))</code></pre>
+  <pre><code data-lang="text">['Laptops can be borrowed for 7 days. After', 'that the late fee is 5 euros for', 'each day.']
+['Laptops can be borrowed for 7 days. After', '7 days. After that the late fee is', 'late fee is 5 euros for each day.']</code></pre>
+  <p>
+    Without overlap, "5 euros for" and "each day" are in different chunks. With an overlap of
+    3 words, the last chunk holds the whole fact.
+  </p>
   <div id="trace1"></div>
+  <p>
+    Each chunk starts <code>size - overlap</code> words after the one before. The <code>last</code> line stops
+    the loop before it makes a chunk that only repeats words already covered, and
+    <code>max(…, 1)</code> keeps very short texts from vanishing.
+  </p>
+  <div id="predict1"></div>
+  <div class="note">
+    <span class="note-label">How much?</span>
+    There is no fixed rule. Microsoft's guide suggests starting at 512 tokens with 25% overlap and then testing;
+    the same page also gives 10-15% as an example. More overlap means more chunks to store, and the same
+    sentence can come back twice in your results.
+  </div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the chunk enrichment sentence</p>
+  <h2><span class="n">2</span>Metadata: label every chunk</h2>
+  <p>
+    <b>Metadata</b> is information <i>about</i> a chunk, stored next to its text: which file it came from, when
+    it was updated, who may read it. Here it stops the staff rule from reaching a visitor:
+  </p>
+  <pre><code data-lang="python">records = [
+    {"text": "Staff may borrow a laptop for 90 days.",
+     "source": "staff-guide.md", "audience": "staff"},
+    {"text": "Laptops can be borrowed for 7 days.",
+     "source": "handbook.md", "audience": "public"},
+    {"text": "Books can be borrowed for 21 days.",
+     "source": "handbook.md", "audience": "public"},
+]
 
+def score(question, text):
+    asked = set(question.lower().strip("?").split())
+    return len(asked &amp; set(text.lower().strip(".").split()))
+
+question = "Can I borrow a laptop for longer?"
+
+def best(rows):
+    return max(rows, key=lambda row: score(question, row["text"]))
+
+public = [row for row in records if row["audience"] == "public"]
+
+print("No filter:  ", best(records)["text"])
+print("With filter:", best(public)["text"], "from", best(public)["source"])</code></pre>
+  <pre><code data-lang="text">No filter:   Staff may borrow a laptop for 90 days.
+With filter: Laptops can be borrowed for 7 days. from handbook.md</code></pre>
+  <p>
+    The staff chunk really is the closest match: it shares "borrow", "a", "laptop" and "for" with the question.
+    Similarity measures topic. It knows nothing about permission, so permission must be a separate, exact check.
+  </p>
+
+  <h2><span class="n">3</span>Filter first, then rank</h2>
+  <p>
+    Suppose you take the best 3 chunks and <i>then</i> drop the staff ones. If all 3 were from the staff guide, you are
+    left with nothing, although a public answer existed. Filtering first avoids that.
+    Vector databases take the filter as part of the search. In Chroma:
+  </p>
+  <pre><code data-lang="python"># Needs: pip install chromadb, and a collection that already holds your chunks
+results = collection.query(
+    query_texts=["Can I borrow a laptop for longer?"],
+    n_results=3,
+    where={"audience": "public"},
+)</code></pre>
+  <div class="note warn">
+    <span class="note-label">Watch out</span>
+    Take the filter value from the signed-in user on your server. Never take it from the question, and never
+    rely on asking the model to keep a secret it has already been shown.
+  </div>
+
+  <h2><span class="n">4</span>Practice: do the arithmetic</h2>
+  <p>You split a 500-word transcript with <code>size=100</code> and <code>overlap=20</code>.</p>
   <div id="fill1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to configure chunk overlap and enrich vector records with structured metadata.</p>
+    <p>You can work out chunk positions for any size and overlap, and you filter by label before ranking.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where chunk overlap and metadata tagging applies.</li>
-    <li>Author a unit test or verification script exercising chunk overlap and metadata tagging.</li>
-    <li>Document team architectural conventions regarding chunk overlap and metadata tagging.</li>
+    <li>Call <code>chunk_words(rule, size=8, overlap=8)</code> and read the error. Explain it using <code>step</code>.</li>
+    <li>List the labels each chunk of your own documents would need. Start with source, date and who may read it.</li>
+    <li>Go on to <a href="0005-retrieving-top-k-chunks.html">Lesson 05, Retrieving the Top-K Chunks with Vector Similarity</a>, where word counting gives way to proper similarity scores.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Chunk Overlap and Metadata Tagging.
+    <a href="https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents">Microsoft Learn: Chunk documents</a>, the section "Content overlap considerations". For filters, see <a href="https://docs.trychroma.com/docs/querying-collections/metadata-filtering">Chroma: Metadata filtering</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "does overlap help if I split by section?", "can I filter by date?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -102,128 +171,93 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is adding a 10% to 20% 'Chunk Overlap' between consecutive passages critical in RAG?",
-    a: ["It ensures that concepts, pronouns, and sentences spanning the boundary between two chunks are preserved in both chunks","It makes documents 10x longer","It reduces database storage costs","It translates text into French"],
-    c: 0,
-    why: "Overlap guarantees that boundary-spanning sentences and pronoun antecedents are captured completely."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Chunk 1 (Tokens 0-500)",
-            "lines": [
-                  "Contains first paragraph",
-                  "Ending 50 tokens overlap into Chunk 2"
-            ]
-      },
-      {
-            "title": "Overlapping Seam (Tokens 450-500)",
-            "lines": [
-                  "Repeated in both chunks",
-                  "Guarantees complete boundary thoughts"
-            ]
-      },
-      {
-            "title": "Chunk 2 (Tokens 450-950)",
-            "lines": [
-                  "Begins with overlapping context",
-                  "Maintains pronoun & entity continuity"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
+    label: "Size 8, overlap 3",
     code: [
-      "# Tracing Chunk Overlap and Metadata Tagging",
-      "def execute_flow():",
-      "    # Preventing boundary blindness with chunk overlap (...",
-      "    return True"
-],
+      "def chunk_words(text, size, overlap):",
+      "\u00a0\u00a0\u00a0\u00a0words = text.split()",
+      "\u00a0\u00a0\u00a0\u00a0step = size - overlap",
+      "\u00a0\u00a0\u00a0\u00a0last = max(len(words) - overlap, 1)",
+      "\u00a0\u00a0\u00a0\u00a0chunks = []",
+      "\u00a0\u00a0\u00a0\u00a0for start in range(0, last, step):",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0piece = \" \".join(words[start:start + size])",
+      "\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0chunks.append(piece)",
+      "\u00a0\u00a0\u00a0\u00a0return chunks"
+    ],
     steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Chunk Overlap and Metadata Tagging"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vector Embedding"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Payload & Metadata"
-            }
-      }
-]
+      { line: 1, vars: { "len(words)": "18" } },
+      { line: 2, vars: { step: "5" } },
+      { line: 3, vars: { last: "15" } },
+      { line: 5, vars: { start: "0" } },
+      { line: 6, vars: { piece: "'Laptops can be borrowed for 7 days. After'" } },
+      { line: 5, vars: { start: "5" } },
+      { line: 6, vars: { piece: "'7 days. After that the late fee is'" } },
+      { line: 5, vars: { start: "10" } },
+      { line: 6, vars: { piece: "'late fee is 5 euros for each day.'" } },
+      { line: 8, vars: { "len(chunks)": "3" } }
+    ]
+  });
+
+  TeachWidgets.predict("#predict1", {
+    q: "You keep size at 8 and raise overlap from 3 to 6. What happens to the number of chunks?",
+    a: ["It stays the same", "It goes up", "It goes down"],
+    c: 1,
+    why: "The step shrinks from 5 words to 2, so more chunks are needed to reach the end of the text."
   });
 
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
+    label: "Work it out",
     lines: [
-      "Chunk overlap preserves context across boundaries, while structured {1} enables hard filtering by tenant ID and access {2}."
-],
+      "Each chunk starts <0> words after the one before.",
+      "The third chunk starts at word number <1> (the first starts at 0).",
+      "The function above returns <2> chunks."
+    ],
     blanks: [
-      {
-            "a": [
-                  "metadata"
-            ],
-            "why": "Structured tags attached to chunks"
-      },
-      {
-            "a": [
-                  "permissions"
-            ],
-            "why": "Role-based access control rules"
-      }
-]
+      { a: ["80"], why: "100 - 20 = 80." },
+      { a: ["160"], why: "0, 80, 160." },
+      { a: ["6"], why: "Starts at 0, 80, 160, 240, 320 and 400." }
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "What is the recommended percentage of overlap when chunking text for RAG?",
-      a: ["10% to 20% of the chunk size (e.g. 50 tokens overlap on a 500-token chunk)","100% overlap (every chunk is identical)","Zero overlap is always best","80% overlap"],
-      c: 0,
-      why: "10-20% overlap reliably preserves boundary context without causing excessive index bloat."
+      q: "What problem does overlap solve?",
+      a: [
+        "Chunks that hold private text",
+        "Files that are slow to parse",
+        "Facts cut in two at a boundary",
+        "Questions with spelling mistakes"
+      ],
+      c: 2,
+      why: "Repeating the boundary text gives a cut fact a second chance to appear whole. It does nothing for privacy, parsing speed or spelling."
     },
     {
-      q: "Why is metadata filtering essential in multi-tenant SaaS applications using RAG?",
-      a: ["It mathematically guarantees that users can only retrieve chunks belonging to their own organization (preventing cross-tenant data leaks)","It speeds up Python","It encrypts the hard drive","It reduces electricity costs"],
+      q: "Size is 200 words and overlap is 50. Where does the second chunk start?",
+      a: ["At word 150", "At word 200", "At word 50", "At word 250"],
       c: 0,
-      why: "Metadata filtering enforces strict multi-tenant boundaries at the database query level."
+      why: "The step is 200 - 50 = 150. Starting at 200 would mean no overlap at all."
     },
     {
-      q: "What metadata attribute helps users verify where an answer came from?",
-      a: ["The source file path, document title, and page number or URL","The CPU temperature","The database port number","The author's phone number"],
-      c: 0,
-      why: "Source paths and page numbers provide verifiable citation provenance."
+      q: "Why was the staff rule retrieved for a visitor?",
+      a: [
+        "The staff file was the newest one",
+        "It shared the most words",
+        "The visitor was signed in as staff",
+        "The model preferred longer loans"
+      ],
+      c: 1,
+      why: "It was the closest match on words. Nothing in a similarity score checks who is asking."
     },
     {
-      q: "How does prepending the document title or section header to the chunk text improve embedding quality?",
-      a: ["It contextualizes the chunk's vector with global document topic information, preventing ambiguous chunks from floating in isolation","It makes the file smaller","It compiles the text","It turns off logging"],
-      c: 0,
-      why: "Adding section context anchors isolated paragraphs to their overarching document theme."
+      q: "You take the top 3 and then remove staff chunks. What can go wrong?",
+      a: [
+        "Staff chunks are deleted from the index",
+        "The remaining chunks lose their labels",
+        "The scores have to be recalculated",
+        "You may be left with no chunks at all"
+      ],
+      c: 3,
+      why: "If staff chunks filled all three places, nothing is left, even though a public chunk was ranked fourth. Filter first."
     }
   ]);
 </script>

@@ -30,11 +30,24 @@ A course leaves draft when every lesson passes.
 - For a claim that can change (prices, limits, versions), link the source and give the date.
 - If you cannot confirm it, remove it.
 
+## Rewriting a draft course
+
+The [RAG course](../courses/rag/course.html) is the model. What worked there:
+
+1. Before writing, choose one small example for the whole course, whose failures show up when the code runs.
+2. Let a script run the samples and paste their real output and trace values. Do not type them.
+3. Look for a source for every claim. Drop fixed numbers and "always" rules that no source backs.
+4. Label samples that need a package or a key, and check them against the current official docs.
+5. Write fill-in blanks as `<0>`, `<1>`. The old template used `{0}`, which shows no input box.
+6. Escape `<` as `&lt;` in trace values. They are inserted as HTML.
+7. Update the course's terms in `data/glossary.js` too.
+8. When every lesson passes, remove `draft: true` and the notice on the course page together.
+
 ## Two examples
 
 Scored on 23 December 2026.
 
-| Check | [Bits and binary](../courses/how-computers-work/lessons/0001-bits-and-binary.html) | [Document parsing and chunking](../courses/rag/lessons/0003-document-parsing-and-chunking.html) |
+| Check | [Bits and binary](../courses/how-computers-work/lessons/0001-bits-and-binary.html) | [Document parsing and chunking, before its rewrite](https://github.com/greatbilal1/concept-lab/blob/1f0f597/courses/rag/lessons/0003-document-parsing-and-chunking.html) |
 |---|---|---|
 | Hook | 2: every photo and song is a row of switches | 0: a list of four techniques |
 | One outcome | 2: count in binary on your fingers | 1: a real skill, but nothing to test |

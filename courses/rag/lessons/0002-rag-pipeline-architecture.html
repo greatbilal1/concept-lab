@@ -27,72 +27,115 @@
 
   <h1 class="lesson-title">The RAG Pipeline Architecture: Ingest, Embed, Retrieve, Generate</h1>
   <p class="lesson-lede">
-    The four foundational phases of RAG: Ingestion (parsing), Embedding (vectorization), Retrieval (search), and Generation (synthesis).
+    People draw RAG as a wall of boxes: loaders, splitters, vector stores, orchestrators. The whole thing also fits in about 20 lines of Python. Build the small one first and the boxes stop being mysterious.
   </p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the complete four-stage RAG pipeline architecture.</span>
-    <span><b>Mission link</b> Mastering the rag pipeline architecture: ingest, embed, retrieve, generate across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Name the four stages and say what each one hands to the next</span>
+    <span><b>Mission link</b> The map for the rest of the course</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The RAG Pipeline Architecture: Ingest, Embed, Retrieve, Generate</h2>
-  <p>A production Retrieval-Augmented Generation system operates across two separate operational timelines: the <strong>Offline Ingestion Pipeline</strong> and the <strong>Online Query Pipeline</strong>.</p>
+  <h2><span class="n">1</span>Four stages, two moments</h2>
+  <div id="diagram1"></div>
+  <ul>
+    <li><b>Ingest</b>: read your documents and cut them into short passages called <b>chunks</b>.</li>
+    <li><b>Embed</b>: turn each chunk into numbers that can be compared. The numbers are an <b>embedding</b>. The stored set of them is the <b>index</b>.</li>
+    <li><b>Retrieve</b>: turn the question into numbers the same way and pick the closest chunks.</li>
+    <li><b>Generate</b>: put those chunks in the prompt and let the model write the answer.</li>
+  </ul>
+  <p>
+    The first two happen <b>before</b> anyone asks, and again when a document changes. The last two
+    happen for <b>every question</b>.
+  </p>
 
+  <h2><span class="n">2</span>All four in one file</h2>
+  <p>
+    This version runs with plain Python. Its <code>embed</code> just counts words. A real system
+    calls an embedding model there, which can also match different words with a similar meaning.
+    Everything around it keeps the same shape.
+  </p>
+  <pre><code data-lang="python">from collections import Counter
+
+chunks = [
+    "Books can be borrowed for 21 days.",
+    "Laptops can be borrowed for 7 days.",
+    "The cafe opens at 9 in the morning.",
+]
+
+def embed(text):
+    return Counter(text.lower().strip(".?").split())
+
+def score(a, b):
+    return sum(a[word] * b[word] for word in a)
+
+# Ingest and embed: done once, before anyone asks
+index = [(embed(chunk), chunk) for chunk in chunks]
+
+# Retrieve: done for every question
+question = "How long can laptops be borrowed?"
+query = embed(question)
+scores = [score(query, vector) for vector, chunk in index]
+best = index[scores.index(max(scores))][1]
+
+# Generate: this prompt is what the model receives
+prompt = f"Answer from this text only: {best}\nQuestion: {question}"
+print(prompt)</code></pre>
+  <div id="predict1"></div>
+  <div id="trace1"></div>
+  <p>The output is the finished prompt. Sending it to a model is the only step left out:</p>
+  <pre><code data-lang="text">Answer from this text only: Laptops can be borrowed for 7 days.
+Question: How long can laptops be borrowed?</code></pre>
+
+  <h2><span class="n">3</span>The rule that joins the two halves</h2>
+  <p>
+    Look at where <code>embed</code> is called: once on the chunks and once on the question.
+    The scores mean something only because both sides were turned into numbers in a matching way.
+    Embed the chunks with one model and the question with an unrelated one, and the
+    comparison is meaningless, even if both give lists of the same length.
+  </p>
   <div class="note">
     <span class="note-label">Key idea</span>
-    The four foundational phases of RAG: Ingestion (parsing), Embedding (vectorization), Retrieval (search), and Generation (synthesis).
+    Chunks and questions must be embedded by the same model, or by two models that were
+    <b>trained as a pair</b>. If you change the embedding model, embed every chunk again.
   </div>
 
-  <div id="predict1"></div>
+  <h2><span class="n">4</span>Why keep facts outside the model?</h2>
+  <p>
+    Because you can swap them. The paper that named RAG tested this. The authors asked about 82 world leaders
+    who had changed between a 2016 and a 2018 copy of Wikipedia. When the index and the leaders came from the same
+    year, about 70% of answers were right (70% for 2016, 68% for 2018). When the years did not match,
+    it was 12% or less. The model itself was never retrained; only the index changed.
+  </p>
 
-  <h2><span class="n">2</span>The Complete RAG Architecture</h2>
-  <p><strong>1. The Offline Ingestion Pipeline (Document Preparation):</strong></p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Embedding Model Symmetry</h2>
-  <ul><li><strong>Parse:</strong> Extract clean raw text from diverse formats (PDFs, Markdown, Word docs, HTML).</li><li><strong>Chunk:</strong> Split long documents into small, cohesive passages (e.g. 300 to 500 tokens).</li><li><strong>Embed:</strong> Convert each chunk into a vector using an embedding model (e.g. `text-embedding-3-small`).</li><li><strong>Index:</strong> Store the vectors and chunk text in a Vector Database with metadata tags.</li></ul><p><strong>2. The Online Query Pipeline (Runtime Inference):</strong></p><ul><li><strong>Embed Query:</strong> When a user asks a question, embed their query using the <em>exact same embedding model</em>.</li><li><strong>Retrieve (Top-K):</strong> Query the vector database for the top $K$ chunks (e.g. $K=5$) with the highest cosine similarity.</li><li><strong>Synthesize (Generate):</strong> Inject the retrieved chunks into a prompt template alongside the user's question, instructing the LLM to generate a grounded answer!</li></ul><pre><code># The Complete RAG Flow in Pseudocode:
-# OFFLINE:
-chunks = chunk_document(raw_pdf)
-vectors = embedding_model.encode(chunks)
-vector_db.insert(vectors, chunks)
-
-# ONLINE:
-query_vector = embedding_model.encode(user_query)
-top_chunks = vector_db.search(query_vector, top_k=3)
-prompt = f"Answer using these facts:\n{top_chunks}\n\nQuestion: {user_query}"
-final_answer = llm.generate(prompt)</code></pre><div class="callout"><p><strong>The Symmetry Rule:</strong> You must always use the <em>exact same embedding model</em> for querying that you used for indexing. If you index with BGE and query with OpenAI, the vector spaces are incompatible!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the RAG pipeline sentence</p>
-
+  <h2><span class="n">5</span>Practice: put a name to each job</h2>
+  <p>Type <b>ingest</b>, <b>embed</b>, <b>retrieve</b> or <b>generate</b>.</p>
   <div id="fill1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the complete four-stage RAG pipeline architecture.</p>
+    <p>You can name the four stages, say which run before a question arrives, and point to each one in a working program.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">6</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">7</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the rag pipeline architecture: ingest, embed, retrieve, generate applies.</li>
-    <li>Author a unit test or verification script exercising the rag pipeline architecture: ingest, embed, retrieve, generate.</li>
-    <li>Document team architectural conventions regarding the rag pipeline architecture: ingest, embed, retrieve, generate.</li>
+    <li>Save the program and change the question to <code>When does the cafe open?</code>. Check which chunk it picks and which words matched.</li>
+    <li>Now ask <code>What are the opening hours?</code>. It picks the right chunk, but only because of the word "the". Counting words cannot see that "opening" and "opens" are related.</li>
+    <li>Go on to <a href="0003-document-parsing-and-chunking.html">Lesson 03, Document Parsing and Chunking Strategies</a>. The three chunks here were typed by hand; next you cut them out of a real document.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The RAG Pipeline Architecture: Ingest, Embed, Retrieve, Generate.
+    <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a> (Lewis and others, 2020), the paper that introduced the name. Section 2 describes the retriever and the generator; section 4.5 is the index-swapping test above.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby, your eye assistant, anything: "where does the vector database fit?", "how often should I rebuild the index?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,121 +152,120 @@ final_answer = llm.generate(prompt)</code></pre><div class="callout"><p><strong>
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What are the two major operational phases of any RAG architecture?",
-    a: ["The Offline Ingestion Pipeline (preparing documents) and the Online Query Pipeline (retrieving and answering)","The Input Phase and the Delete Phase","The Python Phase and the C Phase","The Training Phase and the Testing Phase"],
-    c: 0,
-    why: "RAG divides into an offline ingestion pipeline (parse, chunk, embed, index) and an online query loop (embed query, search, prompt, generate)."
-  });
-
   TeachWidgets.diagram("#diagram1", {
     boxes: [
-      {
-            "title": "Offline Ingestion Pipeline",
-            "lines": [
-                  "PDF / Markdown -> Chunking -> Embedding Model",
-                  "Stored in Vector DB (pgvector / Chroma)"
-            ]
-      },
-      {
-            "title": "Online Query Pipeline",
-            "lines": [
-                  "User Query -> Embed Query -> Vector Search",
-                  "Top-K Chunks + Prompt -> LLM -> Grounded Answer"
-            ]
-      }
-]
+      { title: "1. Ingest", lines: ["before questions", "documents to chunks"] },
+      { title: "2. Embed", lines: ["before questions", "chunks to numbers"] },
+      { title: "3. Retrieve", lines: ["every question", "numbers to best chunks"] },
+      { title: "4. Generate", lines: ["every question", "chunks to answer"] }
+    ]
+  });
+
+  TeachWidgets.predict("#predict1", {
+    q: "How many words does the question share with the books chunk?",
+    a: ["None", "Three", "Four"],
+    c: 1,
+    why: "\"can\", \"be\" and \"borrowed\" match the books chunk, so it scores 3. The laptops chunk has those plus \"laptops\", so it wins with 4. One word decides it."
   });
 
   TeachWidgets.trace("#trace1", {
+    label: "Follow one question through",
     code: [
-      "# Tracing The RAG Pipeline Architecture: Ingest, Embed, Retrieve, Generate",
-      "def execute_flow():",
-      "    # The four foundational phases of RAG: Ingestion (pa...",
-      "    return True"
-],
+      "from collections import Counter",
+      "",
+      "chunks = [",
+      "\u00a0\u00a0\u00a0\u00a0\"Books can be borrowed for 21 days.\",",
+      "\u00a0\u00a0\u00a0\u00a0\"Laptops can be borrowed for 7 days.\",",
+      "\u00a0\u00a0\u00a0\u00a0\"The cafe opens at 9 in the morning.\",",
+      "]",
+      "",
+      "def embed(text):",
+      "\u00a0\u00a0\u00a0\u00a0return Counter(text.lower().strip(\".?\").split())",
+      "",
+      "def score(a, b):",
+      "\u00a0\u00a0\u00a0\u00a0return sum(a[word] * b[word] for word in a)",
+      "",
+      "# Ingest and embed: done once, before anyone asks",
+      "index = [(embed(chunk), chunk) for chunk in chunks]",
+      "",
+      "# Retrieve: done for every question",
+      "question = \"How long can laptops be borrowed?\"",
+      "query = embed(question)",
+      "scores = [score(query, vector) for vector, chunk in index]",
+      "best = index[scores.index(max(scores))][1]",
+      "",
+      "# Generate: this prompt is what the model receives",
+      "prompt = f\"Answer from this text only: {best}\\nQuestion: {question}\"",
+      "print(prompt)"
+    ],
     steps: [
       {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The RAG Pipeline Architecture: Ingest, Embed, Retrieve, Generate"
-            }
+        line: 15,
+        vars: { "chunks in index": "3", "index[1] words": "['laptops', 'can', 'be', 'borrowed', 'for', '7', 'days']" }
       },
+      { line: 18, vars: { question: "'How long can laptops be borrowed?'" } },
+      { line: 19, vars: { "query words": "['how', 'long', 'can', 'laptops', 'be', 'borrowed']" } },
+      { line: 20, vars: { scores: "[3, 4, 0]" } },
+      { line: 21, vars: { best: "'Laptops can be borrowed for 7 days.'" } },
       {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Symmetric (Correct)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Asymmetric (Broken!)"
-            }
+        line: 24,
+        vars: {
+          prompt: "'Answer from this text only: Laptops can be borrowed for 7 days.\\nQuestion: How long can laptops be borrowed?'"
+        }
       }
-]
+    ]
   });
 
   TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
+    label: "Name the stage",
     lines: [
-      "The RAG architecture consists of an offline {1} pipeline to chunk and embed documents, and an online {2} pipeline to retrieve and synthesize answers."
-],
+      "Cut a PDF into short passages: <0>",
+      "Find the chunks closest to the question: <1>",
+      "Write the reply from the chosen chunks: <2>",
+      "Turn each stored chunk into numbers: <3>"
+    ],
     blanks: [
-      {
-            "a": [
-                  "ingestion"
-            ],
-            "why": "Document processing and indexing"
-      },
-      {
-            "a": [
-                  "query"
-            ],
-            "why": "Real-time user search and generation"
-      }
-]
+      { a: ["ingest", "ingestion"], why: "Documents become chunks." },
+      { a: ["retrieve", "retrieval"], why: "Search happens per question." },
+      { a: ["generate", "generation"], why: "The model writes." },
+      { a: ["embed", "embedding"], why: "Text becomes numbers." }
+    ]
   });
 
   TeachQuiz.mount("#quiz", [
     {
-      q: "What happens if a developer indexes documents using OpenAI text-embedding-3 but queries the database using Cohere embed?",
-      a: ["Search fails completely because the two models use different coordinate dimensions and incompatible semantic vector spaces","It works with 50% accuracy","The database automatically translates vectors","The computer restarts"],
-      c: 0,
-      why: "Different embedding models construct incompatible geometric spaces; query and index models must match."
+      q: "Which work is done again for every question?",
+      a: ["Cutting documents into chunks", "Embedding all the chunks", "Embedding the question", "Building the index"],
+      c: 2,
+      why: "Each new question needs its own embedding. Chunks are cut, embedded and indexed ahead of time."
     },
     {
-      q: "Why must large documents be broken into chunks before indexing in a vector database?",
-      a: ["Embedding a 100-page book as one vector blurs distinct topics into an indistinct average; chunks isolate specific facts","Vector databases only store 10 words","PDF files cannot be read without chunking","To save hard drive space"],
+      q: "You switch to a new embedding model. What must you do?",
+      a: [
+        "Embed every stored chunk again",
+        "Rewrite the prompt template",
+        "Ask shorter questions",
+        "Nothing, if the vectors are the same length"
+      ],
       c: 0,
-      why: "Chunking preserves localized semantic specificity, enabling precise retrieval."
+      why: "Old and new numbers cannot be compared. Equal length does not help: each model gives its numbers a different meaning."
     },
     {
-      q: "What is 'Top-K' in a vector database query?",
-      a: ["The number of most similar candidate document chunks returned by the vector search (e.g. top 3 or top 5)","The top-ranked developer on the team","The temperature setting of the database","The number of CPU cores used"],
-      c: 0,
-      why: "Top-K specifies how many nearest-neighbor chunks to retrieve for prompt context."
+      q: "In the 20-line program, what does the model finally receive?",
+      a: [
+        "The full list of chunks",
+        "The scores and the index",
+        "Only the question, with no chunk",
+        "The best chunk and the question"
+      ],
+      c: 3,
+      why: "The prompt holds one chunk plus the question. Scores and the other chunks stay behind."
     },
     {
-      q: "What role does the LLM play in the final stage of the RAG pipeline?",
-      a: ["It reads the retrieved context passages, synthesizes the relevant information, and composes a fluent answer answering the user's query","It indexes the PDF files","It computes the cosine similarity matrix","It calculates database storage fees"],
-      c: 0,
-      why: "The LLM acts as the linguistic synthesizer and reasoning engine over the retrieved context."
+      q: "In the world leaders test, what was changed to update the answers?",
+      a: ["The model's training", "The index", "The wording of the questions", "The number of chunks"],
+      c: 1,
+      why: "The authors swapped the 2016 Wikipedia index for the 2018 one, without retraining the model."
     }
   ]);
 </script>
