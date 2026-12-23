@@ -26,72 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Regression Defense</span>
 
   <h1 class="lesson-title">Codifying the Root Cause into a Regression Test</h1>
-  <p class="lesson-lede">
-    Transforming resolved bugs into permanent automated regression tests that safeguard against future regressions.
-  </p>
+  <p class="lesson-lede">The discount is fixed. In March someone, or some agent, tidies the function and writes > again. Nobody remembers the mug order. Will anything notice?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the AI-Assisted Debugging course.</span>
-    <span><b>Mission link</b> Mastering codifying the root cause into a regression test across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a regression test that fails on the old code and passes on the fix</span>
+    <span><b>Mission link</b> A test is how a lesson learned survives the next chat session</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Codifying the Root Cause into a Regression Test</h2>
-  <p>A bug that is fixed without an automated regression test is a bug that will inevitably return. Three months from now, another developer (or another AI agent!) will refactor the module and unknowingly reintroduce the exact same edge-case flaw.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Transforming resolved bugs into permanent automated regression tests that safeguard against future regressions.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Regression Prevention Sentinel</h2>
-  <p>The final, non-negotiable step of AI-assisted debugging is <strong>Codification</strong>:</p>
-
+  <h2><span class="n">1</span>Test the cause, not the anecdote</h2>
+<p>A <b>regression</b> is something that worked, or was fixed, and broke again. The Debugging Book's advice after a fix is to check your tests and add one that catches the bug and similar ones.</p>
+<p>The report was "10 mugs cost 8000". The <b>root cause</b> was that the comparison left out the boundary value. A test of the anecdote checks mugs. A test of the cause checks the boundary for any price: just below, exactly on, and just above.</p>
   <div id="diagram1"></div>
+<p>Python's <code>unittest</code> module is enough. <code>subTest</code> labels each case, so a failure says which value broke. The important step is to run the new test against the old code too. Here both versions are run through the same test:</p>
+  <pre><code data-lang="python">import io, unittest
 
-  <h2><span class="n">3</span>The Compounding Quality Net</h2>
-  <ul><li><strong>1. Name the Test After the Defect:</strong> Use descriptive names linking to the issue: `test_regression_issue_482_canadian_tax_zero()`.</li><li><strong>2. Assert the Boundary:</strong> Specifically test the exact edge-case inputs that originally caused the crash.</li><li><strong>3. Document the Root Cause:</strong> Add a 2-line docstring explaining what broke and why.</li><li><strong>4. Check into Version Control:</strong> Commit the test alongside the fix in the same pull request.</li></ul><pre><code># Permanent Regression Test Guard
-def test_regression_issue_892_leap_year_subscription_renewal():
-    """
-    Issue #892: Subscriptions renewing on Feb 29 crashed on non-leap years.
-    Root Cause: relativedelta(years=1) produced Feb 29 on non-leap years.
-    Fix: Fall back to Feb 28 in date_utils.advance_subscription_year().
-    """
-    leap_start = datetime(2024, 2, 29)
-    renewed = advance_subscription_year(leap_start)
-    assert renewed == datetime(2025, 2, 28)</code></pre><p>This test now runs on every commit forever. Even if twenty different AI agents work on this billing code in the future, the sentinel will block any regression in milliseconds.</p><div class="callout"><p><strong>The Final Rule:</strong> A bug is not fixed when the code stops crashing; a bug is fixed when a new regression test proves it cannot crash again.</p></div>
+def old(p, q):
+    return p * q * (90 if q &gt; 10 else 100) // 100
 
-  <div id="trace1"></div>
+def fixed(p, q):
+    return p * q * (90 if q &gt;= 10 else 100) // 100
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the regression codification sentence</p>
+def run(fn):
+    class BulkDiscountBoundary(unittest.TestCase):
+        def test_discount_starts_at_10(self):
+            for qty, want in [(9, 7200), (10, 7200), (11, 7920)]:
+                with self.subTest(qty=qty):
+                    self.assertEqual(fn(800, qty), want)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(BulkDiscountBoundary)
+    result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+    print(fn.__name__, "passed" if result.wasSuccessful() else f"failed: {len(result.failures)} case")
 
-  <div id="fill1"></div>
+run(old)
+run(fixed)</code></pre>
+  <pre><code data-lang="text">old failed: 1 case
+fixed passed</code></pre>
+<p>The old code fails exactly one case and the fixed code passes. A test that has never failed has proved nothing: it may compare the wrong thing, or not be collected at all. If you wrote the test after the fix, undo the fix for a moment and watch it go red.</p>
+<p>Notice too that the expected numbers are written out, not computed with the same formula as the code. A test that repeats the implementation agrees with it even when both are wrong.</p>
+
+  <h2><span class="n">2</span>Make it last</h2>
+<p>Commit the test with the fix, so that one commit explains both. Name it after the rule, such as <code>test_discount_starts_at_10</code>, and mention the report in a comment or in the commit message. Whoever sees it fail, person or agent, then knows why it exists and is less likely to "correct" it.</p>
+<p>You can ask an agent to write the test. Check the same three things: it failed before the fix, the expected values come from the rule, and it sits where your test command will run it.</p>
+  <div id="predict2"></div>
+  <div id="lab3"></div>
+<p>Run the whole suite after adding the test, not only the new one. A fix at the boundary can change behaviour that other code relied on, and it is cheaper to learn that now. If an older test goes red, decide which of the two describes the rule correctly before you touch either of them.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the AI-Assisted Debugging course.</p>
+    <p>You can pin a root cause in a named test and prove that the test can fail</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where codifying the root cause into a regression test applies.</li>
-    <li>Author a unit test or verification script exercising codifying the root cause into a regression test.</li>
-    <li>Document team architectural conventions regarding codifying the root cause into a regression test.</li>
+    <li>Turn your most recent bug into a test, then break the code to see it fail.</li>
+    <li>Reopen the course cheat sheet and keep it beside your next debugging session.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Codifying the Root Cause into a Regression Test.
+    <a href="https://www.debuggingbook.org/html/Intro_Debugging.html">The Debugging Book: Introduction to Debugging</a>, "Homework after the Fix". Test syntax: <a href="https://docs.python.org/3/library/unittest.html">unittest</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how many boundary cases do I need?", "where should the test file live?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,130 +110,114 @@ def test_regression_issue_892_leap_year_subscription_renewal():
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must every resolved bug be codified into an automated regression test?",
-    a: ["To guarantee that future code changes and refactoring can never silently reintroduce the same bug","To increase the repository's file size","Because git requires a test for every commit","To slow down the test suite"],
-    c: 0,
-    why: "A regression test serves as a permanent automated sentinel guarding against defect reoccurrence."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Customer Bug Reported",
-            "lines": [
-                  "Feb 29 renewal crashes",
-                  "Production exception logged"
-            ]
-      },
-      {
-            "title": "2. Root Cause Solved",
-            "lines": [
-                  "date_utils falls back to Feb 28",
-                  "Production code patched"
-            ]
-      },
-      {
-            "title": "3. Regression Test Added",
-            "lines": [
-                  "Runs in CI on every commit",
-                  "Bug can never quietly regress"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Symptom",
+      "lines": [
+        "mug order costs",
+        "8000"
+      ]
+    },
+    {
+      "title": "Root cause",
+      "lines": [
+        "> used where rule",
+        "says >="
+      ]
+    },
+    {
+      "title": "Test",
+      "lines": [
+        "9, 10, 11 items",
+        "exact totals"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Codifying the Root Cause into a Regression Test",
-      "def execute_flow():",
-      "    # Transforming resolved bugs into permanent automate...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Codifying the Root Cause into a Regression Test"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Year 1: 50 Bugs Fixed"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Year 2: 120 Bugs Fixed"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A test asserts only total(800, 11) == 7920. Would it catch the return of q > 10?",
+  "a": [
+    "Yes",
+    "No",
+    "Only sometimes"
+  ],
+  "c": 1,
+  "why": "11 is above 10 under both comparisons. Only the boundary value tells them apart."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A bug fix is only complete when the root cause is codified into an automated {1} test that runs on every {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "regression"
-            ],
-            "why": "Test preventing bug reoccurrence"
-      },
-      {
-            "a": [
-                  "commit"
-            ],
-            "why": "Code save in version control"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "check_discount is meant to reject a broken line_total function, but it only tries a value far from the boundary. Return False for any version that gets 9, 10 or 11 items wrong.",
+  "starter": "def check_discount(line_total):\n    return line_total(800, 50) == 36000\n\nprint(check_discount(lambda p, q: p * q * (90 if q > 10 else 100) // 100))\n",
+  "solution": "def check_discount(line_total):\n    cases = [(9, 7200), (10, 7200), (11, 7920)]\n    return all(line_total(800, q) == want for q, want in cases)\n\nprint(check_discount(lambda p, q: p * q * (90 if q > 10 else 100) // 100))\n",
+  "tests": [
+    {
+      "code": "assert check_discount(lambda p, q: p * q * (90 if q >= 10 else 100) // 100) is True",
+      "message": "Accepts the correct function"
+    },
+    {
+      "code": "assert check_discount(lambda p, q: p * q * (90 if q > 10 else 100) // 100) is False",
+      "message": "Rejects the > bug"
+    },
+    {
+      "code": "assert check_discount(lambda p, q: p * q * (90 if q >= 9 else 100) // 100) is False",
+      "message": "Rejects a discount that starts too early"
+    }
+  ],
+  "hints": [
+    "Which quantities sit around the boundary?",
+    "Compare each of 9, 10 and 11 with a number you worked out by hand."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What should the docstring of a regression test explain?",
-      a: ["The original defect symptom, issue number, root cause, and the expected boundary behavior","The developer's home address","The weather on the day the bug was found","The company's stock price"],
-      c: 0,
-      why: "Documenting root cause and issue context provides critical historical context for future maintainers."
-    },
-    {
-      q: "Why is committing the regression test and the fix in the same pull request recommended?",
-      a: ["It couples the proof of the defect directly with the solution, ensuring atomic traceability in git history","It reduces GitHub storage fees","Git forbids separate commits","It makes the PR download faster"],
-      c: 0,
-      why: "Atomic commits keep the bug reproduction and its resolution bound together forever."
-    },
-    {
-      q: "What happens if a future developer accidentally breaks the fix while refactoring?",
-      a: ["The automated regression test immediately fails in CI, preventing the broken code from merging","The computer restarts","The bug is ignored","The developer is fired automatically"],
-      c: 0,
-      why: "The regression test acts as an automated tripwire against accidental breakage."
-    },
-    {
-      q: "What is the ultimate definition of done for a debugging ticket?",
-      a: ["The root cause is understood, the fix is implemented, and a regression test passes in CI","The customer stops complaining","The ticket is closed without a PR","The code compiles on localhost"],
-      c: 0,
-      why: "True completion requires verifiable proof and permanent regression prevention."
-    }
-  ]);
+  {
+    "q": "How do you know a new regression test works?",
+    "a": [
+      "It passes",
+      "It failed on the unfixed code and passes on the fix",
+      "It is long",
+      "The agent that wrote it reports that it covers the bug well"
+    ],
+    "c": 1,
+    "why": "A pass alone is also what a test that checks nothing gives."
+  },
+  {
+    "q": "Which input best guards a \"10 or more\" rule?",
+    "a": [
+      "5000",
+      "1",
+      "10",
+      "A random quantity chosen again on every run of the suite"
+    ],
+    "c": 2,
+    "why": "10 is where the right and wrong comparisons differ. Random values would rarely hit it."
+  },
+  {
+    "q": "Why write expected values as numbers?",
+    "a": [
+      "So the test does not copy the code's mistake",
+      "Numbers run faster than expressions in a test",
+      "unittest requires it",
+      "To avoid subTest"
+    ],
+    "c": 0,
+    "why": "A formula copied from the implementation agrees with it whether it is right or not."
+  },
+  {
+    "q": "What should a regression test's name describe?",
+    "a": [
+      "The date",
+      "The developer",
+      "The ticket number and nothing else about it",
+      "The rule it protects"
+    ],
+    "c": 3,
+    "why": "A reader who sees it fail needs to know what broke. A bare number sends them elsewhere to find out."
+  }
+]);
 </script>
 </body>
 </html>

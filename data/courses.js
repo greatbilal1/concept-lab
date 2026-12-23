@@ -973,7 +973,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Using an agent to form and test hypotheses — while keeping the evidence, not the confidence, in charge.",
     chips: ["Hypotheses", "Evidence", "Traces"], stageArt: "pulse",
-    status: "live", draft: true, href: "courses/ai-assisted-debugging/course.html",
+    status: "live", href: "courses/ai-assisted-debugging/course.html",
     lessons: { href: "courses/ai-assisted-debugging/course.html", label: "Guided lessons" },
     glossary: "courses/ai-assisted-debugging/reference/ai-assisted-debugging-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

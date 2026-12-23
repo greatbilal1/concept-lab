@@ -26,69 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Git Bisection</span>
 
   <h1 class="lesson-title">Bisection and Git Debugging with Agents</h1>
-  <p class="lesson-lede">
-    Leveraging git bisect and agent automation to identify the exact commit that introduced a regression.
-  </p>
+  <p class="lesson-lede">The bulk discount worked last month. Since then there have been dozens of commits, several written by an agent, and none says "break the discount". Reading them all would take the afternoon.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to automate git bisection to isolate regressions rapidly.</span>
-    <span><b>Mission link</b> Mastering bisection and git debugging with agents across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Use git bisect with a check script to find the commit that broke something</span>
+    <span><b>Mission link</b> History can find the change without anyone having a theory</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Bisection and Git Debugging with Agents</h2>
-  <p>One of the most powerful debugging tools in software engineering is <strong>Git Bisection</strong>. When a feature was working last week but is broken today across 200 commits, you don't need to read all 200 commits. A binary search will find the culprit in about 7 steps ($2^7 = 128$).</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Leveraging git bisect and agent automation to identify the exact commit that introduced a regression.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Binary Search Commit Bisection</h2>
-  <p>AI agents are extraordinary at automating git bisection:</p>
-
+  <h2><span class="n">1</span>Halve the history</h2>
+<p>Eight commits need about three answers. A thousand need about ten, because each answer halves what is left.</p>
   <div id="diagram1"></div>
+<p>By hand it looks like this. You type <code>git bisect start</code>, then <code>git bisect bad</code> for the current commit and <code>git bisect good &lt;rev&gt;</code> for the old one. After each checkout you test and type <code>good</code> or <code>bad</code>. At the end, <code>git bisect reset</code> takes you back to where you started. Do not skip that last step, or you will keep working on an old commit.</p>
 
-  <h2><span class="n">3</span>Agent Bisection Automation</h2>
-  <ul><li><strong>1. The Test Script:</strong> Write an automated script or pytest command that exits with code `0` (good) or code `1` (bad).</li><li><strong>2. Initiate Bisect:</strong> Tell the agent: <em>'Run git bisect using `pytest tests/test_orders.py` as the run command.'</em></li><li><strong>3. Binary Search Execution:</strong> The agent checks out commits automatically, runs the test, marks commits good or bad, and pinpoints the breaking commit.</li><li><strong>4. Inspect the Diff:</strong> The agent analyzes the 15-line diff of that exact commit to identify the regression.</li></ul><pre><code># Automated Git Bisect with Agent:
-$ git bisect start
-$ git bisect bad HEAD
-$ git bisect good v2.4.0
-$ git bisect run pytest tests/test_billing.py
-# ... Git tests 7 commits automatically ...
-# Result: 3a89f21 is the first bad commit: "Refactor tax calculation table"</code></pre><div class="callout"><p><strong>The Insight:</strong> Once git bisect pinpoints the single bad commit, the problem transforms from searching a 100k-line repo to reviewing a 20-line diff.</p></div>
+  <h2><span class="n">2</span>Let a script answer</h2>
+<p>If a command can tell good from bad, <code>git bisect run</code> does the whole search. The documentation defines the answers by exit code: 0 means good, 1 to 127 means bad, with one exception. 125 means this commit cannot be tested, so skip it. That matters when some old commit does not even run.</p>
+<p>The script below builds a throwaway repository with eight commits, breaks the discount in the sixth, and searches. You can read it as a recipe; it uses only <code>git</code> and the standard library.</p>
+  <pre><code data-lang="python">import os, subprocess, tempfile
 
-  <div id="trace1"></div>
+os.chdir(tempfile.mkdtemp())
+def git(*args):
+    return subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", *args],
+                          capture_output=True, text=True, check=True).stdout
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the git bisection sentence</p>
+git("init", "-q")
+for n in range(1, 9):
+    op = "&gt;" if n &gt;= 6 else "&gt;="
+    with open("shop.py", "w") as f:
+        f.write(f"# version {n}\ndef total(q):\n    return q * 800 * (90 if q {op} 10 else 100) // 100\n")
+    git("add", "shop.py")
+    git("commit", "-qm", f"change {n}")
 
-  <div id="fill1"></div>
+with open("../check_shop.py", "w") as f:
+    f.write("import sys\nsys.path.insert(0, '.')\nsys.dont_write_bytecode = True\nfrom shop import total\nsys.exit(0 if total(10) == 7200 else 1)\n")
+
+git("bisect", "start", "HEAD", "HEAD~7")
+git("bisect", "run", "python3", "../check_shop.py")
+print(git("log", "-1", "--format=%s", "refs/bisect/bad"), end="")
+git("bisect", "reset")</code></pre>
+  <pre><code data-lang="text">change 6</code></pre>
+<p>The check script sits outside the repository on purpose. Bisect checks out old commits, and a test file that lives in the repository would change or vanish along with them.</p>
+<p>An agent is useful at both ends. Ask it to write the check script, then run that script yourself on the good commit and the bad one. It must pass on the first and fail on the second, or the search will return a confident wrong answer. When bisect names a commit, give the agent that commit's diff. It now has a few lines to explain instead of a whole project.</p>
+<p>Bisect finds where behaviour changed, not why. A commit may only reveal an older fault, so read the diff before reverting it. And if the check depends on the clock or the network, run it several times first: one flaky answer sends the search into the wrong half.</p>
+  <div id="trace2"></div>
+  <div id="predict3"></div>
+<p>Before you start, commit your work or set it aside, since bisect needs to move your working tree between commits. Choose the good commit by running the check on it, not by memory. If your memory is wrong and that commit is already broken, the search has no valid range and its answer means nothing.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to automate git bisection to isolate regressions rapidly.</p>
+    <p>You can mark one good and one bad commit and let a script do the search</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where bisection and git debugging with agents applies.</li>
-    <li>Author a unit test or verification script exercising bisection and git debugging with agents.</li>
-    <li>Document team architectural conventions regarding bisection and git debugging with agents.</li>
+    <li>Run the three manual commands on one of your own repositories, then reset.</li>
+    <li>Go on to <a href="0006-logic-errors-vs-syntax-errors.html">Lesson 06</a>, on bugs that never raise.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Bisection and Git Debugging with Agents.
+    <a href="https://git-scm.com/docs/git-bisect">git-bisect documentation</a>, on the binary search and "Bisect run".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I bisect a slow build?", "what if the bug came from two commits?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,137 +111,155 @@ $ git bisect run pytest tests/test_billing.py
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Git Bisection' (git bisect)?",
-    a: ["A binary search algorithm through commit history that pinpoints the exact commit that introduced a bug","Cutting a git repository in half on disk","Splitting a branch into two different languages","Deleting every other commit"],
-    c: 0,
-    why: "Git bisect uses binary search over commit history to find regressions in logarithmic time."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "v2.4.0 (Good)",
-            "lines": [
-                  "Known working release",
-                  "Baseline start"
-            ]
-      },
-      {
-            "title": "Bisect Middle",
-            "lines": [
-                  "Test commit 100 -> Good",
-                  "Test commit 150 -> Bad",
-                  "Test commit 125 -> Bad"
-            ]
-      },
-      {
-            "title": "Pinpointed Commit",
-            "lines": [
-                  "Commit 124 is first bad commit",
-                  "Review 15-line diff to fix"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1 good ... 8 bad",
+      "lines": [
+        "test commit 4",
+        "it is good"
+      ]
+    },
+    {
+      "title": "5 ... 8",
+      "lines": [
+        "test commit 6",
+        "it is bad"
+      ]
+    },
+    {
+      "title": "5 or 6",
+      "lines": [
+        "test commit 5",
+        "it is good"
+      ]
+    },
+    {
+      "title": "Answer",
+      "lines": [
+        "commit 6 is",
+        "the first bad one"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Bisection and Git Debugging with Agents",
-      "def execute_flow():",
-      "    # Leveraging git bisect and agent automation to iden...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Bisection and Git Debugging with Agents"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Provide Test Command"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Agent Runs Bisect"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Targeted Resolution"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Binary search over 8 commits",
+  "code": [
+    "good, bad = 1, 8",
+    "while bad - good > 1:",
+    "    mid = (good + bad) // 2",
+    "    if mid >= 6:",
+    "        bad = mid",
+    "    else:",
+    "        good = mid",
+    "print(bad)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "good": "1",
+        "bad": "8"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "mid": "4"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "good": "4"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "mid": "6"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "bad": "6"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "mid": "5"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "good": "5"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Git bisection uses {1} search to identify the exact commit that introduced a regression in {2} time."
-],
-    blanks: [
-      {
-            "a": [
-                  "binary"
-            ],
-            "why": "Halving the search space at each step"
-      },
-      {
-            "a": [
-                  "logarithmic"
-            ],
-            "why": "O(log N) efficiency"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Your check script fails to import on an old commit for an unrelated reason. What exit code should it give?",
+  "a": [
+    "0",
+    "1",
+    "125"
+  ],
+  "c": 2,
+  "why": "125 tells bisect to skip the commit. Exiting with 1 would blame it for a fault it may not have."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What does 'git bisect run' require in order to execute automatically without human intervention?",
-      a: ["A script or test command that exits with code 0 for good commits and non-zero for bad commits","A root password","A GUI window","A cloud server subscription"],
-      c: 0,
-      why: "Git bisect uses process exit codes to automatically categorize commits as good or bad."
-    },
-    {
-      q: "How many commit checks are needed to find a bug introduced in the last 1,000 commits using git bisect?",
-      a: ["Approximately 10 checks (since 2^10 = 1024)","Exactly 1,000 checks","500 checks","Zero checks"],
-      c: 0,
-      why: "Binary search halves the search space at each iteration: log2(1000) is approximately 10."
-    },
-    {
-      q: "Why is git bisection vastly superior to guessing why a regression occurred?",
-      a: ["It identifies the exact diff, commit message, and author context that introduced the defect","It rewrites git history to delete the bug","It makes tests compile faster","It converts code to Python 3"],
-      c: 0,
-      why: "Pinpointing the exact commit isolates the causal change immediately."
-    },
-    {
-      q: "What should an agent do once the first bad commit is identified?",
-      a: ["Inspect that commit's diff to understand the intended change and formulate a targeted fix or revert","Delete the git repository","Push the bad commit to production","Run git rebase without flags"],
-      c: 0,
-      why: "Analyzing the specific diff reveals the exact unintended side effect that caused the bug."
-    }
-  ]);
+  {
+    "q": "What does git bisect need before it can start searching?",
+    "a": [
+      "The name of the broken function",
+      "One known bad and one known good commit",
+      "A full test suite",
+      "A clean history with exactly one commit for each feature"
+    ],
+    "c": 1,
+    "why": "The two ends define the range. A single check is enough; a full suite is not required."
+  },
+  {
+    "q": "In bisect run, what does exit code 0 mean?",
+    "a": [
+      "The current code is good",
+      "The current code is bad",
+      "Skip this commit",
+      "Stop the search and go back to the starting commit"
+    ],
+    "c": 0,
+    "why": "0 is good, 1 to 127 except 125 is bad, and 125 skips."
+  },
+  {
+    "q": "Why keep the check script outside the repository?",
+    "a": [
+      "Git refuses to run scripts that are inside the repository",
+      "It runs faster",
+      "So checkouts do not change or remove it",
+      "To hide it from the team"
+    ],
+    "c": 2,
+    "why": "Bisect rewrites the working tree at every step. A script inside the repository can be run, but it may not exist in older commits."
+  },
+  {
+    "q": "Bisect names a commit. What have you learned?",
+    "a": [
+      "Who is at fault",
+      "Where the behaviour changed",
+      "The exact line and the reason",
+      "That reverting it is safe and needs no further reading"
+    ],
+    "c": 1,
+    "why": "You still need to read the diff: later work may depend on it, and it may only expose an older fault."
+  }
+]);
 </script>
 </body>
 </html>
