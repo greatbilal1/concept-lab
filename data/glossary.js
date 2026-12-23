@@ -14547,7 +14547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Fill Phase",
-    "def": "The compute-bound initial inference stage processing all prompt tokens in parallel across GPU cores.",
+    "def": "The stage where the model reads the whole prompt, many tokens at once, before writing anything.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14557,7 +14557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoding Phase",
-    "def": "The memory-bandwidth bound autoregressive stage generating output tokens sequentially one by one.",
+    "def": "The stage where the model writes the reply, one token per step, each depending on the ones before.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14567,7 +14567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Caching",
-    "def": "Reusing pre-computed Key-Value (KV) attention states for static prompt prefixes across multiple queries.",
+    "def": "Reusing the work done on an identical start of an earlier prompt. It stops at the first difference.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14577,7 +14577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Semantic Cache",
-    "def": "A cache matching queries based on embedding vector similarity (cosine >= 0.96) rather than exact strings.",
+    "def": "A cache that returns a stored answer when a new question is close enough in meaning, judged by comparing embeddings. It can return a wrong answer.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14587,7 +14587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Speculative Decoding",
-    "def": "Using a tiny drafter model to generate candidate tokens verified in parallel by a large model.",
+    "def": "A small model drafts several tokens and the large model checks them in one pass, keeping the ones it accepts.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14597,7 +14597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Time-to-First-Token",
-    "def": "The elapsed duration between dispatching a request and rendering the very first generated token.",
+    "def": "The time from sending a request until the first piece of the reply arrives.",
     "course": "ai-cost-latency",
     "section": "caches-decoding",
     "tags": [
@@ -14607,7 +14607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Server-Sent Events",
-    "def": "A lightweight standard for one-way HTTP streaming of text events and tokens from server to client.",
+    "def": "A way for a server to send named text events to a client over one long HTTP response.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14617,7 +14617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PagedAttention",
-    "def": "A memory allocation algorithm managing KV-caches in non-contiguous virtual pages to eliminate fragmentation.",
+    "def": "A method that stores the KV cache in small blocks that need not sit together, to waste less memory. vLLM is built on it.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14627,7 +14627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Batching",
-    "def": "Iteration-level scheduling that dynamically injects new requests as soon as any active request finishes.",
+    "def": "Scheduling at every model step, so a waiting request takes a slot as soon as another finishes.",
     "course": "ai-cost-latency",
     "section": "streaming-serving",
     "tags": [
@@ -14637,7 +14637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Model Cascade",
-    "def": "An architectural pattern routing queries to fast cheap models first, escalating to frontier models on failure.",
+    "def": "Trying a cheaper model first and passing the request to a stronger one when a check fails.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14647,7 +14647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Token Budget",
-    "def": "Setting task-specific max_tokens limits (e.g. 20 for classification, 1000 for code) to eliminate waste.",
+    "def": "Choosing an output limit for each kind of task. The limit caps the reply; you pay for tokens actually written.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14657,7 +14657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Typewriter Smoothing",
-    "def": "A frontend buffering technique smoothing out bursty token arrivals into a steady reading cadence.",
+    "def": "Holding back streamed text briefly so that uneven bursts appear at a steady pace.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [

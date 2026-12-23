@@ -26,71 +26,66 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Pipeline Synthesis</span>
 
   <h1 class="lesson-title">Engineering a Low-Latency, Cost-Optimized AI Pipeline</h1>
-  <p class="lesson-lede">
-    Synthesizing cost and latency: combining semantic caching, prompt cache prefixes, streaming SSE, and model cascades into one architecture.
-  </p>
+  <p class="lesson-lede">Pedal now has five tricks. Stacked in the wrong order, one hides another's failure, and nobody can say which of them saved anything.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You have completed the AI Cost & Latency Engineering course.</span>
-    <span><b>Mission link</b> Mastering engineering a low-latency, cost-optimized ai pipeline across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Order a request pipeline and compute what each stage saves</span>
+    <span><b>Mission link</b> Measure first, then add the cheapest safe step</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Engineering a Low-Latency, Cost-Optimized AI Pipeline</h2>
-  <p>We have explored the physical laws of inference, prompt caching KV-reuse, semantic vector caches, speculative decoding, streaming architectures, continuous batching in vLLM, and model cascades.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Synthesizing cost and latency: combining semantic caching, prompt cache prefixes, streaming SSE, and model cascades into one architecture.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Unified Optimization Stack</h2>
-  <p>Now, we synthesize these into a <strong>Unified Low-Latency, Cost-Optimized Production Pipeline</strong>:</p>
-
+  <h2><span class="n">1</span>The order of a request</h2>
+<p>Each stage either answers the request or passes it on, so put the cheapest and safest ones first. An exact-match cache costs almost nothing and cannot confuse two different questions, though its answers can still go stale. A semantic cache from Lesson 03 comes after it, and only for general questions. Then the router from Lesson 07 picks a model. The model call uses a stable prefix so that Lesson 02's caching applies, and the reply is streamed as in Lesson 05.</p>
   <div id="diagram1"></div>
+  <div id="trace2"></div>
+<p>Not all work is a waiting customer. Pedal tags yesterday's chats by topic every night. Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">Message Batches API</a> handles such work asynchronously at half the token price, as of 23 December 2026. Most batches finish within an hour, but a batch can take up to 24 hours and can expire unfinished. Results may come back in any order, so give each request a <code>custom_id</code> and match on it.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">3</span>Before vs After Optimization</h2>
-  <ul><li><strong>Stage 1 (Semantic Cache - 15ms, $0.00):</strong> Vector search matches 35% of queries against historical answers. Returns cached response instantly!</li><li><strong>Stage 2 (Static Prompt Cache Prefix - 90% Discount):</strong> For cache misses, structure prompts with a fixed static prefix (system prompt, tools, docs) to trigger provider KV-cache reuse.</li><li><strong>Stage 3 (Model Cascade Routing):</strong> Dispatch query to the Fast Tier model ($0.15/1M). If confidence is high, stream to user. If uncertain, escalate to Frontier Tier ($5.00/1M).</li><li><strong>Stage 4 (Server-Sent Events Streaming):</strong> First token delivered to user in &lt; 250ms via SSE, maintaining engaging perceived responsiveness.</li></ul><pre><code># The Optimized Production Inference Pipeline:
-[User Query Arrives]
-  ├── 1. Check Semantic Cache (Redis) -> [HIT? Return in 15ms! Cost: $0.00]
-  └── 2. MISS -> Format Prompt with [STATIC CACHED PREFIX]
-        ├── 3. Execute Fast Tier Model (GPT-4o-mini / Haiku)
-        ├── 4. Validate Schema & Confidence
-        │     ├── PASS -> Stream via SSE (TTFT: 200ms)
-        │     └── FAIL -> Escalate to Frontier Model (GPT-4o) & Stream via SSE
-        └── 5. Save verified answer to Semantic Cache for future users!</code></pre><div class="callout"><p><strong>The Final Engineering Triumph:</strong> You have transformed a sluggish, expensive prototype into a blazing, highly profitable production service capable of serving millions of users with five-nines reliability.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the pipeline synthesis sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Prove each stage earns its place</h2>
+<p>Estimate savings from shares you measured, not from hopes. The shares below are invented to show the calculation: 20 percent cache hits, and of the rest, 80 percent stay cheap. Prices are the ones from Lesson 07, and prompt caching is left out to keep the sum short.</p>
+  <pre><code data-lang="python">cheap, strong = 0.000755, 0.015100   # dollars per question, Lesson 07
+n = 10_000
+base = n * strong
+hit, easy = 0.20, 0.80
+misses = n * (1 - hit)
+cached = misses * strong
+routed = misses * (cheap + (1 - easy) * strong)
+for name, cost in [("strong only", base), ("+ cache", cached), ("+ cascade", routed)]:
+    print(f"{name:12} {cost:7.2f} dollars a day")</code></pre>
+  <pre><code data-lang="text">strong only   151.00 dollars a day
++ cache       120.80 dollars a day
++ cascade      30.20 dollars a day</code></pre>
+<p>Add one stage, measure, keep it or remove it. For every request, log which stage answered it, input, cache-read and output tokens, time to first token, total time and the stop reason. Cost alone can fall while quality falls with it, so keep a fixed set of real questions with expected answers and run it after each change. A cheaper pipeline that gives wrong refund answers has not saved money.</p>
+<p>Look at the slow cases too. An average hides the customer who waited longest, so report the 95th percentile, the time that 95 percent of requests beat. An escalated question pays two waits in a row, and it will usually sit in that tail.</p>
+  <div id="lab4"></div>
+<p>Tidying the text is safe because it does not change meaning. Anything looser, such as dropping words, moves you toward the semantic cache and its risks, and needs the same testing.</p>
+<p>Build in this order. First add logging and the fixed question set, because every later step is judged against them. Then take the changes that cannot alter an answer: order the prompt for caching, move night work to batch, and stream the replies. After that, trim prompts and output limits and check the question set. Only then add the stages that can choose a wrong answer, the semantic cache and the cascade.</p>
+<p>Each stage needs a way to be switched off without a new release. When answers go wrong on a Saturday, you want to disable the semantic cache in seconds and find the cause on Monday. Include the policy version in every cache key, and record it in the log, so an old answer can be traced to the text it came from.</p>
+<p>Not every shop needs all of it. If a month of API bills is smaller than the hours spent building a router, keep the single model, cache the prefix and stop there. Write down that decision with the numbers, so it can be revisited when traffic grows. The goal is a cost and a wait you can explain, not the largest number of stages.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You have completed the AI Cost & Latency Engineering course.</p>
+    <p>Exact cache, then routing, then a well-ordered prompt, streamed to the user, with batch for work that can wait</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where engineering a low-latency, cost-optimized ai pipeline applies.</li>
-    <li>Author a unit test or verification script exercising engineering a low-latency, cost-optimized ai pipeline.</li>
-    <li>Document team architectural conventions regarding engineering a low-latency, cost-optimized ai pipeline.</li>
+    <li>Draw your own pipeline and write next to each stage the number that would justify keeping it.</li>
+    <li>Review the <a href="../reference/ai-cost-latency-cheatsheet.html">cheat sheet</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Engineering a Low-Latency, Cost-Optimized AI Pipeline.
+    <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">Anthropic: Batch processing</a> (read 23 December 2026), the discount, timing and result order.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "which stage should I build first?", "how big should the test question set be?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,137 +102,173 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What four architectural techniques together yield a 90% cost reduction and 80% latency improvement in production AI systems?",
-    a: ["Semantic vector caching, static prompt caching prefixes, two-tier model cascades, and streaming Server-Sent Events","Adding more RAM, faster internet, buying graphics cards, and writing in assembly","Deleting tests, disabling security, removing logging, and turning off servers","There are no techniques to optimize AI"],
-    c: 0,
-    why: "Combining semantic caching, prompt caching, model cascades, and streaming delivers compounding performance and financial dividends."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Semantic Cache (15ms)",
-            "lines": [
-                  "Catches 35% of repetitive queries",
-                  "Cost: $0.00 LLM tokens, instant delivery"
-            ]
-      },
-      {
-            "title": "2. Prompt Cache Prefix",
-            "lines": [
-                  "90% discount on static system tokens",
-                  "Cuts pre-fill latency by 85%"
-            ]
-      },
-      {
-            "title": "3. Two-Tier Model Cascade",
-            "lines": [
-                  "Resolves 80% of misses on Fast Tier",
-                  "Frontier model used strictly when needed"
-            ]
-      },
-      {
-            "title": "4. SSE Streaming",
-            "lines": [
-                  "First token rendered in < 250ms",
-                  "Perceived as instantaneous by user"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Cache",
+      "lines": [
+        "seen before?"
+      ]
+    },
+    {
+      "title": "2. Route",
+      "lines": [
+        "easy or risky?"
+      ]
+    },
+    {
+      "title": "3. Model",
+      "lines": [
+        "stable prefix",
+        "first"
+      ]
+    },
+    {
+      "title": "4. Stream",
+      "lines": [
+        "show and log"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Engineering a Low-Latency, Cost-Optimized AI Pipeline",
-      "def execute_flow():",
-      "    # Synthesizing cost and latency: combining semantic ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Engineering a Low-Latency, Cost-Optimized AI Pipeline"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Raw Prototype"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Optimized Production Pipeline"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Three requests through the stages",
+  "code": [
+    "cache = {\"hours?\": \"9 to 6\"}",
+    "path = []",
+    "for q in [\"hours?\", \"helmet size?\", \"refund please\"]:",
+    "    if q in cache:",
+    "        path.append(\"cache\")",
+    "    elif \"refund\" in q:",
+    "        path.append(\"strong\")",
+    "    else:",
+    "        path.append(\"cheap\")"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "path": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "q": "'hours?'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "path": "['cache']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "q": "'helmet size?'"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "path": "['cache', 'cheap']"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "q": "'refund please'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "path": "['cache', 'cheap', 'strong']"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "An optimized production AI pipeline combines semantic vector caching, static prompt {1} reuse, model cascades, and streaming {2} to maximize performance and profitability."
-],
-    blanks: [
-      {
-            "a": [
-                  "prefix"
-            ],
-            "why": "Unchanging portion of prompt"
-      },
-      {
-            "a": [
-                  "SSE"
-            ],
-            "why": "Server-Sent Events protocol"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Which of Pedal's jobs belongs in a batch?",
+  "a": [
+    "Answering a customer at the counter",
+    "Tagging yesterday's chats overnight",
+    "Confirming a booking on screen"
+  ],
+  "c": 1,
+  "why": "Nobody waits for the tags. The other two need a reply now, which a batch does not promise."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "Questions are matched against the cache exactly, so 'Hours?' misses. Lower-case the question and strip spaces before the lookup and the routing.",
+  "starter": "def handle(q, cache, log):\n    if q in cache:\n        log.append(\"cache\")\n        return cache[q]\n    if any(w in q for w in (\"injury\", \"refund\")):\n        log.append(\"strong\")\n        return \"strong answer\"\n    log.append(\"cheap\")\n    return \"cheap answer\"\n\nlog, cache = [], {\"hours?\": \"9 to 6\"}\nfor q in [\"hours?\", \"helmet size?\", \"refund please\"]:\n    handle(q, cache, log)\nprint(log)\n",
+  "solution": "def handle(q, cache, log):\n    q = q.strip().lower()\n    if q in cache:\n        log.append(\"cache\")\n        return cache[q]\n    if any(w in q for w in (\"injury\", \"refund\")):\n        log.append(\"strong\")\n        return \"strong answer\"\n    log.append(\"cheap\")\n    return \"cheap answer\"\n\nlog, cache = [], {\"hours?\": \"9 to 6\"}\nfor q in [\"hours?\", \"helmet size?\", \"refund please\"]:\n    handle(q, cache, log)\nprint(log)\n",
+  "tests": [
+    {
+      "code": "l = []\nassert handle(\" Hours? \", {\"hours?\": \"9 to 6\"}, l) == \"9 to 6\" and l == [\"cache\"]",
+      "message": "Capitals and spaces no longer cause a miss"
+    },
+    {
+      "code": "l = []\nhandle(\"REFUND please\", {}, l)\nassert l == [\"strong\"]",
+      "message": "Risky words are caught in any case"
+    }
+  ],
+  "hints": [
+    "Change q at the top of handle.",
+    "q = q.strip().lower()"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens to total system token expenditure when a company implements both semantic caching and prompt caching?",
-      a: ["Total token costs drop by up to 80-90% due to the compounding effect of cache hits and deep provider discounts","Costs stay exactly the same","Costs increase by 10x","The company gets banned by OpenAI"],
-      c: 0,
-      why: "Semantic cache hits eliminate calls completely, while prompt caching discounts the remaining requests."
-    },
-    {
-      q: "Why is optimizing Time-to-First-Token (TTFT) more impactful for user retention than optimizing total completion time?",
-      a: ["Users gauge responsiveness based on how quickly the first word appears; immediate streaming eliminates perceived waiting time","TTFT is required by law","TTFT makes fonts sharper","TTFT reduces battery usage"],
-      c: 0,
-      why: "Immediate feedback satisfies user expectations and prevents abandonment."
-    },
-    {
-      q: "How does updating a semantic cache asynchronously avoid adding latency to the active request?",
-      a: ["The response is returned to the user immediately, while a background task saves the vector embedding and answer to Redis","It runs in C","It skips caching","It deletes the answer"],
-      c: 0,
-      why: "Background caching decouples cache writes from user-facing response delivery."
-    },
-    {
-      q: "What is the ultimate mark of an AI systems performance engineer?",
-      a: ["Delivering frontier-level intelligence and sub-second user responsiveness at sustainable, highly profitable unit economics","Spending the largest cloud budget possible","Using the largest model for every simple query","Refusing to measure latency"],
-      c: 0,
-      why: "Balancing high intelligence with fast latency and profitable economics defines elite engineering."
-    }
-  ]);
+  {
+    "q": "Which stage should a request meet first?",
+    "a": [
+      "The exact-match cache",
+      "The strong model",
+      "The batch queue",
+      "The semantic judge"
+    ],
+    "c": 0,
+    "why": "It is the cheapest and cannot confuse different questions."
+  },
+  {
+    "q": "Why log which stage answered?",
+    "a": [
+      "To make replies much shorter",
+      "To raise the cache lifetime",
+      "To avoid reading any tokens",
+      "To see what each stage saves"
+    ],
+    "c": 3,
+    "why": "Without it you cannot tell whether a stage earns its place."
+  },
+  {
+    "q": "How should batch results be matched to requests?",
+    "a": [
+      "By their order",
+      "By their length",
+      "By their custom_id",
+      "By their price"
+    ],
+    "c": 2,
+    "why": "Results may arrive in any order, so position is not safe."
+  },
+  {
+    "q": "Cost fell by half after a change. What else must be checked?",
+    "a": [
+      "That prompts became longer",
+      "That answers are still right",
+      "That all replies are batched",
+      "That the logo still loads"
+    ],
+    "c": 1,
+    "why": "A saving that lowers quality is not a saving. Run your fixed question set."
+  }
+]);
 </script>
 </body>
 </html>

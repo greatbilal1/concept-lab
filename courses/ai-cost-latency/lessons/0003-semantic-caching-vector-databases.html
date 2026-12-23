@@ -26,75 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Semantic Caching</span>
 
   <h1 class="lesson-title">Semantic Caching with Vector Databases (GPTCache)</h1>
-  <p class="lesson-lede">
-    Zero-latency response reuse: embedding user queries, cosine similarity thresholds, and caching responses with GPTCache and Redis.
-  </p>
+  <p class="lesson-lede">Three customers ask 'When do you close?', 'What time do you shut?' and 'Closing time?'. Pedal pays the model three times for one answer. Cache by meaning and you pay once. Get it slightly wrong and a customer asking about early returns is told the late fee.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect and configure semantic vector caches to eliminate redundant LLM calls.</span>
-    <span><b>Mission link</b> Mastering semantic caching with vector databases (gptcache) across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Build a small semantic cache and choose its threshold by testing wrong matches</span>
+    <span><b>Mission link</b> A cache that answers the wrong question costs more than it saves</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Semantic Caching with Vector Databases (GPTCache)</h2>
-  <p>In traditional web development, caches use exact key matching: <code>cache.get(hash(query_string))</code>. But in conversational AI, users never type the exact same string twice: <em>'How do I cancel?'</em>, <em>'Cancel my account please'</em>, and <em>'I want to unsubscribe'</em> are three different strings with the exact same intent.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Zero-latency response reuse: embedding user queries, cosine similarity thresholds, and caching responses with GPTCache and Redis.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Exact Match vs Semantic Caching</h2>
-  <p><strong>Semantic Caching</strong> brings caching to natural language:</p>
-
+  <h2><span class="n">1</span>Match by meaning, not by characters</h2>
+<p>An ordinary cache uses the question as a key: the same characters give the same answer. Customers rarely type the same characters, so it almost never hits. A <b>semantic cache</b> turns each question into an <b>embedding</b>, a list of numbers that places similar meanings close together, then looks for the closest stored question. If it is close enough, the stored answer is returned and the large model is never called.</p>
   <div id="diagram1"></div>
+<p><a href="https://github.com/zilliztech/GPTCache">GPTCache</a> is an open-source library built this way. Its parts are an embedding generator, a vector store that finds the nearest entries, cache storage for the answers, and a similarity evaluator that decides whether a candidate counts as a match. Its README warns that a semantic cache can give <b>false positives</b>, hits that should not have been hits, as well as false negatives, and suggests watching the hit ratio, latency and recall. It also says the project no longer adds support for new models or APIs, so read it for the design and check its state before you depend on it.</p>
+<p>Real embeddings need a model. To see the decision itself, we can fake one by counting words. This toy measures shared words, not meaning, but it fails in the same way real ones can: two sentences that look alike but ask opposite things score high.</p>
+  <pre><code data-lang="python">import math, re
+from collections import Counter
 
-  <h2><span class="n">3</span>The Semantic Cache Pipeline</h2>
-  <ul><li><strong>1. Vector Embedding Lookup:</strong> When a user query arrives, embed it using a fast embedding model (e.g. `text-embedding-3-small` in 10ms).</li><li><strong>2. Similarity Search:</strong> Query a vector cache index (Redis Vector Store, Qdrant) for the nearest neighbor vector.</li><li><strong>3. Cosine Threshold ($\ge 0.96$):</strong> If the nearest cached query has cosine similarity $\ge 0.96$, <strong>return the cached answer instantly!</strong></li><li><strong>4. Zero-Cost, 15ms Response:</strong> You deliver a high-quality answer in 15ms at $0.00001$ embedding cost, bypassing the $0.03$ LLM call entirely!</li></ul><pre><code># Semantic Caching with Redis & Embeddings in Python:
-async def get_ai_response_with_semantic_cache(user_query: str) -> str:
-    query_vector = embed(user_query)
-    match = await redis_vector_store.find_nearest(query_vector, threshold=0.96)
-    
-    if match:
-        logger.info(f"Semantic cache HIT! (Similarity: {match.score:.3f})")
-        return match.cached_response # 15ms response, $0.00 LLM cost!
-        
-    # Cache MISS -> Call LLM & save to cache
-    response_text = await call_llm(user_query)
-    await redis_vector_store.save(query_vector, response_text, ttl=86400)
-    return response_text</code></pre><div class="callout"><p><strong>The High-Traffic Superpower:</strong> In customer support and documentation search, 30% to 50% of incoming queries are semantic duplicates. Semantic caching slashes total LLM bills in half overnight.</p></div>
+def vec(text):
+    return Counter(re.findall(r"[a-z]+", text.lower()))
 
-  <div id="trace1"></div>
+def cosine(a, b):
+    dot = sum(a[w] * b[w] for w in a)
+    return dot / (math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values())))
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the semantic caching sentence</p>
+stored = "can i return the bike late"
+for q in ["can i return the bike late please",
+          "can i return the bike early",
+          "what time do you shut"]:
+    print(f"{cosine(vec(q), vec(stored)):.2f}  {q}")</code></pre>
+  <pre><code data-lang="text">0.93  can i return the bike late please
+0.83  can i return the bike early
+0.00  what time do you shut</code></pre>
+<p>The early-return question scores 0.83, close to the harmless rewording at 0.93. Only one word differs, and it reverses the meaning. A real embedding model does better than word counting, but it can still score near-opposites as close. Words such as not, early, late, or a different date or product are the ones to test.</p>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Choosing the threshold, and what never to cache</h2>
+<p>Raise the threshold and you get fewer wrong answers and fewer hits. Lower it and both rise. There is no correct value to copy, because the scores depend on the embedding model and on your customers' wording. Collect pairs of real questions, label each pair 'same answer' or 'different answer', score them all, and pick the threshold that lets through no dangerous pair you care about. Do it again when you change the embedding model.</p>
+<p>Some answers should not be shared at all. 'Where is my booking?' depends on who is asking, so one customer's answer must never be served to another. Stock levels and prices change, so their entries need a short expiry or removal when the data changes. A safe starting point for Pedal is to cache only general policy questions, keyed together with the version of the policy text, so that editing a policy empties the old answers.</p>
+<p>Embedding and searching add a little time to every miss. The cache pays off only when hits save more than all the misses cost, so measure the hit ratio on real traffic before keeping it. Lesson 02's prefix caching needs no such judgement, because it never changes the answer. Try it first.</p>
+  <div id="lab3"></div>
+<p>A threshold that passes these two tests is not proven safe. It only survived the pairs you tried, so keep adding pairs from real traffic.</p>
+<p>Keep a record of every hit: the new question, the stored question it matched, and the score. Reading a sample each week is the quickest way to find a pair the threshold should have rejected.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect and configure semantic vector caches to eliminate redundant LLM calls.</p>
+    <p>Semantic caching reuses answers for similar questions, and the threshold decides which mistakes you make</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where semantic caching with vector databases (gptcache) applies.</li>
-    <li>Author a unit test or verification script exercising semantic caching with vector databases (gptcache).</li>
-    <li>Document team architectural conventions regarding semantic caching with vector databases (gptcache).</li>
+    <li>Write ten question pairs for your own product, five that share an answer and five that do not, and score them.</li>
+    <li>Go on to <a href="0004-speculative-decoding-drafter-models.html">Lesson 04</a>: when the model must be called, can it write faster?</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Semantic Caching with Vector Databases (GPTCache).
+    <a href="https://github.com/zilliztech/GPTCache">GPTCache README</a> (Zilliz), the parts of a semantic cache and its false positives and negatives.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how is an embedding different from word counting?", "how often should cached answers expire?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,131 +107,115 @@ async def get_ai_response_with_semantic_cache(user_query: str) -> str:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is a 'Semantic Cache' and how does it differ from a traditional exact-match web cache?",
-    a: ["A semantic cache matches queries based on embedding vector similarity rather than exact string equality, returning cached answers for rephrased questions","A cache for storing dictionary words","A cache that uses grammar rules","A web browser history file"],
-    c: 0,
-    why: "Semantic caches recognize that 'How do I cancel?' and 'Where can I cancel my plan?' share the same meaning and answer."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Exact-Match Cache (Fails)",
-            "lines": [
-                  "Key: 'How do I refund?'",
-                  "User asks: 'Can I get a refund?'",
-                  "Result: CACHE MISS (Different strings!)"
-            ]
-      },
-      {
-            "title": "Semantic Cache (Succeeds)",
-            "lines": [
-                  "cos(Query A, Query B) = 0.98",
-                  "Result: CACHE HIT! (Same meaning)",
-                  "Returns answer in 15ms at zero LLM cost!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Question",
+      "lines": [
+        "from customer"
+      ]
+    },
+    {
+      "title": "2. Embed",
+      "lines": [
+        "text to numbers"
+      ]
+    },
+    {
+      "title": "3. Search",
+      "lines": [
+        "nearest stored",
+        "question"
+      ]
+    },
+    {
+      "title": "4. Decide",
+      "lines": [
+        "close: reuse",
+        "far: call model"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Semantic Caching with Vector Databases (GPTCache)",
-      "def execute_flow():",
-      "    # Zero-latency response reuse: embedding user querie...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Semantic Caching with Vector Databases (GPTCache)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "1. Embed Query (10ms)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "2. Vector Index Check"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "3. Fallback to LLM"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Using these scores, what happens at a threshold of 0.80?",
+  "a": [
+    "Only the reworded question is answered from the cache",
+    "Both the reworded and the early question reuse the answer",
+    "Nothing is answered from the cache"
+  ],
+  "c": 1,
+  "why": "0.93 and 0.83 are both at or above 0.80, so the early-return customer receives the late-return answer."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Semantic caching intercepts queries by computing embedding {1} similarity against previously answered questions, returning cached answers at sub-20ms {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "vector"
-            ],
-            "why": "Mathematical representation of meaning"
-      },
-      {
-            "a": [
-                  "latency"
-            ],
-            "why": "Response turnaround time"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This cache answers the early-return question with the late fee. Change the default threshold so the reversed question misses while the polite rewording still hits.",
+  "starter": "import math, re\nfrom collections import Counter\n\ndef vec(text):\n    return Counter(re.findall(r\"[a-z]+\", text.lower()))\n\ndef cosine(a, b):\n    dot = sum(a[w] * b[w] for w in a)\n    return dot / (math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values())))\n\ndef lookup(question, store, threshold=0.7):\n    best = max(store, key=lambda old: cosine(vec(question), vec(old)))\n    if cosine(vec(question), vec(best)) >= threshold:\n        return store[best]\n    return None\n\nstore = {\"can i return the bike late\": \"Late returns cost 5 euros an hour.\"}\nprint(lookup(\"can i return the bike early\", store))\n",
+  "solution": "import math, re\nfrom collections import Counter\n\ndef vec(text):\n    return Counter(re.findall(r\"[a-z]+\", text.lower()))\n\ndef cosine(a, b):\n    dot = sum(a[w] * b[w] for w in a)\n    return dot / (math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values())))\n\ndef lookup(question, store, threshold=0.9):\n    best = max(store, key=lambda old: cosine(vec(question), vec(old)))\n    if cosine(vec(question), vec(best)) >= threshold:\n        return store[best]\n    return None\n\nstore = {\"can i return the bike late\": \"Late returns cost 5 euros an hour.\"}\nprint(lookup(\"can i return the bike early\", store))\n",
+  "tests": [
+    {
+      "code": "s = {\"can i return the bike late\": \"fee\"}\nassert lookup(\"can i return the bike early\", s) is None",
+      "message": "The early-return question is not answered from the cache"
+    },
+    {
+      "code": "s = {\"can i return the bike late\": \"fee\"}\nassert lookup(\"can i return the bike late please\", s) == \"fee\"",
+      "message": "The polite rewording still hits"
+    }
+  ],
+  "hints": [
+    "The two scores are 0.83 and 0.93.",
+    "Choose a number between them."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if the semantic cache similarity threshold is set too low (e.g. 0.80 instead of 0.96)?",
-      a: ["False cache hits: the system returns cached answers to queries that are subtly different in intent, confusing users","The cache deletes all data","The server runs out of RAM","The computer restarts"],
-      c: 0,
-      why: "Low thresholds match superficially related queries that actually require different answers."
-    },
-    {
-      q: "What open-source library is specifically designed for building semantic caches for LLMs?",
-      a: ["GPTCache","Photoshop","Git","React"],
-      c: 0,
-      why: "GPTCache is the dedicated open-source framework for semantic response caching."
-    },
-    {
-      q: "Why should personalized, user-specific data (like 'What is my current balance?') NEVER be stored in a shared semantic cache?",
-      a: ["It would leak User A's private personal account details to User B if they ask a similar question","It takes too much hard drive space","It slows down the vector database","It is forbidden by Python syntax"],
-      c: 0,
-      why: "Shared caches must only store public, generic answers to prevent cross-tenant data leaks."
-    },
-    {
-      q: "How does setting a Time-to-Live (TTL) on cached items protect response freshness?",
-      a: ["It automatically evicts stale answers after a period (e.g. 24 hours), ensuring answers reflect updated documentation","It deletes the database","It turns off the server","It speeds up network cables"],
-      c: 0,
-      why: "TTLs ensure that answers are refreshed periodically as policies and documentation evolve."
-    }
-  ]);
+  {
+    "q": "What does a semantic cache compare?",
+    "a": [
+      "The exact characters",
+      "The lengths of answers",
+      "The model's prices",
+      "Vectors of the questions"
+    ],
+    "c": 3,
+    "why": "It compares embeddings, so different wording can still match."
+  },
+  {
+    "q": "What is a false positive here?",
+    "a": [
+      "A new question sent to the model",
+      "A slow search in the vector store",
+      "A reused answer that fits wrongly",
+      "A stored answer that has expired"
+    ],
+    "c": 2,
+    "why": "It is a hit that should have been a miss. Sending a new question to the model is an ordinary miss."
+  },
+  {
+    "q": "What is the effect of raising the threshold?",
+    "a": [
+      "More hits and more risk",
+      "Fewer hits and less risk",
+      "Faster model replies",
+      "Cheaper input tokens"
+    ],
+    "c": 1,
+    "why": "Fewer candidates qualify. It does not change the model or its prices."
+  },
+  {
+    "q": "Which question is unsafe to share between customers?",
+    "a": [
+      "Where is my booking?",
+      "What are your hours?",
+      "Do you rent helmets?",
+      "Is there a late fee?"
+    ],
+    "c": 0,
+    "why": "The answer depends on the person asking. The others are the same for everyone."
+  }
+]);
 </script>
 </body>
 </html>
