@@ -26,6 +26,22 @@
     return n;
   }
 
+  /* Copy of a question with its options in random order and `c` remapped:
+     authored data nearly always lists the correct answer first. */
+  function shuffle(item) {
+    var order = item.a.map(function (_, i) { return i; });
+    for (var i = order.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = order[i];
+      order[i] = order[j];
+      order[j] = tmp;
+    }
+    return Object.assign({}, item, {
+      a: order.map(function (i) { return item.a[i]; }),
+      c: order.indexOf(item.c)
+    });
+  }
+
   function mount(selector, items) {
     var host = typeof selector === "string"
       ? document.querySelector(selector)
@@ -48,7 +64,7 @@
     bar.appendChild(fill);
     host.appendChild(bar);
 
-    items.forEach(function (item, qi) {
+    items.map(shuffle).forEach(function (item, qi) {
       var card = el("div", "tq-card");
 
       var q = el("p", "tq-q");
@@ -98,5 +114,5 @@
     });
   }
 
-  global.TeachQuiz = { mount: mount };
+  global.TeachQuiz = { mount: mount, shuffle: shuffle };
 })(window);
