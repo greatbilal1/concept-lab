@@ -447,6 +447,14 @@
     applyGate();
     if (document.body.classList.contains("gated")) return;
 
+    /* remembered for the "Continue where you left off" card */
+    var d = document.body.dataset;
+    if (d.course && d.lesson) {
+      try {
+        localStorage.setItem("teachlab:last", JSON.stringify({ course: d.course, lesson: Number(d.lesson) }));
+      } catch (e) { /* private mode */ }
+    }
+
     highlightAll();
     addCopyButtons();
     initProgress();

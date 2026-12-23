@@ -1,0 +1,212 @@
+/* ============================================================
+   Concept Lab — progress page and "continue" card
+   ------------------------------------------------------------
+   Reads what lessons save in this browser and shows it:
+     #continueCard   the next lesson (home page and progress page)
+     #progressPage   finished lessons per course and path, and the
+                     backup and restore buttons
+
+   Saved keys (all start with "teachlab:"):
+     <course>:progress       finished lesson numbers, e.g. [1,2]
+     <course>:quiz:<lesson>  best quiz score
+     last                    the lesson opened most recently
+   Labby's settings use other keys and are never read here.
+   ============================================================ */
+(function (global) {
+  "use strict";
+
+  var QUIZ_MAX = 4;
+  var COURSES = global.COURSES || [];
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function read(key) {
+    try { return JSON.parse(localStorage.getItem("teachlab:" + key)); } catch (e) { return null; }
+  }
+
+  function write(key, value) {
+    localStorage.setItem("teachlab:" + key, JSON.stringify(value));
+  }
+
+  function lessonsOf(id) { return (global.LESSONS || {})[id] || []; }
+
+  function hasLesson(id, n) {
+    return lessonsOf(id).some(function (l) { return l[0] === n; });
+  }
+
+  function doneIn(id) {
+    var saved = read(id + ":progress");
+    return Array.isArray(saved) ? saved.filter(function (n) { return hasLesson(id, n); }) : [];
+  }
+
+  function courseById(id) {
+    return COURSES.filter(function (c) { return c.id === id; })[0];
+  }
+
+  function hrefOf(id, lesson) { return "courses/" + id + "/lessons/" + lesson[1]; }
+
+  /** The lesson to open next: the last one opened, or the next unfinished one after it. */
+  function nextLesson() {
+    var last = read("last");
+    var id = last && courseById(last.course) && lessonsOf(last.course).length ? last.course : null;
+    if (!id) {
+      var started = COURSES.filter(function (c) {
+        var d = doneIn(c.id).length;
+        return d && d < lessonsOf(c.id).length;
+      })[0];
+      if (!started) return null;
+      id = started.id;
+    }
+    var done = doneIn(id);
+    var open = lessonsOf(id).filter(function (l) { return done.indexOf(l[0]) === -1; });
+    if (!open.length) return null;
+    var from = last && last.course === id ? last.lesson : 0;
+    var lesson = open.filter(function (l) { return l[0] >= from; })[0] || open[0];
+    return { course: courseById(id), lesson: lesson };
+  }
+
+  function bar(done, total) {
+    return '<span class="pg-bar" aria-hidden="true"><i style="width:' + Math.round((done / total) * 100) + '%"></i></span>' +
+      '<span class="pg-num">' + done + " of " + total + "</span>";
+  }
+
+  function renderContinue(host) {
+    var next = nextLesson();
+    host.hidden = !next;
+    if (!next) return;
+    host.innerHTML = '<a class="pg-next" href="' + esc(hrefOf(next.course.id, next.lesson)) + '">' +
+      "<small>Continue where you left off</small><b>" + esc(next.lesson[2]) + "</b><span>" +
+      esc(next.course.title) + " · Lesson " + next.lesson[0] + "</span></a>";
+  }
+
+  function renderPage(host) {
+    var started = COURSES.map(function (c) {
+      return { c: c, done: doneIn(c.id).length, total: lessonsOf(c.id).length };
+    }).filter(function (x) { return x.done; });
+
+    if (!started.length) {
+      host.innerHTML = '<p class="pg-empty">Nothing finished yet. Press "Mark lesson complete" at the end of a lesson and it shows up here. ' +
+        'New to this? <a href="courses/how-computers-work/course.html">Start with How Computers Work</a> or ' +
+        '<a href="index.html#paths">pick a learning path</a>.</p>';
+      return;
+    }
+
+    var lessons = started.reduce(function (s, x) { return s + x.done; }, 0);
+    var finished = started.filter(function (x) { return x.done === x.total; }).length;
+    var html = '<p class="pg-sum"><b>' + lessons + "</b> " + (lessons === 1 ? "lesson" : "lessons") + " finished · <b>" +
+      finished + "</b> " + (finished === 1 ? "course" : "courses") + " finished</p><h2>Courses</h2><ul class=\"pg-list\">" +
+      started.map(function (x) {
+        return '<li><a href="courses/' + esc(x.c.id) + '/course.html">' + esc(x.c.title) + "</a>" + bar(x.done, x.total) + "</li>";
+      }).join("") + "</ul>";
+
+    var paths = (global.PATHS || []).map(function (p) {
+      var done = 0;
+      var total = 0;
+      p.steps.forEach(function (id) { done += doneIn(id).length; total += lessonsOf(id).length; });
+      return { p: p, done: done, total: total };
+    }).filter(function (x) { return x.done; });
+    if (paths.length) {
+      html += '<h2>Learning paths</h2><p class="pg-note">Lessons finished in each path. A course can be part of several.</p><ul class="pg-list">' +
+        paths.map(function (x) {
+          return '<li><a href="index.html#paths">' + esc(x.p.title) + "</a>" + bar(x.done, x.total) + "</li>";
+        }).join("") + "</ul>";
+    }
+    host.innerHTML = html;
+  }
+
+  /* ---------- backup and restore ---------- */
+
+  function exportData() {
+    var out = { app: "concept-lab", version: 1, progress: {}, quiz: {} };
+    COURSES.forEach(function (c) {
+      var done = doneIn(c.id);
+      if (done.length) out.progress[c.id] = done;
+      lessonsOf(c.id).forEach(function (l) {
+        var best = read(c.id + ":quiz:" + l[0]);
+        if (best) (out.quiz[c.id] = out.quiz[c.id] || {})[l[0]] = best;
+      });
+    });
+    return out;
+  }
+
+  /** Merge a backup into this browser. Unknown courses, lessons and scores are ignored.
+      Returns how many lessons the backup held, or throws if it is not a backup. */
+  function importData(text) {
+    var data = null;
+    try { data = JSON.parse(text); } catch (e) { /* reported below */ }
+    if (!data || data.app !== "concept-lab" || data.version !== 1 || !data.progress || typeof data.progress !== "object") {
+      throw new Error("That file is not a Concept Lab backup.");
+    }
+    var count = 0;
+    COURSES.forEach(function (c) {
+      var incoming = Array.isArray(data.progress[c.id]) ? data.progress[c.id] : [];
+      var done = doneIn(c.id);
+      incoming.forEach(function (n) {
+        if (!hasLesson(c.id, n)) return;
+        count++;
+        if (done.indexOf(n) === -1) done.push(n);
+      });
+      if (done.length) write(c.id + ":progress", done.sort(function (a, b) { return a - b; }));
+
+      var scores = (data.quiz && data.quiz[c.id]) || {};
+      lessonsOf(c.id).forEach(function (l) {
+        var score = scores[l[0]];
+        if (Number.isInteger(score) && score > 0 && score <= QUIZ_MAX) {
+          write(c.id + ":quiz:" + l[0], Math.max(score, read(c.id + ":quiz:" + l[0]) || 0));
+        }
+      });
+    });
+    return count;
+  }
+
+  function wireBackup(refresh) {
+    var save = document.getElementById("backupSave");
+    var file = document.getElementById("backupFile");
+    var msg = document.getElementById("backupMsg");
+    if (!save) return;
+    save.addEventListener("click", function () {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 1)], { type: "application/json" }));
+      a.download = "concept-lab-progress.json";
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      msg.textContent = "Backup saved to your downloads.";
+    });
+    file.addEventListener("change", function () {
+      if (!file.files[0]) return;
+      file.files[0].text().then(function (text) {
+        var n = importData(text);
+        refresh();
+        msg.textContent = "Restored " + n + (n === 1 ? " lesson." : " lessons.") + " Anything already finished here was kept.";
+      }).catch(function (e) {
+        msg.textContent = e.message;
+      }).then(function () { file.value = ""; });
+    });
+  }
+
+  function boot() {
+    var card = document.getElementById("continueCard");
+    var page = document.getElementById("progressPage");
+
+    function refresh() {
+      if (card) renderContinue(card);
+      if (page) renderPage(page);
+    }
+
+    if (global.LESSONS) {
+      refresh();
+      wireBackup(refresh);
+    } else if (card && Object.keys(localStorage).some(function (k) { return k.indexOf("teachlab:") === 0; })) {
+      /* the home page loads the lesson list only for returning learners */
+      var s = document.createElement("script");
+      s.src = "data/lessons.js";
+      s.onload = refresh;
+      document.head.appendChild(s);
+    }
+  }
+
+  global.Progress = { exportData: exportData, importData: importData, nextLesson: nextLesson };
+  boot();
+})(window);
