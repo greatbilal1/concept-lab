@@ -110,7 +110,7 @@ node tools/validate.js
 
 ## Privacy and optional AI assistant
 
-Concept Lab does not require an account. Course progress is kept in your browser. The optional Labby assistant is different from the core learning experience: if you configure it, your provider API key is stored in that browser's local storage and requests are sent directly from your browser to the provider you select.
+Concept Lab does not require an account. Course progress is kept in your browser. The Labby assistant answers from the site's own glossary and lessons without a key. You can also connect it to an AI provider: your messages then go straight from your browser to that provider, and your API key is kept for the open tab only unless you choose to remember it on the device.
 
 **Do not put a personal API key in the source code, README, screenshots, or a public GitHub repository.** A browser-based app cannot keep a shared provider secret private. Anyone using a publicly hosted copy should supply their own key, or leave the optional assistant unconfigured. Local storage is specific to a browser profile, so avoid entering a key on a shared device.
 

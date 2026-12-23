@@ -134,6 +134,13 @@ if (nums.length) {
   }
 }
 
+/* ---------- lesson index ---------- */
+
+const lessonIndex = require("./build-lesson-index.js");
+if (!fs.existsSync(lessonIndex.OUT) || fs.readFileSync(lessonIndex.OUT, "utf8") !== lessonIndex.build()) {
+  fail("data/lessons.js is out of date: run node tools/build-lesson-index.js");
+}
+
 /* ---------- references ---------- */
 
 function checkRefs(course, field) {
