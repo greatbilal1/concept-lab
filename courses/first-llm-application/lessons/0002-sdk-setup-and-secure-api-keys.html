@@ -23,76 +23,88 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 02</span> · Security & Config</span>
+  <span class="lesson-kicker"><span class="n">Lesson 02</span> · Security &amp; Config</span>
 
   <h1 class="lesson-title">Setting Up the SDK and API Keys Securely</h1>
-  <p class="lesson-lede">
-    Configuring LLM SDKs: managing API secrets with environment variables, preventing key leaks, and client initialization.
-  </p>
+  <p class="lesson-lede">You paste your API key into <code>app.py</code> to try it, then push the project to GitHub. Anyone who reads that file can now spend your money.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to securely configure API credentials and initialize model SDKs.</span>
-    <span><b>Mission link</b> Mastering setting up the sdk and api keys securely across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> Load the key from the environment, fail clearly when it is missing, and keep it out of Git and logs</span>
+    <span><b>Mission link</b> Step 3 of the Spokes app needs a key that only your server holds</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Setting Up the SDK and API Keys Securely</h2>
-  <p>AI API keys (such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) are equivalent to root access to your company's credit card. Automated bot scrapers continuously monitor public GitHub commits. If you accidentally commit an API key, bots will scrape it within <strong>3 seconds</strong>, racking up thousands of dollars in unauthorized inference charges.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Configuring LLM SDKs: managing API secrets with environment variables, preventing key leaks, and client initialization.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Credential Security Architecture</h2>
-  <p>To secure your application credentials:</p>
-
+  <h2><span class="n">1</span>Where the key belongs</h2>
+<p>An API key is a secret sent with each request. Whoever holds it can use your account. So it must not sit in source code, and it must not be sent to the visitor's browser: the browser talks to your server, and your server talks to the API.</p>
   <div id="diagram1"></div>
+<p>On your own machine, set an environment variable, or put it in a <code>.env</code> file and list that file in <code>.gitignore</code> <b>before</b> the first commit. On a host, use its secret manager to set the variable.</p>
+  <pre><code data-lang="text"># .gitignore
+.env
 
-  <h2><span class="n">3</span>SDK Client Singleton</h2>
-  <ul><li><strong>1. Environment Variables:</strong> Store secrets in `.env` files or system environment variables. Never put raw key strings in code.</li><li><strong>2. Strict `.gitignore`:</strong> Immediately add `.env` and `*.key` to your `.gitignore` file before initializing git!</li><li><strong>3. Dedicated Client Singleton:</strong> Initialize the SDK client once using environment variables, rather than re-instantiating it inside every function.</li><li><strong>4. Secret Scanning & Pre-Commit Hooks:</strong> Use tools like `git-secrets` or GitHub Secret Scanning to block commits containing key patterns.</li></ul><pre><code># The Secure SDK Initialization Pattern (Python):
-import os
-from openai import OpenAI
-from dotenv import load_dotenv
+# .env  (never committed)
+ANTHROPIC_API_KEY=your-api-key-here</code></pre>
 
-# Load variables from .env file into os.environ
-load_dotenv()
+  <h2><span class="n">2</span>Fail early, and never print it</h2>
+<p>A missing key should stop the app at startup with a clear message, not fail on the first visitor's question. And when you log settings, show only enough to tell two keys apart.</p>
+  <pre><code data-lang="python">def load_key(env):
+    key = env.get("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("ANTHROPIC_API_KEY is not set")
+    return key
 
-# Automatically reads OPENAI_API_KEY from environment:
-client = OpenAI()
-# NEVER DO THIS: client = OpenAI(api_key="sk-proj-12345...") <- DANGEROUS!</code></pre><div class="callout"><p><strong>The Emergency Protocol:</strong> If an API key is ever committed or exposed, revoke it immediately in your provider dashboard. Do not merely delete the commit—git history preserves committed files!</p></div>
+def masked(key):
+    return "..." + key[-4:]
 
-  <div id="trace1"></div>
+fake_env = {"ANTHROPIC_API_KEY": "demo-key-not-real-1234"}
+print("key loaded:", masked(load_key(fake_env)))
+try:
+    load_key({})
+except RuntimeError as error:
+    print("startup stopped:", error)</code></pre>
+  <pre><code data-lang="text">key loaded: ...1234
+startup stopped: ANTHROPIC_API_KEY is not set</code></pre>
+<p>In the real app you call <code>load_key(os.environ)</code>. Passing the mapping in lets a test use a fake one.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the security setup sentence</p>
+  <h2><span class="n">3</span>Make one client</h2>
+<p>The official Python SDK reads <code>ANTHROPIC_API_KEY</code> by default, so you do not need to write the key anywhere. Create the client once, when the app starts, and use it for every request. That keeps its settings, such as retries and timeouts, in one place.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic, and ANTHROPIC_API_KEY set
+import anthropic
 
-  <div id="fill1"></div>
+client = anthropic.Anthropic()   # once, at startup
+
+def ask(question):
+    return client.messages.create(
+        model="claude-opus-5-6",
+        max_tokens=1024,
+        messages=[{"role": "user", "content": question}],
+    )</code></pre>
+  <div id="fill3"></div>
+<p>Also give each app and each environment its own key. Then you can switch one off without stopping the others, and rotate them on a schedule. Scanning the repository for committed secrets catches the mistakes you did not notice.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to securely configure API credentials and initialize model SDKs.</p>
+    <p>Your key lives outside the code, the app says so early when it is absent, and logs never show it.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where setting up the sdk and api keys securely applies.</li>
-    <li>Author a unit test or verification script exercising setting up the sdk and api keys securely.</li>
-    <li>Document team architectural conventions regarding setting up the sdk and api keys securely.</li>
+    <li>Run <code>git log -p -- .env</code> in an old project of yours and see whether a secret was ever committed.</li>
+    <li>Go on to <a href="0003-system-prompt-and-user-messages.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Setting Up the SDK and API Keys Securely.
+    <a href="https://support.claude.com/en/articles/9767949-api-key-best-practices-keeping-your-keys-safe-and-secure">Anthropic: API key best practices</a>, on environment variables, <code>.gitignore</code>, rotation and secret scanning. The SDK default is in the <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python">Python SDK guide</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I set the variable on my host?", "can a mobile app hold the key?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,125 +121,116 @@ client = OpenAI()
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the single most common and catastrophic security mistake when building LLM applications?",
-    a: ["Hardcoding secret API keys directly into source code and accidentally pushing them to public GitHub repositories","Using Python instead of C","Running code on a laptop","Installing pip packages"],
-    c: 0,
-    why: "Hardcoding API secrets leads to automated bot scrapers stealing keys within seconds of pushing to GitHub."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Insecure (Hardcoded)",
-            "lines": [
-                  "api_key = 'sk-proj-...'",
-                  "Committed to git -> Scraped in 3 seconds",
-                  "Thousands in fraudulent bills!"
-            ]
-      },
-      {
-            "title": "Secure (.env & gitignore)",
-            "lines": [
-                  "export OPENAI_API_KEY=...",
-                  "SDK reads environment automatically",
-                  "100% immune to repository leaks"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Browser",
+      "lines": [
+        "question only",
+        "no key"
+      ]
+    },
+    {
+      "title": "Your server",
+      "lines": [
+        "reads key from",
+        "environment"
+      ]
+    },
+    {
+      "title": "Model API",
+      "lines": [
+        "receives key +",
+        "request"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Setting Up the SDK and API Keys Securely",
-      "def execute_flow():",
-      "    # Configuring LLM SDKs: managing API secrets with en...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Setting Up the SDK and API Keys Securely"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Naive Re-creation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Singleton Client"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The .env file was committed last week. Today you add .env to .gitignore and delete the file. Is the key safe?",
+  "a": [
+    "Yes, the file is gone",
+    "No, it is still in the Git history",
+    "Yes, if the repository is small"
+  ],
+  "c": 1,
+  "why": "Old commits keep the old file. Treat the key as leaked: deactivate it, create a new one, then clean up."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "API keys must be stored in {1} variables and excluded from version control using {2} to prevent automated credential leaks."
-],
-    blanks: [
-      {
-            "a": [
-                  "environment"
-            ],
-            "why": "System configuration values like os.environ"
-      },
-      {
-            "a": [
-                  ".gitignore"
-            ],
-            "why": "Git file exclusion list"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the safety rules",
+  "lines": [
+    "List .env in <0> before the first commit.",
+    "A leaked key should be <1> and replaced."
+  ],
+  "blanks": [
+    {
+      "a": [
+        ".gitignore",
+        "gitignore"
+      ],
+      "why": "Git skips files listed there, as long as they were never committed."
+    },
+    {
+      "a": [
+        "deactivated",
+        "revoked",
+        "disabled",
+        "deleted",
+        "rotated"
+      ],
+      "why": "Deleting the file does not stop a copied key from working."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if you accidentally commit an active OpenAI API key to a public GitHub repo?",
-      a: ["Automated bot scrapers will detect and abuse the key within seconds, generating massive unauthorized cloud bills","GitHub deletes your computer","The code runs 10x faster","Python displays an error message"],
-      c: 0,
-      why: "Bot armies monitor public git commits 24/7 to steal exposed API credentials."
-    },
-    {
-      q: "How does the official OpenAI Python SDK locate your API key by default?",
-      a: ["It automatically inspects the OPENAI_API_KEY environment variable if no explicit key argument is passed","It asks the user to type it in terminal","It reads a file on your desktop","It generates a key randomly"],
-      c: 0,
-      why: "The SDK checks os.environ['OPENAI_API_KEY'] automatically upon initialization."
-    },
-    {
-      q: "What should you do immediately if you discover an API key was committed to git history?",
-      a: ["Revoke and delete the key immediately in the provider dashboard, and generate a new key","Delete the commit from your local git repo","Change your laptop password","Wait until the end of the month"],
-      c: 0,
-      why: "Revoking the key immediately cuts off unauthorized access, rendering the leaked string useless."
-    },
-    {
-      q: "Why is reusing an existing SDK client instance better than creating client = OpenAI() inside every request handler?",
-      a: ["The client reuses an internal HTTP connection pool (keep-alive), reducing TCP and TLS handshake latency across requests","It makes Python run in C","Creating multiple clients is illegal","It uses no RAM"],
-      c: 0,
-      why: "Connection pooling eliminates the latency overhead of re-establishing TCP/TLS connections."
-    }
-  ]);
+  {
+    "q": "Where should the Spokes app keep its API key?",
+    "a": [
+      "In the page's JavaScript",
+      "In a constant at the top of app.py",
+      "In an environment variable on the server",
+      "In the query string of each request URL"
+    ],
+    "c": 2,
+    "why": "Only the server needs it. Anything in page JavaScript is readable by every visitor, and a constant in code travels with the code."
+  },
+  {
+    "q": "Why check for the key when the app starts?",
+    "a": [
+      "The problem shows before a visitor hits it",
+      "The API rejects a key that is sent after startup",
+      "It encrypts the key in memory",
+      "It stops the key from expiring"
+    ],
+    "c": 0,
+    "why": "A clear startup error points at the cause. The check does nothing to protect or extend the key itself."
+  },
+  {
+    "q": "Your key appeared in a public commit. First move?",
+    "a": [
+      "Delete the commit and wait",
+      "Make the repository private and keep the key",
+      "Rename the variable",
+      "Deactivate the key and make a new one"
+    ],
+    "c": 3,
+    "why": "Someone may already have copied it. Hiding the commit later does not take that copy back."
+  },
+  {
+    "q": "What is a good reason for one key per environment?",
+    "a": [
+      "Each key gets a smarter model",
+      "You can switch one off on its own",
+      "Requests run twice as fast",
+      "Keys then need no protection"
+    ],
+    "c": 1,
+    "why": "Separate keys limit what one leak or one rotation affects. They do not change the model or its speed."
+  }
+]);
 </script>
 </body>
 </html>

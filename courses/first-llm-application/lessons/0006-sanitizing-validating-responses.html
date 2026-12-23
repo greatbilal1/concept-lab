@@ -26,77 +26,91 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Validation</span>
 
   <h1 class="lesson-title">Sanitizing and Validating Model Responses</h1>
-  <p class="lesson-lede">
-    Defensive output validation: parsing JSON, schema enforcement with Pydantic/Zod, and sanitizing untrusted LLM outputs.
-  </p>
+  <p class="lesson-lede">Spokes adds bookings: the model reads a message and returns the day and the job. One reply starts with &quot;Sure! Here is the JSON:&quot;, and your parser crashes.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to sanitize and validate LLM outputs defensively.</span>
-    <span><b>Mission link</b> Mastering sanitizing and validating model responses across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Treat a reply as untrusted input: check why it stopped, parse it, validate it, and escape it</span>
+    <span><b>Mission link</b> Step 4 of the app, between the model and your database or page</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Sanitizing and Validating Model Responses</h2>
-  <p>A dangerous assumption in software engineering is: <em>'The model is running on my backend, so its output must be trusted.'</em> In reality, model outputs are the result of probabilistic generation that can be manipulated by malicious user data or prompt injection attacks.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Defensive output validation: parsing JSON, schema enforcement with Pydantic/Zod, and sanitizing untrusted LLM outputs.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Defensive Output Pipeline</h2>
-  <p><strong>Defensive Response Validation</strong> treats every model response with the same skepticism as a raw form submission from an unknown stranger:</p>
-
+  <h2><span class="n">1</span>Check before you use</h2>
+<p>The security project OWASP gives the rule: treat the model like any other user, and validate its responses before they reach your backend.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Cross-Site Scripting (XSS) Defense</h2>
-  <ul><li><strong>1. Strict Schema Parsing:</strong> Parse JSON responses using Pydantic (Python) or Zod (TypeScript). Verify every field type, enum value, and string length constraint.</li><li><strong>2. Strip Markdown Wrapper Artifacts:</strong> Models frequently wrap JSON in markdown code fences (<code>```json ... ```</code>). Use clean regex strippers before parsing!</li><li><strong>3. HTML / Script Sanitization:</strong> If displaying model outputs in a web frontend, pass text through an HTML sanitizer (like DOMPurify) to prevent Cross-Site Scripting (XSS).</li><li><strong>4. SQL Parameterization:</strong> Never interpolate model-generated text directly into raw SQL strings! Always use parameterized queries.</li></ul><pre><code># Defensive JSON Response Parsing in Python:
-import json, re
-from pydantic import BaseModel, ValidationError
+  <h2><span class="n">2</span>Parse and validate a booking</h2>
+<p>The checker returns <code>None</code> for anything it does not fully accept. The caller then asks the visitor to phone.</p>
+  <pre><code data-lang="python">import json
 
-class ExtractedEntity(BaseModel):
-    name: str
-    category: str
-    confidence: float
+DAYS = {"Tue", "Wed", "Thu", "Fri", "Sat"}
 
-def parse_llm_json(raw_text: str) -> ExtractedEntity:
-    # Strip markdown ```json code fences if present
-    cleaned = re.sub(r"^```(?:json)?\n?|\n?```$", "", raw_text.strip())
-    # Parse JSON and validate against Pydantic schema
-    data = json.loads(cleaned)
-    return ExtractedEntity.model_validate(data)</code></pre><div class="callout"><p><strong>The Golden Security Rule:</strong> Output from an LLM is untrusted input to the rest of your application. Validate schemas, sanitize HTML, and parameterize queries.</p></div>
+def parse_booking(text, stop_reason):
+    if stop_reason != "end_turn":
+        return None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict) or data.get("day") not in ("Tue", "Wed", "Thu", "Fri", "Sat"):
+        return None
+    job = data.get("job")
+    if not isinstance(job, str) or not 0 &lt; len(job) &lt;= 80:
+        return None
+    return {"day": data["day"], "job": job}
 
-  <div id="trace1"></div>
+good = '{"day": "Fri", "job": "new chain"}'
+for text in [good, "Sure! " + good, '{"day": "Sun", "job": "new chain"}']:
+    print(parse_booking(text, "end_turn"))</code></pre>
+  <pre><code data-lang="text">{'day': 'Fri', 'job': 'new chain'}
+None
+None</code></pre>
+<p>The second reply is not JSON. The third is valid JSON with a day the shop is closed. Parsing and validating are different jobs.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the validation sentence</p>
+  <h2><span class="n">3</span>Ask for a schema, still check</h2>
+<p>The Claude API has <b>structured outputs</b>: you send a JSON schema and the reply follows it. It removes the chatty preamble problem. Still check <code>stop_reason</code>, because a refusal or the token limit can end the reply early. And some limits, such as string length, are not enforced by the API.</p>
+  <pre><code data-lang="python"># Needs: pip install anthropic pydantic, and ANTHROPIC_API_KEY set
+import anthropic
+from pydantic import BaseModel
 
-  <div id="fill1"></div>
+class Booking(BaseModel):
+    day: str
+    job: str
+
+client = anthropic.Anthropic()
+response = client.messages.parse(
+    model="claude-opus-5-6", max_tokens=1024,
+    messages=[{"role": "user", "content": "New chain on Friday, please."}],
+    output_format=Booking,
+)
+if response.stop_reason == "end_turn":
+    print(response.parsed_output)</code></pre>
+<p>A schema fixes the shape, not the truth: your shop's rules, such as open days, stay in your code. When text goes into a page, escape it. For a database, pass it as a query parameter, never by building the SQL string.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to sanitize and validate LLM outputs defensively.</p>
+    <p>Nothing from the model reaches your page or your booking list without passing your own checks.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where sanitizing and validating model responses applies.</li>
-    <li>Author a unit test or verification script exercising sanitizing and validating model responses.</li>
-    <li>Document team architectural conventions regarding sanitizing and validating model responses.</li>
+    <li>Feed <code>parse_booking</code> an empty string and a JSON list, and confirm both give <code>None</code>.</li>
+    <li>Go on to <a href="0007-logging-cost-tracking-auditing.html">Lesson 07</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Sanitizing and Validating Model Responses.
+    <a href="https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/">OWASP LLM05:2025, Improper Output Handling</a>, on validating, encoding and parameterized queries. Schemas: <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">Anthropic: Structured outputs</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I retry when validation fails?", "what about markdown in the answer?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,137 +127,114 @@ def parse_llm_json(raw_text: str) -> ExtractedEntity:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must AI-generated text be treated as 'untrusted user input' by your backend software?",
-    a: ["Models can hallucinate invalid syntax, emit prompt injection payloads, or return malformed data that attacks downstream systems","AI text is copyrighted","AI text cannot be displayed on screens","Models only generate numbers"],
-    c: 0,
-    why: "Model outputs are probabilistic and can be influenced by prompt injections; treat them as untrusted inputs."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Raw Model Output",
-            "lines": [
-                  "Contains markdown fences (```json)",
-                  "Probabilistic text payload"
-            ]
-      },
-      {
-            "title": "2. Strip Artifacts",
-            "lines": [
-                  "Regex removes ``` code fences",
-                  "Extracts pure JSON string"
-            ]
-      },
-      {
-            "title": "3. Pydantic / Zod Gate",
-            "lines": [
-                  "Enforces types & field constraints",
-                  "Rejects malformed structures immediately"
-            ]
-      },
-      {
-            "title": "4. Trusted Ingestion",
-            "lines": [
-                  "Clean typed object passed to app",
-                  "Zero risk of corrupting database"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "stop_reason",
+      "lines": [
+        "finished?"
+      ]
+    },
+    {
+      "title": "parse",
+      "lines": [
+        "is it JSON?"
+      ]
+    },
+    {
+      "title": "validate",
+      "lines": [
+        "allowed values?"
+      ]
+    },
+    {
+      "title": "escape",
+      "lines": [
+        "for the place",
+        "it goes"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Sanitizing and Validating Model Responses",
-      "def execute_flow():",
-      "    # Defensive output validation: parsing JSON, schema ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Sanitizing and Validating Model Responses"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Malicious Model Output"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "DOMPurify Sanitization"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The model is asked for a day and replies {\"day\": \"Fri\", \"job\": \"new chain\", \"price\": 0}. What does parse_booking return?",
+  "a": [
+    "None",
+    "The day and job, without the price",
+    "All three fields"
+  ],
+  "c": 1,
+  "why": "The function builds a new dictionary from the fields it checked. Unknown fields never travel further."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Model responses must be treated as untrusted data by stripping markdown code {1} and validating data shapes with {2} schemas."
-],
-    blanks: [
-      {
-            "a": [
-                  "fences"
-            ],
-            "why": "Triple backtick markdown wrappers ```"
-      },
-      {
-            "a": [
-                  "Pydantic"
-            ],
-            "why": "Python data validation library"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This puts the model's text straight into HTML. Make render escape it with html.escape.",
+  "starter": "import html\n\ndef render(answer):\n    return f\"<p>{answer}<\/p>\"\n\nprint(render(\"<img src=x onerror=alert(1)>\"))\n",
+  "solution": "import html\n\ndef render(answer):\n    return f\"<p>{html.escape(answer)}<\/p>\"\n\nprint(render(\"<img src=x onerror=alert(1)>\"))\n",
+  "tests": [
+    {
+      "code": "assert \"<img\" not in render(\"<img src=x>\")",
+      "message": "Tags from the model are not real tags"
+    },
+    {
+      "code": "assert render(\"Open Friday\") == \"<p>Open Friday<\/p>\"",
+      "message": "Plain text looks the same"
+    }
+  ],
+  "hints": [
+    "html.escape turns < into &amp;lt;.",
+    "Escape the answer only, not your own p tags."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why do models frequently wrap JSON responses in '```json ... ```' code fences even when asked for raw JSON?",
-      a: ["Pre-training data heavily reinforced markdown code formatting patterns as the standard way to present code and data","It is required by the JSON specification","To compress the text","Because computers only read markdown"],
-      c: 0,
-      why: "Models associate structured code with markdown fences; defensive sanitization must strip them."
-    },
-    {
-      q: "What happens if an application executes an LLM response directly in an SQL query using f-strings (f'SELECT * WHERE name = {output}')?",
-      a: ["Severe SQL Injection vulnerability: an attacker could manipulate the prompt to inject arbitrary SQL statements and drop tables","The query runs 10x faster","The database automatically encrypts","The computer restarts"],
-      c: 0,
-      why: "Direct string interpolation of untrusted model outputs opens catastrophic SQL injection vulnerabilities."
-    },
-    {
-      q: "What tool should you use to sanitize model text before rendering it as raw HTML in a React frontend?",
-      a: ["DOMPurify","jQuery","npm install","git stash"],
-      c: 0,
-      why: "DOMPurify strips dangerous JavaScript tags (<script>, onload) preventing XSS attacks."
-    },
-    {
-      q: "How does Pydantic model validation protect against unexpected data types returned by an LLM?",
-      a: ["It raises a ValidationError if fields are missing, invalid, or of the wrong type, allowing the app to catch errors or retry","It deletes the database","It converts all text to integers","It reboots the server"],
-      c: 0,
-      why: "Pydantic guarantees runtime type safety by raising validation errors on invalid shapes."
-    }
-  ]);
+  {
+    "q": "The reply is valid JSON with day &quot;Sun&quot;. Spokes is closed on Sunday. What catches it?",
+    "a": [
+      "Your validation of allowed days",
+      "json.loads",
+      "A higher max_tokens",
+      "The HTTP status code"
+    ],
+    "c": 0,
+    "why": "Parsing only proves the text is JSON. Business rules need their own check."
+  },
+  {
+    "q": "Why check stop_reason even with a schema?",
+    "a": [
+      "Schemas only take effect for streamed replies",
+      "A refusal or length limit can cut the reply",
+      "It changes the schema to match",
+      "It escapes the HTML"
+    ],
+    "c": 1,
+    "why": "An early stop can leave output that does not match the schema."
+  },
+  {
+    "q": "Where should HTML escaping happen?",
+    "a": [
+      "In the system prompt, by asking for no tags",
+      "Before the question is sent",
+      "Where the text is put into a page",
+      "Only if the text looks odd"
+    ],
+    "c": 2,
+    "why": "Escaping depends on the destination. Asking the model to avoid tags is a request, not a guarantee."
+  },
+  {
+    "q": "How do you store the model's job text in SQL?",
+    "a": [
+      "Join it into the query string",
+      "Remove the word DROP first",
+      "Ask the model to quote it",
+      "Pass it as a query parameter"
+    ],
+    "c": 3,
+    "why": "Parameters keep data apart from the command. Filtering words misses other tricks."
+  }
+]);
 </script>
 </body>
 </html>

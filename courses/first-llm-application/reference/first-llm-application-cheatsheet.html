@@ -33,76 +33,83 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Minimal FastAPI LLM Endpoint</a>
-    <a href="#sec-2">Resilient Retry Decorator (Tenacity)</a>
-    <a href="#sec-3">Real-Time Streaming Generator</a>
-    <a href="#sec-4">Defensive JSON Markdown Stripper</a>
+    <a href="#sec-1">The four steps</a>
+    <a href="#sec-2">The key</a>
+    <a href="#sec-3">The request</a>
+    <a href="#sec-4">Streaming</a>
+    <a href="#sec-5">Errors</a>
+    <a href="#sec-6">Validation</a>
+    <a href="#sec-7">Cost</a>
+    <a href="#sec-8">Endpoint</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Minimal FastAPI LLM Endpoint</h2>
+  <h2 id="sec-1"><span class="n">1</span>The four steps</h2>
   <div class="snippet">
-    <div class="lbl">Production starter pattern</div>
-    <pre><code>from fastapi import FastAPI
-from pydantic import BaseModel
-from openai import OpenAI
-
-app = FastAPI()
-client = OpenAI()
-
-class Query(BaseModel):
-    prompt: str
-
-@app.post("/api/generate")
-def generate(q: Query):
-    res = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": q.prompt}],
-        temperature=0.3
-    )
-    return {"result": res.choices[0].message.content}</code></pre>
+    <div class="lbl">Check, build, call, check</div>
+    <pre><code>reply = model(request)
+if reply["stop_reason"] != "end_turn":
+    return "Sorry, please phone the shop."</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0001-anatomy-of-an-llm-app.html">Lesson 01 — Anatomy of an LLM Application</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Resilient Retry Decorator (Tenacity)</h2>
+  <h2 id="sec-2"><span class="n">2</span>The key</h2>
   <div class="snippet">
-    <div class="lbl">Exponential backoff with jitter</div>
-    <pre><code>from tenacity import retry, stop_after_attempt, wait_exponential
-import openai
-
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
-def call_with_retry(prompt):
-    return client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-        timeout=15.0
-    )</code></pre>
+    <div class="lbl">From the environment, never in Git</div>
+    <pre><code>key = os.environ.get("ANTHROPIC_API_KEY", "")
+# .gitignore must list .env</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-error-handling-rate-limits-timeouts.html">Lesson 05 — Error Handling: Rate Limits, Timeouts, and API Outages</a>.</p>
+  <p class="see">See <a href="../lessons/0002-sdk-setup-and-secure-api-keys.html">Lesson 02 — Setting Up the SDK and API Keys Securely</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Real-Time Streaming Generator</h2>
+  <h2 id="sec-3"><span class="n">3</span>The request</h2>
   <div class="snippet">
-    <div class="lbl">Iterating over chunks</div>
-    <pre><code>stream = client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[{"role": "user", "content": "Explain RAG"}],
-    stream=True
-)
-for chunk in stream:
-    content = chunk.choices[0].delta.content
-    if content: print(content, end="", flush=True)</code></pre>
+    <div class="lbl">Rules in system, visitor in messages</div>
+    <pre><code>{"model": "claude-opus-5-6", "max_tokens": 300,
+ "system": SYSTEM,
+ "messages": [{"role": "user", "content": question}]}</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-system-prompt-and-user-messages.html">Lesson 03 — Crafting the System Prompt and User Message</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Streaming</h2>
+  <div class="snippet">
+    <div class="lbl">SDK helper</div>
+    <pre><code>with client.messages.stream(**request) as stream:
+    for text in stream.text_stream:
+        print(text, end="", flush=True)</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-streaming-responses-sse.html">Lesson 04 — Streaming Responses for Fast User Experience (SSE)</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Defensive JSON Markdown Stripper</h2>
+  <h2 id="sec-5"><span class="n">5</span>Errors</h2>
   <div class="snippet">
-    <div class="lbl">Cleaning code fences before parsing</div>
-    <pre><code>import re, json
-def parse_clean_json(text: str) -&gt; dict:
-    # Strip ```json ... ``` code fences:
-    cleaned = re.sub(r"^```(?:json)?\n?|\n?```$", "", text.strip())
-    return json.loads(cleaned)</code></pre>
+    <div class="lbl">SDK retries and timeout</div>
+    <pre><code>client = anthropic.Anthropic(timeout=20.0, max_retries=2)
+# retried: connection, timeout, 408, 409, 429, 5xx</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-error-handling-rate-limits-timeouts.html">Lesson 05 — Error Handling: Rate Limits, Timeouts, and API Outages</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Validation</h2>
+  <div class="snippet">
+    <div class="lbl">Parse, check, escape</div>
+    <pre><code>data = json.loads(text)          # may raise
+if data.get("day") not in DAYS: ...
+html.escape(answer)              # for HTML</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-sanitizing-validating-responses.html">Lesson 06 — Sanitizing and Validating Model Responses</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Cost</h2>
+  <div class="snippet">
+    <div class="lbl">Per million tokens</div>
+    <pre><code>usd = (input_tokens * 4 + output_tokens * 20) / 1_000_000
+# claude-opus-5-6 prices on 2026-12-23; cached tokens are extra</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-logging-cost-tracking-auditing.html">Lesson 07 — Logging, Cost Tracking, and Usage Auditing</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Endpoint</h2>
+  <div class="snippet">
+    <div class="lbl">Status codes</div>
+    <pre><code>400 bad input    413 too large
+200 answer       503 model failed, try later</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-shipping-production-endpoint.html">Lesson 08 — Shipping a Production-Ready Node/Python Endpoint</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
