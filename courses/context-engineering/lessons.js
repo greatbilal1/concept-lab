@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "budget", title: "Budget & Economics",
     terms: [
-      { term: "Context Window", def: "The maximum sequence length of tokens a language model can process across prompt and output in a single call.", lesson: 1, tags: ["ai","context"] },
-      { term: "Token Economics", def: "The financial, latency, and attention trade-offs governing how tokens are budgeted and utilized.", lesson: 5, tags: ["ai","economics"] },
-      { term: "Signal-to-Noise Ratio", def: "The proportion of task-critical domain information relative to useless boilerplate in context.", lesson: 1, tags: ["ai","quality"] }
+      { term: "Context Window", def: "All the text a model can reference while generating a response, including the response itself, measured in tokens with a per-model maximum.", lesson: 1, tags: ["ai","context"] },
+      { term: "Token Economics", def: "The cost, speed and accuracy trade-offs of each token you send, including history that is resent on later turns.", lesson: 5, tags: ["ai","economics"] },
+      { term: "Signal-to-Noise Ratio", def: "Tokens that could change the answer for this task compared with those that could not. You label the pieces yourself.", lesson: 1, tags: ["ai","quality"] }
     ]
   },
   {
     id: "attention", title: "Attention Dynamics",
     terms: [
-      { term: "Lost in the Middle", def: "The empirical tendency of transformer models to recall tokens at the start and end of context much better than the middle.", lesson: 2, tags: ["ai","attention"] },
-      { term: "Sandwich Pattern", def: "A prompt engineering technique placing core constraints at both the very beginning and very end of long contexts.", lesson: 2, tags: ["ai","patterns"] },
-      { term: "Attention Dilution", def: "The reduction in relative attention weight assigned to key instructions when context is saturated with noise.", lesson: 1, tags: ["ai","transformers"] }
+      { term: "Lost in the Middle", def: "The finding by Liu et al. (2023) that tested models often used information at the start or end of a long input better than in the middle.", lesson: 2, tags: ["ai","attention"] },
+      { term: "Sandwich Pattern", def: "Repeating a key rule before and after long material. Worth trying and measuring, not a guarantee.", lesson: 2, tags: ["ai","patterns"] },
+      { term: "Attention Dilution", def: "The idea that extra tokens draw down a model's limited attention, so important text may be used less well.", lesson: 1, tags: ["ai","transformers"] }
     ]
   },
   {
     id: "reduction", title: "Reduction & Caching",
     terms: [
-      { term: "AST Pruning", def: "Extracting public interfaces and types from code while omitting method bodies to save context tokens.", lesson: 3, tags: ["context","tooling"] },
-      { term: "Prompt Caching", def: "Reusing pre-computed KV-cache states for identical prompt prefixes across API requests to cut cost and latency.", lesson: 7, tags: ["ai","caching"] },
-      { term: "Working Set", def: "The minimal set of files (target edit, interface contract, and test) needed to solve a specific task.", lesson: 4, tags: ["context","workflow"] }
+      { term: "AST Pruning", def: "Using a syntax tree to keep signatures and docstrings and drop function bodies, as a reading copy for the model.", lesson: 3, tags: ["context","tooling"] },
+      { term: "Prompt Caching", def: "Reusing a provider's processing of an identical prompt prefix, which changes the price of those tokens but not the space they take.", lesson: 7, tags: ["ai","caching"] },
+      { term: "Working Set", def: "The files a task needs right now, often the code to change, its contract and its test.", lesson: 4, tags: ["context","workflow"] }
     ]
   },
   {
     id: "retrieval", title: "Assembly & Evaluation",
     terms: [
-      { term: "Dynamic Context Assembly", def: "Just-in-time automated retrieval of relevant files, schemas, and diffs based on active task intent.", lesson: 6, tags: ["ai","retrieval"] },
-      { term: "Context Precision", def: "The proportion of retrieved context tokens that are genuinely relevant and used in task execution.", lesson: 8, tags: ["ai","metrics"] },
-      { term: "Context Recall", def: "The proportion of necessary domain facts successfully captured by the retrieval pipeline.", lesson: 8, tags: ["ai","metrics"] }
+      { term: "Dynamic Context Assembly", def: "Building the input for each request from the current task, up front, just in time, or both.", lesson: 6, tags: ["ai","retrieval"] },
+      { term: "Context Precision", def: "Of the material retrieved, the share that was needed. Some tools also weigh the ranking.", lesson: 8, tags: ["ai","metrics"] },
+      { term: "Context Recall", def: "Of the material needed, the share that was retrieved.", lesson: 8, tags: ["ai","metrics"] }
     ]
   }
 ];

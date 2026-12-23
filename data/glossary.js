@@ -10467,7 +10467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Window",
-    "def": "The maximum sequence length of tokens a language model can process across prompt and output in a single call.",
+    "def": "All the text a model can reference while generating a response, including the response itself, measured in tokens with a per-model maximum.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10477,7 +10477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Token Economics",
-    "def": "The financial, latency, and attention trade-offs governing how tokens are budgeted and utilized.",
+    "def": "The cost, speed and accuracy trade-offs of each token you send, including history that is resent on later turns.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10487,7 +10487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Signal-to-Noise Ratio",
-    "def": "The proportion of task-critical domain information relative to useless boilerplate in context.",
+    "def": "Tokens that could change the answer for this task compared with those that could not. You label the pieces yourself.",
     "course": "context-engineering",
     "section": "budget",
     "tags": [
@@ -10497,7 +10497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Lost in the Middle",
-    "def": "The empirical tendency of transformer models to recall tokens at the start and end of context much better than the middle.",
+    "def": "The finding by Liu et al. (2023) that tested models often used information at the start or end of a long input better than in the middle.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10507,7 +10507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sandwich Pattern",
-    "def": "A prompt engineering technique placing core constraints at both the very beginning and very end of long contexts.",
+    "def": "Repeating a key rule before and after long material. Worth trying and measuring, not a guarantee.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10517,7 +10517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Attention Dilution",
-    "def": "The reduction in relative attention weight assigned to key instructions when context is saturated with noise.",
+    "def": "The idea that extra tokens draw down a model's limited attention, so important text may be used less well.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10527,7 +10527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AST Pruning",
-    "def": "Extracting public interfaces and types from code while omitting method bodies to save context tokens.",
+    "def": "Using a syntax tree to keep signatures and docstrings and drop function bodies, as a reading copy for the model.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10537,7 +10537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Caching",
-    "def": "Reusing pre-computed KV-cache states for identical prompt prefixes across API requests to cut cost and latency.",
+    "def": "Reusing a provider's processing of an identical prompt prefix, which changes the price of those tokens but not the space they take.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10547,7 +10547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Working Set",
-    "def": "The minimal set of files (target edit, interface contract, and test) needed to solve a specific task.",
+    "def": "The files a task needs right now, often the code to change, its contract and its test.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10557,7 +10557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dynamic Context Assembly",
-    "def": "Just-in-time automated retrieval of relevant files, schemas, and diffs based on active task intent.",
+    "def": "Building the input for each request from the current task, up front, just in time, or both.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [
@@ -10567,7 +10567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Precision",
-    "def": "The proportion of retrieved context tokens that are genuinely relevant and used in task execution.",
+    "def": "Of the material retrieved, the share that was needed. Some tools also weigh the ranking.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [
@@ -10577,7 +10577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Recall",
-    "def": "The proportion of necessary domain facts successfully captured by the retrieval pipeline.",
+    "def": "Of the material needed, the share that was retrieved.",
     "course": "context-engineering",
     "section": "retrieval",
     "tags": [

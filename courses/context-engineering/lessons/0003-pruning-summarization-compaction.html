@@ -26,73 +26,92 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Context Reduction</span>
 
   <h1 class="lesson-title">Context Pruning, Summarization, and Compaction</h1>
-  <p class="lesson-lede">
-    Techniques for reducing context volume: AST pruning, log stripping, and milestone summarization.
-  </p>
+  <p class="lesson-lede">After an hour on the discount bug your agent has read eleven files and printed the same log four times. The window is nearly full and the job is not done. What can you throw away without losing the plot?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to use AST pruning and log stripping to drastically reduce context volume.</span>
-    <span><b>Mission link</b> Mastering context pruning, summarization, and compaction across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Shrink code, tool results and history, and say what each cut loses</span>
+    <span><b>Mission link</b> Long tasks only finish if the context stays small</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Context Pruning, Summarization, and Compaction</h2>
-  <p>When an agent needs to know how to interact with another module, it rarely needs to read all 2,000 lines of implementation logic. It only needs the <strong>public surface</strong>: class names, method signatures, parameter types, return types, and docstrings.</p>
+  <h2><span class="n">1</span>Three kinds of cut</h2>
+<p>There are three different things people mean by making context smaller, and they lose different information. <b>Pruning</b> removes parts of a document that the task does not need, such as function bodies in a file you only call into. <b>Clearing</b> removes old tool results that have already served their purpose. <b>Compaction</b> replaces a long stretch of conversation with a summary and carries on from there.</p>
+  <div id="cards1"></div>
+<p>Choose the gentlest cut that solves the problem. Anthropic's article on context engineering for agents describes clearing tool results as one of the safest, lightest forms of compaction: once a tool was called deep in the history, the agent rarely needs to see the raw result again.</p>
+<p>Each cut also has a different way back. A pruned file is still on disk, so the model can open it in full. A cleared result can be produced again by running the call, although a test run or a log may not give the same output twice. A summary is the hardest to undo, because the model no longer knows what was left out and so cannot ask for it. That is why the summary deserves the most care of the three, and why you should read it when your tool shows it to you.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Techniques for reducing context volume: AST pruning, log stripping, and milestone summarization.
-  </div>
+  <h2><span class="n">2</span>Prune code with the syntax tree</h2>
+<p>For our bug the model may need to know that a <code>tax</code> helper exists and what it accepts, but not its forty lines of rules. Python's standard <code>ast</code> module reads source into a tree. We can replace each function body with its docstring and three dots, then turn the tree back into code.</p>
+  <pre><code data-lang="python">import ast
 
-  <div id="predict1"></div>
+source = '''
+def tax(amount, country="NL"):
+    """Add sales tax for a country."""
+    # reduced rates are handled elsewhere
+    rates = {"NL": 0.21, "DE": 0.19}
+    return round(amount * (1 + rates[country]), 2)
+'''
+tree = ast.parse(source)
+for node in tree.body:
+    if isinstance(node, ast.FunctionDef):
+        node.body = [ast.Expr(ast.Constant(ast.get_docstring(node))),
+                     ast.Expr(ast.Constant(...))]
+short = ast.unparse(tree)
+print(short)
+print(len(source), "-&gt;", len(short), "characters")</code></pre>
+  <pre><code data-lang="text">def tax(amount, country='NL'):
+    """Add sales tax for a country."""
+    ...
+201 -&gt; 77 characters</code></pre>
+<p>Notice two losses. The comment is gone, because the syntax tree has no place for ordinary comments, and the formatting of the original is not preserved. Never write pruned output back to your files. It is a reading copy for the model. And never prune the function you suspect: the double discount lives in a body, so that body must stay whole.</p>
 
-  <h2><span class="n">2</span>Context Pruning Strategies</h2>
-  <p>Three powerful techniques allow context engineers to compress context by 80-90%:</p>
+  <h2><span class="n">3</span>Clear and compact</h2>
+<p>History grows with every turn. A simple clearing rule keeps the most recent tool results and replaces older ones with a short marker. The marker matters: it tells the model that something was there and can be fetched again.</p>
+  <pre><code data-lang="python">history = [("read pricing.py", "x" * 900), ("run tests", "y" * 2000),
+           ("read cart.py", "z" * 700), ("run tests", "1 failed: total was 30")]
 
-  <div id="diagram1"></div>
+keep = 2
+for i, (call, result) in enumerate(history):
+    if i &lt; len(history) - keep:
+        history[i] = (call, "[cleared: run again if needed]")
 
-  <h2><span class="n">3</span>Log Stripping Pipeline</h2>
-  <ul><li><strong>1. AST Skeleton Pruning:</strong> Extracting interfaces and type stubs (`.pyi` or TypeScript declarations) while replacing function bodies with `...`. An 800-line service file compresses to 40 lines of pure interface contract.</li><li><strong>2. Terminal Log Truncation:</strong> When a test command outputs 500 lines of passing tests, strip the noise and keep only the failing traceback and summary line.</li><li><strong>3. Milestone Summarization (Compaction):</strong> Replacing 20 turns of trial-and-error debugging with a concise 3-line statement of facts learned.</li></ul><pre><code># Full Implementation (850 tokens):
-class PaymentService:
-    def charge(self, user_id: str, amount_cents: int) -> Transaction:
-        # 40 lines of Stripe SDK calls, retries, webhook dispatch, logging...
-        return txn
+for call, result in history:
+    print(f"{call:16} {len(result):&gt;4} chars")</code></pre>
+  <pre><code data-lang="text">read pricing.py    30 chars
+run tests          30 chars
+read cart.py      700 chars
+run tests          22 chars</code></pre>
+<p>Compaction goes further. When a conversation nears the limit, it is summarised and a new context starts from the summary. The same article says Claude Code keeps architectural decisions and unresolved bugs, drops redundant tool outputs, and continues with the summary plus the five most recently accessed files. Its advice to builders is to first make the summary capture everything relevant, and only then trim what is extra.</p>
+<p>A useful summary for our task states the goal, what was found, what was changed, what failed and what comes next. A bad one says "worked on pricing". Anthropic's API also offers compaction on the server, in beta at the time of writing. For notes that must survive a reset, the article suggests the agent writes them to a file outside the window.</p>
+  <div id="predict2"></div>
+<p>Test a summary the simple way: after compaction, ask what was already tried. If the answer misses a failed fix, you may watch it being tried again.</p>
 
-# AST Pruned Skeleton (60 tokens):
-class PaymentService:
-    def charge(self, user_id: str, amount_cents: int) -> Transaction:
-        """Charge customer card and return recorded Transaction record."""
-        ...</code></pre><p>The agent gets 100% of the type and contract information it needs to write caller code, consuming 7% of the tokens!</p><div class="callout"><p><strong>Rule:</strong> Never send full implementations of dependency modules into context when a type stub or interface signature provides the exact same information.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the context reduction sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Practice: make a skeleton</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to use AST pruning and log stripping to drastically reduce context volume.</p>
+    <p>You can prune a file to its signatures, clear old tool results and write a summary that keeps decisions.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where context pruning, summarization, and compaction applies.</li>
-    <li>Author a unit test or verification script exercising context pruning, summarization, and compaction.</li>
-    <li>Document team architectural conventions regarding context pruning, summarization, and compaction.</li>
+    <li>Run the skeleton function on one of your own modules and read what is missing.</li>
+    <li>Go on to <a href="0004-selecting-the-right-files.html">Lesson 04</a> to choose files before reading them.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Context Pruning, Summarization, and Compaction.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on compaction, tool result clearing and note-taking. See also the <a href="https://docs.python.org/3/library/ast.html">ast module documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when should I start a fresh session instead?", "how do I check a summary lost nothing important?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,138 +128,105 @@ class PaymentService:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does AST (Abstract Syntax Tree) pruning reduce code size in context?",
-    a: ["It strips function bodies, keeping only class interfaces, method signatures, and docstrings","It deletes all comments and leaves only variable names","It converts Python code into binary machine code","It translates code into compressed ZIP archives"],
-    c: 0,
-    why: "AST pruning provides complete structural interfaces while omitting thousands of lines of internal implementation details."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Prune",
+      "body": "Keep the shape of a file, drop the insides. Loses how it works."
+    },
+    {
+      "title": "Clear",
+      "body": "Drop old tool output. Loses the raw text, which can often be read again."
+    },
+    {
+      "title": "Compact",
+      "body": "Summarise the history. Loses anything the summary writer did not think mattered."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Raw File (1,200 tokens)",
-            "lines": [
-                  "Full method bodies & loops",
-                  "Internal helper variables",
-                  "Logging & boilerplate"
-            ]
-      },
-      {
-            "title": "AST Skeleton (90 tokens)",
-            "lines": [
-                  "Method signatures & types",
-                  "Docstring contract",
-                  "Body replaced with '...'"
-            ]
-      },
-      {
-            "title": "Token Savings",
-            "lines": [
-                  "92% token reduction",
-                  "Identical interface utility"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Which line must survive compaction of our session?",
+  "a": [
+    "The full text of the first test run",
+    "cart.py also calls apply_code, so SAVE10 runs twice",
+    "A list of every file that was opened"
+  ],
+  "c": 1,
+  "why": "It is the finding the fix depends on. Raw output and file lists can be produced again."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Context Pruning, Summarization, and Compaction",
-      "def execute_flow():",
-      "    # Techniques for reducing context volume: AST prunin...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Context Pruning, Summarization, and Compaction"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Raw Test Output"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Stripping Filter"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Clean Context"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "AST pruning replaces internal function bodies with {1} while preserving class names, method signatures, and {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "ellipses"
-            ],
-            "why": "The three dots placeholder ..."
-      },
-      {
-            "a": [
-                  "type hints"
-            ],
-            "why": "Parameter and return annotations"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "skeleton() returns the whole file. Replace every function body with its docstring (if any) and '...'.",
+  "starter": "import ast\n\ndef skeleton(source):\n    tree = ast.parse(source)\n    return ast.unparse(tree)\n\nSOURCE = '''\ndef total(cart, code):\n    \"\"\"Return the price after one discount.\"\"\"\n    amount = sum(cart)\n    if code == \"SAVE10\":\n        amount -= 10\n    return amount\n'''\nprint(skeleton(SOURCE))\n",
+  "solution": "import ast\n\ndef skeleton(source):\n    tree = ast.parse(source)\n    for node in ast.walk(tree):\n        if isinstance(node, ast.FunctionDef):\n            doc = ast.get_docstring(node)\n            body = [ast.Expr(ast.Constant(doc))] if doc else []\n            node.body = body + [ast.Expr(ast.Constant(...))]\n    return ast.unparse(tree)\n\nSOURCE = '''\ndef total(cart, code):\n    \"\"\"Return the price after one discount.\"\"\"\n    amount = sum(cart)\n    if code == \"SAVE10\":\n        amount -= 10\n    return amount\n'''\nprint(skeleton(SOURCE))\n",
+  "tests": [
+    {
+      "code": "out = skeleton(SOURCE)\nassert \"SAVE10\" not in out and \"sum(cart)\" not in out",
+      "message": "The body is gone"
+    },
+    {
+      "code": "out = skeleton(SOURCE)\nassert \"def total(cart, code):\" in out and \"one discount\" in out",
+      "message": "The signature and docstring stay"
+    },
+    {
+      "code": "assert \"...\" in skeleton(\"def f():\\n    return 1\\n\")",
+      "message": "A function without a docstring still gets ..."
+    }
+  ],
+  "hints": [
+    "Loop over ast.walk(tree) and look for ast.FunctionDef.",
+    "Set node.body to a list of ast.Expr(ast.Constant(...)) nodes."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is an interface skeleton (AST stub) often superior to full source code for an agent?",
-      a: ["It conveys all necessary public methods and parameter types without distracting the model with internal implementation trivia","It allows the agent to run code without Python","It prevents other developers from seeing code","It compiles faster in browsers"],
-      c: 0,
-      why: "Skeletons provide complete contract clarity with minimal token overhead."
-    },
-    {
-      q: "What should a tool runner do when a bash command outputs 50,000 lines of compilation logs?",
-      a: ["Truncate the middle, preserve the final exit code and the last 50 error lines, or save to a file for targeted grep","Send all 50,000 lines into the model prompt","Crash the IDE","Delete the terminal session"],
-      c: 0,
-      why: "Truncating repetitive output saves context budget while preserving the critical error traceback."
-    },
-    {
-      q: "How does milestone summarization prevent infinite context growth during long agent sessions?",
-      a: ["It collapses dozens of exploratory turns into a compact summary of decisions, state, and active blockers","It restarts the computer every 10 turns","It automatically commits code to GitHub","It removes all test assertions"],
-      c: 0,
-      why: "Summarization distills progress into a concise checkpoint, reclaiming token capacity."
-    },
-    {
-      q: "What tool in Python generates type stubs automatically from source files?",
-      a: ["stubgen (part of mypy) or pyright stub generation","pytest","black","pip"],
-      c: 0,
-      why: "stubgen and pyright generate clean `.pyi` interface stubs from existing source code."
-    }
-  ]);
+  {
+    "q": "Which cut is usually the gentlest in a long agent run?",
+    "a": [
+      "Clearing old tool results",
+      "Summarising the whole conversation every turn",
+      "Deleting the system prompt",
+      "Pruning the buggy function"
+    ],
+    "c": 0,
+    "why": "Old raw results are rarely needed and can often be fetched again. Summarising constantly loses far more."
+  },
+  {
+    "q": "What does a skeleton made with ast.unparse lose?",
+    "a": [
+      "Function names",
+      "Bodies, ordinary comments and original layout",
+      "Only blank lines",
+      "Parameter defaults"
+    ],
+    "c": 1,
+    "why": "We replace bodies on purpose, and the tree does not keep comments or layout. Names and defaults are part of the tree."
+  },
+  {
+    "q": "Why leave a marker where a result was cleared?",
+    "a": [
+      "It shrinks the context to zero",
+      "The API requires a marker or it rejects the whole request",
+      "The model learns something existed and can fetch it",
+      "It restores the text later by itself"
+    ],
+    "c": 2,
+    "why": "The marker is a pointer. It restores nothing on its own."
+  },
+  {
+    "q": "What should a compaction summary contain?",
+    "a": [
+      "Every command in order",
+      "Praise for progress made",
+      "The longest tool output, in full",
+      "Goal, findings, changes, failures, next step"
+    ],
+    "c": 3,
+    "why": "Those are what a fresh context needs to continue. A full command log brings the bulk back."
+  }
+]);
 </script>
 </body>
 </html>

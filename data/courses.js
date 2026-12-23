@@ -945,7 +945,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Choosing what the model sees: files, conventions, examples and constraints — and what to leave out.",
     chips: ["Context", "Selection", "Budget"], stageArt: "net-sweep",
-    status: "live", draft: true, href: "courses/context-engineering/course.html",
+    status: "live", href: "courses/context-engineering/course.html",
     lessons: { href: "courses/context-engineering/course.html", label: "Guided lessons" },
     glossary: "courses/context-engineering/reference/context-engineering-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

@@ -26,69 +26,78 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Token Economics</span>
 
   <h1 class="lesson-title">Token Economics: Signal-to-Noise Ratio</h1>
-  <p class="lesson-lede">
-    Analyzing the economics of tokens: pricing tiers, caching discounts, and maximizing the signal-to-noise ratio.
-  </p>
+  <p class="lesson-lede">Two requests fix the same discount bug equally well. One sends 3,000 tokens, the other 90,000. You pay for both on every turn. What did the extra 87,000 buy?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the mathematics and economics of token budgeting.</span>
-    <span><b>Mission link</b> Mastering token economics: signal-to-noise ratio across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Estimate what noise costs in money and measure the share of useful tokens</span>
+    <span><b>Mission link</b> Know the price of each thing you include</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Token Economics: Signal-to-Noise Ratio</h2>
-  <p>Every token in an LLM prompt costs money, time, and attention. In production engineering, optimizing <strong>Token Economics</strong> is not about penny-pinching; it is about engineering reliability.</p>
+  <h2><span class="n">1</span>You pay per turn</h2>
+<p>API providers charge for tokens, with one price for input and a higher one for output. The part that surprises people is repetition. A model keeps nothing between calls, so each turn of a conversation sends the earlier turns again. A file attached on turn one is paid for on turn two, three and twenty.</p>
+<p>Take an input price of 4 dollars per million tokens. Anthropic's caching documentation listed that as the base input price of Claude Opus 5.6 when this lesson was written, in December 2026. Prices change, so check the current page. The script ignores caching, which lesson 7 covers, and ignores output.</p>
+  <pre><code data-lang="python">PRICE = 4 / 1_000_000   # dollars per input token
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Analyzing the economics of tokens: pricing tiers, caching discounts, and maximizing the signal-to-noise ratio.
-  </div>
+def session(tokens_per_call, turns):
+    return tokens_per_call * turns * PRICE
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Quadratic Cost Escalation</h2>
-  <p>Language model APIs bill using an asymmetric pricing model: <strong>input tokens</strong> are cheaper than <strong>output tokens</strong> (typically 1:3 to 1:5 ratio). However, because multi-turn agent sessions resend the entire conversation history on every single turn, input token volume grows <em>quadratically</em> with turn count!</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Signal-to-Noise Optimization</h2>
-  <pre><code># The Quadratic Input Token Escalation:
-# Turn 1: 5k context   -> Model runs 5k input tokens
-# Turn 2: 12k context  -> Model runs 12k input tokens
-# Turn 3: 20k context  -> Model runs 20k input tokens
-# ...
-# Turn 15: 85k context -> Model runs 85k input tokens
-# Total input tokens billed: over 600,000 tokens for one 15-turn task!</code></pre><p>To maximize your Signal-to-Noise Ratio (SNR):</p><ul><li><strong>Strip Markdown Flavor Padding:</strong> Remove chatty fluff ('Please be so kind as to...'). State constraints directly.</li><li><strong>Strip Comments in Ingested Code:</strong> Remove license headers, auto-generated banners, and verbose multi-line docstrings from injected context files.</li><li><strong>Filter Whitespace:</strong> Avoid sending thousands of empty blank lines or massive indented ASCII tables.</li></ul><div class="callout"><p><strong>The Math:</strong> Doubling your prompt SNR cuts token bills in half, slashes latency by 40%, and directly reduces hallucination rates.</p></div>
-
+for label, tokens in (("working set", 3_000), ("everything", 90_000)):
+    print(f"{label:12} ${session(tokens, 20):.2f}")</code></pre>
+  <pre><code data-lang="text">working set  $0.24
+everything   $7.20</code></pre>
+<p>That is for one person fixing one bug. Multiply by a team and a year. Money is only one cost. A longer input also takes longer to process, and it brings the accuracy problem from lesson 1: the article on context engineering calls context a finite resource with diminishing returns, something each new token draws down.</p>
   <div id="trace1"></div>
+<p>To see your own numbers, read the usage information that comes back with each response, or the usage view of the tool you work in. Note the input count at the first turn and at the tenth. The difference shows how much of what you pay for is history, and it usually changes what you choose to trim first.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the token economics sentence</p>
+  <h2><span class="n">2</span>Signal and noise</h2>
+<p>Call a token <b>signal</b> if removing it could change the answer for this task, and <b>noise</b> if it could not. The <b>signal share</b> is signal divided by everything sent. It is not a number any tool reports for you. You label the pieces yourself, and the labelling is useful even when it is rough.</p>
+  <pre><code data-lang="python">pieces = [("pricing.py", 800, True), ("cart.py", 500, True),
+          ("failing test output", 300, True), ("licence header", 400, False),
+          ("changelog", 15000, False), ("old logs", 9000, False)]
 
-  <div id="fill1"></div>
+total = sum(t for _, t, _ in pieces)
+signal = sum(t for _, t, useful in pieces if useful)
+print(f"{signal} of {total} tokens = {signal / total:.0%}")</code></pre>
+  <pre><code data-lang="text">1600 of 26000 tokens = 6%</code></pre>
+<p>The share is a lens, not a target to push to 100 percent. A model also needs some things that look like noise: the project's conventions, how to run the tests, one example of the style you want. Cut those and you save tokens but pay with a wrong answer and another twenty turns. The measure that matters is the cost of getting the task done, not the size of one request.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Trim where it is big</h2>
+<p>Spend your effort on the largest noise first. In our list the changelog and logs are almost the whole total, while the licence header barely registers. Three habits help. Filter command output before it enters the window, for example by keeping only failing test lines. Ask tools for a page or a range instead of a whole file. And when a long side investigation is needed, give it to a separate agent with its own context. The article says such a helper may use tens of thousands of tokens but return a summary often of 1,000 to 2,000.</p>
+  <pre><code data-lang="python">log = ["INFO ok"] * 500 + ["ERROR total was 30, expected 40"] + ["INFO ok"] * 500
+kept = [line for line in log if "ERROR" in line]
+print(len(log), "lines -&gt;", len(kept))
+print(kept[0])</code></pre>
+  <pre><code data-lang="text">1001 lines -&gt; 1
+ERROR total was 30, expected 40</code></pre>
+<p>A filter is a decision made in advance, so make it visible. If you keep only errors, the warning that explains the error disappears. Keeping a few lines before each match is a common middle way, and the model can always be told where the full log is.</p>
+<p>A helper agent is not free either: its own tokens are billed. It buys a clean main window, which pays off when the main conversation still has many turns to run.</p>
+<p>After trimming, run the same task again. A saving only counts if the job still gets done in a similar number of turns.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the mathematics and economics of token budgeting.</p>
+    <p>You can cost a session, work out a signal share and judge whether a piece earns its place.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where token economics: signal-to-noise ratio applies.</li>
-    <li>Author a unit test or verification script exercising token economics: signal-to-noise ratio.</li>
-    <li>Document team architectural conventions regarding token economics: signal-to-noise ratio.</li>
+    <li>Label the parts of one real request as signal or noise and compute the share.</li>
+    <li>Go on to <a href="0006-dynamic-context-assembly.html">Lesson 06</a> to let code do the choosing.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Token Economics: Signal-to-Noise Ratio.
+    <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents</a>, on the attention budget and sub-agents. Prices are from the <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt caching documentation</a>, December 2026.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a cheaper model or a smaller prompt the better saving?", "how do I see token usage for a request?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +114,143 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Signal-to-Noise Ratio' (SNR) in the context of LLM prompts?",
-    a: ["The proportion of tokens that directly inform the task vs tokens that are irrelevant, redundant, or boilerplate","The volume of audio notifications from the IDE","The speed of the network cable in megahertz","The ratio of uppercase to lowercase letters"],
-    c: 0,
-    why: "High SNR ensures the model's attention is focused exclusively on critical task requirements."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Single Turn",
-            "lines": [
-                  "5,000 tokens",
-                  "Cost: $0.015"
-            ]
-      },
-      {
-            "title": "Turn 10 (Compounded)",
-            "lines": [
-                  "50,000 tokens per turn",
-                  "Total billed: 275k tokens"
-            ]
-      },
-      {
-            "title": "Turn 20 (Unpruned)",
-            "lines": [
-                  "100k tokens per turn",
-                  "Total billed: 1.2M tokens"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Token Economics: Signal-to-Noise Ratio",
-      "def execute_flow():",
-      "    # Analyzing the economics of tokens: pricing tiers, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Token Economics: Signal-to-Noise Ratio"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Noise Removed"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pure Signal Retained"
-            }
+  "label": "Watch the input grow by turn",
+  "code": [
+    "file = 2000",
+    "history = 0",
+    "sent = 0",
+    "for turn in [1, 2, 3]:",
+    "    history += 500",
+    "    sent += file + history"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "history": "0"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "sent": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "1"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "history": "500"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "sent": "2500"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "2"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "history": "1000"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "sent": "5500"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "3"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "history": "1500"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "sent": "9000"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "In multi-turn agent sessions, input tokens scale {1} because conversation history is resent on every turn, making high {2} critical."
-],
-    blanks: [
-      {
-            "a": [
-                  "quadratically"
-            ],
-            "why": "Compounding growth curve"
-      },
-      {
-            "a": [
-                  "signal-to-noise"
-            ],
-            "why": "Proportion of useful information"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You remove the test output to save 300 tokens. What is the likely effect?",
+  "a": [
+    "A much cheaper session with the same result",
+    "A small saving that risks more turns of guessing",
+    "No effect, because tests are noise"
+  ],
+  "c": 1,
+  "why": "The failure message is direct evidence. 300 tokens is tiny next to even one extra turn that resends everything."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does multi-turn agent chat consume vastly more input tokens than a single prompt?",
-      a: ["Every turn re-sends the entire preceding conversation history and tool outputs to the model API","Language models charge penalty fees for long conversations","Output tokens are converted to input tokens","The IDE re-reads the entire hard drive on each turn"],
-      c: 0,
-      why: "APIs are stateless; full conversation history must be transmitted on every subsequent request."
-    },
-    {
-      q: "How does removing boilerplate license headers from injected context improve agent performance?",
-      a: ["It prevents wasting hundreds of tokens on legal disclaimers that provide zero architectural value","It violates international copyright law","It speeds up Python compilation","It turns off the linter"],
-      c: 0,
-      why: "Legal banners consume context budget without contributing any technical signal."
-    },
-    {
-      q: "What is the economic consequence of high-noise prompts in CI pipelines?",
-      a: ["Massive cloud API bills and slow CI build times that compound across hundreds of PR runs","GitHub blocks the repository","Developers lose commit access","Servers automatically shut down"],
-      c: 0,
-      why: "Automated agent runs in CI scale token costs with every PR commit."
-    },
-    {
-      q: "Which technique directly combats quadratic token escalation during long agent sessions?",
-      a: ["Milestone compaction: replacing verbose turn history with a concise state summary checkpoint","Using a faster internet connection","Writing prompts in all caps","Running tests with -v flag"],
-      c: 0,
-      why: "Compaction resets the history volume, flattening the quadratic token escalation curve."
-    }
-  ]);
+  {
+    "q": "Why does a large file cost more in a long chat?",
+    "a": [
+      "It is stored on a paid disk",
+      "It is sent again with later turns",
+      "Output is billed at the input price",
+      "Each turn doubles its size"
+    ],
+    "c": 1,
+    "why": "Calls are stateless, so history is resent. The file does not grow, it is just repeated."
+  },
+  {
+    "q": "What is the signal share?",
+    "a": [
+      "Output tokens over input tokens",
+      "The fraction of files opened",
+      "Useful tokens over all tokens sent",
+      "A score returned by the API"
+    ],
+    "c": 2,
+    "why": "You label the pieces and divide. No API field reports it."
+  },
+  {
+    "q": "Which trim should you try first?",
+    "a": [
+      "The largest piece the task does not need",
+      "The system prompt, because it is sent with every single request",
+      "Every comment in every file",
+      "The failing test"
+    ],
+    "c": 0,
+    "why": "Savings come from size. The system prompt is resent too, but it usually carries instructions you need."
+  },
+  {
+    "q": "When is a helper agent worth its own tokens?",
+    "a": [
+      "Always, since its tokens cost nothing extra",
+      "For any one-line lookup",
+      "Never",
+      "When bulky research would clutter a long task"
+    ],
+    "c": 3,
+    "why": "Its tokens are billed. The gain is that only a short result enters the main conversation."
+  }
+]);
 </script>
 </body>
 </html>

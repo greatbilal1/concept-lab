@@ -26,68 +26,81 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Attention Bias</span>
 
   <h1 class="lesson-title">The Lost in the Middle Phenomenon</h1>
-  <p class="lesson-lede">
-    Overcoming the U-shaped attention curve where models recall beginnings and endings while missing the middle.
-  </p>
+  <p class="lesson-lede">The rule "apply each discount code once" is in your prompt, in paragraph 40 of 80. The model's fix ignores it. The text fit in the window, so why was it not used?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to strategically position prompt elements to defeat attention bias.</span>
-    <span><b>Mission link</b> Mastering the lost in the middle phenomenon across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Order a long prompt on purpose and test whether position affects the answer</span>
+    <span><b>Mission link</b> Fitting is not the same as being used</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Lost in the Middle Phenomenon</h2>
-  <p>In 2023, Stanford and UC Berkeley researchers published a landmark paper: <em>'Lost in the Middle: How Language Models Use Long Contexts'</em>. They proved that language models exhibit a severe <strong>U-shaped retrieval bias</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Overcoming the U-shaped attention curve where models recall beginnings and endings while missing the middle.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The U-Shaped Recall Curve</h2>
-  <p>When information is placed at the very beginning of the prompt (the system instructions) or at the very end (the immediate user query), retrieval accuracy is near 95-100%. But when that same critical fact is buried in the middle of a 50k-token prompt, retrieval accuracy plummets—sometimes falling below 50%!</p>
-
+  <h2><span class="n">1</span>What the researchers saw</h2>
+<p>In 2023, Nelson Liu and colleagues asked a simple question: when a model is given a long input, how well does it use the different parts of it? They tested two tasks that require finding something inside the input, answering questions over several documents and looking up a value by its key. Then they moved the piece containing the answer to different positions and measured again.</p>
+<p>Position made a clear difference. Models tended to do best when the needed information was at the <b>beginning or end</b> of the input, and worse when it sat in the middle. The paper's title gave the effect its name, <b>lost in the middle</b>. It held even for models built for long inputs.</p>
   <div id="diagram1"></div>
+<p>Read the result with care. It was measured on particular models and particular tasks, several years ago by the standards of this field. It does not say that your model today loses any specific fact, or by how much. It does say that you should not assume every position is equal. That is a claim you can test on your own model in a few minutes.</p>
 
-  <h2><span class="n">3</span>The Sandwich Prompting Pattern</h2>
-  <pre><code># The U-Shaped Attention Curve:
-# Position 0% (Beginning):   [████████████████████] 98% Recall (System Prompt)
-# Position 25% (Early-Mid):  [██████████          ] 55% Recall
-# Position 50% (DEAD CENTER): [█████               ] 35% Recall (BURIED & LOST!)
-# Position 75% (Late-Mid):   [██████████          ] 58% Recall
-# Position 100% (End):       [████████████████████] 99% Recall (Recent Query)</code></pre><p>To engineer resilient context, exploit this physics:</p><ul><li><strong>Put Core Invariants at the Top:</strong> System instructions and primary constraints belong at the beginning.</li><li><strong>Put Repetitive Data in the Middle:</strong> File dumps, logs, and background context go in the middle.</li><li><strong>Restate Critical Invariants at the Bottom:</strong> Re-anchor the model just before the generation point: <em>'Remember: Return only valid JSON. Do not modify User.py.'</em></li></ul><div class="callout"><p><strong>The Sandwich Pattern:</strong> State your critical constraint at the beginning, and restate it as a concise reminder at the very end of the prompt.</p></div>
+  <h2><span class="n">2</span>Order the prompt</h2>
+<p>Anthropic's prompting guide gives advice for long inputs, meaning about 20,000 tokens or more. Put the long documents near the top, above your question, instructions and examples. The guide reports that asking the question at the end improved response quality by up to 30 percent in its tests, especially with complex inputs made of several documents. It also suggests wrapping each document in tags with its source, so the model can tell them apart.</p>
+  <pre><code data-lang="python">def build(documents, task):
+    parts = [f"&lt;document source='{name}'&gt;\n{text}\n&lt;/document&gt;" for name, text in documents]
+    parts.append(task)
+    return "\n".join(parts)
 
-  <div id="trace1"></div>
+print(build([("pricing.py", "def total(cart): ..."),
+             ("rules.md", "Apply each discount code once.")],
+            "Task: SAVE10 is applied twice at checkout. Fix it."))</code></pre>
+  <pre><code data-lang="text">&lt;document source='pricing.py'&gt;
+def total(cart): ...
+&lt;/document&gt;
+&lt;document source='rules.md'&gt;
+Apply each discount code once.
+&lt;/document&gt;
+Task: SAVE10 is applied twice at checkout. Fix it.</code></pre>
+<p>Some people also repeat one critical rule twice, once before the documents and once after them. This is often called the <b>sandwich pattern</b>. It is cheap for a one-line rule, but treat it as something to try and measure, not as a guarantee. Repeating many rules spends budget and buries the important one again.</p>
+  <div id="fill2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the attention curve sentence</p>
+  <h2><span class="n">3</span>Test it yourself</h2>
+<p>The usual way to probe this is a <b>needle test</b>. Hide one odd fact, the needle, inside filler text, ask for it, and repeat with the needle at different depths. If the answers are right near the edges and wrong in the middle, you have found the effect for that model and length. The script below only builds the test inputs. You would send each one to your model and record whether the reply contains the right value.</p>
+  <pre><code data-lang="python">filler = [f"Note {i}: nothing to report." for i in range(200)]
+needle = "The checkout discount limit is 37 euros."
 
-  <div id="fill1"></div>
+for depth in (0.0, 0.5, 1.0):
+    lines = filler[:]
+    position = int(depth * len(lines))
+    lines.insert(position, needle)
+    print(depth, "-&gt; needle is line", position + 1, "of", len(lines))</code></pre>
+  <pre><code data-lang="text">0.0 -&gt; needle is line 1 of 201
+0.5 -&gt; needle is line 101 of 201
+1.0 -&gt; needle is line 201 of 201</code></pre>
+  <div id="predict3"></div>
+<p>Run each depth several times, because a single reply can be lucky. Use filler that looks like your real material: a needle among obviously different text is much easier to spot than a pricing rule among fifty other pricing rules. For our bug, the honest test is to keep the real changelog as filler and move the rule around inside it.</p>
+<p>The most reliable repair is often not clever ordering at all. If the changelog is not needed, remove it, and there is no middle to get lost in.</p>
+<p>Write down the result as a small table of depth against correct answers, with the date and the model name. A table lets you compare after a model change, when an old habit about ordering may no longer be needed.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to strategically position prompt elements to defeat attention bias.</p>
+    <p>You can place documents first and the task last, and measure whether a fact is found at different positions.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the lost in the middle phenomenon applies.</li>
-    <li>Author a unit test or verification script exercising the lost in the middle phenomenon.</li>
-    <li>Document team architectural conventions regarding the lost in the middle phenomenon.</li>
+    <li>Run the needle test against a model you use, three times per depth.</li>
+    <li>Go on to <a href="0003-pruning-summarization-compaction.html">Lesson 03</a> to shrink the middle.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Lost in the Middle Phenomenon.
+    <a href="https://arxiv.org/abs/2307.03172">Lost in the Middle: How Language Models Use Long Contexts</a> (Liu et al., 2023). The ordering advice is in <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices">Anthropic's prompting guide</a>, under "Long context prompting".
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does this still happen with newer models?", "where should the system prompt rules go?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,136 +117,116 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Where in a long prompt are language models most likely to overlook critical instructions?",
-    a: ["In the middle third of the context window","At the very first line","At the very last line","Models never overlook instructions"],
-    c: 0,
-    why: "Transformer models exhibit a U-shaped recall curve, performing best at the start and end of context."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Beginning (0-10%)",
-            "lines": [
-                  "System instructions",
-                  "95%+ recall accuracy"
-            ]
-      },
-      {
-            "title": "The Middle (30-70%)",
-            "lines": [
-                  "Verbose file dumps",
-                  "Recall drops below 50% (Danger Zone)"
-            ]
-      },
-      {
-            "title": "End (90-100%)",
-            "lines": [
-                  "Immediate query & reminder",
-                  "98%+ recall accuracy"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Beginning",
+      "lines": [
+        "tended to be",
+        "used well"
+      ]
+    },
+    {
+      "title": "Middle",
+      "lines": [
+        "tended to be",
+        "used worse"
+      ]
+    },
+    {
+      "title": "End",
+      "lines": [
+        "tended to be",
+        "used well"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Lost in the Middle Phenomenon",
-      "def execute_flow():",
-      "    # Overcoming the U-shaped attention curve where mode...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Lost in the Middle Phenomenon"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Top Slice"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Middle Filling"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Bottom Slice"
-            }
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Arrange the prompt for our bug",
+  "lines": [
+    "At the top: the <0>",
+    "At the bottom: the <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "documents",
+        "files",
+        "document",
+        "code"
+      ],
+      "why": "Long material goes first."
+    },
+    {
+      "a": [
+        "task",
+        "question",
+        "query"
+      ],
+      "why": "The request goes last, after everything it refers to."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Lost in the Middle phenomenon shows that transformer models recall information best at the {1} and {2} of long prompts."
-],
-    blanks: [
-      {
-            "a": [
-                  "beginning"
-            ],
-            "why": "Top of the context window"
-      },
-      {
-            "a": [
-                  "end"
-            ],
-            "why": "Bottom of the context window"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "Your model finds the needle at every depth with 200 filler lines. What can you conclude?",
+  "a": [
+    "The effect never happens with this model",
+    "It was found at this length and with this filler",
+    "The middle is now the best place"
+  ],
+  "c": 1,
+  "why": "One test covers one length, one filler and one needle. Longer or more confusing input may behave differently."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary recommendation of the 'Sandwich Pattern' in context engineering?",
-      a: ["State primary constraints at the start of the prompt, and reinforce them at the very end after long context dumps","Put emojis around all variable names","Only send three words per prompt","Split prompts into three separate API calls"],
-      c: 0,
-      why: "The Sandwich Pattern leverages the high recall regions at the start and end of context."
-    },
-    {
-      q: "Why should long raw file dumps never be placed at the very end of a prompt?",
-      a: ["It pushes your actual instruction and query into the low-recall middle, increasing the risk the agent ignores your goal","It causes syntax errors in JSON","Files cannot be placed at the end of text","Operating systems truncate end-of-file bytes"],
-      c: 0,
-      why: "The final tokens should always be the immediate task and actionable instructions."
-    },
-    {
-      q: "Does upgrading from a 32k model to a 1M token model eliminate the Lost in the Middle effect?",
-      a: ["No; larger context windows increase total capacity, but the U-shaped attention bias remains an intrinsic architectural trait","Yes; 1M models have 100% flat recall everywhere","Only in models trained on JavaScript","Only when running on local GPUs"],
-      c: 0,
-      why: "Empirical benchmarks show U-shaped recall persists even in multi-million token architectures."
-    },
-    {
-      q: "What type of information is safest to place in the middle of a context window?",
-      a: ["Reference documentation, retrieved code snippets, and background context that the model consults on demand","The primary system instruction","The user's secret API key","The non-negotiable constraints"],
-      c: 0,
-      why: "Reference material in the middle can be referenced when explicitly prompted by top and bottom instructions."
-    }
-  ]);
+  {
+    "q": "What did Liu and colleagues observe?",
+    "a": [
+      "The middle was always ignored completely",
+      "Performance depended on where the answer sat",
+      "Only the first line mattered",
+      "Long inputs improved every task"
+    ],
+    "c": 1,
+    "why": "Performance was often best at the edges and worse in the middle. It was a drop, not total blindness."
+  },
+  {
+    "q": "For a long input, where does Anthropic's guide put the question?",
+    "a": [
+      "At the end",
+      "Before the first document",
+      "Between the two longest documents",
+      "In the tool definitions"
+    ],
+    "c": 0,
+    "why": "Documents go near the top and the query goes at the end."
+  },
+  {
+    "q": "What is a sound view of the sandwich pattern?",
+    "a": [
+      "It guarantees the rule is obeyed",
+      "It replaces removing irrelevant files",
+      "It is worth trying for one key rule, then measuring",
+      "Every instruction should be written twice"
+    ],
+    "c": 2,
+    "why": "Repeating one short rule is cheap, but nothing guarantees it. Repeating everything spends budget and hides what matters."
+  },
+  {
+    "q": "Why use realistic filler in a needle test?",
+    "a": [
+      "It makes the run cheaper",
+      "Models reject random text",
+      "The paper requires that filler come from your own repository",
+      "Similar text makes the needle harder, like real work"
+    ],
+    "c": 3,
+    "why": "A needle that looks unlike its surroundings is easy to find and gives false confidence."
+  }
+]);
 </script>
 </body>
 </html>
