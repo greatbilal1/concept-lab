@@ -23,6 +23,7 @@ function addUrl(relPath, priority, changefreq) {
 addUrl("index.html", "1.0", "daily");
 addUrl("courses.html", "0.9", "daily");
 addUrl("glossary.html", "0.9", "weekly");
+addUrl("news.html", "0.7", "weekly");
 addUrl("oop_interactive_course.html", "0.8", "monthly");
 
 // 100 Courses
