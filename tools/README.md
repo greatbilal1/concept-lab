@@ -151,7 +151,7 @@ adding or updating Tabler icons.
 
 See [`LESSON_STANDARD.md`](./LESSON_STANDARD.md) for what makes a lesson good
 enough to publish, and [`QUIZ_TEMPLATE.md`](./QUIZ_TEMPLATE.md) for a copy-paste quiz snippet and
-the full pre-commit checklist.
+the full pre-commit checklist. Explainer animations follow [`EXPLAINER_STANDARD.md`](./EXPLAINER_STANDARD.md).
 
 ---
 

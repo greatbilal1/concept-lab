@@ -379,6 +379,22 @@
       html: '<i style="width:' + Math.round(clamp01(p) * 100) + '%"></i>',
     });
 
+  /* ---------- step-by-step scenes (tools/EXPLAINER_STANDARD.md) ---------- */
+
+  /** Split t into `n` equal steps: `i` is the step, `p` its progress. */
+  const stepAt = (t, n) => {
+    const x = Math.min(clamp01(t) * n, n - 1e-6);
+    return { i: Math.floor(x), p: x % 1 };
+  };
+
+  /** 0 before step `i`, 1 after it, moving during its first third. */
+  const during = (s, i) =>
+    s.i === i ? easeInOut(span(s.p, 0, 0.33)) : s.i > i ? 1 : 0;
+
+  /** One caption per step. */
+  const stepCaption = (s, lines) =>
+    el("cap", {}, { cls: "xa-cap xa-cap-step", html: lines[s.i] });
+
   /* ============================================================
      HUB EXPLAINERS (6)
      ============================================================ */
@@ -1224,33 +1240,45 @@
 
   /* ---------- hcw (How Computers Work) ---------- */
   function HcwBits(t) {
-    const p = pulse(t, 1.5);
-    const onShadow = "0 0 " + (10 + p.opacity * 15) + "px " + T.good;
-    const bitStyle = (val) => ({
-      top: 130, width: 80, height: 110, borderRadius: 12,
-      border: "3px solid " + (val ? T.good : T.border),
-      background: val ? T.good + "22" : T.bg,
-      display: "grid", placeItems: "center",
-      fontSize: 56, fontWeight: 700, color: val ? T.text : T.muted,
-      boxShadow: val ? onShadow : "none",
-    });
-
-    return [
-      el("b8", Object.assign(bitStyle(1), { left: 290 }), { text: "1" }),
-      el("b4", Object.assign(bitStyle(0), { left: 390 }), { text: "0" }),
-      el("b2", Object.assign(bitStyle(1), { left: 490 }), { text: "1" }),
-      el("b1", Object.assign(bitStyle(1), { left: 590 }), { text: "1" }),
-
-      el("v8", { left: 290, top: 260, width: 80, textAlign: "center", color: T.accent, fontSize: 18, fontWeight: 700 }, { text: "8" }),
-      el("v4", { left: 390, top: 260, width: 80, textAlign: "center", color: T.muted, fontSize: 18, fontWeight: 700 }, { text: "4" }),
-      el("v2", { left: 490, top: 260, width: 80, textAlign: "center", color: T.accent, fontSize: 18, fontWeight: 700 }, { text: "2" }),
-      el("v1", { left: 590, top: 260, width: 80, textAlign: "center", color: T.accent, fontSize: 18, fontWeight: 700 }, { text: "1" }),
-
-      el("sum", { left: 200, top: 330, width: 560, textAlign: "center", fontSize: 32, color: T.text, fontWeight: 500 }, { html: '<span style="color:' + T.accent + '">8</span> + 0 + <span style="color:' + T.accent + '">2</span> + <span style="color:' + T.accent + '">1</span> = <b>11</b>' }),
-      
-      caption(t, "Binary numbers are built by turning <b>powers of two</b> on or off")
+    const s = stepAt(t, 5);
+    const bits = [
+      { worth: 8, on: during(s, 1) },
+      { worth: 4, on: 0 },
+      { worth: 2, on: during(s, 2) },
+      { worth: 1, on: during(s, 3) },
     ];
+    const total = bits.reduce((sum, b) => sum + (b.on > 0 ? b.worth : 0), 0);
+    const out = [];
+    bits.forEach((b, i) => {
+      const on = b.on > 0;
+      const now = on && b.on < 1;
+      const left = 200 + i * 145;
+      out.push(
+        el("v" + i, { left, top: 40, width: 125, textAlign: "center", fontSize: 40, fontWeight: 700, color: on ? T.accent : T.muted }, { text: String(b.worth) }),
+        el("b" + i, {
+          left, top: 100, width: 125, height: 150, borderRadius: 16,
+          border: "4px solid " + (on ? T.accent : T.border),
+          background: on ? T.accent + "22" : T.panel,
+          display: "grid", placeItems: "center", fontSize: 84, fontWeight: 700,
+          color: on ? T.text : T.muted,
+          transform: "scale(" + (now ? 1 + 0.08 * wave(b.on) : 1) + ")",
+        }, { text: on ? "1" : "0" })
+      );
+    });
+    out.push(
+      el("sum", { left: 0, top: 300, width: 960, textAlign: "center", fontSize: 56, fontWeight: 700, color: s.i === 4 ? T.good : T.text }, { text: "Total: " + total }),
+      stepCaption(s, [
+        "Each place is worth <b>double</b> the one to its right",
+        "Switch on the 8: the total is <b>8</b>",
+        "Switch on the 2: the total is <b>10</b>",
+        "Switch on the 1: the total is <b>11</b>",
+        "So 1011 in binary is 8 + 2 + 1 = <b>11</b>",
+      ])
+    );
+    return out;
   }
+  HcwBits.duration = 14000;
+  HcwBits.still = 1;
 
   function HcwGates(t) {
     const cycle = loop(t, 2);
@@ -1581,32 +1609,42 @@
   }
 
   function AlgBinary(t) {
-    const s1 = span(t, 0.0, 0.33);
-    const s2 = span(t, 0.33, 0.66);
-    const s3 = span(t, 0.66, 1.0);
-
-    const cell = (n, val, hl, dim) => el("c"+n, {
-      left: 100 + n * 95, top: 180, width: 80, height: 80, borderRadius: 8,
-      border: "2px solid " + (hl ? T.good : T.border),
-      background: hl ? T.good + "22" : T.bg,
-      display: "grid", placeItems: "center", fontSize: 24, fontWeight: 700,
-      color: dim ? T.muted : T.text, opacity: dim ? 0.3 : 1
-    }, { text: val });
-
-    return [
-      cell(0, "2", false, s1 > 0),
-      cell(1, "7", false, s1 > 0),
-      cell(2, "12", false, s1 > 0),
-      cell(3, "23", false, s1 > 0),
-      cell(4, "34", s1 > 0 && s1 < 1, s1 > 0), // Mid 1
-      cell(5, "45", false, s2 > 0),
-      cell(6, "56", false, s2 > 0),
-      cell(7, "78", s2 > 0 && s2 < 1, s2 > 0), // Mid 2
-      cell(8, "89", s3 > 0, false), // Target
-      
-      caption(t, "<b>Binary search</b> halves the search space each step. The list must be sorted.")
-    ];
+    const s = stepAt(t, 7);
+    const list = [2, 7, 12, 23, 34, 45, 56, 78, 89];
+    const cut = [[0, 4, during(s, 2)], [5, 6, during(s, 4)]]; // ranges ruled out
+    const mid = [null, 4, null, 6, null, 7, 7][s.i];
+    const found = s.i >= 5;
+    const out = list.map((n, i) => {
+      const gone = cut.reduce((g, c) => (i >= c[0] && i <= c[1] ? Math.max(g, c[2]) : g), 0);
+      const look = i === mid;
+      const color = look ? (found ? T.good : T.accent) : T.border;
+      return el("c" + i, {
+        left: 30 + i * 101, top: 150, width: 92, height: 110, borderRadius: 12,
+        border: "4px solid " + color, background: look ? color + "22" : T.panel,
+        display: "grid", placeItems: "center", fontSize: 44, fontWeight: 700,
+        color: T.text, opacity: 1 - 0.75 * gone,
+      }, { text: String(n) });
+    });
+    out.push(el("goal", { left: 0, top: 50, width: 960, textAlign: "center", fontSize: 44, fontWeight: 700, color: T.text }, { text: "Find 78" }));
+    if (mid != null) {
+      out.push(el("mid", {
+        left: 30 + mid * 101 - 54, top: 280, width: 200, textAlign: "center",
+        fontSize: 36, fontWeight: 700, color: found ? T.good : T.accent,
+      }, { text: found ? "found" : "middle" }));
+    }
+    out.push(stepCaption(s, [
+      "The list must be <b>sorted</b> first",
+      "Look at the middle: 34 is <b>too small</b>",
+      "So 78 can't be here: drop <b>half</b> the list",
+      "Middle of what is left: 56 is <b>too small</b>",
+      "Drop that half too",
+      "Look at the middle again: 78. <b>Found it</b>",
+      "3 looks. Going one by one takes <b>8</b>",
+    ]));
+    return out;
   }
+  AlgBinary.duration = 19000;
+  AlgBinary.still = 1;
 
   function AlgSortBasic(t) {
     const swap = easeInOut(span(t, 0.2, 0.8));
@@ -1665,22 +1703,39 @@
   }
 
   function DsStacks(t) {
-    const push = easeInOut(span(t, 0.1, 0.4));
-    const pop = easeInOut(span(t, 0.6, 0.9));
-    
+    const s = stepAt(t, 6);
+    const plate = (name, slot, pushAt, popAt, outSlot) => {
+      const inn = during(s, pushAt);
+      const out = popAt == null ? 0 : during(s, popAt);
+      const now = (s.i === pushAt || s.i === popAt);
+      return el("item-" + name, {
+        left: lerp(180, 640, out),
+        top: lerp(lerp(-90, 290 - slot * 90, inn), 290 - (outSlot || 0) * 90, out),
+        width: 200, height: 76, borderRadius: 12,
+        border: "4px solid " + (now ? T.accent : T.muted + "88"),
+        background: T.panel2, display: "grid", placeItems: "center",
+        fontSize: 44, fontWeight: 700, color: T.text, opacity: inn,
+      }, { text: name });
+    };
     return [
-      el("container", { left: 400, top: 150, width: 160, height: 200, borderLeft: "4px solid " + T.border, borderRight: "4px solid " + T.border, borderBottom: "4px solid " + T.border, borderRadius: "0 0 12px 12px" }),
-      
-      el("item1", { left: 410, top: 290, width: 140, height: 50, background: T.panel2, border: "2px solid " + T.accent, borderRadius: 8, display: "grid", placeItems: "center", fontSize: 24, fontWeight: 700, color: T.text }, { text: "1" }),
-      el("item2", { left: 410, top: 230, width: 140, height: 50, background: T.panel2, border: "2px solid " + T.accent, borderRadius: 8, display: "grid", placeItems: "center", fontSize: 24, fontWeight: 700, color: T.text }, { text: "2" }),
-      el("item3", { left: 410, top: 170 - (1-push)*100 - pop*100, width: 140, height: 50, background: T.panel2, border: "2px solid " + T.accent, borderRadius: 8, display: "grid", placeItems: "center", fontSize: 24, fontWeight: 700, color: T.text, opacity: (push > 0 && pop < 1) ? 1 : 0 }, { text: "3" }),
-
-      el("lblIn", { left: 280, top: 100, color: T.good, fontWeight: 700, fontSize: 18, opacity: (push > 0 && push < 1) ? 1 : 0 }, { text: "Push →" }),
-      el("lblOut", { left: 600, top: 100, color: T.bad, fontWeight: 700, fontSize: 18, opacity: (pop > 0 && pop < 1) ? 1 : 0 }, { text: "→ Pop" }),
-
-      caption(t, "A stack operates on <b>LIFO</b> (Last In, First Out) — like a stack of plates.")
+      el("tube", { left: 164, top: 90, width: 232, height: 288, borderStyle: "solid", borderColor: T.muted, borderWidth: "0 4px 4px 4px", borderRadius: "0 0 16px 16px" }),
+      el("lblStack", { left: 164, top: 30, width: 232, textAlign: "center", fontSize: 36, fontWeight: 700, color: T.muted }, { text: "Stack" }),
+      el("lblOut", { left: 624, top: 30, width: 232, textAlign: "center", fontSize: 36, fontWeight: 700, color: T.muted, opacity: during(s, 3) }, { text: "Popped" }),
+      plate("a", 0, 0),
+      plate("b", 1, 1, 4, 1),
+      plate("c", 2, 2, 3, 0),
+      stepCaption(s, [
+        "<b>Push</b> a: it goes into the stack",
+        "<b>Push</b> b: it lands on top of a",
+        "<b>Push</b> c: now c is on top",
+        "<b>Pop</b> always takes the top, so c comes out",
+        "<b>Pop</b> again: now b is on top, so b comes out",
+        "Last in, first out: that is <b>LIFO</b>",
+      ]),
     ];
   }
+  DsStacks.duration = 16000;
+  DsStacks.still = 1;
 
   function DsQueues(t) {
     const push = easeInOut(span(t, 0.1, 0.4));

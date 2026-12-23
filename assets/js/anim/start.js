@@ -15,7 +15,7 @@
 
    Optional attributes
      data-anim-scope="oop"   force a namespace
-     data-anim-duration=8000 scene duration in ms (default 6000)
+     data-anim-duration=8000 scene duration in ms (default: the scene's own, else 6000)
      data-anim-once          play a single pass instead of looping
 
    The module is idempotent: a stage is only ever started once,
@@ -55,7 +55,7 @@
       if (!scene) continue;
 
       var duration = parseInt(stage.dataset.animDuration, 10);
-      if (isNaN(duration) || duration <= 0) duration = DEFAULT_DURATION;
+      if (isNaN(duration) || duration <= 0) duration = scene.duration || DEFAULT_DURATION;
 
       stage.dataset.started = "1";
       global.Explainer.createStage(stage, [scene], {
