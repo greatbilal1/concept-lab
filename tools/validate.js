@@ -13,7 +13,7 @@
      - course ids are unique
      - course `num` values are unique and contiguous from 1
      - status is one of live | in-progress | planned (or legacy soon)
-     - the lesson count in `meta` matches the lesson files
+     - the lesson count in `meta` matches the lesson list
      - the `draft` flag matches the Draft notice on the course page
      - stageArt / stage names are known variants
      - prereq / related / paths references resolve
@@ -25,6 +25,9 @@
      - every quiz question has at least one option
      - every lesson's inline script parses
      - every widget mount call has a matching empty <div id="…">
+     - finished courses contain no template filler, and every lesson
+       names a source; lessons without a source link cannot increase
+     - blog articles are unique and link at least one source
      - the quiz shuffle keeps the correct answer correct
    ============================================================ */
 
@@ -95,15 +98,6 @@ COURSES.forEach((c, i) => {
     fail(where + ": colors must have c1 and c2");
   }
 
-  /* live courses must point at files that exist */
-  /* the site adds these counts up, so they must be real */
-  const lessonsDir = path.join(ROOT, "courses", c.id, "lessons");
-  if (c.status === "live" && fs.existsSync(lessonsDir)) {
-    const real = fs.readdirSync(lessonsDir).filter((f) => f.endsWith(".html")).length;
-    const stated = Number((String(c.meta).match(/(\d+)\s+lessons/) || [])[1]);
-    if (stated !== real) fail(where + ": meta says " + stated + " lessons, found " + real);
-  }
-
   /* the catalogue flag and the notice on the course page must agree */
   const hubPath = path.join(ROOT, "courses", c.id, "course.html");
   if (fs.existsSync(hubPath)) {
@@ -112,6 +106,8 @@ COURSES.forEach((c, i) => {
       fail(where + ": `draft` flag and the Draft notice on course.html do not match");
     }
   }
+
+  /* live courses must point at files that exist */
   if (c.status === "live") {
     if (c.href && !fs.existsSync(path.join(ROOT, c.href))) {
       fail(where + ": href -> missing file `" + c.href + "`");
@@ -211,6 +207,12 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
   } catch (e) {
     fail(c.id + ": manifest failed to evaluate — " + e.message);
     return;
+  }
+
+  /* the site adds these counts up, so they must match the lessons a learner can open */
+  const stated = Number((String(c.meta).match(/(\d+)\s+lessons/) || [])[1]);
+  if (stated !== lessons.length) {
+    fail(c.id + ": meta says " + stated + " lessons, the manifest lists " + lessons.length);
   }
 
   const lessonNums = new Set(lessons.map((l) => l.n));
@@ -313,6 +315,32 @@ function checkWidgetMounts(where, src) {
   }
 }
 
+/* Phrases left by the old course generator. Allowed only in drafts. */
+const FILLER = [
+  "def execute_flow",
+  "Industry standards and best practices for",
+  "Audit your project code and identify where",
+  "Author a unit test or verification script exercising",
+  "Document team architectural conventions",
+  "across modern software engineering"
+];
+/* shortcut: finished lessons still missing a source link (LAB-25); lower this as they are fixed, 0 is the goal */
+const MAX_UNLINKED = 322;
+let draftFiller = 0;
+let unlinked = 0;
+
+function checkFiller(where, html, draft) {
+  const found = FILLER.filter((p) => html.includes(p));
+  const source = (html.match(/Primary source<\/span>([\s\S]*?)<\/div>/) || [])[1];
+  if (draft) {
+    if (found.length) draftFiller++;
+    return;
+  }
+  found.forEach((p) => fail(where + ": template filler \"" + p + "\" in a finished course"));
+  if (!source || !source.trim()) fail(where + ": no primary source");
+  else if (!/href="/.test(source)) unlinked++;
+}
+
 COURSES.filter((c) => c.status === "live").forEach((c) => {
   const manifestPath = path.join(ROOT, "courses", c.id, "lessons.js");
   if (!fs.existsSync(manifestPath)) return;
@@ -333,6 +361,7 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
 
     /* widget mount points */
     checkWidgetMounts(where, html);
+    checkFiller(where, html, c.draft);
 
     checkInlineScripts(where, html);
 
@@ -355,6 +384,21 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
   });
 });
 
+if (unlinked > MAX_UNLINKED) {
+  fail(unlinked + " finished lessons have no source link; the limit is " + MAX_UNLINKED);
+}
+
+/* ---------- blog ---------- */
+
+const seenArticles = new Map();
+loadData("news.js", "NEWS").forEach((a) => {
+  [a.id, a.title, a.content].forEach((v) => {
+    if (seenArticles.has(v)) fail(a.id + ": repeats article " + seenArticles.get(v));
+    seenArticles.set(v, a.id);
+  });
+  if (!/href="https:\/\//.test(a.content)) fail(a.id + ": article links no source");
+});
+
 /* ---------- quiz shuffle keeps the right answer ---------- */
 
 const quizWindow = {};
@@ -375,7 +419,9 @@ if (seenPositions.size !== 4) fail("TeachQuiz.shuffle does not use every positio
 const summary = [
   "courses:  " + COURSES.length,
   "paths:    " + PATHS.length,
-  "glossary: " + GLOSSARY.length
+  "glossary: " + GLOSSARY.length,
+  "to do:    " + draftFiller + " draft lessons with template filler, " +
+    unlinked + " finished lessons without a source link"
 ].join("\n");
 
 if (problems.length) {
