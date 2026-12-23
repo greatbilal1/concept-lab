@@ -26,68 +26,106 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Git Branching</span>
 
   <h1 class="lesson-title">Managing Working Trees, Stashes, and Branching Strategies</h1>
-  <p class="lesson-lede">
-    Managing git branches, worktrees, and stashes to isolate experimental agent tasks safely.
-  </p>
+  <p class="lesson-lede">You are halfway through editing <code>shop.py</code> when you ask an agent to add invoices. It edits the same folder. Now the diff holds your half-finished work and its guesses, mixed together. Which lines do you throw away?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to manage git branches, worktrees, and stashes for safe agent workflows.</span>
-    <span><b>Mission link</b> Mastering managing working trees, stashes, and branching strategies across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Give an agent its own folder and branch, and set unfinished work aside safely</span>
+    <span><b>Mission link</b> Separate spaces keep your work and the agent's work apart</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Managing Working Trees, Stashes, and Branching Strategies</h2>
-  <p>AI agents make changes rapidly. If you allow an agent to work directly on your `main` branch or a dirty working directory with uncommitted personal changes, disaster is inevitable. An accidental `git reset` will wipe out your uncommitted work, or a broken agent edit will pollute production history.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing git branches, worktrees, and stashes to isolate experimental agent tasks safely.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Branch Isolation Architecture</h2>
-  <p>Professional AI workflow demands <strong>Strict Git Branch Hygiene</strong>:</p>
-
+  <h2><span class="n">1</span>Branch, working tree, stash</h2>
+<p>Three git ideas do different jobs. A <b>branch</b> is a named line of commits. A <b>working tree</b> is a folder of files checked out from the repository. A <b>stash</b> is a place to park uncommitted changes. Beginners often reach for a branch when the real problem is the folder: switching branches changes the files under everybody who is using that folder, including a running agent.</p>
+<p><code>git worktree add</code> creates another folder attached to the same repository, with its own branch checked out. Commits made there are visible from your main folder, but the files are separate. By default git refuses to check out a branch that is already checked out in another worktree, which stops two folders from moving the same branch.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Git Worktree Concurrency</h2>
-  <ul><li><strong>1. Dedicated Feature Branches:</strong> Always create a clean branch: `git checkout -b feat/stripe-webhook-handler`. Never let an agent touch `main` directly.</li><li><strong>2. Git Stash as a Shield:</strong> If you have in-progress edits when starting an agent task, run `git stash save "wip personal"` to protect your work from agent overwrites.</li><li><strong>3. Git Worktrees for Parallel Tasks:</strong> Use `git worktree add ../agent-task-1 feat/branch-1` to let an agent work in a completely separate folder on disk while you continue coding in your primary directory!</li></ul><pre><code># The Safe Branch Workflow:
-$ git checkout main && git pull
-$ git checkout -b feat/task-1.2-invoice-calculation
-# Let the agent work on feat/task-1.2...
-# If agent succeeds: verify tests, commit, push PR!
-# If agent fails completely: git checkout main && git branch -D feat/task-1.2 (Zero mess!)</code></pre><div class="callout"><p><strong>The Worktree Superpower:</strong> `git worktree` allows multiple AI agents to work concurrently on different branches in separate folders without stepping on each other's files!</p></div>
+  <h2><span class="n">2</span>Try it on a throwaway repository</h2>
+<p>The script below builds a tiny repository in a temporary folder, leaves an unfinished edit in it, and then creates a second worktree for the agent. Watch what the agent's folder contains.</p>
+  <pre><code data-lang="python"># Needs: git installed
+import pathlib, subprocess, tempfile
 
-  <div id="trace1"></div>
+root = pathlib.Path(tempfile.mkdtemp())
+repo = root / "shop"
+repo.mkdir()
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the git branch hygiene sentence</p>
+def git(*args, cwd=repo):
+    done = subprocess.run(["git", "-c", "user.name=you", "-c", "user.email=you@example.com", *args],
+                          cwd=cwd, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
 
-  <div id="fill1"></div>
+git("init", "-b", "main")
+(repo / "shop.py").write_text("SHIPPING = 1000\n")
+git("add", ".")
+git("commit", "-m", "Add shipping")
+
+(repo / "shop.py").write_text("SHIPPING = 1000  # half-finished idea\n")
+
+agent = root / "shop-invoices"
+git("worktree", "add", "-b", "invoices", str(agent))
+
+print("yours :", (repo / "shop.py").read_text().strip())
+print("agent :", (agent / "shop.py").read_text().strip())</code></pre>
+  <pre><code data-lang="text">yours : SHIPPING = 1000  # half-finished idea
+agent : SHIPPING = 1000</code></pre>
+<p>The agent starts from the last commit. Your unfinished line stays where you left it. The reverse also holds: whatever the agent breaks in its folder does not touch yours.</p>
+  <div id="predict2"></div>
+<p>When the branch has been merged, remove the folder with <code>git worktree remove</code>. Git only removes a clean worktree unless you force it, and that refusal is worth reading: it usually means something in there was never committed.</p>
+
+  <h2><span class="n">3</span>Parking changes with stash</h2>
+<p>Sometimes you need a clean folder for a minute. <code>git stash push -m "note"</code> saves your changes and returns the folder to the last commit. One trap catches many people: a plain stash leaves <em>untracked</em> files, meaning new files git has never been told about, where they are. Add <code>-u</code> to include them.</p>
+  <pre><code data-lang="python"># Needs: git installed
+import pathlib, subprocess, tempfile
+
+root = pathlib.Path(tempfile.mkdtemp())
+repo = root / "shop"
+repo.mkdir()
+
+def git(*args, cwd=repo):
+    done = subprocess.run(["git", "-c", "user.name=you", "-c", "user.email=you@example.com", *args],
+                          cwd=cwd, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+git("init", "-b", "main")
+(repo / "shop.py").write_text("SHIPPING = 1000\n")
+git("add", ".")
+git("commit", "-m", "Add shipping")
+
+(repo / "shop.py").write_text("SHIPPING = 900\n")
+(repo / "notes.txt").write_text("ask about refunds\n")
+
+git("stash", "push", "-m", "shipping idea")
+print("after plain stash:", git("status", "--short"))
+git("stash", "push", "-u", "-m", "notes too")
+print("after stash -u   :", repr(git("status", "--short")))</code></pre>
+  <pre><code data-lang="text">after plain stash: ?? notes.txt
+after stash -u   : ''</code></pre>
+<p>Bring work back with <code>git stash apply</code>, which keeps the stored entry, or <code>git stash pop</code>, which removes it when it applies cleanly. If several sessions share one repository, they share the list of stashes too, so give each a clear message and prefer apply. For anything you want to keep longer than an hour, a commit on a branch is easier to find.</p>
+  <div id="fill3"></div>
+<p>A simple rule for branches follows from all this: one task from your plan, one short-lived branch, one folder. When the task passes its check, merge it and delete the branch and folder. Long-running branches drift away from main and become harder to merge.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to manage git branches, worktrees, and stashes for safe agent workflows.</p>
+    <p>One task, one branch, one folder</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where managing working trees, stashes, and branching strategies applies.</li>
-    <li>Author a unit test or verification script exercising managing working trees, stashes, and branching strategies.</li>
-    <li>Document team architectural conventions regarding managing working trees, stashes, and branching strategies.</li>
+    <li>In a test repository, add a worktree, commit in it, and find that commit from your main folder.</li>
+    <li>Go on to <a href="0004-checkpoint-driven-development.html">Lesson 04</a> to make save points inside one folder.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Managing Working Trees, Stashes, and Branching Strategies.
+    <a href="https://git-scm.com/docs/git-worktree">git-worktree documentation</a> (Git project), on linked working trees and their safeguards. See also <a href="https://git-scm.com/docs/git-stash">git-stash</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "do worktrees share uncommitted changes?", "when is a stash better than a commit?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +142,111 @@ $ git checkout -b feat/task-1.2-invoice-calculation
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is creating dedicated feature branches for each AI agent task essential?",
-    a: ["It isolates experimental agent edits from the stable main branch, making throwaway resets and clean reviews effortless","Git branches make Python code run 5x faster","Main branches cannot be edited by computers","Feature branches reduce cloud hosting costs"],
-    c: 0,
-    why: "Dedicated feature branches isolate agent work, allowing zero-risk experimentation and clean PR reviews."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "main Branch (Stable)",
-            "lines": [
-                  "Protected, deployable baseline",
-                  "Never touched directly by agents"
-            ]
-      },
-      {
-            "title": "feat/task-1.2 (Agent Sandbox)",
-            "lines": [
-                  "Agent writes code & runs tests",
-                  "Isolated, zero risk to team"
-            ]
-      },
-      {
-            "title": "PR Review Gate",
-            "lines": [
-                  "Squash and merge upon approval",
-                  "Clean, pristine commit history"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "shop/",
+      "lines": [
+        "branch main",
+        "your edits"
+      ]
+    },
+    {
+      "title": "shop-invoices/",
+      "lines": [
+        "branch invoices",
+        "agent's edits"
+      ]
+    },
+    {
+      "title": "one repository",
+      "lines": [
+        "shared history"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Managing Working Trees, Stashes, and Branching Strategies",
-      "def execute_flow():",
-      "    # Managing git branches, worktrees, and stashes to i...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Managing Working Trees, Stashes, and Branching Strategies"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Primary Workspace (/repo)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Worktree 1 (/repo-agent-1)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The agent's folder is new. What happens to a .env file that git ignores?",
+  "a": [
+    "It is copied automatically by git",
+    "It is not there, because it was never committed",
+    "Git moves it from your folder"
+  ],
+  "c": 1,
+  "why": "A worktree is a fresh checkout of committed files. Ignored files and installed packages have to be set up again. Claude Code can copy ignored files listed in a .worktreeinclude file."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Isolate agent experimentation by creating dedicated feature {1} and using git {2} to run parallel agent workspaces."
-],
-    blanks: [
-      {
-            "a": [
-                  "branches"
-            ],
-            "why": "Isolated git commit lines"
-      },
-      {
-            "a": [
-                  "worktrees"
-            ],
-            "why": "Multiple linked working directories on disk"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Choose the command",
+  "lines": [
+    "New folder for the agent: git <0> add -b invoices ../shop-invoices",
+    "Stash including new files: git stash push <1>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "worktree"
+      ],
+      "why": "worktree add makes the second folder."
+    },
+    {
+      "a": [
+        "-u",
+        "--include-untracked"
+      ],
+      "why": "Without it, untracked files stay behind."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary benefit of using 'git worktree' with AI coding agents?",
-      a: ["It allows an agent to edit, build, and test a separate branch in an isolated directory without interrupting your active editor workspace","It makes git push 10x faster","It eliminates merge conflicts forever","It encrypts the source code"],
-      c: 0,
-      why: "Git worktrees provide completely separate checkouts on disk sharing the same underlying repository."
-    },
-    {
-      q: "Why should you never let an AI agent work directly on an uncommitted, dirty working tree?",
-      a: ["The agent's tool calls (like file rewrites or git resets) can permanently overwrite or delete your uncommitted personal changes","The computer will crash","Python will refuse to run","Git will corrupt the hard drive"],
-      c: 0,
-      why: "Uncommitted changes can be lost or overwritten by automated agent file modifications."
-    },
-    {
-      q: "What should you do if an agent's work on a feature branch proves to be a complete dead end?",
-      a: ["Checkout main and delete the feature branch; your baseline remains 100% clean and unharmed","Spend three days untangling the dead end","Delete the entire git repository and clone again","Push the dead end to main"],
-      c: 0,
-      why: "Branch isolation makes discarding failed experiments effortless and consequence-free."
-    },
-    {
-      q: "How does squashing commits before merging an agent feature PR keep history clean?",
-      a: ["It collapses 15 micro-trial commits into one clean, self-contained, descriptive commit on the main branch","It reduces GitHub hosting bills","It compiles Python code","It deletes all unit tests"],
-      c: 0,
-      why: "Squash-merging turns noisy trial-and-error agent commits into a clean, atomic historical record."
-    }
-  ]);
+  {
+    "q": "What does a second worktree give you that a second branch alone does not?",
+    "a": [
+      "A separate folder of files",
+      "A separate history",
+      "Automatic merging",
+      "A backup on a server"
+    ],
+    "c": 0,
+    "why": "Branches in one folder still share that folder's files. History is shared between worktrees, and nothing is merged or uploaded for you."
+  },
+  {
+    "q": "You stash, and a brand new file is still in the folder. Why?",
+    "a": [
+      "The stash failed",
+      "Plain stash does not include untracked files",
+      "New files cannot ever be stashed",
+      "Stash only stores commits"
+    ],
+    "c": 1,
+    "why": "Use -u to include untracked files. Stash stores uncommitted changes, so the last option is backwards."
+  },
+  {
+    "q": "git worktree remove refuses. What is the sensible first move?",
+    "a": [
+      "Add --force",
+      "Delete the folder by hand",
+      "Check what is uncommitted",
+      "Delete the branch"
+    ],
+    "c": 2,
+    "why": "An unclean worktree may hold work you want. Forcing or deleting by hand throws it away unread."
+  },
+  {
+    "q": "Why might checkout of a branch be refused in a new worktree?",
+    "a": [
+      "The branch has no commits after main",
+      "The folder name is too long",
+      "Git allows only two worktrees per repository",
+      "It is in use elsewhere"
+    ],
+    "c": 3,
+    "why": "Git guards against two folders moving one branch. There is no limit of two."
+  }
+]);
 </script>
 </body>
 </html>

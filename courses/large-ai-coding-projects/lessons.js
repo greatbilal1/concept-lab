@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "planning", title: "Planning & Scale",
     terms: [
-      { term: "Hierarchical Planning", def: "Structuring software projects across Strategic Milestones, Tactical Tasks, and Operational Steps.", lesson: 2, tags: ["planning","scale"] },
-      { term: "Milestone-Driven Execution", def: "Dividing ambitious projects into verified phases to prevent compounding probabilistic error.", lesson: 1, tags: ["methodology","scale"] },
-      { term: "Compounding Error", def: "The exponential decrease in overall success probability when many unverified AI steps are chained together.", lesson: 1, tags: ["ai","math"] }
+      { term: "Hierarchical Planning", def: "Planning in three sizes: milestones you could show a user, tasks you can check and commit, and steps inside a task.", lesson: 2, tags: ["planning","scale"] },
+      { term: "Milestone-Driven Execution", def: "Working through one checked piece at a time so a wrong guess is caught before more is built on it.", lesson: 1, tags: ["methodology","scale"] },
+      { term: "Compounding Error", def: "A wrong result being built on by later steps. If steps fail independently and nothing is checked, the chance of a clean run shrinks with each step.", lesson: 1, tags: ["ai","math"] }
     ]
   },
   {
     id: "git", title: "Git & Isolation",
     terms: [
-      { term: "Git Worktree", def: "A feature allowing multiple linked working directories attached to the same repository for parallel checkouts.", lesson: 3, tags: ["git","tooling"] },
-      { term: "Checkpoint Development", def: "Committing a known good state before risky agent tasks so you can pull the ripcord and revert instantly.", lesson: 4, tags: ["git","safety"] },
-      { term: "Ripcord Revert", def: "Using git reset --hard HEAD to instantly abandon a confused agent exploration and restore a clean baseline.", lesson: 4, tags: ["git","workflow"] }
+      { term: "Git Worktree", def: "An extra folder attached to the same repository, with its own checked-out files and branch.", lesson: 3, tags: ["git","tooling"] },
+      { term: "Checkpoint Development", def: "Committing a state that passes its check before a risky change, so there is a known place to return to.", lesson: 4, tags: ["git","safety"] },
+      { term: "Ripcord Revert", def: "git reset --hard HEAD for tracked files, then git clean for untracked ones. Uncommitted work is lost, so preview with git clean -nd.", lesson: 4, tags: ["git","workflow"] }
     ]
   },
   {
     id: "lifecycle", title: "Lifecycle & State",
     terms: [
-      { term: "Context Reset", def: "Closing a saturated agent session and starting a fresh session with a distilled handoff summary.", lesson: 5, tags: ["context","workflow"] },
-      { term: "Parallel Agent Workflow", def: "Running multiple agents simultaneously on decoupled files and branches building toward shared contracts.", lesson: 6, tags: ["agents","concurrency"] },
-      { term: "Pre-Committed Contract", def: "An agreed-upon schema or interface committed to the base branch before dispatching parallel agents.", lesson: 6, tags: ["contracts","architecture"] }
+      { term: "Context Reset", def: "Starting a fresh session with a short written handoff in place of the old conversation.", lesson: 5, tags: ["context","workflow"] },
+      { term: "Parallel Agent Workflow", def: "Several agents working at once, each in its own worktree, on tasks that change different files.", lesson: 6, tags: ["agents","concurrency"] },
+      { term: "Pre-Committed Contract", def: "The shared names, types and units, committed before parallel branches are made.", lesson: 6, tags: ["contracts","architecture"] }
     ]
   },
   {
     id: "governance", title: "Truth & Craftsmanship",
     terms: [
-      { term: "Source of Truth", def: "The authoritative system (Continuous Integration) whose binary verdicts determine whether code is ready to ship.", lesson: 7, tags: ["ci","quality"] },
-      { term: "Prompt Stubbornness", def: "The anti-pattern of spending hours repeatedly re-prompting an agent instead of writing the fix by hand.", lesson: 8, tags: ["workflow","craft"] },
-      { term: "3-Turn Rule", def: "A heuristic mandating that developers take manual control if an agent fails to resolve an issue within 3 turns.", lesson: 8, tags: ["workflow","heuristics"] }
+      { term: "Source of Truth", def: "The shared CI run whose verdict says whether committed code passes the checks you wrote.", lesson: 7, tags: ["ci","quality"] },
+      { term: "Prompt Stubbornness", def: "Repeating a correction that has already failed instead of clearing the session or writing the fix.", lesson: 8, tags: ["workflow","craft"] },
+      { term: "Two-Correction Signal", def: "After the same correction fails twice, stop: clear and re-ask with what you learned, or type the fix yourself.", lesson: 8, tags: ["workflow","heuristics"] }
     ]
   }
 ];

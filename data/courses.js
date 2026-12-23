@@ -1029,7 +1029,7 @@ window.COURSES = [
     tag: "AI WORKFLOW", category: "ai-workflow", level: "intermediate", tier: 6,
     desc: "Breaking big goals into verifiable steps, keeping context fresh, and knowing when to take the wheel.",
     chips: ["Planning", "Checkpoints", "Scope"], stageArt: "orbit-nodes",
-    status: "live", draft: true, href: "courses/large-ai-coding-projects/course.html",
+    status: "live", href: "courses/large-ai-coding-projects/course.html",
     lessons: { href: "courses/large-ai-coding-projects/course.html", label: "Guided lessons" },
     glossary: "courses/large-ai-coding-projects/reference/large-ai-coding-projects-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

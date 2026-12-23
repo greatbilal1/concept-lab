@@ -1,3 +1,3 @@
 # Notes — Managing Large AI Coding Projects
 
-Compounding errors destroy monolithic prompts. Decompose work into small verified tasks, reset context frequently, and maintain strict git checkpoints.
+One running example: a small shop (basket, discount, shipping, in cents). Check between steps, keep state in files and git, and let a run decide.

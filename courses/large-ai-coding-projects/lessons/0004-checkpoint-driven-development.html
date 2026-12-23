@@ -26,69 +26,82 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Checkpoints</span>
 
   <h1 class="lesson-title">Checkpoint-Driven Development: Save Points and Reverts</h1>
-  <p class="lesson-lede">
-    Using checkpoint-driven development: establishing clean savepoints before risky operations and knowing when to revert.
-  </p>
+  <p class="lesson-lede">The agent has been "fixing" invoices for twenty minutes. Nine files have changed, a new folder appeared, and the discount that worked at lunch now fails. How do you get back to lunch?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to practice checkpoint-driven development and leverage instant rollbacks.</span>
-    <span><b>Mission link</b> Mastering checkpoint-driven development: save points and reverts across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Save a known good state before a risky change and return to it on purpose</span>
+    <span><b>Mission link</b> Cheap retreat makes it safe to let an agent try things</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Checkpoint-Driven Development: Save Points and Reverts</h2>
-  <p>Software engineering is an empirical search through a possibility space. Sometimes an agent finds an elegant solution in 3 minutes; other times, it goes down an architectural rabbit hole, modifying 18 files and introducing circular import hell.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Using checkpoint-driven development: establishing clean savepoints before risky operations and knowing when to revert.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Checkpoint and Ripcord Loop</h2>
-  <p><strong>Checkpoint-Driven Development</strong> gives you complete psychological and technical freedom to let agents explore without fear:</p>
-
+  <h2><span class="n">1</span>A checkpoint is a commit that passes</h2>
+<p>Before a risky task, run your check, and if it passes, commit. That commit is a promise: this state works. Without it, "going back" means remembering which of many edits were good, which is exactly the job you do not want at the end of a confusing session.</p>
+<p>The harness Anthropic describes for long-running agents does the same: the agent commits its progress with descriptive messages, which lets it use git to undo bad changes and recover working states. Small checkpoints are better than large ones, because each retreat then loses less.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>The Cost of Arguing vs Reverting</h2>
-  <ul><li><strong>1. Create the Checkpoint:</strong> Before giving the agent a task, ensure `git status` is clean. If needed, create an explicit WIP commit: `git commit -m "checkpoint: pre-auth-refactor"`.</li><li><strong>2. Unleash the Agent:</strong> Let the agent explore, edit files, and run tests autonomously.</li><li><strong>3. Evaluate the Trajectory:</strong> If after 5 minutes the agent is making clean, convergent progress, let it finish.</li><li><strong>4. Pull the Ripcord:</strong> If the agent is thrashing, breaking unrelated tests, or making erratic edits, do not argue with it! <strong>Pull the ripcord:</strong> `git reset --hard HEAD`.</li></ul><pre><code># The Ripcord Workflow:
-$ git commit -m "checkpoint: before payment gateway refactor"
-# ... Agent runs 8 turns, modifies 14 files, 6 tests failing ...
-# You realize the agent took the wrong design approach.
-$ git reset --hard HEAD
-# Result: Pristine working baseline restored in 100 milliseconds!
-# Now prompt with a refined constraint: "Do NOT alter PaymentGateway protocol..."</code></pre><div class="callout"><p><strong>The Revert Rule:</strong> Pulling the ripcord takes 1 second. Trying to fix an agent's confused, multi-file mess takes an hour. Revert early, refine the prompt, and restart clean.</p></div>
+  <h2><span class="n">2</span>Going back: two different kinds of file</h2>
+<p>Git treats files it already tracks differently from new ones. <code>git reset --hard HEAD</code> overwrites your tracked files with the last commit. It does not clean up new, untracked files in general. <code>git clean</code> removes those. Run the script and watch both.</p>
+  <pre><code data-lang="python"># Needs: git installed
+import pathlib, subprocess, tempfile
 
-  <div id="trace1"></div>
+repo = pathlib.Path(tempfile.mkdtemp())
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the checkpoint development sentence</p>
+def git(*args):
+    done = subprocess.run(["git", "-c", "user.name=you", "-c", "user.email=you@example.com", *args],
+                          cwd=repo, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
 
-  <div id="fill1"></div>
+git("init", "-b", "main")
+(repo / "shop.py").write_text("SHIPPING = 1000\n")
+git("add", ".")
+git("commit", "-m", "Checkpoint: shipping works")
+
+(repo / "shop.py").write_text("SHIPPING = -5\n")          # agent edits a tracked file
+(repo / "invoice_v2.py").write_text("draft\n")            # agent adds a new file
+
+git("reset", "--hard", "HEAD")
+print((repo / "shop.py").read_text().strip())
+print(git("status", "--short"))
+print(git("clean", "-nd"))
+git("clean", "-fd")
+print((repo / "invoice_v2.py").exists())</code></pre>
+  <pre><code data-lang="text">SHIPPING = 1000
+?? invoice_v2.py
+Would remove invoice_v2.py
+False</code></pre>
+<p>After the reset, shipping is 1000 again but the new file is still listed. <code>git clean -nd</code> is a dry run that names what would be deleted, and <code>-fd</code> then deletes it, including new folders.</p>
+<p>Both commands destroy work that was never committed, and git cannot bring it back for you. Read the dry run first. It may list a file <em>you</em> wrote. If in doubt, stash with <code>-u</code> instead of deleting: you get the same clean folder and can still look at what was there. Ignored files such as <code>.env</code> are left alone unless you add <code>-x</code>, so think hard before adding it.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Session checkpoints are not commits</h2>
+<p>Claude Code also keeps its own checkpoints, and <code>/rewind</code> can restore code, conversation or both. It is handy for a quick retreat. Its documentation is clear about the limits: a file changed only by shell commands is not tracked, subagent edits are usually not restored, and it is not a replacement for version control. Use it for the last few minutes and git for anything that matters.</p>
+<p>Also note what reset does not undo. A database row the agent inserted, an email it sent or a branch it pushed are outside your folder. Run risky work against test data.</p>
+<p>To undo a commit you have already shared, use <code>git revert</code>. It adds a new commit that reverses the old one, so nobody else's history is rewritten.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to practice checkpoint-driven development and leverage instant rollbacks.</p>
+    <p>Commit what passes, preview what you will delete, then reset</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where checkpoint-driven development: save points and reverts applies.</li>
-    <li>Author a unit test or verification script exercising checkpoint-driven development: save points and reverts.</li>
-    <li>Document team architectural conventions regarding checkpoint-driven development: save points and reverts.</li>
+    <li>Commit something that passes, break it on purpose, then practise reset and the dry run.</li>
+    <li>Go on to <a href="0005-managing-context-resets.html">Lesson 05</a> to save the conversation's knowledge as well as the code.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Checkpoint-Driven Development: Save Points and Reverts.
+    <a href="https://git-scm.com/docs/git-reset">git-reset documentation</a> (Git project), on what --hard overwrites. See also <a href="https://code.claude.com/docs/en/checkpointing">Claude Code checkpointing</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I get back work after a hard reset?", "how often should I commit?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,130 +118,118 @@ $ git reset --hard HEAD
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Checkpoint-Driven Development' when collaborating with AI agents?",
-    a: ["Committing a working baseline state before starting an agent task so you can instantly revert if the agent goes off track","Saving games on a video game console","Creating cloud database backups once a month","Writing down code on physical paper"],
-    c: 0,
-    why: "Checkpoints provide instant savepoints that eliminate the risk of exploratory agent tasks."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Save Checkpoint",
-            "lines": [
-                  "git commit -m 'checkpoint'",
-                  "Clean, working baseline locked"
-            ]
-      },
-      {
-            "title": "2. Agent Explores",
-            "lines": [
-                  "Agent attempts refactor",
-                  "Modifies 12 files autonomously"
-            ]
-      },
-      {
-            "title": "3. Decision Point",
-            "lines": [
-                  "Converging? -> Accept & polish",
-                  "Thrashing? -> Pull ripcord (git reset)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Check",
+      "lines": [
+        "tests pass"
+      ]
+    },
+    {
+      "title": "2. Commit",
+      "lines": [
+        "known good"
+      ]
+    },
+    {
+      "title": "3. Try",
+      "lines": [
+        "agent edits"
+      ]
+    },
+    {
+      "title": "4. Decide",
+      "lines": [
+        "keep, or",
+        "go back"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Checkpoint-Driven Development: Save Points and Reverts",
-      "def execute_flow():",
-      "    # Using checkpoint-driven development: establishing ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Checkpoint-Driven Development: Save Points and Reverts"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Arguing with Confused Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Pulling the Ripcord"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You run only git reset --hard HEAD. The agent had created helper.py and never added it. What happens to it?",
+  "a": [
+    "It is deleted with the other changes",
+    "It stays in the folder",
+    "It is committed automatically"
+  ],
+  "c": 1,
+  "why": "helper.py is untracked, and the last commit has no file of that name to write over it. git clean is the command that removes it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Checkpoint-driven development establishes clean git {1} before delegating tasks, allowing developers to pull the {2} if the agent goes off track."
-],
-    blanks: [
-      {
-            "a": [
-                  "savepoints"
-            ],
-            "why": "Known good commits"
-      },
-      {
-            "a": [
-                  "ripcord"
-            ],
-            "why": "Instant git reset to clean baseline"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "A toy checkpoint: files are a dict. restore must bring back changed files AND drop files created after the save, like reset plus clean. Fix it.",
+  "starter": "def save(files):\n    return dict(files)\n\ndef restore(files, checkpoint):\n    files.update(checkpoint)\n\nfiles = {\"shop.py\": \"ok\"}\nsaved = save(files)\nfiles[\"shop.py\"] = \"broken\"\nfiles[\"junk.py\"] = \"new\"\nrestore(files, saved)\nprint(files)\n",
+  "solution": "def save(files):\n    return dict(files)\n\ndef restore(files, checkpoint):\n    files.clear()\n    files.update(checkpoint)\n\nfiles = {\"shop.py\": \"ok\"}\nsaved = save(files)\nfiles[\"shop.py\"] = \"broken\"\nfiles[\"junk.py\"] = \"new\"\nrestore(files, saved)\nprint(files)\n",
+  "tests": [
+    {
+      "code": "f = {\"a\": \"1\"}\ns = save(f)\nf[\"a\"] = \"2\"\nrestore(f, s)\nassert f[\"a\"] == \"1\"",
+      "message": "A changed file gets its old content"
+    },
+    {
+      "code": "f = {\"a\": \"1\"}\ns = save(f)\nf[\"b\"] = \"2\"\nrestore(f, s)\nassert f == {\"a\": \"1\"}",
+      "message": "A file made after the save is removed"
+    },
+    {
+      "code": "f = {\"a\": \"1\"}\ns = save(f)\nf.pop(\"a\")\nrestore(f, s)\nassert f == {\"a\": \"1\"}",
+      "message": "A deleted file comes back"
+    }
+  ],
+  "hints": [
+    "update only adds and overwrites.",
+    "Empty the dict first, then update it."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is 'git reset --hard HEAD' considered a developer superpower when working with AI agents?",
-      a: ["It allows you to instantly discard an agent's confused exploration and return to a clean baseline in milliseconds","It makes Python run faster","It deletes the remote repository","It automatically fixes syntax errors"],
-      c: 0,
-      why: "Instant rollbacks eliminate the fear of letting agents explore complex, multi-file modifications."
-    },
-    {
-      q: "What is the primary indicator that you should pull the ripcord rather than continuing an agent session?",
-      a: ["The agent is thrashing, making contradictory edits back and forth, or breaking unrelated working tests","The agent finishes in 10 seconds","All unit tests pass","The agent asks a clarifying question"],
-      c: 0,
-      why: "Alternating test failures and circular edits indicate the agent has lost architectural coherence."
-    },
-    {
-      q: "Why is arguing with an agent in chat when it has made a 15-file mess usually counter-productive?",
-      a: ["The context window is saturated with error logs and confusion; restarting from a clean checkpoint with a refined prompt is vastly faster","Language models have emotional pride","The chat window will crash","It is considered impolite"],
-      c: 0,
-      why: "A saturated, confused context window degrades model reasoning; fresh prompts on clean baselines win."
-    },
-    {
-      q: "What should you do after pulling the ripcord before prompting the agent again?",
-      a: ["Analyze why the agent failed and add an explicit constraint or golden example to prevent the mistake on attempt #2","Run the exact same prompt again without changes","Delete your computer","Work through the night by hand"],
-      c: 0,
-      why: "Refining the prompt with the learned constraint guides the agent correctly on the second try."
-    }
-  ]);
+  {
+    "q": "When is a commit a useful checkpoint?",
+    "a": [
+      "When the diff is large",
+      "At the end of each day",
+      "When its check passed",
+      "When the agent says it is done"
+    ],
+    "c": 2,
+    "why": "Returning to a broken state helps nobody. An agent's report is not the check."
+  },
+  {
+    "q": "What does git clean -nd do?",
+    "a": [
+      "Previews removals",
+      "Removes them",
+      "Resets tracked files",
+      "Deletes ignored files"
+    ],
+    "c": 0,
+    "why": "n means dry run. Removing needs -f, and ignored files need -x."
+  },
+  {
+    "q": "The bad change is already pushed and others use the branch. Which is safest?",
+    "a": [
+      "git reset --hard",
+      "git clean -fd",
+      "git stash",
+      "git revert"
+    ],
+    "c": 3,
+    "why": "revert keeps shared history intact. reset moves your branch back and would force you to rewrite what others have."
+  },
+  {
+    "q": "Why not rely only on /rewind?",
+    "a": [
+      "It works for one minute only",
+      "It misses some edits",
+      "It costs money per use",
+      "It deletes your branches"
+    ],
+    "c": 1,
+    "why": "It tracks edits made by Claude's editing tools. The documentation says to keep using git."
+  }
+]);
 </script>
 </body>
 </html>
