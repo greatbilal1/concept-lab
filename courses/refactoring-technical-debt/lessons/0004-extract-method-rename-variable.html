@@ -26,88 +26,100 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Workhorse Refactorings</span>
 
   <h1 class="lesson-title">Extract Method and Rename Variable</h1>
-  <p class="lesson-lede">
-    Applying the two most frequent refactorings: Extract Method to break monoliths and Rename Variable to clarify intent.
-  </p>
+  <p class="lesson-lede"><code>t</code>, <code>o</code>, <code>i[0]</code>. You can work out what each one means, and you will have to work it out again next month. Two small moves end that.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to transform monolithic code into clear functions with Extract Method and Rename Variable.</span>
-    <span><b>Mission link</b> Mastering extract method and rename variable across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Extract a function and rename a variable without changing any result</span>
+    <span><b>Mission link</b> Put your understanding into the code so it is not lost</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Extract Method and Rename Variable</h2>
-  <p>If you master only two refactoring techniques from Martin Fowler's catalog, let them be <strong>Extract Method</strong> and <strong>Rename Variable</strong>. These two operations account for over 70% of day-to-day code cleanup.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Applying the two most frequent refactorings: Extract Method to break monoliths and Rename Variable to clarify intent.
-  </div>
-
+  <h2><span class="n">1</span>Rename: write down what you learned</h2>
+<p>In Lesson 03 you found out what the shop's pricing function does. That knowledge is in your head and in the tests. The function itself still says <code>t</code> and <code>i[0]</code>.</p>
+<p><b>Rename Variable</b> is the smallest refactoring and often the most useful one. Replace a name that says nothing with one that says what the value <i>is</i>: <code>i[0]</code> and <code>i[1]</code> become <code>unit_price</code> and <code>quantity</code>, and <code>o</code> becomes <code>order</code>. A good name removes a question the reader would otherwise have to answer by reading further.</p>
+<p>Rename with care. A local variable is safe, because nothing outside the function can see it. A function name, a field or a dictionary key may be used elsewhere. Changing the key <code>"vip"</code> would break every caller that builds an order, and data already saved under the old name. An editor's rename tool follows references in code, but it may not follow strings, configuration files or other services, so search for the old name too.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Decomposition with Extract Method</h2>
-  <p>Whenever you see a code comment explaining what a 10-line block of code does, that is a code smell: <em>the code should explain itself!</em> Extract those 10 lines into a helper function whose name conveys the intent:</p>
+  <h2><span class="n">2</span>Extract: give a block a name</h2>
+<p><b>Extract Function</b>, also called Extract Method, takes a fragment of a function, moves it into a new function and calls it. The fragment's job becomes the new name. Do it one piece at a time:</p>
+  <div id="diagram2"></div>
+<p>The variables the block reads become parameters. The value it produces becomes the return value. If a block needs six inputs and hands back three results, that is a sign you have cut in the wrong place. Here is the whole function after three extractions and the renames:</p>
+  <pre><code data-lang="python">def subtotal(items):
+    return sum(unit_price * quantity for unit_price, quantity in items)
 
-  <div id="diagram1"></div>
+def apply_vip_discount(amount, is_vip):
+    return amount * 0.9 if is_vip else amount
 
-  <h2><span class="n">3</span>Rename Variable Evolution</h2>
-  <pre><code># BEFORE: Monolithic function with explanatory comments
-def process_order(order):
-    # Calculate subtotal with tax
-    sub = 0
-    for item in order.items:
-        sub += item.price * item.quantity
-    t = sub * 0.08
-    total = sub + t
+def shipping_fee(amount):
+    return 5 if amount &lt; 50 else 0
 
-    # Send notification email to customer
-    msg = f"Your total is {total}"
-    smtp.send(order.email, "Receipt", msg)
+def price(order):
+    goods = apply_vip_discount(subtotal(order["items"]), order["vip"])
+    return round(goods + shipping_fee(goods), 2)</code></pre>
+<p>Now <code>price</code> reads as the business rule: take the goods, apply the VIP discount, add shipping. The rule that was surprising in Lesson 03, that shipping is judged on the discounted amount, is visible in one line. Is it the same? Run the old and new versions on the same orders.</p>
+  <pre><code data-lang="python">def price(o):
+    t = 0
+    for i in o["items"]:
+        t += i[0] * i[1]
+    if o["vip"]:
+        t = t * 0.9
+    if t &lt; 50:
+        t += 5
+    return round(t, 2)
+for amount in [0, 49, 50, 52, 80]:
+    for vip in [True, False]:
+        print(price({"items": [(amount, 1)], "vip": vip}), end=" ")
+print()</code></pre>
+  <pre><code data-lang="text">5.0 5 49.1 54 50.0 50 51.8 52 72.0 80 </code></pre>
+  <pre><code data-lang="python">def subtotal(items):
+    return sum(unit_price * quantity for unit_price, quantity in items)
 
-# AFTER: Extracted helper functions with expressive names
-def process_order(order):
-    total = calculate_order_total(order)
-    send_receipt_email(order.email, total)
+def apply_vip_discount(amount, is_vip):
+    return amount * 0.9 if is_vip else amount
 
-def calculate_order_total(order) -> float:
-    subtotal = sum(item.price * item.quantity for item in order.items)
-    tax = subtotal * 0.08
-    return subtotal + tax
+def shipping_fee(amount):
+    return 5 if amount &lt; 50 else 0
 
-def send_receipt_email(email: str, total: float) -> None:
-    message = f"Your total is {total}"
-    smtp.send(email, "Receipt", message)</code></pre><p>The top-level `process_order` function now reads like plain English prose. You can understand its orchestrating responsibility in 3 seconds without wading through math and string formatting.</p><div class="callout"><p><strong>IDE Automation:</strong> Modern IDEs (VS Code, PyCharm) can perform Extract Method and Rename Symbol automatically across entire projects using AST analysis with zero risk of typos.</p></div>
+def price(order):
+    goods = apply_vip_discount(subtotal(order["items"]), order["vip"])
+    return round(goods + shipping_fee(goods), 2)
+for amount in [0, 49, 50, 52, 80]:
+    for vip in [True, False]:
+        print(price({"items": [(amount, 1)], "vip": vip}), end=" ")
+print()</code></pre>
+  <pre><code data-lang="text">5.0 5 49.1 54 50.0 50 51.8 52 72.0 80 </code></pre>
+<p>The two lines of output match. Nothing about the behaviour moved, including the odd parts.</p>
+  <div id="trace3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Fill in the workhorse refactoring terms</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice and limits</h2>
+<p>Do not extract everything. A function called <code>add_five</code> that returns <code>x + 5</code> only makes the reader jump. Extract when the name says something the lines do not, or when the same lines appear twice, as the two totals did in Lesson 01. The opposite move, Inline Function, is in Fowler's catalogue for the cases where a function no longer earns its name.</p>
+<p>Order the work so that each step is easy to verify. Rename first, while the function is still in one piece, so the block you later extract already reads well. Then extract one function, run the tests and commit before starting the next. If a test fails, you have a few lines to inspect, and going back costs you a minute, not an afternoon.</p>
+<p>Choose names from the business, not from the mechanics. <code>shipping_fee</code> tells a reader why the code exists. <code>check_and_add</code> only repeats what the lines already show. If you cannot find a good name, the block may be doing two jobs, or you may not understand it yet. Either way, that is worth knowing before you move it.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to transform monolithic code into clear functions with Extract Method and Rename Variable.</p>
+    <p>You can turn a block of code into a named function and give values names that say what they are.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where extract method and rename variable applies.</li>
-    <li>Author a unit test or verification script exercising extract method and rename variable.</li>
-    <li>Document team architectural conventions regarding extract method and rename variable.</li>
+    <li>Rename one unclear variable in your own code and commit just that.</li>
+    <li>Go on to <a href="0005-replace-primitives-with-objects.html">Lesson 05</a>, where a bare number causes trouble.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Extract Method and Rename Variable.
+    Martin Fowler's refactoring catalogue: <a href="https://refactoring.com/catalog/extractFunction.html">Extract Function</a> (alias Extract Method, inverse of Inline Function).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "when is a long function fine?", "how do I rename a field that is already stored?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -125,131 +137,154 @@ def send_receipt_email(email: str, total: float) -> None:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Why is 'Extract Method' considered the single most important refactoring in software development?",
-    a: ["It turns large, incomprehensible functions into small, self-documenting pieces with clear single responsibilities","It automatically increases CPU clock speeds","It compiles Python functions into assembly language","It reduces the number of variables in RAM to zero"],
-    c: 0,
-    why: "Extract Method decomposes cognitive load, replacing comments with self-documenting function names."
-  });
+  "q": "Which rename is risky without checking other code?",
+  "a": [
+    "The loop variable i",
+    "The local total t",
+    "The dictionary key \"vip\""
+  ],
+  "c": 2,
+  "why": "The key is part of the contract with callers and stored data. The other two are private to the function."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Monolithic Code Block",
-            "lines": [
-                  "// 1. Math calculation",
-                  "for loop, multiplication, tax",
-                  "// 2. Email formatting",
-                  "string concat, smtp connection"
-            ]
-      },
-      {
-            "title": "Extracted Functions",
-            "lines": [
-                  "calculate_order_total()",
-                  "send_receipt_email()"
-            ]
-      },
-      {
-            "title": "Expressive Orchestration",
-            "lines": [
-                  "process_order() is 2 lines",
-                  "Clear intent, zero cognitive drag"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Pick a block",
+      "lines": [
+        "one job you",
+        "can name"
+      ]
+    },
+    {
+      "title": "2. New function",
+      "lines": [
+        "inputs become",
+        "parameters"
+      ]
+    },
+    {
+      "title": "3. Call it",
+      "lines": [
+        "delete the",
+        "old lines"
+      ]
+    },
+    {
+      "title": "4. Run tests",
+      "lines": [
+        "same numbers?",
+        "commit"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Extract Method and Rename Variable",
-      "def execute_flow():",
-      "    # Applying the two most frequent refactorings: Extra...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Extract Method and Rename Variable"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Cryptic"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Intention-Revealing"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Follow a VIP order of 52",
+  "code": [
+    "def subtotal(items):",
+    "    return sum(unit_price * quantity for unit_price, quantity in items)",
+    "",
+    "def apply_vip_discount(amount, is_vip):",
+    "    return amount * 0.9 if is_vip else amount",
+    "",
+    "def shipping_fee(amount):",
+    "    return 5 if amount < 50 else 0",
+    "",
+    "def price(order):",
+    "    goods = apply_vip_discount(subtotal(order[\"items\"]), order[\"vip\"])",
+    "    return round(goods + shipping_fee(goods), 2)",
+    "",
+    "result = price({\"items\": [(26, 2)], \"vip\": True})"
+  ],
+  "steps": [
+    {
+      "line": 10,
+      "vars": {
+        "goods": "46.800000000000004"
       }
-]
-  });
+    },
+    {
+      "line": 13,
+      "vars": {
+        "result": "51.8"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Use {1} to decompose large blocks into named functions, and {2} to replace cryptic abbreviations with domain concepts."
-],
-    blanks: [
-      {
-            "a": [
-                  "Extract Method"
-            ],
-            "why": "Refactoring that creates helper functions"
-      },
-      {
-            "a": [
-                  "Rename Variable"
-            ],
-            "why": "Refactoring that improves naming clarity"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Extract the shipping rule",
+  "task": "Move the shipping rule out of checkout into shipping_fee(amount), which returns the fee (5 or 0), and use it. Results must not change.",
+  "starter": "def checkout(a, v):\n    if v:\n        a = a * 0.9\n    if a < 50:\n        a += 5\n    return round(a, 2)\n\nprint(checkout(52, True), checkout(50, False))\n",
+  "solution": "def shipping_fee(amount):\n    return 5 if amount < 50 else 0\n\ndef checkout(amount, is_vip):\n    if is_vip:\n        amount = amount * 0.9\n    return round(amount + shipping_fee(amount), 2)\n\nprint(checkout(52, True), checkout(50, False))\n",
+  "tests": [
+    {
+      "code": "assert shipping_fee(49.99)==5",
+      "message": "shipping_fee charges 5 below 50"
+    },
+    {
+      "code": "assert shipping_fee(50)==0",
+      "message": "shipping_fee charges nothing at exactly 50"
+    },
+    {
+      "code": "assert checkout(52,True)==51.8 and checkout(50,False)==50 and checkout(0,False)==5",
+      "message": "checkout gives the same totals as before"
+    }
+  ],
+  "hints": [
+    "The new function returns only the fee, not the total.",
+    "In checkout, add shipping_fee(amount) after the discount."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What code smell is often a direct sign that Extract Method is needed?",
-      a: ["A comment explaining what a block of code does, or a function longer than 20-30 lines doing multiple things","A function that has type annotations","A file with fewer than 50 lines","A test with two assertions"],
-      c: 0,
-      why: "Comments explaining code blocks usually indicate that the block should be an extracted, named function."
-    },
-    {
-      q: "Why is relying on automated IDE refactoring tools safer than manual copy-paste editing?",
-      a: ["IDE refactoring tools use Abstract Syntax Trees (ASTs) to rename and extract safely without typo bugs","IDE tools run in the cloud","Manual editing is disabled in modern editors","IDE tools require no CPU memory"],
-      c: 0,
-      why: "AST-aware refactoring tools update all references and parameters safely without scope errors."
-    },
-    {
-      q: "What makes a variable name 'intention-revealing'?",
-      a: ["It tells the reader why it exists, what it does, and how it is used without needing a comment","It contains at least 30 characters","It begins with an underscore","It is written in all uppercase letters"],
-      c: 0,
-      why: "Intention-revealing names communicate purpose and domain meaning immediately to the reader."
-    },
-    {
-      q: "What happens to the cognitive load of a function when helper methods are extracted?",
-      a: ["Cognitive load drops because the orchestrating function operates at a single, consistent level of abstraction","Cognitive load increases because there are more functions in the file","Cognitive load is unchanged","The function becomes impossible to test"],
-      c: 0,
-      why: "Operating at a single level of abstraction lets readers grasp overall logic without getting bogged down in low-level details."
-    }
-  ]);
+  {
+    "q": "What is the best sign that a block should be extracted?",
+    "a": [
+      "It is at the bottom of the file",
+      "It does one job that you can name",
+      "It uses a loop",
+      "It has more than two lines"
+    ],
+    "c": 1,
+    "why": "The name is the benefit. Length and syntax alone do not tell you."
+  },
+  {
+    "q": "What happens to variables the extracted block reads?",
+    "a": [
+      "They become global variables",
+      "They are copied into comments",
+      "They become parameters of the new function",
+      "Nothing, the new function can see them"
+    ],
+    "c": 2,
+    "why": "A separate top-level function only sees what you pass in. Globals would hide the dependency."
+  },
+  {
+    "q": "Why search for the old name after renaming a field?",
+    "a": [
+      "Strings and config may still use it",
+      "Python keeps both names until restart",
+      "Tests only pass after a search",
+      "Renaming tools always change too much"
+    ],
+    "c": 0,
+    "why": "Tools follow code references and can miss text that names the field."
+  },
+  {
+    "q": "A helper add_five(x) returns x + 5 and is used once. What is a sensible move?",
+    "a": [
+      "Extract it further into two helpers",
+      "Keep it, since more functions are always clearer",
+      "Move it to another module",
+      "Inline it, because the name adds nothing"
+    ],
+    "c": 3,
+    "why": "A function should say more than its body. This one only adds a jump."
+  }
+]);
 </script>
 </body>
 </html>
