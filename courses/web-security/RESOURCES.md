@@ -1,5 +1,22 @@
 # Resources — Web Application Security
 
-- OWASP Foundation, *OWASP Top 10 Web Application Security Risks*
-- PortSwigger Web Security Academy, *SQLi, XSS, and CSRF Interactive Labs*
-- Mozilla Developer Network (MDN), *Content Security Policy (CSP) Reference*
+- <https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html>
+- <https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html>
+- <https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS>
+- <https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP>
+- <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie>
+- <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security>
+- <https://docs.python.org/3/library/sqlite3.html>
+- <https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/>
+- <https://owasp.org/Top10/2025/>
+- <https://owasp.org/Top10/2025/0x00_2025-Introduction/>
+- <https://owasp.org/www-project-web-security-testing-guide/>
+- <https://www.rfc-editor.org/rfc/rfc8725.html>
+- <https://www.zaproxy.org/docs/docker/baseline-scan/>
+- <https://www.zaproxy.org/getting-started/>

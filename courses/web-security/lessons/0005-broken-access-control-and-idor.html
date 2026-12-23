@@ -26,76 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Access Control</span>
 
   <h1 class="lesson-title">Broken Access Control and IDOR (Insecure Direct Object References)</h1>
-  <p class="lesson-lede">
-    The #1 web vulnerability: Insecure Direct Object References (IDOR), parameter tampering, horizontal vs vertical privilege escalation, and tenancy checks.
-  </p>
+  <p class="lesson-lede">Alice is logged in, honestly, with her own password. She changes one digit in the address and reads Bob's note. The login worked perfectly. So what was missing?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to diagnose, exploit, and prevent Broken Access Control and IDOR vulnerabilities.</span>
-    <span><b>Mission link</b> Mastering broken access control and idor (insecure direct object references) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a lookup that only returns objects the current user may see, and test it with two accounts</span>
+    <span><b>Mission link</b> Check permission on every object, every time</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Broken Access Control and IDOR (Insecure Direct Object References)</h2>
-  <p>You log into your medical portal. The URL reads: `https://clinic.com/api/records/8492`. You change the URL to `https://clinic.com/api/records/8493`, hit enter, and <strong>see another patient's confidential medical records</strong>. This is an <strong>Insecure Direct Object Reference (IDOR)</strong>, and it is the single most common vulnerability discovered in enterprise web penetration tests.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The #1 web vulnerability: Insecure Direct Object References (IDOR), parameter tampering, horizontal vs vertical privilege escalation, and tenancy checks.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Horizontal vs Vertical Privilege Escalation</h2>
-  <p>Types of Broken Access Control:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>The Mandatory Ownership Check</h2>
-  <ul><li><strong>Horizontal Privilege Escalation (IDOR):</strong> User A accesses records belonging to User B at the same permission level (e.g. Customer viewing another customer's invoice).</li><li><strong>Vertical Privilege Escalation:</strong> A regular user performs actions reserved for administrators (e.g. sending a request to `POST /api/admin/delete_user`).</li><li><strong>Missing Function-Level Access Control:</strong> Hiding a button in the UI, but leaving the underlying API endpoint completely unprotected against direct HTTP requests.</li></ul><pre><code># VULNERABLE CODE (IDOR): 
-@app.get("/api/invoices/{invoice_id}")
-async def get_invoice(invoice_id: int, current_user: User = Depends(get_current_user)):
-    # BUGS: Fetches invoice by ID directly without checking who owns it!
-    return await db.invoices.find(invoice_id)
-
-# SECURE CODE (Enforcing Ownership & Tenant Scoping):
-@app.get("/api/invoices/{invoice_id}")
-async def get_invoice(invoice_id: int, current_user: User = Depends(get_current_user)):
-    invoice = await db.invoices.find(invoice_id)
-    # Mandatory Authorization Ownership Gate:
-    if not invoice or invoice.tenant_id != current_user.tenant_id:
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    return invoice</code></pre><div class="callout"><p><strong>The 404 Obfuscation Rule:</strong> When unauthorized access is attempted, return <code>404 Not Found</code> rather than <code>403 Forbidden</code>. Returning 403 confirms to an attacker that the target record ID actually exists.</p></div>
-
+  <h2><span class="n">1</span>Who are you, and may you?</h2>
+<p><b>Authentication</b> establishes who is making a request. <b>Authorization</b> decides whether that person may do this particular thing. The notes app did the first and skipped the second. Broken Access Control is the first entry in the OWASP Top 10:2025.</p>
+<p>One common form is the <b>Insecure Direct Object Reference</b> (IDOR): a request names an object, by number, file name or token, and the server hands it over without checking that the caller has rights to it.</p>
   <div id="trace1"></div>
+<p>Look at <code>user</code> in the trace. It arrives in the function and is never used. That is the whole bug.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the access control sentence</p>
+  <h2><span class="n">2</span>Check the object, on the server</h2>
+<p>Compare the note's owner with the logged-in user before returning anything. The user's identity must come from the server's session, not from a field the client sends.</p>
+  <pre><code data-lang="python">NOTES = {1: {"owner": "alice", "body": "Buy cups"},
+         2: {"owner": "bob", "body": "Locker code 4417"}}
 
-  <div id="fill1"></div>
+def get_note(user, note_id):
+    note = NOTES.get(note_id)
+    if note is None or note["owner"] != user:
+        return (404, "not found")        # deny unless clearly allowed
+    return (200, note["body"])
+
+print(get_note("alice", 1))
+print(get_note("alice", 2))
+print(get_note("alice", 99))</code></pre>
+  <pre><code data-lang="text">(200, 'Buy cups')
+(404, 'not found')
+(404, 'not found')</code></pre>
+<p>Notes 2 and 99 give the same answer, so the reply does not reveal which numbers exist. With a database, put the owner into the query itself, such as <code>WHERE id = ? AND owner = ?</code>, so there is no moment where someone else's row is in your hands.</p>
+<p>The check has to cover every action. A safe read is no help if the edit or delete route forgets it. OWASP advises validating permissions on every request, however it was made, and <b>denying by default</b>: access is refused unless a rule grants it. It also advises <b>least privilege</b>, giving each user only what their task needs.</p>
+  <div id="predict2"></div>
+
+  <h2><span class="n">3</span>Random IDs help, but do not decide</h2>
+<p>When you fix one missing check, search for its siblings. A route written in a hurry is rarely the only one, and the same author often repeated the pattern in the routes around it.</p>
+<p>Ownership is only the simplest rule. Real apps add more: a club organiser may delete any note, and a member may read notes marked as shared. Write those rules in one function, for example <code>can(user, action, note)</code>, and call it from every route. When the rules live in one place you can read them, test them and change them without hunting through the whole program.</p>
+<p>Look beyond the obvious routes. Exports, search results, file downloads, notification emails and counts can all reveal another person's data even when the main page is correct. A search that returns the titles of everyone's notes leaks them just as surely as opening each one. Ask of each response: whose data is in here, and did anything check that this user may have it? The same applies to identifiers in form fields and request bodies, not only those in the address bar, because the client controls all of them.</p>
+<p>Replacing 1, 2, 3 with long random identifiers makes guessing impractical. It is a useful extra layer. It is not access control: an address can be shared, logged or shown on a shared screen, and whoever holds it must still be refused. OWASP says to verify that access is denied whether the identifier is predictable or not.</p>
+  <div id="diagram3"></div>
+<p>Test it the way OWASP suggests: make two accounts, create something with one, and try to read, change and delete it with the other. Write those attempts as automated tests, so a new route that forgets the check fails your build instead of reaching users.</p>
+  <div id="fill4"></div>
+  <div id="lab5"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to diagnose, exploit, and prevent Broken Access Control and IDOR vulnerabilities.</p>
+    <p>You can close an IDOR</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where broken access control and idor (insecure direct object references) applies.</li>
-    <li>Author a unit test or verification script exercising broken access control and idor (insecure direct object references).</li>
-    <li>Document team architectural conventions regarding broken access control and idor (insecure direct object references).</li>
+    <li>Make two test accounts in an app you build and try every route across them.</li>
+    <li>Go on to <a href="0006-security-headers-csp-hsts-cors.html">Lesson 06, Security Headers</a>: instructions you give the browser.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Broken Access Control and IDOR (Insecure Direct Object References).
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html">OWASP IDOR Prevention Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">Authorization Cheat Sheet</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should I answer 403 or 404?", "how do roles fit with ownership?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -112,125 +110,164 @@ async def get_invoice(invoice_id: int, current_user: User = Depends(get_current_
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is an 'Insecure Direct Object Reference' (IDOR) vulnerability in an API?",
-    a: ["When an endpoint accepts an object ID directly from user input (e.g. /invoices/1042) without verifying that the authenticated user actually owns that object","When an object in Python has no methods","A syntax error in JavaScript","A broken network router"],
-    c: 0,
-    why: "IDOR occurs when users access unauthorized records simply by guessing or tampering with object IDs in URLs."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Horizontal Escalation (IDOR)",
-            "lines": [
-                  "User A changes /invoices/1 to /invoices/2",
-                  "Views peer customer's private data",
-                  "Same permission level, unauthorized scope"
-            ]
-      },
-      {
-            "title": "Vertical Escalation",
-            "lines": [
-                  "Regular user calls /api/admin/users/delete",
-                  "Executes administrative operations",
-                  "Crosses privilege boundary"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Broken Access Control and IDOR (Insecure Direct Object References)",
-      "def execute_flow():",
-      "    # The #1 web vulnerability: Insecure Direct Object R...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Broken Access Control and IDOR (Insecure Direct Object References)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vulnerable Query"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Secure Scoped Query"
-            }
+  "label": "Follow the missing check",
+  "code": [
+    "NOTES = {1: {\"owner\": \"alice\", \"body\": \"Buy cups\"},",
+    "         2: {\"owner\": \"bob\", \"body\": \"Locker code 4417\"}}",
+    "def get_note(user, note_id):",
+    "    note = NOTES[note_id]",
+    "    return note[\"body\"]",
+    "",
+    "result = get_note(\"alice\", 2)"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "user": "'alice'",
+        "note_id": "2",
+        "note": "{'owner': 'bob', 'body': 'Locker code 4417'}"
       }
-]
-  });
+    },
+    {
+      "line": 6,
+      "vars": {
+        "result": "'Locker code 4417'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "IDOR vulnerabilities occur when endpoints expose database IDs without verifying user {1}, allowing horizontal {2} escalation simply by tampering with URLs."
-],
-    blanks: [
-      {
-            "a": [
-                  "ownership"
-            ],
-            "why": "Verifying that the current user owns the record"
-      },
-      {
-            "a": [
-                  "privilege"
-            ],
-            "why": "Unauthorized access expansion"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The page hides the delete button on other people's notes. Is that enough?",
+  "a": [
+    "Yes, they cannot click what is not there",
+    "No, the request can be sent without the button",
+    "Yes, if the button is removed by the server"
+  ],
+  "c": 1,
+  "why": "Anyone can send a request by hand. Hiding controls helps usability; only the server's check refuses the action."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Session",
+      "lines": [
+        "server knows",
+        "user = alice"
+      ]
+    },
+    {
+      "title": "2. Request",
+      "lines": [
+        "DELETE note 2"
+      ]
+    },
+    {
+      "title": "3. Rule",
+      "lines": [
+        "owner == user?",
+        "default: no"
+      ]
+    },
+    {
+      "title": "4. Answer",
+      "lines": [
+        "refuse, and",
+        "log it"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Put the owner in the query",
+  "lines": [
+    "SELECT body FROM notes WHERE id = ? AND <0> = ?"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "owner"
+      ],
+      "why": "Filtering on the owner column means another user's row is never returned."
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab5", {
+  "label": "Run it, then fix it",
+  "task": "delete_note removes any note. Allow it only for the owner, and return True if it deleted, False otherwise.",
+  "starter": "NOTES = {1: {\"owner\": \"alice\", \"body\": \"Buy cups\"},\n         2: {\"owner\": \"bob\", \"body\": \"Locker code 4417\"}}\n\ndef delete_note(user, note_id):\n    del NOTES[note_id]\n    return True\n\nprint(delete_note(\"alice\", 2))\n",
+  "solution": "NOTES = {1: {\"owner\": \"alice\", \"body\": \"Buy cups\"},\n         2: {\"owner\": \"bob\", \"body\": \"Locker code 4417\"}}\n\ndef delete_note(user, note_id):\n    note = NOTES.get(note_id)\n    if note is None or note[\"owner\"] != user:\n        return False\n    del NOTES[note_id]\n    return True\n\nprint(delete_note(\"alice\", 2))\n",
+  "tests": [
+    {
+      "code": "NOTES[5] = {\"owner\": \"bob\", \"body\": \"x\"}\nassert delete_note(\"alice\", 5) is False and 5 in NOTES",
+      "message": "Alice cannot delete Bob's note"
+    },
+    {
+      "code": "NOTES[6] = {\"owner\": \"alice\", \"body\": \"x\"}\nassert delete_note(\"alice\", 6) is True and 6 not in NOTES",
+      "message": "Alice can delete her own"
+    },
+    {
+      "code": "assert delete_note(\"alice\", 99) is False",
+      "message": "A missing note returns False"
+    }
+  ],
+  "hints": [
+    "Fetch with NOTES.get, then compare the owner.",
+    "Return early before the del."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is hiding an 'Admin Settings' link in the frontend navigation insufficient for security?",
-      a: ["Attackers do not rely on UI buttons; they inspect API routes and send direct HTTP requests to /api/admin endpoints using tools like curl","Browsers cannot hide buttons","Users can guess buttons","Buttons are deprecated"],
-      c: 0,
-      why: "Security through obscurity in the UI fails; authorization must be enforced on the server endpoint."
-    },
-    {
-      q: "Why is using random UUIDv4 identifiers (e.g. /invoices/8f49-2b1a) better than sequential integers (e.g. /invoices/1042)?",
-      a: ["UUIDs are cryptographically unpredictable, preventing automated enumeration scripts from scraping sequential records across the database","UUIDs make databases faster","UUIDs use less disk space","UUIDs are required by Python"],
-      c: 0,
-      why: "Unpredictable UUIDs eliminate trivial integer enumeration attacks (though server authorization checks remain mandatory)."
-    },
-    {
-      q: "What should an API return when an authenticated user attempts to access a record belonging to another customer?",
-      a: ["HTTP 404 Not Found (to avoid confirming the existence of the resource to attackers)","HTTP 200 with blank data","HTTP 500 Server Crash","A friendly email"],
-      c: 0,
-      why: "Returning 404 prevents attackers from enumerating valid IDs via 403 versus 404 status differences."
-    },
-    {
-      q: "What is the single best architectural practice to eliminate IDOR across an entire engineering codebase?",
-      a: ["Automatically appending 'WHERE tenant_id = :current_tenant' to every database query in the data access layer","Banning user IDs","Deleting the database","Making all data public"],
-      c: 0,
-      why: "Enforcing tenant scoping systematically in data layer abstractions prevents developers from forgetting checks."
-    }
-  ]);
+  {
+    "q": "What is authorization?",
+    "a": [
+      "Proving who you are",
+      "Encrypting the request",
+      "Keeping a session open",
+      "Deciding what you may do"
+    ],
+    "c": 3,
+    "why": "Proving who you are is authentication. A perfectly authenticated user can still ask for something that is not theirs."
+  },
+  {
+    "q": "Where should the current user's identity come from?",
+    "a": [
+      "The server's session",
+      "A hidden field named user_id",
+      "The note's own address",
+      "A value the page's script sends"
+    ],
+    "c": 0,
+    "why": "The client controls fields, addresses and scripts, so any of them can name someone else."
+  },
+  {
+    "q": "Do random identifiers fix an IDOR?",
+    "a": [
+      "Yes, nobody can guess them, so access checks are unnecessary",
+      "No, they only make guessing harder",
+      "Yes, over HTTPS",
+      "Only for files"
+    ],
+    "c": 1,
+    "why": "A leaked or shared address still works if nothing checks the owner."
+  },
+  {
+    "q": "No rule covers a new admin route. What should happen?",
+    "a": [
+      "Allow it for logged-in users",
+      "Allow it until someone complains",
+      "Refuse it",
+      "Hide its link"
+    ],
+    "c": 2,
+    "why": "Deny by default: a forgotten rule then causes a visible error, not a silent leak."
+  }
+]);
 </script>
 </body>
 </html>
