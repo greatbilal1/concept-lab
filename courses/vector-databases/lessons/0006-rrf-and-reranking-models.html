@@ -26,65 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Re-ranking</span>
 
   <h1 class="lesson-title">Reciprocal Rank Fusion (RRF) and Re-ranking Models</h1>
-  <p class="lesson-lede">
-    Fusing and scoring results: Reciprocal Rank Fusion (RRF) mathematics and Cross-Encoder re-ranking (Cohere, BGE).
-  </p>
+  <p class="lesson-lede">Keyword search says the BP-200 note is first. Vector search says it is third, with a score on another scale. You need one list.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to merge search results with RRF and polish accuracy with cross-encoder re-rankers.</span>
-    <span><b>Mission link</b> Mastering reciprocal rank fusion (rrf) and re-ranking models across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Merge two rankings with RRF and know when to add a re-ranker</span>
+    <span><b>Mission link</b> Turn two imperfect searches into one good answer</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Reciprocal Rank Fusion (RRF) and Re-ranking Models</h2>
-  <p>When you run hybrid search, BM25 returns scores like <code>14.2</code>, while vector search returns cosine similarity scores like <code>0.84</code>. You cannot simply add <code>14.2 + 0.84</code>; their mathematical scales are completely incompatible!</p>
+  <h2><span class="n">1</span>Forget the scores, keep the ranks</h2>
+<p><b>Reciprocal Rank Fusion</b> (RRF) gives each document <code>1 / (k + rank)</code> for every list it appears in, then adds these up. Rank 1 is the top. The paper that introduced it used <code>k = 60</code>, fixed in a pilot study.</p>
+  <pre><code data-lang="python">keyword = ["BP-200 pad", "squeal"]
+vector = ["basics", "squeal", "BP-200 pad"]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Fusing and scoring results: Reciprocal Rank Fusion (RRF) mathematics and Cross-Encoder re-ranking (Cohere, BGE).
-  </div>
+def rrf(lists, k=60):
+    scores = {}
+    for ranking in lists:
+        for rank, doc in enumerate(ranking, start=1):
+            scores[doc] = scores.get(doc, 0) + 1 / (k + rank)
+    return sorted(scores.items(), key=lambda item: -item[1])
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Two-Stage Retrieval Pipeline</h2>
-  <p>How do you merge two different candidate rankings fairly? Using <strong>Reciprocal Rank Fusion (RRF)</strong> (Cormack et al., 2009):</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Reciprocal Rank Fusion Math</h2>
-  $$\text{RRF}(d) = \sum_{m \in \text{systems}} \frac{1}{k + \text{rank}_m(d)}$$<p>Where $k$ is a constant (typically $60$) and $\text{rank}_m(d)$ is the position of document $d$ in system $m$. Documents that rank high in <em>both</em> lists get a massive boost, while documents that rank high in only one list still get considered!</p><p>The Final Quality Polish: <strong>Cross-Encoder Re-Ranking</strong>:</p><ul><li><strong>Stage 1 (Fast Hybrid Retrieval):</strong> Retrieve the top 50 candidates using BM25 and vector search merged with RRF (takes 5ms).</li><li><strong>Stage 2 (Cross-Encoder Re-Ranking):</strong> Pass the query and each of the 50 candidates into a dedicated <strong>Cross-Encoder Re-Ranker</strong> (e.g. Cohere Re-rank, BGE-Reranker). The cross-encoder evaluates full cross-attention between query and document, outputting an ultra-precise relevance score!</li></ul><pre><code># The Two-Stage Retrieval Pipeline:
-# 1. Broad Hybrid Search: BM25 + Vector -> RRF -> Top 50 Candidates (Fast: 5ms)
-# 2. Deep Re-Ranker: Cohere Re-Rank -> Scrutinizes Top 50 -> Emits Top 5 Gold Chunks (Accurate!)</code></pre><div class="callout"><p><strong>The Winning Pattern:</strong> Bi-encoders cast a wide, fast net to find the top 50; cross-encoder re-rankers perform deep scrutiny to deliver the top 5 gold nuggets to your LLM.</p></div>
-
+for doc, score in rrf([keyword, vector]):
+    print(f"{score:.4f}  {doc}")</code></pre>
+  <pre><code data-lang="text">0.0323  BP-200 pad
+0.0323  squeal
+0.0164  basics</code></pre>
+<p>The BP-200 note wins: first in one list, third in the other. "basics" was first once, but appears in only one list, so it comes last.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the re-ranking sentence</p>
+  <h2><span class="n">2</span>Then read the top few properly</h2>
+<p>An embedding model encodes the question and each document <b>separately</b> (a bi-encoder), so documents can be encoded in advance. A <b>cross-encoder</b> reads the question and one document <b>together</b> and outputs a relevance score. It judges better but is far slower, so it only re-orders a shortlist. The sentence-transformers docs give 100 candidates as an example.</p>
+  <div id="diagram3"></div>
+  <pre><code data-lang="python"># Needs: pip install sentence-transformers (downloads a model on first use)
+from sentence_transformers import CrossEncoder
 
-  <div id="fill1"></div>
+model = CrossEncoder("cross-encoder/ms-marco-MiniLM-L6-v2")
+query = "How do I fit pad BP-200?"
+shortlist = ["Brakes explained", "Fitting pad BP-200", "Fix a squealing brake"]
+scores = model.predict([(query, doc) for doc in shortlist])
+for score, doc in sorted(zip(scores, shortlist), reverse=True):
+    print(score, doc)</code></pre>
+<p>A re-ranker cannot recover a document that the first stage never retrieved. If the right note is missing from the shortlist, fix retrieval.</p>
+
+  <h2><span class="n">3</span>Practice</h2>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to merge search results with RRF and polish accuracy with cross-encoder re-rankers.</p>
+    <p>RRF merges by position. A re-ranker then reads the top few more carefully.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where reciprocal rank fusion (rrf) and re-ranking models applies.</li>
-    <li>Author a unit test or verification script exercising reciprocal rank fusion (rrf) and re-ranking models.</li>
-    <li>Document team architectural conventions regarding reciprocal rank fusion (rrf) and re-ranking models.</li>
+    <li>Run the RRF script with k=1 and compare the gaps between the scores.</li>
+    <li>Go on to <a href="0007-popular-vector-stores-comparison.html">Lesson 07</a>: where to keep all this.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Reciprocal Rank Fusion (RRF) and Re-ranking Models.
+    <a href="https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf">Cormack, Clarke &amp; Buettcher, Reciprocal Rank Fusion</a> (SIGIR 2009). Re-ranking: <a href="https://www.sbert.net/examples/applications/retrieve_rerank/README.html">Sentence Transformers: Retrieve &amp; Re-Rank</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "can I weight one search more than the other?", "how long should the shortlist be?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -101,123 +111,174 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "How does Reciprocal Rank Fusion (RRF) merge two different search result lists (e.g. BM25 and Vector Search) without normalizing scores?",
-    a: ["By scoring each document based on the reciprocal of its rank position in each list: RRF_score = sum(1 / (k + rank))","By averaging their prices","By sorting by file size","By flipping a coin"],
-    c: 0,
-    why: "RRF scores documents based purely on rank positions, eliminating the need to normalize incompatible score scales."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Stage 1: Hybrid Retrieval (Fast)",
-            "lines": [
-                  "BM25 + Vector Search (HNSW)",
-                  "Merged via RRF -> 50 candidates in 5ms"
-            ]
-      },
-      {
-            "title": "Stage 2: Cross-Encoder Re-Ranker",
-            "lines": [
-                  "Full cross-attention on 50 pairs",
-                  "Outputs top 5 gold-standard chunks"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Reciprocal Rank Fusion (RRF) and Re-ranking Models",
-      "def execute_flow():",
-      "    # Fusing and scoring results: Reciprocal Rank Fusion...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Reciprocal Rank Fusion (RRF) and Re-ranking Models"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Document A Ranks"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Document B Ranks"
-            }
+  "label": "Add up one document",
+  "code": [
+    "score = 0.0",
+    "for rank in [1, 3]:",
+    "    part = round(1 / (60 + rank), 5)",
+    "    score = round(score + part, 5)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "score": "0.0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "rank": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "part": "0.01639"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "0.01639"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "rank": "3"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "part": "0.01587"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "score": "0.03226"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Reciprocal Rank Fusion merges candidate lists using rank {1}, while Cross-Encoders re-rank the top candidates using deep cross-{2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "positions"
-            ],
-            "why": "Document rank order (1st, 2nd, 3rd)"
-      },
-      {
-            "a": [
-                  "attention"
-            ],
-            "why": "Full attention between query and text"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Document X is 2nd in both lists. Document Y is 1st in one and missing from the other. Which ranks higher with k = 60?",
+  "a": [
+    "X",
+    "Y",
+    "They tie"
+  ],
+  "c": 0,
+  "why": "X gets 2/62, about 0.0323. Y gets only 1/61, about 0.0164."
+});
+
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Retrieve",
+      "lines": [
+        "keyword + vector",
+        "whole collection"
+      ]
+    },
+    {
+      "title": "2. Fuse",
+      "lines": [
+        "RRF",
+        "one shortlist"
+      ]
+    },
+    {
+      "title": "3. Re-rank",
+      "lines": [
+        "cross-encoder",
+        "shortlist only"
+      ]
+    },
+    {
+      "title": "4. Answer",
+      "lines": [
+        "top few"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Write RRF",
+  "task": "Return document names, best first. The starter just glues the lists together.",
+  "starter": "def fuse(lists, k=60):\n    return list(dict.fromkeys(doc for ranking in lists for doc in ranking))\n\nprint(fuse([[\"a\", \"b\"], [\"c\", \"b\"]]))\n",
+  "solution": "def fuse(lists, k=60):\n    scores = {}\n    for ranking in lists:\n        for rank, doc in enumerate(ranking, start=1):\n            scores[doc] = scores.get(doc, 0) + 1 / (k + rank)\n    return sorted(scores, key=scores.get, reverse=True)\n\nprint(fuse([[\"a\", \"b\"], [\"c\", \"b\"]]))\n",
+  "tests": [
+    {
+      "code": "assert fuse([[\"a\", \"b\"], [\"c\", \"b\"]])[0] == \"b\"",
+      "message": "A document in both lists beats one that leads a single list"
+    },
+    {
+      "code": "assert fuse([[\"x\", \"y\", \"z\"]]) == [\"x\", \"y\", \"z\"]",
+      "message": "One list keeps its order"
+    },
+    {
+      "code": "assert len(fuse([[\"a\"], [\"a\"]])) == 1",
+      "message": "Each document appears once"
+    }
+  ],
+  "hints": [
+    "Keep a dictionary of score per document.",
+    "enumerate(ranking, start=1) gives the rank."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is Reciprocal Rank Fusion (RRF) immune to the problem of incompatible score scales?",
-      a: ["It ignores raw scores entirely and computes fusion scores based strictly on the relative rank positions of documents in each list","It converts scores to dollars","It multiplies scores by zero","It runs on paper"],
-      c: 0,
-      why: "RRF operates on ordinal rankings rather than arbitrary scalar score values."
-    },
-    {
-      q: "Why don't we run Cross-Encoder re-rankers across all 1 million documents in a database directly?",
-      a: ["Cross-encoders must process the query and document together through a transformer, which is 1,000x too slow to run across millions of rows","Cross-encoders are illegal for large databases","Databases refuse to store cross-encoders","Cross-encoders delete documents"],
-      c: 0,
-      why: "Cross-encoders have heavy pairwise computational overhead; they are only viable for re-ranking small candidate sets (20-100)."
-    },
-    {
-      q: "What is the standard value for the smoothing constant k in the RRF formula?",
-      a: ["Approximately 60","1,000,000","0","Negative 5"],
-      c: 0,
-      why: "Cormack et al. proved k=60 balances top-rank rewards while avoiding outlier dominance."
-    },
-    {
-      q: "What commercial API provides state-of-the-art cross-encoder re-ranking as a service?",
-      a: ["Cohere Rerank API","Photoshop","Google Sheets","GitHub Copilot"],
-      c: 0,
-      why: "Cohere's Rerank API is an industry-leading hosted cross-encoder service."
-    }
-  ]);
+  {
+    "q": "What does RRF use from each search?",
+    "a": [
+      "The raw scores",
+      "The positions",
+      "The vectors",
+      "The text length"
+    ],
+    "c": 1,
+    "why": "Ranks are comparable across any two searches. Raw scores are on different scales."
+  },
+  {
+    "q": "What does a larger k do?",
+    "a": [
+      "Returns more documents",
+      "Removes the second list",
+      "Makes ranks matter equally",
+      "Shrinks gaps between ranks"
+    ],
+    "c": 3,
+    "why": "With large k, 1/(k+1) and 1/(k+2) are nearly equal. k does not set how many results come back, and ranks still differ slightly."
+  },
+  {
+    "q": "Why not run a cross-encoder on every document?",
+    "a": [
+      "It is too slow for that",
+      "It reads only titles",
+      "It needs no query",
+      "It ignores meaning"
+    ],
+    "c": 0,
+    "why": "Each query-document pair needs its own model pass at question time."
+  },
+  {
+    "q": "The right note is not in the shortlist. A re-ranker will",
+    "a": [
+      "Find it in the database",
+      "Rewrite another note",
+      "Not be able to add it",
+      "Raise its old rank"
+    ],
+    "c": 2,
+    "why": "It only re-orders what it is given. Retrieve more candidates or fix the first stage."
+  }
+]);
 </script>
 </body>
 </html>

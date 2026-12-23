@@ -13227,7 +13227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Curse of Dimensionality",
-    "def": "The phenomenon where geometric distance becomes sparse and B-trees fail in high-dimensional spaces.",
+    "def": "Problems that appear as vectors get many dimensions, such as ordinary ordered indexes being of no help for nearest-neighbour search.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13237,7 +13237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Approximate Nearest Neighbor",
-    "def": "Index algorithms (ANN) trading a tiny fraction of accuracy for 1,000x speedups over brute-force search.",
+    "def": "Index search (ANN) that skips rows to go faster, so it can miss some true nearest neighbours.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13247,7 +13247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flat Index",
-    "def": "Brute-force exhaustive search computing exact distance against every vector in O(N) linear time.",
+    "def": "Exact search that measures the distance to every vector. Nothing to build.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
@@ -13257,7 +13257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HNSW",
-    "def": "Hierarchical Navigable Small World — a multi-layer graph index providing state-of-the-art speed and recall.",
+    "def": "Hierarchical Navigable Small World: a layered graph index searched by walking links towards the query.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13267,7 +13267,7 @@ window.GLOSSARY = [
   },
   {
     "term": "IVFFlat",
-    "def": "Inverted File Index — clustering vector space using K-Means to search only relevant centroid cells.",
+    "def": "An index that groups vectors into lists around centres and searches only the nearest lists.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13277,7 +13277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Skip-List Graph",
-    "def": "A hierarchical graph with sparse highway connections on top and dense local connections on bottom.",
+    "def": "The layered idea behind HNSW: few points and long jumps on top, every point and short jumps at the bottom.",
     "course": "vector-databases",
     "section": "algorithms",
     "tags": [
@@ -13287,7 +13287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cosine Distance",
-    "def": "Angular distance metric (1 - cos(theta)), represented by the  operator in pgvector.",
+    "def": "1 minus cosine similarity; compares direction, not length. The <=> operator in pgvector.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13297,7 +13297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Single-Stage Filtered Search",
-    "def": "Navigating the HNSW graph while checking metadata filter masks in real time to prevent empty results.",
+    "def": "Applying a metadata filter while walking the index, not before or after the search.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13307,7 +13307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reciprocal Rank Fusion",
-    "def": "An algorithm merging disparate search rankings based on reciprocal rank positions: sum(1 / (k + rank)).",
+    "def": "Merges rankings by adding 1 / (k + rank) for each list a document appears in.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13317,7 +13317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "pgvector",
-    "def": "An open-source PostgreSQL extension adding vector data types, HNSW indexing, and similarity search to Postgres.",
+    "def": "An open-source PostgreSQL extension for storing vectors and searching them, exactly or with HNSW and IVFFlat indexes.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [
@@ -13327,7 +13327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ChromaDB",
-    "def": "An open-source embedded vector database that runs inside Python processes with zero server configuration.",
+    "def": "An open-source vector store that can run inside a Python program or as a server.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [
@@ -13337,7 +13337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Product Quantization",
-    "def": "Compressing vectors into compact codebook centroids to slash index RAM footprint by 75-90%.",
+    "def": "Compressing vectors by replacing parts of them with short codes from a codebook. Saves memory and loses precision.",
     "course": "vector-databases",
     "section": "operations",
     "tags": [

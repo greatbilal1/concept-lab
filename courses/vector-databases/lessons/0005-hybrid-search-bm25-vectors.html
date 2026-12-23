@@ -26,67 +26,90 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Hybrid Search</span>
 
   <h1 class="lesson-title">Hybrid Search: Combining BM25 Keyword Search with Vector Search</h1>
-  <p class="lesson-lede">
-    The pinnacle of retrieval: why combining BM25 keyword search with dense vector embeddings outperforms either method alone.
-  </p>
+  <p class="lesson-lede">A mechanic searches for part <b>BP-200</b>. The vector search returns a friendly guide to brakes in general. The note that names BP-200 is third.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the complementary power and mechanics of hybrid search.</span>
-    <span><b>Mission link</b> Mastering hybrid search: combining bm25 keyword search with vector search across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Say when keyword search beats vector search, and run both</span>
+    <span><b>Mission link</b> Users type codes and names, not only questions</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Hybrid Search: Combining BM25 Keyword Search with Vector Search</h2>
-  <p>Vector search is magical at understanding synonyms and concepts: search for <em>'canine illness'</em>, and it finds articles about <em>'sick dogs'</em>. But vector search has a notorious blind spot: <strong>Exact Alphanumeric Keywords</strong>.</p>
+  <h2><span class="n">1</span>What each one misses</h2>
+<p>A part code carries little meaning for an embedding model: our hand-drawn vectors only know "brakes" and "tyres". Keyword search matches the code exactly, but would miss "puncture" from Lesson 01. The sentence-transformers docs put it this way: lexical search does not recognise synonyms, and semantic search can.</p>
+  <pre><code data-lang="python">import math
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The pinnacle of retrieval: why combining BM25 keyword search with dense vector embeddings outperforms either method alone.
-  </div>
+notes = {
+    "Brakes explained": (1.0, 0.0),
+    "Fix a squealing brake": (0.8, 0.2),
+    "Fitting pad BP-200": (0.6, 0.4),
+}
+q = (1.0, 0.0)   # the vector for "BP-200 brake"
+for title in sorted(notes, key=lambda t: math.dist(q, notes[t])):
+    print(title)</code></pre>
+  <pre><code data-lang="text">Brakes explained
+Fix a squealing brake
+Fitting pad BP-200</code></pre>
 
-  <div id="predict1"></div>
+  <h2><span class="n">2</span>BM25 in a few lines</h2>
+<p><b>BM25</b> is a standard way to score keyword matches. For each query word it combines three ideas:</p>
+  <div id="cards1"></div>
+  <pre><code data-lang="python">import math
 
-  <h2><span class="n">2</span>Dense Vector vs Sparse Lexical (BM25)</h2>
-  <p>If a developer searches for an exact error code like <code>ERR_AUTH_8492</code>, a specific product part number (<code>SKU-9912-B</code>), or an unusual acronym, vector search often returns generic articles about errors because the specific code was blurred in embedding space.</p>
+docs = ["brake basics for every brake", "fix a squealing brake", "fitting brake pad bp-200"]
+words = [d.split() for d in docs]
+average = sum(map(len, words)) / len(words)
 
-  <div id="diagram1"></div>
+def bm25(query, doc, k1=1.2, b=0.75):
+    score = 0.0
+    for term in query.split():
+        df = sum(term in w for w in words)
+        idf = math.log(1 + (len(words) - df + 0.5) / (df + 0.5))
+        tf = doc.count(term)
+        score += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(doc) / average))
+    return score
 
-  <h2><span class="n">3</span>Hybrid Query Flow</h2>
-  <p><strong>Hybrid Search</strong> combines the best of both worlds:</p><ul><li><strong>1. Sparse Lexical Search (BM25):</strong> Best-Matching 25. The battle-tested TF-IDF algorithm used by Elasticsearch. Exceptional at exact keyword matches, serial numbers, acronyms, and rare proper nouns!</li><li><strong>2. Dense Vector Search (HNSW / Embeddings):</strong> Exceptional at conceptual meaning, synonyms, cross-lingual retrieval, and fuzzy human intent.</li><li><strong>3. Unified Fusion:</strong> Merges both result lists into a single, superior ranking.</li></ul><pre><code># The Hybrid Search Advantage:
-# Query: "Fix PostgreSQL error 42P01 relation does not exist"
-# Vector Search: Retrieves generic articles about database tables (Fuzzy).
-# BM25 Search:   Finds the EXACT documentation page for error code 42P01!
-# Hybrid Fusion: Places the exact error 42P01 page at Rank #1 with 100% confidence!</code></pre><div class="callout"><p><strong>The Industry Standard:</strong> Every production search engine (Elasticsearch, Pinecone, Qdrant, Azure AI Search) now recommends Hybrid Search as the default architecture for enterprise RAG.</p></div>
+for text, w in zip(docs, words):
+    print(f"{bm25('bp-200 brake', w):.2f}  {text}")</code></pre>
+  <pre><code data-lang="text">0.18  brake basics for every brake
+0.14  fix a squealing brake
+1.15  fitting brake pad bp-200</code></pre>
+<p>"brake" appears in every note, so it adds little. "bp-200" appears in one, so that note wins clearly.</p>
+  <div id="predict2"></div>
+  <div id="trace3"></div>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hybrid search sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Run both</h2>
+<p><b>Hybrid search</b> runs the two searches and merges their results.</p>
+  <div id="diagram4"></div>
+<p>With PostgreSQL you can pair pgvector with built-in full-text search. Note that <code>ts_rank_cd</code> is PostgreSQL's own ranking function, not BM25.</p>
+  <pre><code data-lang="sql">SELECT id, content FROM notes, plainto_tsquery('english', 'BP-200 brake') query
+WHERE to_tsvector('english', content) @@ query
+ORDER BY ts_rank_cd(to_tsvector('english', content), query) DESC
+LIMIT 20;</code></pre>
+<p>Qdrant documents hybrid queries over dense and sparse vectors, and BM25 full-text search. Pinecone documents hybrid search too. Do not add their raw scores together: a BM25 score and a cosine distance are on different scales, and one of them improves as it goes down.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the complementary power and mechanics of hybrid search.</p>
+    <p>Keyword search finds exact terms, vector search finds meaning, hybrid search runs both.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where hybrid search: combining bm25 keyword search with vector search applies.</li>
-    <li>Author a unit test or verification script exercising hybrid search: combining bm25 keyword search with vector search.</li>
-    <li>Document team architectural conventions regarding hybrid search: combining bm25 keyword search with vector search.</li>
+    <li>Add "bp-200" to the first note's text and see how the BM25 ranking changes.</li>
+    <li>Go on to <a href="0006-rrf-and-reranking-models.html">Lesson 06</a> to merge the two lists.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Hybrid Search: Combining BM25 Keyword Search with Vector Search.
+    <a href="https://www.elastic.co/blog/practical-bm25-part-2-the-bm25-algorithm-and-its-variables">Elastic: Practical BM25, the algorithm and its variables</a>. Full-text with vectors: <a href="https://github.com/pgvector/pgvector#hybrid-search">pgvector README: Hybrid Search</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the tokenizer split BP-200 at the hyphen?", "what are sparse vectors?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,138 +126,173 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Hybrid Search' in modern retrieval architecture?",
-    a: ["Combining sparse lexical keyword search (BM25) with dense semantic vector search to capture both exact terminology and conceptual meaning","Searching in two languages simultaneously","Using two different web browsers","Searching on both a laptop and a phone"],
-    c: 0,
-    why: "Hybrid search unifies the exact keyword matching of BM25 with the conceptual understanding of dense vector embeddings."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Rare words count more",
+      "body": "A word found in few notes says more than one found in all of them (IDF)."
+    },
+    {
+      "title": "Repeats help, less each time",
+      "body": "The setting k1 controls how fast extra occurrences stop mattering."
+    },
+    {
+      "title": "Long texts are discounted",
+      "body": "The setting b controls how much a note's length counts against it."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Sparse BM25 (Exact Match)",
-            "lines": [
-                  "Finds exact codes: 'ERR_42P01'",
-                  "Matches rare proper nouns & SKUs",
-                  "Blind to synonyms & concepts"
-            ]
-      },
-      {
-            "title": "Dense Vector (Semantic)",
-            "lines": [
-                  "Matches 'puppy' to 'dog'",
-                  "Understands intent & meaning",
-                  "Fuzzy on exact serial codes"
-            ]
-      },
-      {
-            "title": "Hybrid Fusion (The Winner)",
-            "lines": [
-                  "Combines both search engines",
-                  "Superior retrieval accuracy across all queries!"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A new query is just <code>puncture<\/code>, and no note contains that word. What BM25 score do the notes get?",
+  "a": [
+    "A small score each",
+    "Zero for every note",
+    "Highest for tyre notes"
+  ],
+  "c": 1,
+  "why": "A term that does not occur adds nothing. BM25 cannot tell that a flat tyre is a puncture."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Hybrid Search: Combining BM25 Keyword Search with Vector Search",
-      "def execute_flow():",
-      "    # The pinnacle of retrieval: why combining BM25 keyw...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Hybrid Search: Combining BM25 Keyword Search with Vector Search"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User Query Input"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Dual Candidate Lists"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Fusion Ranking"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Count the rare words",
+  "code": [
+    "words = [[\"brake\", \"basics\"], [\"brake\", \"squeal\"], [\"brake\", \"bp-200\"]]",
+    "for term in [\"brake\", \"bp-200\"]:",
+    "    df = 0",
+    "    for w in words:",
+    "        if term in w:",
+    "            df += 1"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "term": "'brake'"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "df": "0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "df": "1"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "df": "2"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "df": "3"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "term": "'bp-200'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "df": "0"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "df": "1"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hybrid search combines sparse lexical {1} search for exact keywords with dense {2} search for semantic concepts."
-],
-    blanks: [
-      {
-            "a": [
-                  "BM25"
-            ],
-            "why": "Best-Matching 25 keyword algorithm"
-      },
-      {
-            "a": [
-                  "vector"
-            ],
-            "why": "Dense semantic embedding search"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram4", {
+  "boxes": [
+    {
+      "title": "1. Query",
+      "lines": [
+        "BP-200 brake"
+      ]
+    },
+    {
+      "title": "2a. Keywords",
+      "lines": [
+        "BM25 or full-text",
+        "finds the code"
+      ]
+    },
+    {
+      "title": "2b. Vectors",
+      "lines": [
+        "finds the meaning"
+      ]
+    },
+    {
+      "title": "3. Merge",
+      "lines": [
+        "one ranked list",
+        "(next lesson)"
+      ]
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does BM25 keyword search succeed where vector search fails on product part numbers like 'PART-9812-X'?",
-      a: ["BM25 matches exact inverted-index token strings, whereas embedding models blur rare alphanumeric codes into generic representations","BM25 uses AI","Vector search is prohibited for parts","BM25 runs on paper"],
-      c: 0,
-      why: "Lexical inverted indexes match exact character tokens with high precision."
-    },
-    {
-      q: "What is the primary benefit of hybrid search over pure vector search?",
-      a: ["It prevents embarrassing search failures on exact keywords while retaining the ability to understand conceptual synonyms","It cuts database storage costs in half","It eliminates the need for embeddings","It runs without a CPU"],
-      c: 0,
-      why: "Hybrid search covers the blind spots of both lexical and semantic retrieval systems."
-    },
-    {
-      q: "What open-source search engine natively supports both BM25 and vector search in a single cluster?",
-      a: ["Elasticsearch or OpenSearch","Microsoft Paint","Git bash","Notepad"],
-      c: 0,
-      why: "Elasticsearch and OpenSearch support native hybrid search combining Lucene BM25 with HNSW vectors."
-    },
-    {
-      q: "How does hybrid search impact overall search recall?",
-      a: ["It consistently increases retrieval recall across diverse real-world user queries compared to either method alone","It reduces recall to zero","It has no impact on recall","It only works on English queries"],
-      c: 0,
-      why: "Empirical benchmarks prove hybrid fusion achieves higher recall across diverse query types."
-    }
-  ]);
+  {
+    "q": "Which query most needs keyword search?",
+    "a": [
+      "my bike feels soft",
+      "how to stop safely",
+      "error code E-17",
+      "tyre keeps going flat"
+    ],
+    "c": 2,
+    "why": "A code must match exactly. The others are descriptions where meaning matters more than words."
+  },
+  {
+    "q": "In BM25, which word adds most to a score?",
+    "a": [
+      "One found in few notes",
+      "One found in all notes",
+      "The first query word",
+      "The longest word"
+    ],
+    "c": 0,
+    "why": "Rarity is measured across the collection. Position and length of the word play no part."
+  },
+  {
+    "q": "A word appears 10 times in a note instead of once. The score",
+    "a": [
+      "Is ten times higher",
+      "Rises, by much less",
+      "Stays exactly equal",
+      "Drops to zero"
+    ],
+    "c": 1,
+    "why": "Term frequency saturates: each repeat adds less, controlled by k1."
+  },
+  {
+    "q": "Why not add BM25 score to cosine distance?",
+    "a": [
+      "Python cannot add floats",
+      "BM25 has no scores",
+      "Vectors lack ranks",
+      "The scales do not match"
+    ],
+    "c": 3,
+    "why": "The two numbers have different ranges and directions. Lesson 06 merges by rank instead."
+  }
+]);
 </script>
 </body>
 </html>
