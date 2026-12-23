@@ -26,71 +26,72 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Hierarchical Planning</span>
 
   <h1 class="lesson-title">Hierarchical Planning: Milestones, Tasks, and Steps</h1>
-  <p class="lesson-lede">
-    Structuring complex projects across three planning tiers: Strategic Milestones, Actionable Tasks, and Verification Steps.
-  </p>
+  <p class="lesson-lede">"Build the shop: basket, discounts, shipping, invoices and refunds." An agent given all of that at once may run out of room halfway, leaving code that half works and no note of which half.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to structure complex projects using hierarchical planning.</span>
-    <span><b>Mission link</b> Mastering hierarchical planning: milestones, tasks, and steps across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Split a goal into milestones, tasks and steps, each with a check</span>
+    <span><b>Mission link</b> A plan with checks lets any session pick up the next piece</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Hierarchical Planning: Milestones, Tasks, and Steps</h2>
-  <p>To execute a large engineering initiative successfully with AI agents, you must think in <strong>Hierarchical Planning</strong>. You decompose high-level business goals into three distinct operational tiers:</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Structuring complex projects across three planning tiers: Strategic Milestones, Actionable Tasks, and Verification Steps.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Planning Tiers</h2>
-  <ul><li><strong>Tier 1: Milestones (Strategic):</strong> Multi-day architectural achievements (e.g. <em>'Milestone 1: Pure Domain Engine & Invariant Tests'</em>, <em>'Milestone 2: Postgres Persistence & Repositories'</em>).</li><li><strong>Tier 2: Tasks (Tactical):</strong> Focused units of work touching 1-3 files (e.g. <em>'Task 1.2: Implement discount calculation entity with unit tests'</em>). This is the exact unit of work given to an agent session!</li><li><strong>Tier 3: Steps (Operational):</strong> The ReAct tool-calling loop (edit line 42, run pytest, fix syntax). The agent executes these autonomously.</li></ul>
-
+  <h2><span class="n">1</span>Three sizes of work</h2>
+<p>Anthropic's engineers describe this failure when an agent is handed a high-level prompt for a large app. It tries to do too much at once, runs out of context in the middle, and the next session has to guess what happened. Their remedy was to write the features down first and then have each session work on one at a time.</p>
+<p>A useful way to write them down uses three sizes. A <b>milestone</b> is something you could show a user. A <b>task</b> is one change you can check and commit. A <b>step</b> is a single action inside a task, such as writing a test or editing a function. The names matter less than the sizes: you review milestones, the agent works through tasks, and steps stay in the conversation.</p>
   <div id="diagram1"></div>
+<p>Do not plan every step of every milestone at the start. Later work depends on what you learn earlier. Write the milestones, break down only the current one into tasks, and let the steps appear as you go. A plan is cheap to change while it is still a list.</p>
 
-  <h2><span class="n">3</span>Project Plan as Anchor</h2>
-  <pre><code># The Hierarchical Plan in PROJECT_PLAN.md:
-## Milestone 1: Core Billing Engine
-- [x] Task 1.1: Define Money Value Object and Currency enum (src/billing/money.py)
-- [x] Task 1.2: Implement Invoice entity with line item calculation (src/billing/invoice.py)
-- [ ] Task 1.3: Author unit tests for discount and tax calculations (tests/test_billing.py)
+  <h2><span class="n">2</span>Give every task a check</h2>
+<p>A task without a check is a wish. "Improve shipping" can never be finished, while "an empty basket costs nothing to ship" can. Keep the plan in a file in the repository, so it survives the conversation. In the harness Anthropic describes, every feature started as failing, and coding agents were told to change only its pass status, not to remove or rewrite the tests. JSON was chosen because, in their experiments, the model was less likely to overwrite it than a Markdown file.</p>
+<p>Here is the same idea in a few lines of Python. Each task has a name, the task it depends on, and whether its check passes. The function returns the next task that is ready.</p>
+  <pre><code data-lang="python">plan = [
+    {"task": "basket total", "after": None, "passes": True},
+    {"task": "discount", "after": "basket total", "passes": False},
+    {"task": "invoice", "after": "discount", "passes": False},
+]
 
-## Milestone 2: Stripe Payment Gateway Adapter
-- [ ] Task 2.1: Define PaymentGateway protocol interface (src/billing/ports.py)
-- [ ] Task 2.2: Implement StripeGateway adapter with webhook handler (src/billing/adapters.py)</code></pre><p>By maintaining a `PROJECT_PLAN.md` file in the repository, both human engineers and AI agents share a persistent map of progress and active priorities.</p><div class="callout"><p><strong>The Golden Rule:</strong> Never prompt an agent with a Milestone. Always prompt an agent with a single, specific Task!</p></div>
+def next_task(plan):
+    done = {t["task"] for t in plan if t["passes"]}
+    for t in plan:
+        if not t["passes"] and (t["after"] is None or t["after"] in done):
+            return t["task"]
 
-  <div id="trace1"></div>
+print(next_task(plan))
+plan[1]["passes"] = True
+print(next_task(plan))</code></pre>
+  <pre><code data-lang="text">discount
+invoice</code></pre>
+<p>The invoice is not offered until the discount passes. That order is the point: an invoice written against a discount nobody has checked inherits whatever is wrong with it.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the hierarchical planning sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>How small is small enough</h2>
+<p>A task is about the right size when you could describe its result in one sentence, check it with one command, and throw it away without much regret. If the description needs the word "and" twice, split it. If the diff is too large for you to read, it was too large a task.</p>
+<p>There is a second warning from the same source: after some features exist, a later session may look around, see progress and declare the whole job done. A written list prevents that, because "done" now means no entry is left failing, not that the code looks busy.</p>
+<p>Ask the agent to draft the plan, then read it yourself before any code is written. You are looking for missing rules, such as who pays shipping on a refund, and for tasks that cannot be checked. Ten minutes here is cheaper than unpicking a milestone later.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to structure complex projects using hierarchical planning.</p>
+    <p>Plan in three sizes and finish one task before the next</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where hierarchical planning: milestones, tasks, and steps applies.</li>
-    <li>Author a unit test or verification script exercising hierarchical planning: milestones, tasks, and steps.</li>
-    <li>Document team architectural conventions regarding hierarchical planning: milestones, tasks, and steps.</li>
+    <li>Write a three-milestone plan for a project of yours, and break down only the first.</li>
+    <li>Go on to <a href="0003-working-trees-stashes-branching.html">Lesson 03</a> to give each piece its own space in git.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Hierarchical Planning: Milestones, Tasks, and Steps.
+    <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a> (Anthropic), on feature lists and one feature at a time.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "who should write the plan, me or the agent?", "what if a task turns out bigger than expected?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -107,130 +108,114 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the recommended size of a single 'Actionable Task' given to an AI agent?",
-    a: ["A task touching 1 to 3 related files that can be completed and verified with tests in a single session","An entire 6-month product roadmap","A single keystroke","A complete database rewrite"],
-    c: 0,
-    why: "Tasks should be bite-sized, touching 1-3 files and verifiable within a single session."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Tier 1: Milestone (Architect)",
-            "lines": [
-                  "Strategic subsystem delivery",
-                  "Spans 3-5 days of work"
-            ]
-      },
-      {
-            "title": "Tier 2: Task (Agent Prompt)",
-            "lines": [
-                  "Touches 1-3 files, 1 hour scope",
-                  "Specific goal & acceptance criteria"
-            ]
-      },
-      {
-            "title": "Tier 3: Steps (Agent Loop)",
-            "lines": [
-                  "Read file, edit line, run pytest",
-                  "Autonomous tool-calling loop"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Milestone",
+      "lines": [
+        "Customer can",
+        "pay a basket"
+      ]
+    },
+    {
+      "title": "Task",
+      "lines": [
+        "Apply discount",
+        "to goods only"
+      ]
+    },
+    {
+      "title": "Step",
+      "lines": [
+        "Write a test",
+        "for 5500"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Hierarchical Planning: Milestones, Tasks, and Steps",
-      "def execute_flow():",
-      "    # Structuring complex projects across three planning...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Hierarchical Planning: Milestones, Tasks, and Steps"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "PROJECT_PLAN.md"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Session Alignment"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "If the discount check later fails again, what should next_task offer?",
+  "a": [
+    "invoice, since it was already started",
+    "discount",
+    "nothing until a person edits the list"
+  ],
+  "c": 1,
+  "why": "Its passes value is False and its dependency still passes, so it is the first ready task. The invoice waits."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Hierarchical planning breaks strategic milestones into focused {1} that touch 1-3 files and can be verified with {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "tasks"
-            ],
-            "why": "Tactical units of work"
-      },
-      {
-            "a": [
-                  "tests"
-            ],
-            "why": "Automated test suites"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "next_task ignores dependencies, so it offers work that is not ready. Fix it so a task is returned only when it does not pass and its 'after' task does.",
+  "starter": "plan = [\n    {\"task\": \"invoice\", \"after\": \"discount\", \"passes\": False},\n    {\"task\": \"discount\", \"after\": None, \"passes\": False},\n]\n\ndef next_task(plan):\n    for t in plan:\n        if not t[\"passes\"]:\n            return t[\"task\"]\n\nprint(next_task(plan))\n",
+  "solution": "plan = [\n    {\"task\": \"invoice\", \"after\": \"discount\", \"passes\": False},\n    {\"task\": \"discount\", \"after\": None, \"passes\": False},\n]\n\ndef next_task(plan):\n    done = {t[\"task\"] for t in plan if t[\"passes\"]}\n    for t in plan:\n        if not t[\"passes\"] and (t[\"after\"] is None or t[\"after\"] in done):\n            return t[\"task\"]\n\nprint(next_task(plan))\n",
+  "tests": [
+    {
+      "code": "assert next_task(plan) == \"discount\"",
+      "message": "The invoice waits for the discount"
+    },
+    {
+      "code": "assert next_task([{\"task\": \"a\", \"after\": None, \"passes\": True}]) is None",
+      "message": "Returns None when everything passes"
+    },
+    {
+      "code": "assert next_task([{\"task\": \"a\", \"after\": None, \"passes\": True}, {\"task\": \"b\", \"after\": \"a\", \"passes\": False}]) == \"b\"",
+      "message": "A task is offered once its dependency passes"
+    }
+  ],
+  "hints": [
+    "First collect the names of the tasks that pass.",
+    "A task is ready if after is None or is in that set."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why should you never give an entire Milestone directly to an AI agent as a single prompt?",
-      a: ["Milestones contain too many concurrent concerns, causing the agent to take shortcuts or lose context","The agent will delete all files","Milestones are prohibited by git","Milestones can only be written in Java"],
-      c: 0,
-      why: "Milestone-level prompts overwhelm agent planning horizons and lead to superficial, half-implemented code."
-    },
-    {
-      q: "What should be committed to the repository to track project momentum across multi-day agent sessions?",
-      a: ["A structured PROJECT_PLAN.md or ROADMAP.md file with checkbox tasks","A recording of developer voice memos","A link to a social media thread","An encrypted binary blob"],
-      c: 0,
-      why: "Version-controlled plan documents provide shared persistent state for developers and agents."
-    },
-    {
-      q: "How does keeping tasks focused on 1-3 files improve agent code quality?",
-      a: ["It keeps the context window lean, maximizes attention focus, and makes the resulting diff easy to review","It makes Python run faster","It reduces electric bills","It allows developers to skip code review"],
-      c: 0,
-      why: "Tight file scope maintains high attention density and produces reviewable, low-risk pull requests."
-    },
-    {
-      q: "What should happen to the project plan as each task is completed?",
-      a: ["Mark the task completed (x) in PROJECT_PLAN.md and commit the update alongside the code changes","Delete the project plan file","Rewrite the plan from scratch","Send an email to the entire company"],
-      c: 0,
-      why: "Updating the plan in the commit preserves an auditable historical record of project progress."
-    }
-  ]);
+  {
+    "q": "What makes something a task rather than a milestone?",
+    "a": [
+      "It is written by the agent",
+      "It can be checked and committed on its own",
+      "It takes a day",
+      "It has a long description"
+    ],
+    "c": 1,
+    "why": "The size is set by what you can verify and save as one change. Time and authorship say nothing about that."
+  },
+  {
+    "q": "Why keep the plan in a file in the repository?",
+    "a": [
+      "It makes the model faster",
+      "Files cannot be edited by agents",
+      "It outlives the chat",
+      "Git requires a plan file"
+    ],
+    "c": 2,
+    "why": "A new session can read the file. Agents can edit it, so it still needs reviewing."
+  },
+  {
+    "q": "Why start features as failing?",
+    "a": [
+      "So done is defined",
+      "To slow the agent down",
+      "Because new code always fails",
+      "To save tokens"
+    ],
+    "c": 0,
+    "why": "A later session cannot declare victory while entries still fail. It is not about speed."
+  },
+  {
+    "q": "Which should be planned in the most detail at the start?",
+    "a": [
+      "Every step of the project",
+      "The last milestone",
+      "The names of all functions",
+      "The current milestone's tasks"
+    ],
+    "c": 3,
+    "why": "Later detail would rest on things you have not learned yet and would likely be rewritten."
+  }
+]);
 </script>
 </body>
 </html>
