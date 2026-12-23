@@ -26,78 +26,71 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Verifier Models</span>
 
   <h1 class="lesson-title">Fact-Checking Loops and Verifier Models</h1>
-  <p class="lesson-lede">
-    The generator-verifier architecture: using secondary critic models to audit, verify, and filter generated statements.
-  </p>
+  <p class="lesson-lede">The bot's answer has three sentences. Two come from the leaflet. The third, "Children may take two tablets", does not. Sending all three because most are right is how the wrong one gets through.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to implement generator-verifier fact-checking pipelines.</span>
-    <span><b>Mission link</b> Mastering fact-checking loops and verifier models across modern software engineering</span>
+    <span><b>Time</b> ~17 min</span>
+    <span><b>Win</b> Build a loop that checks each claim and removes the ones the source does not support</span>
+    <span><b>Mission link</b> A second pass catches what the first pass wrote</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Fact-Checking Loops and Verifier Models</h2>
-  <p>In publishing, writers do not publish their own work without an editor. Similarly, in high-reliability AI systems, <strong>the model that writes the text should not be the sole judge of its factual accuracy</strong>.</p>
+  <h2><span class="n">1</span>Draft, then check</h2>
+<p>A <b>generator-verifier</b> loop separates two jobs. The generator writes a draft. A verifier then looks at each claim with one narrow question: does the source support this? A narrow question is easier to test than "write a correct answer", and you can swap or improve the verifier without touching the generator.</p>
+<p>The verifier can be an NLI model from Lesson 02, a second model call, or plain code when the claim has a fixed form. Ours has a fixed form, so code is enough to show the idea: each claim states who and how many tablets, and we compare that with the leaflet.</p>
+  <pre><code data-lang="python">DOSE = {"Adults": "two", "Children": "one"}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The generator-verifier architecture: using secondary critic models to audit, verify, and filter generated statements.
-  </div>
+draft = [
+    "Adults may take two tablets",
+    "Children may take two tablets",
+    "Children may take one tablet",
+]
 
-  <div id="predict1"></div>
+def supported(claim):
+    words = claim.split()
+    return DOSE.get(words[0]) == words[3]
 
-  <h2><span class="n">2</span>The Generator-Verifier Pipeline</h2>
-  <p>The <strong>Generator-Verifier Pattern</strong> creates a rigorous editorial pipeline:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Why Self-Correction Alone Often Fails</h2>
-  <ul><li><strong>Stage 1 (The Generator):</strong> A creative, fluent model (e.g. GPT-4o) drafts a complete, helpful answer based on prompt and context.</li><li><strong>Stage 2 (Claim Extraction):</strong> An automated parser breaks the draft answer into discrete atomic factual claims: `["Claim 1: Product has 2-year warranty", "Claim 2: Battery lasts 14 hours"]`.</li><li><strong>3. Stage 3 (The Verifier):</strong> A secondary, strictly skeptical model audits each individual claim against source documents: <em>'Does Document A explicitly support Claim 2?'</em></li><li><strong>Stage 4 (Repair or Redact):</strong> If Claim 2 is unverified or false, the verifier redacts it or loops back to the generator with an explicit correction!</li></ul><pre><code># The Generator-Verifier Workflow in Python:
-# 1. Primary Model drafts answer
-draft_answer = generator_model.generate(query, context)
-
-# 2. Extract atomic claims
-claims = extract_atomic_claims(draft_answer)
-
-# 3. Verifier audits claims
-unsupported_claims = []
-for claim in claims:
-    if not verifier_model.verify(context, claim):
-        unsupported_claims.append(claim)
-
-# 4. If any claim is unsupported, trigger automated repair!
-if unsupported_claims:
-    final_answer = generator_model.repair(draft_answer, unsupported_claims, context)</code></pre><div class="callout"><p><strong>The Editorial Separation:</strong> Decoupling generation from verification slashes factual error rates by up to 80% on complex legal and medical tasks.</p></div>
-
+for claim in draft:
+    print("keep  " if supported(claim) else "REMOVE", claim)</code></pre>
+  <pre><code data-lang="text">keep   Adults may take two tablets
+REMOVE Children may take two tablets
+keep   Children may take one tablet</code></pre>
+<p>This verifier understands only one sentence pattern. A claim it cannot read should be removed or sent to a person, never passed by default. The rule is: <b>release what is proven, not what is merely not disproven</b>.</p>
   <div id="trace1"></div>
+<p>"Pets" is not in the source, so <code>get</code> returns nothing and the claim is dropped. Silence in the source is not support.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the verifier models sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>When the verifier is a model</h2>
+<p>Anthropic's guide suggests a version in a prompt: after drafting, the model finds a direct quote for each claim, and removes any claim it cannot support, marking the gap. <b>Chain-of-Verification</b> (Dhuliawala and co-authors, 2023) goes further. The model drafts an answer, writes questions that would check it, answers those questions <i>independently of the draft</i>, and then writes a revised answer. Keeping the draft out of the checking step matters, because a model that sees its own claim may simply repeat it. The authors report less hallucination on their tasks, not none.</p>
+  <div id="diagram2"></div>
+  <div id="predict3"></div>
+<p>Bound the loop. If you send failures back to be rewritten, allow a fixed number of rounds, then stop with "I can't confirm that". A loop with no limit can cost money forever and still not pass. Keeping the loop finite also means someone can read the removed claims and learn where the generator goes wrong.</p>
+  <div id="lab4"></div>
+<p>Verification is not free. A model verifier adds calls and delay, and can reject true claims. Count both kinds of mistake, false claims that passed and true claims that were blocked, on a set of examples you labelled by hand. A verifier that blocks everything has no hallucinations and no use.</p>
+<p>Think about where each claim is checked against. In our code it is a small dictionary that someone maintains. In a real system it is usually the passages that search returned for the question. If search missed the right passage, the verifier will reject a true claim, because it can only judge what it was given. So a high rejection rate is not always the generator's fault; look at what was retrieved before you rewrite any prompt.</p>
+<p>Also decide what the user sees when claims are removed. Silently dropping a sentence can change the meaning of what remains: an answer that loses its warning may now read as permission. For a topic like dose, it is safer to hold the whole answer than to send a trimmed one. For a list of independent facts, removing one and saying that something was left out is reasonable. That choice belongs to the people who know the subject, so write it down as a rule that your code applies, not as a habit of the model.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to implement generator-verifier fact-checking pipelines.</p>
+    <p>You can split a draft into claims, verify each, and release only what passes.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where fact-checking loops and verifier models applies.</li>
-    <li>Author a unit test or verification script exercising fact-checking loops and verifier models.</li>
-    <li>Document team architectural conventions regarding fact-checking loops and verifier models.</li>
+    <li>Write five claims by hand, label them true or false, and count the verifier's two kinds of mistake.</li>
+    <li>Go on to <a href="0005-uncertainty-estimation-confidence-scoring.html">Lesson 05</a> to measure doubt.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Fact-Checking Loops and Verifier Models.
+    <a href="https://arxiv.org/abs/2309.11495">Chain-of-Verification Reduces Hallucination</a> (Dhuliawala and co-authors, 2023). The quote-per-claim prompt is from <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Anthropic: Reduce hallucinations</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should the verifier be a different model?", "how do I split sentences into claims?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -114,137 +107,175 @@ if unsupported_claims:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the 'Generator-Verifier' pattern in reliable AI systems?",
-    a: ["A primary model generates a draft answer, and a secondary specialized verifier model audits each claim against ground truth before delivery","Two models generating text at the same time","A generator that makes electricity for servers","A tool for compiling C code"],
-    c: 0,
-    why: "The generator-verifier architecture decouples creative text generation from independent factual verification."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Generator Model (Creative)",
-            "lines": [
-                  "Drafts complete, helpful answer",
-                  "Focuses on synthesis & user tone"
-            ]
-      },
-      {
-            "title": "2. Claim Extraction",
-            "lines": [
-                  "Decomposes draft into atomic claims",
-                  "Claim 1, Claim 2, Claim 3..."
-            ]
-      },
-      {
-            "title": "3. Verifier Model (Skeptical)",
-            "lines": [
-                  "Audits each claim against source docs",
-                  "Passes verified, flags ungrounded"
-            ]
-      },
-      {
-            "title": "4. Repair Gate",
-            "lines": [
-                  "Redacts or repairs unsupported claims",
-                  "Delivers 100% verified response"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Fact-Checking Loops and Verifier Models",
-      "def execute_flow():",
-      "    # The generator-verifier architecture: using seconda...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Fact-Checking Loops and Verifier Models"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Single Model Checking Itself"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Independent Verifier"
-            }
+  "label": "Keep or remove",
+  "code": [
+    "source = {\"Adults\": \"two\", \"Children\": \"one\"}",
+    "draft = [(\"Adults\", \"two\"), (\"Children\", \"two\"), (\"Pets\", \"one\")]",
+    "kept = []",
+    "for who, dose in draft:",
+    "    ok = source.get(who) == dose",
+    "    if ok:",
+    "        kept.append(who)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "kept": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "who": "'Adults'",
+        "dose": "'two'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "kept": "['Adults']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "who": "'Children'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "ok": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "who": "'Pets'",
+        "dose": "'one'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The generator-verifier architecture decomposes drafted answers into atomic claims and uses an independent {1} model to audit them against source {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "verifier"
-            ],
-            "why": "Skeptical fact-checking critic model"
-      },
-      {
-            "a": [
-                  "documents"
-            ],
-            "why": "Authoritative ground-truth context"
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Draft",
+      "lines": [
+        "answer the",
+        "question"
+      ]
+    },
+    {
+      "title": "2. Plan",
+      "lines": [
+        "write check",
+        "questions"
+      ]
+    },
+    {
+      "title": "3. Verify",
+      "lines": [
+        "answer them",
+        "without draft"
+      ]
+    },
+    {
+      "title": "4. Revise",
+      "lines": [
+        "fix or remove"
+      ]
+    }
+  ]
+});
+
+  TeachWidgets.predict("#predict3", {
+  "q": "The verifier is the same model, shown its draft and asked \"Is this right?\". What is the main risk?",
+  "a": [
+    "It will refuse to reply",
+    "It tends to agree with itself",
+    "It will forget the leaflet"
+  ],
+  "c": 1,
+  "why": "The draft is in front of it and sounds reasonable. Asking a separate question without the draft, or checking against a quote, gives an independent look."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "release() should return only supported claims. If none survive, return the fallback sentence in a list.",
+  "starter": "FALLBACK = \"I can't confirm that.\"\nDOSE = {\"Adults\": \"two\", \"Children\": \"one\"}\n\ndef release(claims):\n    out = []\n    for who, dose in claims:\n        if DOSE.get(who) != None:\n            out.append((who, dose))\n    return out\n\nprint(release([(\"Children\", \"two\")]))\n",
+  "solution": "FALLBACK = \"I can't confirm that.\"\nDOSE = {\"Adults\": \"two\", \"Children\": \"one\"}\n\ndef release(claims):\n    out = []\n    for who, dose in claims:\n        if DOSE.get(who) == dose:\n            out.append((who, dose))\n    return out or [FALLBACK]\n\nprint(release([(\"Children\", \"two\")]))\n",
+  "tests": [
+    {
+      "code": "assert release([(\"Adults\", \"two\"), (\"Children\", \"two\")]) == [(\"Adults\", \"two\")]",
+      "message": "A wrong dose is removed"
+    },
+    {
+      "code": "assert release([(\"Pets\", \"one\")]) == [FALLBACK]",
+      "message": "When nothing survives, return the fallback"
+    }
+  ],
+  "hints": [
+    "The test should compare the source value with the claimed dose.",
+    "An empty list is falsy, so \"out or [FALLBACK]\" works."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is an independent verifier model more effective at catching errors than asking the generator model 'Did you make any mistakes?'",
-      a: ["Language models exhibit confirmation bias when reviewing their own generated text, while a fresh verifier evaluates claims without author bias","Verifier models run on quantum computers","Generator models cannot read their own text","It is required by Python syntax"],
-      c: 0,
-      why: "Independent verifiers evaluate statements objectively without authorial confirmation bias."
-    },
-    {
-      q: "What is an 'Atomic Claim' in fact-checking pipelines?",
-      a: ["A single, isolated factual proposition that can be independently verified as True or False (e.g. 'The warranty is 2 years')","A nuclear physics formula","A claim with an atomic number","A broken string in Python"],
-      c: 0,
-      why: "Decomposing answers into atomic propositions allows granular verification of individual facts."
-    },
-    {
-      q: "What should the verifier pipeline do if a claim is directly contradicted by source documentation?",
-      a: ["Strip the false claim immediately or trigger an automated repair prompt to regenerate that specific sentence","Post the error to social media","Delete the source document","Shut down the server"],
-      c: 0,
-      why: "Contradicted statements must be stripped or repaired before reaching the end user."
-    },
-    {
-      q: "How does using a smaller, specialized NLI model as the verifier keep latency low?",
-      a: ["A 200MB cross-encoder verifies atomic claims in 10-20ms, adding minimal overhead to the overall user request","It bypasses the internet","It deletes the prompt","It compiles Python to assembly"],
-      c: 0,
-      why: "Specialized verification models execute in milliseconds, preserving fast response times."
-    }
-  ]);
+  {
+    "q": "A claim cannot be parsed by the verifier. What should happen?",
+    "a": [
+      "It passes, since nothing disproved it",
+      "It is held back or sent to a person",
+      "The whole program stops until a developer restarts it",
+      "It is rewritten as true"
+    ],
+    "c": 1,
+    "why": "Release only what was shown to be supported. Passing unreadable claims turns every gap in the verifier into a hole."
+  },
+  {
+    "q": "Why does Chain-of-Verification answer check questions without the draft?",
+    "a": [
+      "So the draft's claim is not simply repeated",
+      "To save space by storing less text for every request",
+      "Because drafts are always wrong",
+      "To make the answer longer"
+    ],
+    "c": 0,
+    "why": "An independent answer can disagree with the draft. That disagreement is the signal."
+  },
+  {
+    "q": "Why limit the number of rewrite rounds?",
+    "a": [
+      "The first draft is always best",
+      "Models cannot rewrite twice",
+      "To avoid endless cost when a claim never passes",
+      "To make the verifier stricter"
+    ],
+    "c": 2,
+    "why": "Some claims cannot be supported. Without a limit the loop keeps trying."
+  },
+  {
+    "q": "Your verifier blocks every claim. Why is that not a success?",
+    "a": [
+      "It is too cheap to be a serious check of the draft answers",
+      "It uses the wrong model",
+      "It passes false claims",
+      "Zero hallucinations also means zero useful answers"
+    ],
+    "c": 3,
+    "why": "You have to measure true claims blocked as well as false claims passed."
+  }
+]);
 </script>
 </body>
 </html>

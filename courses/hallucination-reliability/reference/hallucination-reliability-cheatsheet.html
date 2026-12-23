@@ -33,65 +33,70 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">NLI Hallucination Verification Pattern</a>
-    <a href="#sec-2">Grounding by Construction Schema</a>
-    <a href="#sec-3">Quotes-First Defensive Prompt</a>
-    <a href="#sec-4">High-Risk Audit Table Schema</a>
+    <a href="#sec-1">Why guessing happens</a>
+    <a href="#sec-2">Check support and consistency</a>
+    <a href="#sec-3">Let the model pick an ID</a>
+    <a href="#sec-4">Release only what is supported</a>
+    <a href="#sec-5">Entropy over meanings</a>
+    <a href="#sec-6">Prompt rules and quote check</a>
+    <a href="#sec-7">Route to a person</a>
+    <a href="#sec-8">Error budget</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>NLI Hallucination Verification Pattern</h2>
+  <h2 id="sec-1"><span class="n">1</span>Why guessing happens</h2>
   <div class="snippet">
-    <div class="lbl">DeBERTa entailment check</div>
-    <pre><code>from transformers import pipeline
-nli = pipeline("text-classification", model="cross-encoder/nli-deberta-v3-base")
-# Check if source text entails the generated claim:
-res = nli({"text": source_doc, "text_pair": generated_claim})
-if res['label'] == 'contradiction': raise HallucinationError('Contradicted!')
-if res['label'] == 'neutral': raise HallucinationError('Unsupported claim!')</code></pre>
+    <pre><code>score = p - penalty * (1 - p)   # guess only if score &gt; 0</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-detecting-hallucinations-entailment-consistency.html">Lesson 02 — Detecting Hallucinations: Entailment, Self-Check, and Consistency</a>.</p>
+  <p class="see">See <a href="../lessons/0001-mechanics-of-hallucination.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Grounding by Construction Schema</h2>
+  <h2 id="sec-2"><span class="n">2</span>Check support and consistency</h2>
   <div class="snippet">
-    <div class="lbl">Zero-hallucination Literal enums</div>
-    <pre><code>from typing import Literal
-from pydantic import BaseModel
-
-class BoundedSelection(BaseModel):
-    # Model is grammatically blocked from inventing fake IDs:
-    selected_id: Literal["DOC_1", "DOC_2", "DOC_3", "NONE"]
-    category: Literal["billing", "technical", "compliance"]</code></pre>
+    <pre><code>NLI(premise, claim) -&gt; entailment | contradiction | neutral
+consistency = matching_samples / total_samples</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-grounding-by-construction.html">Lesson 03 — Grounding by Construction: Constraining Search Spaces</a>.</p>
+  <p class="see">See <a href="../lessons/0002-detecting-hallucinations-entailment-consistency.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Quotes-First Defensive Prompt</h2>
+  <h2 id="sec-3"><span class="n">3</span>Let the model pick an ID</h2>
   <div class="snippet">
-    <div class="lbl">Anchoring attention in verbatim text</div>
-    <pre><code>prompt = f"""Answer the question using the &lt;document&gt; below.
-Step 1: Extract verbatim quotes that answer the question into &lt;quotes&gt;...&lt;/quotes&gt;.
-Step 2: If no quotes exist, reply: 'Information not found.'
-Step 3: Synthesize your answer strictly from those quotes.
-
-&lt;document&gt;
-{context_text}
-&lt;/document&gt;
-"""</code></pre>
+    <pre><code>if choice not in PASSAGES:      # include NOT_FOUND in the allowed list
+    return None</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-defensive-prompt-design-truthfulness.html">Lesson 06 — Defensive Prompt Design for Truthfulness</a>.</p>
+  <p class="see">See <a href="../lessons/0003-grounding-by-construction.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>High-Risk Audit Table Schema</h2>
+  <h2 id="sec-4"><span class="n">4</span>Release only what is supported</h2>
   <div class="snippet">
-    <div class="lbl">Human verification tracking</div>
-    <pre><code>CREATE TABLE medical_reports (
-    id UUID PRIMARY KEY,
-    generated_text TEXT NOT NULL,
-    unverified_claims INT DEFAULT 0,
-    physician_id UUID REFERENCES doctors(id),
-    approved_at TIMESTAMPTZ,
-    status VARCHAR(20) DEFAULT 'PENDING_APPROVAL'
-);</code></pre>
+    <pre><code>kept = [c for c in claims if supported(c)]
+return kept or [FALLBACK]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-human-verification-high-risk-domains.html">Lesson 07 — Human Verification Workflows for High-Risk Domains</a>.</p>
+  <p class="see">See <a href="../lessons/0004-fact-checking-loops-verifier-models.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Entropy over meanings</h2>
+  <div class="snippet">
+    <pre><code>h = sum((n/total) * math.log(total/n) for n in Counter(meanings).values())</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-uncertainty-estimation-confidence-scoring.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Prompt rules and quote check</h2>
+  <div class="snippet">
+    <pre><code>You may say "The document does not say."
+Quote the relevant sentences first. Use only the document.
+Correct any wrong assumption in the question.
+ok = quote != "" and quote in source</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-defensive-prompt-design-truthfulness.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Route to a person</h2>
+  <div class="snippet">
+    <pre><code>if not supported or topic in HIGH_RISK: review()
+# log: who, when, what they saw, what they chose</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-human-verification-high-risk-domains.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Error budget</h2>
+  <div class="snippet">
+    <pre><code>ship = bool(results) and sum(results) / len(results) &lt;= limit</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-engineering-mission-critical-reliability.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

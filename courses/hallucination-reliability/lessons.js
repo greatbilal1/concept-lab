@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "mechanics", title: "Mechanics & Verification",
     terms: [
-      { term: "Hallucination", def: "The generation of plausible-sounding but factually false, unverified statements by a language model.", lesson: 1, tags: ["hallucination","safety"] },
-      { term: "Confabulation", def: "Generating fabricated or distorted memories and facts without conscious intent to deceive.", lesson: 1, tags: ["theory","psychology"] },
-      { term: "Natural Language Inference", def: "An NLP classification task determining whether a hypothesis is Entailed, Contradicted, or Neutral relative to a premise.", lesson: 2, tags: ["nli","verification"] }
+      { term: "Hallucination", def: "An answer from a language model that sounds plausible and is false or unsupported.", lesson: 1, tags: ["hallucination","safety"] },
+      { term: "Confabulation", def: "Filling a gap with something that fits, with no intention to deceive.", lesson: 1, tags: ["theory","psychology"] },
+      { term: "Natural Language Inference", def: "Deciding whether a premise entails a claim, contradicts it, or does neither (neutral).", lesson: 2, tags: ["nli","verification"] }
     ]
   },
   {
     id: "methods", title: "Methods & Architecture",
     terms: [
-      { term: "Grounding by Construction", def: "Designing schemas and interfaces (Literals, IDs) so hallucinations are structurally impossible by grammar design.", lesson: 3, tags: ["architecture","schemas"] },
-      { term: "Generator-Verifier", def: "An architectural pattern where a primary model drafts text and an independent critic model audits factual claims.", lesson: 4, tags: ["patterns","verification"] },
-      { term: "Semantic Entropy", def: "A confidence metric calculating meaning divergence across multiple stochastic temperature samples.", lesson: 5, tags: ["metrics","uncertainty"] }
+      { term: "Grounding by Construction", def: "Limiting what the model can produce, for example to a source ID, so that code supplies the facts.", lesson: 3, tags: ["architecture","schemas"] },
+      { term: "Generator-Verifier", def: "One step drafts an answer and a separate step checks each claim before release.", lesson: 4, tags: ["patterns","verification"] },
+      { term: "Semantic Entropy", def: "How spread out sampled answers are after grouping those with the same meaning. Zero means they agree, not that they are right.", lesson: 5, tags: ["metrics","uncertainty"] }
     ]
   },
   {
     id: "prompts", title: "Defensive Prompting",
     terms: [
-      { term: "Quotes-First Extraction", def: "Requiring a model to extract verbatim source quotes before synthesizing an answer to anchor attention.", lesson: 6, tags: ["prompting","grounding"] },
-      { term: "Uncertainty Permission", def: "Explicit prompt instructions authorizing the model to reply 'I do not know' when facts are absent.", lesson: 6, tags: ["prompting","truthfulness"] },
-      { term: "Premise Challenge", def: "Instructing a model to detect and correct false user presuppositions rather than sycophantically agreeing.", lesson: 6, tags: ["prompting","sycophancy"] }
+      { term: "Quotes-First Extraction", def: "Asking for word-for-word quotes from the source before the answer, so code can check them.", lesson: 6, tags: ["prompting","grounding"] },
+      { term: "Uncertainty Permission", def: "Telling the model it may say that it does not know.", lesson: 6, tags: ["prompting","truthfulness"] },
+      { term: "Premise Challenge", def: "Asking the model to correct a wrong assumption in the question before answering.", lesson: 6, tags: ["prompting","sycophancy"] }
     ]
   },
   {
     id: "governance", title: "Governance & Defense",
     terms: [
-      { term: "Defense in Depth", def: "Layering multiple independent safeguards (RAG, schemas, NLI, human gates) so single failures are trapped.", lesson: 8, tags: ["security","architecture"] },
-      { term: "Audit Trail", def: "An immutable record storing reviewer identity, timestamps, and source evidence for compliance verification.", lesson: 7, tags: ["compliance","governance"] },
-      { term: "Conformal Prediction", def: "A statistical framework providing mathematically proven confidence intervals on model prediction sets.", lesson: 5, tags: ["statistics","safety"] }
+      { term: "Defense in Depth", def: "Several safeguards that fail in different ways, measured together.", lesson: 8, tags: ["security","architecture"] },
+      { term: "Audit Trail", def: "A record of who decided what, when, and on which evidence, protected against quiet edits.", lesson: 7, tags: ["compliance","governance"] },
+      { term: "Conformal Prediction", def: "A method that returns a set of answers with a chosen coverage, assuming calibration and new data share a distribution.", lesson: 5, tags: ["statistics","safety"] }
     ]
   }
 ];
