@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "api-patterns", title: "API Design Patterns & Errors",
     terms: [
-      { term: "Problem Details", def: "RFC 7807 / 9457 standard JSON format providing structured machine-readable error details.", lesson: 5, tags: ["errors"] },
+      { term: "Problem Details", def: "RFC 9457 (which replaced RFC 7807) JSON format providing structured machine-readable error details.", lesson: 5, tags: ["errors"] },
       { term: "Cursor pagination", def: "A pagination technique using an opaque pointer to a record rather than an offset index for stable querying.", lesson: 6, tags: ["pagination"] },
       { term: "Rate limiting", def: "A server policy restricting the number of API requests a client can make within a specified time window.", lesson: 6, tags: ["security"] },
       { term: "Sub-resource", def: "A resource existing only within the context of a parent resource (e.g. /users/1/orders).", lesson: 2, tags: ["uri"] }

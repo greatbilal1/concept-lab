@@ -5970,7 +5970,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Router",
-    "def": "A specialized network device that forwards data packets between disparate computer networks based on IP tables.",
+    "def": "A specialized network device that forwards packets between networks using its routing table.",
     "course": "how-the-internet-works",
     "section": "packet-switching",
     "tags": [
@@ -5997,7 +5997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Transmission Control Protocol",
-    "def": "A connection-oriented transport protocol (TCP) guaranteeing in-order, error-checked delivery.",
+    "def": "A connection-oriented transport protocol (TCP) providing reliable, in-order, error-checked delivery.",
     "course": "how-the-internet-works",
     "section": "transport-layer",
     "tags": [
@@ -6105,7 +6105,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Idempotent method",
-    "def": "An HTTP method where multiple identical requests have the exact same effect on server state as a single request.",
+    "def": "An HTTP method where multiple identical requests have the same intended effect on the server as a single request.",
     "course": "http",
     "section": "methods-status",
     "tags": [
@@ -6114,7 +6114,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Safe method",
-    "def": "An HTTP method (like GET or HEAD) that does not modify server resource state and is read-only.",
+    "def": "An HTTP method (like GET or HEAD) that is read-only by definition: the client does not ask for any change on the server.",
     "course": "http",
     "section": "methods-status",
     "tags": [
@@ -6167,15 +6167,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "CORS",
-    "def": "Cross-Origin Resource Sharing: a browser security mechanism using HTTP headers to permit cross-domain resource requests.",
-    "course": "http",
-    "section": "headers-payloads",
-    "tags": [
-      "security"
-    ]
-  },
-  {
     "term": "Cache-Control",
     "def": "The primary HTTP header defining caching policies, expiration times, and revalidation rules.",
     "course": "http",
@@ -6186,7 +6177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "ETag",
-    "def": "An entity tag hash representing the specific version of a resource, used for conditional cache validation.",
+    "def": "An entity tag identifying a specific version of a resource, used for conditional cache validation.",
     "course": "http",
     "section": "state-caching",
     "tags": [
@@ -6204,7 +6195,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HttpOnly",
-    "def": "A cookie security attribute that blocks JavaScript access to prevent cross-site scripting (XSS) session theft.",
+    "def": "A cookie security attribute that blocks JavaScript access, so injected scripts (XSS) cannot read the cookie.",
     "course": "http",
     "section": "state-caching",
     "tags": [
@@ -6285,7 +6276,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Asymmetric encryption",
-    "def": "Cryptography using a mathematically linked public and private key pair for secure key exchange.",
+    "def": "Cryptography using a mathematically linked public and private key pair for key exchange and digital signatures.",
     "course": "dns-domains-tls",
     "section": "cryptography",
     "tags": [
@@ -7006,7 +6997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Problem Details",
-    "def": "RFC 7807 / 9457 standard JSON format providing structured machine-readable error details.",
+    "def": "RFC 9457 (which replaced RFC 7807) JSON format providing structured machine-readable error details.",
     "course": "rest-apis-json",
     "section": "api-patterns",
     "tags": [
@@ -16292,7 +16283,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Microtask Queue",
-    "def": "High-priority queue containing process.nextTick and resolved Promise callbacks, drained immediately after the current operation finishes.",
+    "def": "Callbacks from process.nextTick and resolved Promises (two queues in Node.js), drained after the current operation finishes.",
     "course": "nodejs-backend",
     "section": "runtime-architecture",
     "tags": [
@@ -16978,7 +16969,7 @@ window.GLOSSARY = [
   },
   {
     "term": "First Rule of ARIA",
-    "def": "The foundational design rule stating that developers should always use native semantic HTML elements instead of retrofitting generic elements with ARIA.",
+    "def": "The foundational design rule stating that developers should use a native HTML element, when one has the needed meaning and behavior, instead of adding ARIA to another element.",
     "course": "web-accessibility",
     "section": "a11y-foundations",
     "tags": [
@@ -17018,7 +17009,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tabindex",
-    "def": "An HTML attribute controlling whether an element is focusable via keyboard; 0 adds to natural tab order, while -1 enables programmatic script focus only.",
+    "def": "An HTML attribute controlling whether an element is focusable via keyboard; 0 adds to natural tab order, while -1 keeps it out of the Tab order while scripts can still focus it.",
     "course": "web-accessibility",
     "section": "a11y-foundations",
     "tags": [
@@ -17038,7 +17029,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Axe Core",
-    "def": "The industry-standard open-source automated accessibility testing engine used in Lighthouse, Cypress, and browser devtools.",
+    "def": "A widely used open-source automated accessibility testing engine from Deque, used by Lighthouse.",
     "course": "web-accessibility",
     "section": "a11y-foundations",
     "tags": [
@@ -17167,7 +17158,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SIMD",
-    "def": "Single Instruction, Multiple Data: hardware instructions that perform the same calculation across multiple data points in parallel in a single CPU cycle.",
+    "def": "Single Instruction, Multiple Data: instructions that perform the same calculation across multiple data points at once.",
     "course": "webassembly",
     "section": "wasm-architecture",
     "tags": [

@@ -1,7 +1,6 @@
 # Resources — Frontend ↔ Backend Communication
 
 ## Knowledge (primary sources)
-- W3C: *Cross-Origin Resource Sharing (CORS)*.
 - WHATWG: *Fetch Living Standard* (fetch.spec.whatwg.org).
 - MDN Web Docs: *Server-sent events* & *The WebSocket API*.
 

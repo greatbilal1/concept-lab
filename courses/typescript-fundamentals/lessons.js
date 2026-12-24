@@ -46,7 +46,7 @@ window.TeachGlossary = [
       { term: "Union type", def: "A type formed from two or more other types (A | B), representing values that may be any one of those types.", lesson: 5, tags: ["unions","types"] },
       { term: "Type guard", def: "An expression that performs a runtime check that guarantees the type of a value within a conditional branch (e.g. typeof, instanceof).", lesson: 6, tags: ["narrowing"] },
       { term: "Discriminated union", def: "A pattern where each member of a union has a common literal property (the discriminant), enabling TypeScript to narrow exact variants.", lesson: 6, tags: ["patterns","unions"] },
-      { term: "Never type", def: "The bottom type representing values that never occur or functions that never return (e.g., throwing an error or infinite loops).", as: ["never"], lesson: 5, tags: ["types","theory"] }
+      { term: "Never type", def: "The bottom type representing values that never occur or functions that never return (e.g., throwing an error or infinite loops).", as: ["never"], lesson: 2, tags: ["types","theory"] }
     ]
   },
   {
