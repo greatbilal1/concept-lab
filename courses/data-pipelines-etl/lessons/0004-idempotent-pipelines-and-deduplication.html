@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The principle of pipeline idempotency</h2>
-  <p>In distributed data engineering, failure is inevitable. Servers run out of memory, network connections drop, and upstream APIs return HTTP 503. The standard response is to <b>retry the failed job</b>.</p><p>However, if your pipeline task simply executes <code>INSERT INTO revenue SELECT * FROM staging</code>, running the job twice doubles every sales record! An <b>idempotent pipeline</b> guarantees that running a task once, twice, or ten times on the same input produces the <i>exact same final state</i>.</p>
+  <p>In distributed data engineering, failure is inevitable. Servers run out of memory, network connections drop, and upstream APIs return HTTP 503. The standard response is to <b>retry the failed job</b>.</p><p>However, if your pipeline task simply executes <code>INSERT INTO revenue SELECT * FROM staging</code>, and nothing enforces a unique key, running the job twice doubles every sales record! An <b>idempotent pipeline</b> guarantees that running a task once, twice, or ten times on the same input produces the <i>exact same final state</i>.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Maxime Beauchemin (Creator of Apache Airflow): *Functional Data Engineering — a modern way of thinking about data pipelines*.
+    <a href="https://www.postgresql.org/docs/current/sql-merge.html">MERGE</a> (PostgreSQL documentation). It defines the WHEN clauses, the error when one target row matches twice, and how MERGE differs from INSERT ... ON CONFLICT.
   </div>
 
   <div class="ask-teacher">
@@ -100,7 +100,7 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "Which SQL command is inherently idempotent when loading data into a partition?",
+    q: "Which Spark/Hive SQL command is safe to re-run when loading a partition from the same input?",
     a: ["INSERT OVERWRITE TABLE daily_sales PARTITION (date='2026-05-12') SELECT ...","INSERT INTO daily_sales SELECT ...","UPDATE daily_sales SET count = count + 1","ALTER TABLE daily_sales ADD COLUMN extra_count INT"],
     c: 0,
     why: "INSERT OVERWRITE replaces the target partition completely, ensuring re-runs cleanly replace previous partial attempts."
@@ -141,7 +141,7 @@
       "Batch run 1 processes: { id: 101, status: 'SHIPPED' }, { id: 102, status: 'NEW' }",
       "MERGE updates id 101 to 'SHIPPED'; inserts id 102 as 'NEW'",
       "Network drops! Orchestrator automatically retries Batch run 1",
-      "MERGE re-evaluates: id 101 updated to 'SHIPPED'; id 102 updated to 'NEW'; 0 duplicates added"
+      "MERGE re-evaluates: both ids match and neither staged row is newer, so nothing changes; 0 duplicates added"
 ],
     steps: [
       {
@@ -175,7 +175,7 @@
     label: "From memory — fill in the core terms",
     lines: [
       "The property where repeated execution produces the same result is <0>.",
-      "The atomic SQL statement that combines insert and update is <1>.",
+      "The SQL statement that can insert, update or delete rows by matching a source to a target is <1>.",
       "Replacing an entire date partition on re-runs is achieved via INSERT <2>."
 ],
     blanks: [
@@ -204,7 +204,7 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "Why is a plain 'INSERT INTO table SELECT ...' operation dangerous in a scheduled automated pipeline?",
-      a: ["If the pipeline job fails halfway and retries, it inserts duplicate rows for every record already written","It locks the database table for 24 hours","It permanently deletes all previous data in the table","It causes an Out-Of-Memory error on the client"],
+      a: ["If the job is retried after its insert already committed (say, a later step failed), it inserts the same rows again","It locks the database table for 24 hours","It permanently deletes all previous data in the table","It causes an Out-Of-Memory error on the client"],
       c: 0,
       why: "Non-idempotent INSERT statements append duplicate rows whenever a task is retried."
     },
@@ -216,7 +216,7 @@
     },
     {
       q: "How does the 'INSERT OVERWRITE' pattern achieve idempotency in partitioned data lakes?",
-      a: ["It atomicaly replaces the specific target partition directory, wiping old data before writing the new results","It encrypts the partition with a new secret key","It converts all strings to uppercase","It prevents any user from querying the table forever"],
+      a: ["It replaces the contents of the target partition, so earlier results are removed rather than added to","It encrypts the partition with a new secret key","It converts all strings to uppercase","It prevents any user from querying the table forever"],
       c: 0,
       why: "Replacing the partition contents completely ensures that retries simply overwrite previous partial attempts."
     },

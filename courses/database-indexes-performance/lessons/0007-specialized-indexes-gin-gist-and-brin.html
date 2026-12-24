@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">Specialized indexes: GIN, GiST, and BRIN</h1>
   <p class="lesson-lede">
-    B-trees cannot index JSON arrays, full-text words, or geographic coordinates. Discover specialized index types: GIN for JSONB and search, GiST for GIS, and BRIN for terabytes of time-series data.
+    B-trees cannot search inside JSON arrays, full-text documents, or geographic shapes. Discover specialized index types: GIN for JSONB and search, GiST for GIS, and BRIN for very large time-series tables.
   </p>
 
   <div class="lesson-meta">
@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>When B-trees fall short</h2>
-  <p>A B-tree index maps one scalar value per row. But what if a column holds an <b>array of tags</b>, a <b>JSONB document</b>, a <b>full-text document</b>, or a <b>geographic polygon</b>?</p><p>PostgreSQL provides specialized index access methods: <b>GIN (Generalized Inverted Index)</b> decomposes arrays and JSONB documents into individual components, indexing each element separately. <b>BRIN (Block Range Index)</b> indexes massive time-series tables (terabytes in size) in just a few kilobytes of index space.</p>
+  <p>A B-tree index orders each row by its whole value. But what if a column holds an <b>array of tags</b>, a <b>JSONB document</b>, a <b>full-text document</b>, or a <b>geographic polygon</b>?</p><p>PostgreSQL provides specialized index access methods: <b>GIN (Generalized Inverted Index)</b> decomposes arrays and JSONB documents into individual components, indexing each element separately. <b>BRIN (Block Range Index)</b> summarises ranges of pages, so it stays very small even on very large tables whose values follow the physical row order.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *GIN Indexes* & *BRIN Indexes* (postgresql.org/docs/current/indexes-types.html).
+    <a href="https://www.postgresql.org/docs/current/gin.html">65.4. GIN Indexes</a> and <a href="https://www.postgresql.org/docs/current/brin.html">65.5. BRIN Indexes</a> (PostgreSQL documentation); for spatial GiST, <a href="https://postgis.net/docs/using_postgis_dbmanagement.html">PostGIS: Data Management</a>.
   </div>
 
   <div class="ask-teacher">
@@ -127,7 +127,7 @@
             "lines": [
                   "huge time-series append-only tables",
                   "stores min/max per 128 disk pages",
-                  "tiny footprint!"
+                  "very small index"
             ]
       }
 ]
@@ -138,7 +138,7 @@
       "CREATE INDEX idx_users_skills ON users USING GIN (skills);",
       "SELECT name FROM users WHERE skills @> '[\"python\"]';",
       "# GIN lookup: jumps directly to the entry for 'python'",
-      "# Delivers list of matching row pointers in 0.1ms!"
+      "# Returns the matching row pointers, then fetches those rows"
 ],
     steps: [
       {
@@ -166,7 +166,7 @@
     label: "From memory — fill in the core terms",
     lines: [
       "The inverted index type used for JSONB and arrays in PostgreSQL is <0>.",
-      "The ultra-compact index storing min/max values for block ranges is <1>.",
+      "The compact index storing min/max values for block ranges is <1>.",
       "The index type used for geometric points and GIS spatial queries is <2>."
 ],
     blanks: [
@@ -200,15 +200,15 @@
     },
     {
       q: "Why is a BRIN (Block Range Index) remarkably effective on massive append-only log tables?",
-      a: ["It only stores the minimum and maximum values for physical blocks of 128 disk pages, using a fraction of the RAM of a B-tree","It compresses text files into zip format","It prevents the server from needing internet connectivity","It runs on the client web browser"],
+      a: ["It stores only a summary, such as minimum and maximum, for each range of pages (128 by default), so it is far smaller than a B-tree","It compresses text files into zip format","It prevents the server from needing internet connectivity","It runs on the client web browser"],
       c: 0,
-      why: "On naturally ordered data, storing min/max per block range provides huge speedups with 99% less index space."
+      why: "On naturally ordered data, storing min/max per block range lets PostgreSQL skip most blocks with a far smaller index."
     },
     {
       q: "What is the trade-off of GIN indexes compared to standard B-tree indexes?",
-      a: ["GIN indexes are significantly slower to update on writes because inserting one row requires updating multiple inverted index entries","GIN indexes cannot be saved to disk","GIN indexes only work on integers","GIN indexes are illegal in public cloud servers"],
+      a: ["GIN indexes tend to be slower to update because inserting one row can add many index entries","GIN indexes cannot be saved to disk","GIN indexes only work on integers","GIN indexes are illegal in public cloud servers"],
       c: 0,
-      why: "An array of 20 items requires updating 20 separate GIN postings lists on every insert."
+      why: "An array of 20 distinct items means up to 20 index insertions. The fastupdate option postpones much of that work."
     },
     {
       q: "Which index type is standard for PostGIS spatial geographic calculations (e.g. ST_DWithin)?",

@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">Connection pooling and PgBouncer</h1>
   <p class="lesson-lede">
-    PostgreSQL processes are not lightweight threads. Discover why opening 500 connections exhausts memory and CPU, and how connection poolers like PgBouncer enable 10,000 clients.
+    PostgreSQL processes are not lightweight threads. Discover why hundreds of direct connections are costly, and how a pooler like PgBouncer lets many clients share a few connections.
   </p>
 
   <div class="lesson-meta">
@@ -37,11 +37,11 @@
   </div>
 
   <h2><span class="n">1</span>The cost of a PostgreSQL connection</h2>
-  <p>Unlike some databases that use lightweight threads, <b>PostgreSQL forks an entire operating system process for every connection</b>. Each connection consumes about 10MB of RAM and incurs CPU overhead during context switching. If 500 clients connect simultaneously, memory is exhausted and the CPU spends all its time switching processes.</p><p>A <b>Connection Pooler</b> (like <b>PgBouncer</b>) sits between clients and PostgreSQL. It holds a small pool of active database connections (e.g. 20) and multiplexes thousands of incoming client requests over them seamlessly.</p>
+  <p>Unlike some databases that use lightweight threads, <b>PostgreSQL starts a separate operating system process for every connection</b>. Each process uses memory and CPU, and the server refuses new connections beyond <code>max_connections</code> (typically 100 by default).</p><p>A <b>Connection Pooler</b> (like <b>PgBouncer</b>) sits between clients and PostgreSQL. It holds a small pool of active database connections (e.g. 20) and multiplexes many incoming clients over them.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    PostgreSQL uses heavy OS processes; connection poolers multiplex thousands of clients over a few connections.
+    PostgreSQL uses one OS process per connection; poolers let many clients share a few of them.
   </div>
 
   <div id="predict1"></div>
@@ -63,7 +63,7 @@
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can architect high-concurrency systems using PgBouncer to protect PostgreSQL from connection exhaustion.</p>
+    <p>You can design high-concurrency systems using PgBouncer to protect PostgreSQL from connection exhaustion.</p>
   </div>
 
   <h2><span class="n">5</span>Do this next</h2>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PgBouncer Documentation: *Features and Architecture* (pgbouncer.org).
+    <a href="https://www.pgbouncer.org/features.html">PgBouncer features</a> (PgBouncer docs). It lists which session features work in session and transaction pooling.
   </div>
 
   <div class="ask-teacher">
@@ -101,9 +101,9 @@
 <script>
   TeachWidgets.predict("#predict1", {
     q: "What happens if a serverless backend spawns 2,000 Lambda functions that each open a direct PostgreSQL connection?",
-    a: ["The database exhausts max_connections, runs out of memory, and crashes with connection refused errors","PostgreSQL smoothly handles all 2,000 connections with zero latency","The server automatically downloads more RAM","The queries run in reverse order"],
+    a: ["Once max_connections is reached, further connections are refused with an error","PostgreSQL smoothly handles all 2,000 connections with zero latency","The server automatically downloads more RAM","The queries run in reverse order"],
     c: 0,
-    why: "Direct connections from serverless bursts overwhelm PostgreSQL process limits instantly."
+    why: "A burst of direct connections hits the max_connections limit (typically 100 by default)."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -117,11 +117,11 @@
             ]
       },
       {
-            "title": "Transaction Pooling (Most Popular)",
+            "title": "Transaction Pooling",
             "lines": [
-                  "connection released after each COMMIT",
-                  "maximum client multiplexing!",
-                  "cannot use SET or prepared statements"
+                  "connection released when a transaction ends",
+                  "many clients share few connections",
+                  "no SET or SQL PREPARE across transactions"
             ]
       },
       {
@@ -129,7 +129,7 @@
             "lines": [
                   "connection released after each statement",
                   "no multi-statement transactions!",
-                  "rarely used"
+                  "for single-statement workloads"
             ]
       }
 ]
@@ -139,8 +139,8 @@
     code: [
       "# 500 web app containers connect to PgBouncer on port 6432",
       "# PgBouncer holds exactly 15 persistent connections to PostgreSQL on port 5432",
-      "# Client A sends: BEGIN; UPDATE ...; COMMIT; -> uses Conn #1 for 5ms, then releases it!",
-      "# Client B immediately grabs Conn #1 -> 15 server connections easily serve 5,000 req/sec!"
+      "# Client A sends: BEGIN; UPDATE ...; COMMIT; -> uses Conn #1, then releases it",
+      "# Client B immediately grabs Conn #1 -> the 15 connections are reused (500 clients needs max_client_conn raised from its default of 100)"
 ],
     steps: [
       {
@@ -158,13 +158,13 @@
       {
             "line": 2,
             "vars": {
-                  "multiplex": "transactions claim and release connections in milliseconds"
+                  "multiplex": "each transaction claims a connection and releases it when done"
             }
       },
       {
             "line": 3,
             "vars": {
-                  "result": "CPU load stays below 20%; zero connection exhaustion"
+                  "result": "clients wait for a free connection instead of hitting max_connections"
             }
       }
 ]
@@ -182,7 +182,7 @@
             "a": [
                   "Bouncer"
             ],
-            "why": "PgBouncer is the industry standard pooler."
+            "why": "PgBouncer is a widely used pooler."
       },
       {
             "a": [
@@ -202,15 +202,15 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "Why shouldn't you simply increase 'max_connections = 5000' in postgresql.conf to handle traffic spikes?",
-      a: ["Thousands of PostgreSQL backend processes cause devastating CPU context switching overhead and memory exhaustion","PostgreSQL strictly limits max_connections to 100 by law","Increasing connections deletes table indexes","It turns off the database query cache"],
+      a: ["Each connection is a separate backend process, so thousands of them cost a lot of memory and CPU","PostgreSQL limits max_connections to 100 by law","Increasing connections deletes table indexes","It turns off the database query cache"],
       c: 0,
-      why: "Process thrashing and memory bloat cause severe performance collapse past a few hundred connections."
+      why: "PostgreSQL also sizes shared memory from max_connections. A pooler lets many clients share fewer processes."
     },
     {
       q: "What is the restriction of using PgBouncer in 'Transaction Pooling' mode?",
-      a: ["Session-level features like named prepared statements and SET commands do not persist across transactions","You cannot write INSERT or UPDATE queries","Transactions can only contain one line of SQL","It only works with SQLite databases"],
+      a: ["Session-level features such as SET and SQL PREPARE are not supported","You cannot write INSERT or UPDATE queries","Transactions can only contain one line of SQL","It only works with SQLite databases"],
       c: 0,
-      why: "Because subsequent transactions run on different backend connections, session state is lost."
+      why: "Later transactions may run on a different server connection. Protocol-level prepared statements are the exception when max_prepared_statements is above 0."
     },
     {
       q: "What system view in PostgreSQL shows all currently active queries and connection states?",
@@ -222,7 +222,7 @@
       q: "How does a connection pooler improve application latency during traffic surges?",
       a: ["It eliminates the expensive CPU overhead of repeatedly establishing and tearing down TCP/TLS connections to PostgreSQL","It increases the internet download speed of client computers","It compresses query text by eighty percent","It automatically fixes slow SQL queries"],
       c: 0,
-      why: "Reusing persistent backend connections saves tens of milliseconds on every database interaction."
+      why: "Reusing server connections avoids starting a new PostgreSQL process each time."
     }
   ]);
 </script>

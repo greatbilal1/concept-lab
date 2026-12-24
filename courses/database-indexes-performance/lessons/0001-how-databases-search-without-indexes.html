@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The Sequential Scan (Table Scan)</h2>
-  <p>When a table has no index on a column, the database has only one way to answer <code>WHERE email = 'ada@example.com'</code>: it must read every single disk page and evaluate every single row from the first to the last. This is a <b>Sequential Scan (Seq Scan)</b>.</p><p>A sequential scan has a time complexity of <b>O(n)</b>. On 1,000 rows, it takes 0.5 milliseconds. On 10,000,000 rows, the database must pull gigabytes of data from disk into RAM, taking 15 seconds and consuming 100% of a CPU core.</p>
+  <p>When a table has no index on a column, the database has only one way to answer <code>WHERE email = 'ada@example.com'</code>: it must read every single disk page and evaluate every single row from the first to the last. This is a <b>Sequential Scan (Seq Scan)</b>.</p><p>A sequential scan has a time complexity of <b>O(n)</b>. Ten times as many rows means roughly ten times as much work. In a test on PostgreSQL 17, finding one email among 100,000 rows meant reading all 1,022 table pages and discarding 99,999 rows.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing disk page reading</h2>
-  <p>Trace how a table scan forces the database engine to load thousands of 8KB disk pages into memory.</p>
+  <p>Trace how a table scan forces the database engine to read every 8KB page of the table.</p>
 
   <div id="trace1"></div>
 
@@ -70,12 +70,12 @@
   <ol>
     <li>Run EXPLAIN on an unindexed query in PostgreSQL and observe the 'Seq Scan' plan node.</li>
     <li>Check the table size in megabytes using pg_size_pretty(pg_relation_size('table')).</li>
-    <li>Observe the dramatic CPU usage spike when running sequential scans on large tables.</li>
+    <li>Run it with EXPLAIN (ANALYZE, BUFFERS) and compare 'Rows Removed by Filter' with the number of rows returned.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Markus Winand, *Use The Index, Luke!*, Section: 'Anatomy of an Index'.
+    <a href="https://www.postgresql.org/docs/current/indexes-intro.html">11.1. Introduction to indexes</a> (PostgreSQL documentation). It explains why a query with no index must scan the whole table row by row.
   </div>
 
   <div class="ask-teacher">
@@ -111,15 +111,15 @@
       {
             "title": "No Index: Seq Scan (O(n))",
             "lines": [
-                  "reads 10,000,000 rows one by one",
-                  "massive disk I/O, CPU at 100%"
+                  "reads every row one by one",
+                  "work grows with table size"
             ]
       },
       {
             "title": "B-Tree Index: Seek (O(log n))",
             "lines": [
-                  "traverses 3 tree levels",
-                  "reads exactly 1 row; finishes in 0.05ms!"
+                  "walks a few tree levels",
+                  "fetches only the matching row"
             ]
       }
 ]
@@ -127,10 +127,10 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Table: users (10 million rows, 80,000 disk pages = 640 MB)",
+      "# Table: users (10 million rows, 80,000 disk pages = 625 MB (example figures))",
       "# Query: SELECT * FROM users WHERE email = 'ada@example.com';",
       "# Engine reads page 1, page 2, page 3 ... page 80,000",
-      "# Total work: 640 MB transferred from disk to RAM just to find ONE row!"
+      "# Total work: 625 MB of pages read just to find ONE row!"
 ],
     steps: [
       {
@@ -148,7 +148,7 @@
       {
             "line": 3,
             "vars": {
-                  "cost": "640 MB read penalty for single record lookup"
+                  "cost": "625 MB read for a single record lookup"
             }
       }
 ]
@@ -188,7 +188,7 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "When is a Sequential Scan actually faster and preferred by the database over an index scan?",
-      a: ["When the table is very small (e.g. under 100 rows), or when a query retrieves a large percentage (e.g. 60%) of all rows","When the computer has an SSD drive","Whenever the query contains an ORDER BY clause","Never; sequential scans are always mistakes"],
+      a: ["When the table is very small (only a few pages), or when a query retrieves a large percentage (e.g. 60%) of all rows","When the computer has an SSD drive","Whenever the query contains an ORDER BY clause","Never; sequential scans are always mistakes"],
       c: 0,
       why: "On tiny tables, reading a few contiguous pages sequentially is faster than traversing an index tree."
     },
@@ -200,9 +200,9 @@
     },
     {
       q: "What hardware resource is primarily exhausted by large sequential scans?",
-      a: ["Disk I/O bandwidth and CPU cycles spent scanning memory pages","Graphics card GPU memory","Network broadband data cap","Computer monitor power"],
+      a: ["Disk I/O bandwidth and CPU time spent checking rows","Graphics card GPU memory","Network broadband data cap","Computer monitor power"],
       c: 0,
-      why: "Sequential scans flood memory buffers with disk reads and consume 100% CPU evaluating rows."
+      why: "A sequential scan has to read every page that is not already cached, then check every row."
     },
     {
       q: "What is the table 'heap' in PostgreSQL terminology?",

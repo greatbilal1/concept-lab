@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Readers do not block writers</h2>
-  <p>In older database engines, reading a table acquired a shared lock that blocked anyone from writing, and writing acquired an exclusive lock that blocked anyone from reading. Under heavy traffic, databases ground to a halt.</p><p>Modern databases (PostgreSQL, MySQL InnoDB, Oracle) solve this with <b>Multi-Version Concurrency Control (MVCC)</b>. When a row is updated, the database <i>does not overwrite the old row</i>: it writes a new version of the row with an active transaction ID. <b>Readers look at an older snapshot version, while writers create new versions.</b></p>
+  <p>With plain read and write locks, reading takes a shared lock that blocks writers, and writing takes an exclusive lock that blocks readers. Under heavy traffic, everyone waits.</p><p>PostgreSQL solves this with <b>Multi-Version Concurrency Control (MVCC)</b>. When a row is updated, the database <i>does not overwrite the old row</i>: it writes a new version of the row stamped with its transaction ID. <b>Readers look at an older snapshot version, while writers create new versions.</b></p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing MVCC tuple visibility</h2>
-  <p>Trace how Transaction 102 continues reading Version 1 even after Transaction 105 committed Version 2.</p>
+  <p>Trace how Transaction 102, running at Repeatable Read, continues reading Version 1 even after Transaction 105 committed Version 2.</p>
 
   <div id="trace1"></div>
 
@@ -68,14 +68,14 @@
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Inspect hidden MVCC system columns in PostgreSQL using SELECT cmin, cmax, xmin, xmax FROM table.</li>
+    <li>Inspect hidden MVCC system columns in PostgreSQL using SELECT cmin, cmax, xmin, xmax, * FROM accounts.</li>
     <li>Demonstrate concurrent read-write execution across two terminal sessions.</li>
     <li>Explain why frequent updates create dead tuples that require autovacuum cleanup.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *Concurrency Control — MVCC* (postgresql.org/docs/current/mvcc-intro.html).
+    <a href="https://www.postgresql.org/docs/current/mvcc-intro.html">Concurrency Control: introduction</a> and <a href="https://www.postgresql.org/docs/current/routine-vacuuming.html">Routine Vacuuming</a> (PostgreSQL documentation). They cover snapshots and dead row versions.
   </div>
 
   <div class="ask-teacher">
@@ -113,7 +113,7 @@
             "lines": [
                   "xmin: 100 (created by tx 100)",
                   "xmax: 105 (deleted/updated by tx 105)",
-                  "visible to transactions < 105"
+                  "seen by snapshots taken before 105 committed"
             ]
       },
       {
@@ -121,7 +121,7 @@
             "lines": [
                   "xmin: 105 (created by tx 105)",
                   "xmax: 0 (active)",
-                  "visible to transactions >= 105"
+                  "seen by snapshots taken after 105 committed"
             ]
       }
 ]
@@ -129,10 +129,10 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Transaction 102 starts (snapshot takes note: active tx is 102)",
+      "# Transaction 102 (REPEATABLE READ) runs its first query: snapshot taken",
       "# Transaction 105 updates balance from $100 to $200 and COMMITS",
       "# Transaction 102 queries balance:",
-      "# MVCC check: xmin 105 was created AFTER tx 102 snapshot!",
+      "# MVCC check: tx 105 had not committed when the 102 snapshot was taken",
       "# Result: Transaction 102 reads Version 1 ($100) — consistent snapshot preserved!"
 ],
     steps: [

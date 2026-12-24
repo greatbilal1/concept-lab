@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "RDBMS", def: "Relational Database Management System: software managing structured data organized into relations (tables).", lesson: 1, tags: ["rdbms"] },
       { term: "Table", def: "A structured two-dimensional relation comprising columns with defined datatypes and rows of data.", lesson: 1, tags: ["database"] },
       { term: "Primary key", def: "A column (or set of columns) that uniquely identifies each individual row in a table.", lesson: 2, tags: ["keys"] },
-      { term: "Foreign key", def: "A column referencing the primary key of another table, enforcing referential integrity.", lesson: 2, tags: ["keys"] }
+      { term: "Foreign key", def: "A column referencing a primary key or unique column, usually in another table, enforcing referential integrity.", lesson: 2, tags: ["keys"] }
     ]
   },
   {
@@ -55,7 +55,7 @@ window.TeachGlossary = [
       { term: "Aggregate function", def: "A function (like COUNT, SUM, AVG, MAX, MIN) computing a single summary value from multiple rows.", lesson: 7, tags: ["aggregations"] },
       { term: "GROUP BY", def: "A clause grouping rows sharing identical values in specified columns into summary rows.", lesson: 7, tags: ["sql"] },
       { term: "HAVING clause", def: "A filter predicate applied to aggregated groups after the GROUP BY calculation is performed.", lesson: 8, tags: ["sql"] },
-      { term: "Query planner", def: "The internal database engine component compiling declarative SQL into an optimal execution plan.", lesson: 8, tags: ["engine"] }
+      { term: "Query planner", def: "The internal database engine component choosing an execution plan for a declarative SQL query.", lesson: 8, tags: ["engine"] }
     ]
   }
 ];

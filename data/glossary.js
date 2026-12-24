@@ -7375,7 +7375,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Foreign key",
-    "def": "A column referencing the primary key of another table, enforcing referential integrity.",
+    "def": "A column referencing a primary key or unique column, usually in another table, enforcing referential integrity.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7483,7 +7483,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Query planner",
-    "def": "The internal database engine component compiling declarative SQL into an optimal execution plan.",
+    "def": "The internal database engine component choosing an execution plan for a declarative SQL query.",
     "course": "sql-relational-databases",
     "section": "aggregations",
     "tags": [
@@ -7564,7 +7564,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Normalization",
-    "def": "The systematic process of organizing database schema to eliminate data redundancy and anomalies.",
+    "def": "The systematic process of organizing database schema to reduce data redundancy and anomalies.",
     "course": "database-design",
     "section": "normalization",
     "tags": [
@@ -7780,7 +7780,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Index",
-    "def": "A separate physical data structure (usually a B-tree) enabling fast logarithmic lookup of rows.",
+    "def": "A separate physical data structure (usually a B-tree) enabling fast lookup of rows.",
     "course": "database-indexes-performance",
     "section": "index-foundations",
     "tags": [
@@ -7789,7 +7789,7 @@ window.GLOSSARY = [
   },
   {
     "term": "B-tree",
-    "def": "Balanced Tree: a self-balancing search tree data structure maintaining sorted data for logarithmic seeks.",
+    "def": "A balanced search tree data structure maintaining sorted data for logarithmic seeks.",
     "course": "database-indexes-performance",
     "section": "index-foundations",
     "tags": [
@@ -7843,7 +7843,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Index-only scan",
-    "def": "A high-speed scan satisfying a query entirely from index leaf nodes without touching table heap pages.",
+    "def": "A scan satisfying a query entirely from index leaf nodes skipping table heap pages that are marked all-visible.",
     "course": "database-indexes-performance",
     "section": "query-plans",
     "tags": [
@@ -7861,7 +7861,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Leftmost prefix rule",
-    "def": "The rule mandating that queries must filter by leading composite index columns to utilize the index.",
+    "def": "The rule that queries should filter by leading composite index columns to use the index efficiently.",
     "course": "database-indexes-performance",
     "section": "composite-indexes",
     "tags": [
@@ -7906,7 +7906,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Index bloat",
-    "def": "Unusable empty space inside index leaf pages caused by frequent updates, degrading scan performance.",
+    "def": "Poorly used space in index pages, left after most of their entries are deleted or replaced.",
     "course": "database-indexes-performance",
     "section": "maintenance-costs",
     "tags": [
@@ -7942,7 +7942,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Durability",
-    "def": "The guarantee that committed data changes will survive permanent server crashes, power losses, and reboots.",
+    "def": "The guarantee that committed data changes survive server crashes, power losses, and reboots.",
     "course": "transactions-data-integrity",
     "section": "acid-foundations",
     "tags": [
@@ -8005,7 +8005,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Optimistic locking",
-    "def": "A strategy that detects concurrent collisions at write time using a version or timestamp column without locking.",
+    "def": "A strategy that detects concurrent collisions at write time using a version or timestamp column, holding no lock between read and write.",
     "course": "transactions-data-integrity",
     "section": "locking-concurrency",
     "tags": [
@@ -8014,7 +8014,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Deadlock",
-    "def": "A circular dependency deadlock where two transactions each hold a lock the other needs, blocking each other forever.",
+    "def": "A circular wait where two transactions each hold a lock the other needs; neither can proceed until one is aborted.",
     "course": "transactions-data-integrity",
     "section": "locking-concurrency",
     "tags": [
@@ -8023,7 +8023,7 @@ window.GLOSSARY = [
   },
   {
     "term": "WAL",
-    "def": "Write-Ahead Logging: a durability mechanism writing changes sequentially to an append-only log before modifying heap data.",
+    "def": "Write-Ahead Logging: a durability mechanism writing changes sequentially to an append-only log before the changed data pages are written to disk.",
     "course": "transactions-data-integrity",
     "section": "durability-wal",
     "tags": [
@@ -8032,7 +8032,7 @@ window.GLOSSARY = [
   },
   {
     "term": "fsync",
-    "def": "An operating system system call flushing volatile hard drive write cache buffers to permanent non-volatile storage.",
+    "def": "An operating system call that asks for written data to be pushed from caches to non-volatile storage.",
     "course": "transactions-data-integrity",
     "section": "durability-wal",
     "tags": [
@@ -8059,7 +8059,7 @@ window.GLOSSARY = [
   },
   {
     "term": "JSONB",
-    "def": "PostgreSQL's binary parsed JSON format: slightly slower to write than plain JSON, but vastly faster to query and index.",
+    "def": "PostgreSQL's binary parsed JSON format: slightly slower to write than plain JSON, but significantly faster to process, and indexable.",
     "course": "postgresql",
     "section": "types-jsonb",
     "tags": [
@@ -8167,7 +8167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PITR",
-    "def": "Point-in-Time Recovery: restoring a database to any specific historical millisecond using base backups and WAL logs.",
+    "def": "Point-in-Time Recovery: restoring a database to a chosen point in time using a base backup and archived WAL.",
     "course": "postgresql",
     "section": "operations-backups",
     "tags": [
@@ -16752,7 +16752,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stream processing",
-    "def": "The continuous, real-time ingestion and computation of unbounded event streams with sub-second latency.",
+    "def": "The continuous, real-time ingestion and computation of unbounded event streams with low latency.",
     "course": "data-pipelines-etl",
     "section": "ingestion-and-patterns",
     "tags": [
@@ -16841,7 +16841,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Apache Kafka",
-    "def": "A distributed, partitioned, replicated commit log and event streaming platform capable of handling trillions of events per day.",
+    "def": "A distributed, partitioned, replicated commit log and event streaming platform in which events are kept for a configured retention period.",
     "course": "data-pipelines-etl",
     "section": "ingestion-and-patterns",
     "tags": [
@@ -16851,7 +16851,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Consumer offset",
-    "def": "A sequential integer assigned to each record in a Kafka partition that tracks the consumer group's read progress.",
+    "def": "The sequential position of a record in a Kafka partition. A consumer group's committed offset marks the next record it will read.",
     "course": "data-pipelines-etl",
     "section": "ingestion-and-patterns",
     "tags": [

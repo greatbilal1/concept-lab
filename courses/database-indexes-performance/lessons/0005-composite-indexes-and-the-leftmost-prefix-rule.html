@@ -37,22 +37,22 @@
   </div>
 
   <h2><span class="n">1</span>The phonebook analogy: column order is king</h2>
-  <p>A telephone directory is an index sorted by <b>(Last Name, First Name)</b>. You can quickly find everyone named 'Smith'. You can quickly find 'Smith, John'. But can you quickly find everyone whose first name is 'John' regardless of last name?</p><p>No! You would have to read every single page. A <b>Composite Index</b> on <code>(A, B)</code> is sorted by A first, and by B only within matching A values. This is the <b>Leftmost Prefix Rule</b>: an index on <code>(A, B, C)</code> can accelerate queries on <code>(A)</code>, <code>(A, B)</code>, and <code>(A, B, C)</code>, but is completely useless for queries on <code>(B)</code> or <code>(C)</code> alone.</p>
+  <p>A telephone directory is an index sorted by <b>(Last Name, First Name)</b>. You can quickly find everyone named 'Smith'. You can quickly find 'Smith, John'. But can you quickly find everyone whose first name is 'John' regardless of last name?</p><p>No! You would have to read every single page. A <b>Composite Index</b> on <code>(A, B)</code> is sorted by A first, and by B only within matching A values. This is the <b>Leftmost Prefix Rule</b>: an index on <code>(A, B, C)</code> can accelerate queries on <code>(A)</code>, <code>(A, B)</code>, and <code>(A, B, C)</code>, but is usually no help for queries on <code>(B)</code> or <code>(C)</code> alone.</p><p>One exception: PostgreSQL 18 and later can <b>skip scan</b>, jumping through the index once per distinct value of A. This pays off only when A has few distinct values.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    Composite indexes are sorted left-to-right; queries must filter on leading columns to use the index.
+    Composite indexes are sorted left-to-right; queries should filter on leading columns to use the index well.
   </div>
 
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>The Leftmost Prefix matrix</h2>
-  <p>Understand which WHERE clause combinations can utilize an index on (A, B, C).</p>
+  <p>Understand which WHERE clause combinations use an index on (A, B, C) efficiently.</p>
 
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing composite index sorting</h2>
-  <p>Trace how a composite index on (status, created_at) satisfies both filtering and sorting in one seek.</p>
+  <p>Trace how a composite index on (status, created_at) satisfies both filtering and sorting in one pass.</p>
 
   <div id="trace1"></div>
 
@@ -69,13 +69,13 @@
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Create a composite index on (user_id, status) and test queries filtering on user_id alone.</li>
-    <li>Verify in EXPLAIN that filtering on status alone fails to use the index.</li>
+    <li>Check in EXPLAIN what filtering on status alone does: often a sequential scan.</li>
     <li>Replace two redundant single-column indexes with one well-ordered composite index.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Markus Winand, *Use The Index, Luke!*, Section: 'The Concatenated Index'.
+    <a href="https://www.postgresql.org/docs/current/indexes-multicolumn.html">11.3. Multicolumn Indexes</a> (PostgreSQL documentation). It states which conditions narrow a B-tree scan and describes skip scan.
   </div>
 
   <div class="ask-teacher">
@@ -100,10 +100,10 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "If an index exists on '(tenant_id, created_at)', can it be used by 'WHERE created_at >= '2026-01-01''?",
+    q: "If an index exists on '(tenant_id, created_at)', will it usually serve 'WHERE created_at >= '2026-01-01'' efficiently?",
     a: ["No, because the query skips the leading column (tenant_id), violating the Leftmost Prefix rule","Yes, composite indexes work in any arbitrary order","Only on mobile SQLite databases","Yes, if created_at is a timestamp"],
     c: 0,
-    why: "Skipping the leftmost column prevents B-tree range traversal; a separate index on created_at is needed."
+    why: "Without tenant_id the matching entries are scattered through the index. Unless a skip scan applies (PostgreSQL 18+, few tenants), add an index on created_at."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -116,7 +116,7 @@
             ]
       },
       {
-            "title": "CAN Use Index",
+            "title": "Uses Index Well",
             "lines": [
                   "WHERE A = 1",
                   "WHERE A = 1 AND B = 2",
@@ -124,7 +124,7 @@
             ]
       },
       {
-            "title": "CANNOT Use Index",
+            "title": "Usually Cannot",
             "lines": [
                   "WHERE B = 2 (skips A)",
                   "WHERE C = 3 (skips A & B)",
@@ -164,7 +164,7 @@
       {
             "line": 4,
             "vars": {
-                  "result": "delivers 10 rows in 0.04ms"
+                  "result": "stops after 10 rows (Index Scan Backward, no Sort step)"
             }
       }
 ]
@@ -194,7 +194,7 @@
             "a": [
                   "range"
             ],
-            "why": "Range filters halt index traversal for subsequent columns."
+            "why": "A range condition stops later columns from narrowing the part of the index scanned."
       }
 ]
   });
@@ -202,7 +202,7 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "What is the 'Leftmost Prefix Rule' in composite indexing?",
-      a: ["A composite index on (A, B, C) can only be used by queries that filter by column A, or (A, B), or (A, B, C)","The leftmost column must always be named 'id'","Indexes can only be placed on the left side of the table","The query must be written in English read from left to right"],
+      a: ["A composite index on (A, B, C) works best for queries that filter by column A, or (A, B), or (A, B, C)","The leftmost column must always be named 'id'","Indexes can only be placed on the left side of the table","The query must be written in English read from left to right"],
       c: 0,
       why: "B-trees are sorted hierarchically from the first column to the last."
     },
@@ -210,13 +210,13 @@
       q: "What is the general golden rule for column ordering in composite indexes?",
       a: ["Equality columns first, then Range/Sort columns (Equality first, then Range)","Range columns first, then Equality columns","Alphabetical order of column names","Put the shortest column name first"],
       c: 0,
-      why: "Range filters (<, >) prevent the index from using subsequent columns for filtering or sorting."
+      why: "After a range condition (<, >), later columns are still checked in the index but no longer narrow the part scanned."
     },
     {
       q: "If you have an index on (A, B), do you also need a separate index on (A)?",
-      a: ["No, the index on (A, B) already acts as an index on (A) alone due to the leftmost prefix rule","Yes, every single column must have its own standalone index","Only if column A is a number","Yes, otherwise the database throws a duplicate key error"],
+      a: ["Usually not: the index on (A, B) can serve queries on A alone thanks to the leftmost prefix rule","Yes, every single column must have its own standalone index","Only if column A is a number","Yes, otherwise the database throws a duplicate key error"],
       c: 0,
-      why: "An index on (A, B) fully covers queries filtering by A alone; a separate index on A is pure waste."
+      why: "An index on (A, B) serves queries filtering by A alone, so a separate index on A mostly adds write and disk cost."
     },
     {
       q: "How does a composite index on (tenant_id, created_at) satisfy 'ORDER BY created_at DESC'?",

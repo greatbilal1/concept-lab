@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The spectrum of isolation</h2>
-  <p>The 'I' in ACID stands for <b>Isolation</b>: ideally, every transaction should execute as if it were the only transaction in the universe (<b>Serializable</b>). But perfect isolation is computationally expensive and reduces throughput.</p><p>To balance performance with correctness, ANSI SQL defined four standard <b>Isolation Levels</b>: <b>Read Uncommitted</b>, <b>Read Committed</b> (industry default), <b>Repeatable Read</b>, and <b>Serializable</b>. Higher levels prevent more concurrency anomalies at the expense of concurrency.</p>
+  <p>The 'I' in ACID stands for <b>Isolation</b>: ideally, every transaction should execute as if it were the only transaction in the universe (<b>Serializable</b>). But perfect isolation is computationally expensive and reduces throughput.</p><p>To balance performance with correctness, ANSI SQL defined four standard <b>Isolation Levels</b>: <b>Read Uncommitted</b>, <b>Read Committed</b> (PostgreSQL's default), <b>Repeatable Read</b>, and <b>Serializable</b>. Higher levels prevent more concurrency anomalies at the expense of concurrency. PostgreSQL is stricter than the standard in two places: Read Uncommitted behaves like Read Committed, and Repeatable Read also blocks phantoms.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -69,13 +69,13 @@
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Check your current database isolation level using SHOW transaction_isolation.</li>
-    <li>Set transaction isolation level using SET TRANSACTION ISOLATION LEVEL REPEATABLE READ.</li>
+    <li>Inside a transaction, after BEGIN, run SET TRANSACTION ISOLATION LEVEL REPEATABLE READ.</li>
     <li>Demonstrate a non-repeatable read across two concurrent psql terminal sessions.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    ANSI/ISO SQL-92 Standard: *Transaction Isolation Levels* & Berenson et al., *A Critique of ANSI SQL Isolation Levels* (SIGMOD, 1995).
+    <a href="https://www.postgresql.org/docs/current/transaction-iso.html">Transaction Isolation</a> (PostgreSQL documentation). It has the table of the four levels and what PostgreSQL does differently from the SQL standard.
   </div>
 
   <div class="ask-teacher">
@@ -100,10 +100,10 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the default transaction isolation level in PostgreSQL and most enterprise databases?",
+    q: "What is the default transaction isolation level in PostgreSQL?",
     a: ["Read Committed (transactions only see data that has already been committed)","Read Uncommitted (dirty reads allowed)","Serializable (perfect isolation)","Repeatable Read"],
     c: 0,
-    why: "Read Committed is the default in PostgreSQL, SQL Server, and Oracle, balancing safety and speed."
+    why: "Read Committed is the default in PostgreSQL: each statement sees only data committed before it began."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -111,8 +111,8 @@
       {
             "title": "Read Uncommitted",
             "lines": [
-                  "vulnerable to Dirty Reads",
-                  "rarely used in production"
+                  "standard allows Dirty Reads",
+                  "PostgreSQL treats it as Read Committed"
             ]
       },
       {
@@ -126,7 +126,7 @@
             "title": "Repeatable Read",
             "lines": [
                   "prevents Dirty & Non-Repeatable Reads",
-                  "consistent snapshot view"
+                  "standard allows Phantoms; PostgreSQL does not"
             ]
       },
       {
@@ -206,13 +206,13 @@
     },
     {
       q: "How does 'Repeatable Read' isolation prevent non-repeatable reads?",
-      a: ["It creates a consistent snapshot of the database at transaction start; all queries see the database frozen at that instant","It locks the entire database against all other users","It prevents other users from logging in","It caches queries in the client web browser"],
+      a: ["It creates a consistent snapshot at the first query in the transaction; later queries see the database as of that instant","It locks the entire database against all other users","It prevents other users from logging in","It caches queries in the client web browser"],
       c: 0,
       why: "Snapshot isolation guarantees that re-reading a row returns the exact same snapshot version."
     },
     {
       q: "What error does PostgreSQL throw if two concurrent transactions conflict under Serializable isolation?",
-      a: ["ERROR: could not serialize access due to read/write dependencies (40001 serialization_failure)","FATAL: Database corrupted","A NullPointerException","The query hangs forever"],
+      a: ["ERROR: could not serialize access due to read/write dependencies among transactions (40001 serialization_failure)","FATAL: Database corrupted","A NullPointerException","The query hangs forever"],
       c: 0,
       why: "Serializable engines abort one of the conflicting transactions, requiring the application to retry."
     },

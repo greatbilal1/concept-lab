@@ -25,8 +25,8 @@ window.TeachGlossary = [
   {
     id: "index-foundations", title: "B-Trees & Scan Types",
     terms: [
-      { term: "Index", def: "A separate physical data structure (usually a B-tree) enabling fast logarithmic lookup of rows.", lesson: 1, tags: ["indexing"] },
-      { term: "B-tree", def: "Balanced Tree: a self-balancing search tree data structure maintaining sorted data for logarithmic seeks.", lesson: 2, tags: ["b-tree"] },
+      { term: "Index", def: "A separate physical data structure (usually a B-tree) enabling fast lookup of rows.", lesson: 1, tags: ["indexing"] },
+      { term: "B-tree", def: "A balanced search tree data structure maintaining sorted data for logarithmic seeks.", lesson: 2, tags: ["b-tree"] },
       { term: "Sequential scan", def: "A scan operation reading every database page and row in table storage from start to finish.", lesson: 1, tags: ["scans"] },
       { term: "Index scan", def: "A two-phase scan traversing a B-tree to find pointers, then fetching corresponding rows from the table heap.", lesson: 1, tags: ["scans"] }
     ]
@@ -37,14 +37,14 @@ window.TeachGlossary = [
       { term: "EXPLAIN", def: "An SQL command displaying the physical execution plan chosen by the query optimizer without executing it.", lesson: 3, tags: ["explain"] },
       { term: "EXPLAIN ANALYZE", def: "An SQL command that actually executes the query and reports true runtime measurements alongside estimates.", lesson: 4, tags: ["explain"] },
       { term: "Cost estimate", def: "The query planner's arbitrary unit calculating anticipated disk I/O and CPU work for a plan node.", as: ["cost"], lesson: 3, tags: ["optimizer"] },
-      { term: "Index-only scan", def: "A high-speed scan satisfying a query entirely from index leaf nodes without touching table heap pages.", lesson: 4, tags: ["scans"] }
+      { term: "Index-only scan", def: "A scan satisfying a query entirely from index leaf nodes skipping table heap pages that are marked all-visible.", lesson: 4, tags: ["scans"] }
     ]
   },
   {
     id: "composite-indexes", title: "Composite Indexes & Sizing",
     terms: [
       { term: "Composite index", def: "An index created across multiple columns in a specified left-to-right order.", lesson: 5, tags: ["indexing"] },
-      { term: "Leftmost prefix rule", def: "The rule mandating that queries must filter by leading composite index columns to utilize the index.", lesson: 5, tags: ["b-tree"] },
+      { term: "Leftmost prefix rule", def: "The rule that queries should filter by leading composite index columns to use the index efficiently.", lesson: 5, tags: ["b-tree"] },
       { term: "Covering index", def: "An index containing all columns requested by a query (often using INCLUDE), enabling index-only scans.", lesson: 6, tags: ["indexing"] },
       { term: "Partial index", def: "An index built over a subset of rows filtered by a WHERE clause (e.g. WHERE status = 'pending').", lesson: 6, tags: ["indexing"] }
     ]
@@ -54,7 +54,7 @@ window.TeachGlossary = [
     terms: [
       { term: "GIN index", def: "Generalized Inverted Index: an index format optimized for arrays, full-text search, and JSONB documents.", lesson: 7, tags: ["postgres"] },
       { term: "Write penalty", def: "The CPU and disk I/O overhead imposed on INSERT, UPDATE, and DELETE operations to update indexes.", lesson: 8, tags: ["performance"] },
-      { term: "Index bloat", def: "Unusable empty space inside index leaf pages caused by frequent updates, degrading scan performance.", lesson: 8, tags: ["maintenance"] }
+      { term: "Index bloat", def: "Poorly used space in index pages, left after most of their entries are deleted or replaced.", lesson: 8, tags: ["maintenance"] }
     ]
   }
 ];

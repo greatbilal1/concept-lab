@@ -37,11 +37,11 @@
   </div>
 
   <h2><span class="n">1</span>When 3NF meets high traffic</h2>
-  <p>In pure 3NF, querying an article with its author, category, tags, and comment count requires joining five tables. At 50,000 queries per second, calculating <code>COUNT(comments.id)</code> on every page render will melt your database CPU.</p><p><b>Intentional Denormalization</b> is the deliberate introduction of duplicate data or precomputed values (such as adding a <code>cached_comment_count</code> directly onto the <code>articles</code> table). It is not sloppy design: it is an intentional trade-off that trades write complexity for instant $O(1)$ read speed.</p>
+  <p>In pure 3NF, querying an article with its author, category, tags, and comment count requires joining several tables. On a busy page, calculating <code>COUNT(comments.id)</code> on every render can become a real cost.</p><p><b>Intentional Denormalization</b> is the deliberate introduction of duplicate data or precomputed values (such as adding a <code>cached_comment_count</code> directly onto the <code>articles</code> table). It is not sloppy design: it is an intentional trade-off that trades write complexity for a cheap read.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    Denormalization trades write overhead and synchronization complexity for instant read performance.
+    Denormalization trades write overhead and synchronization complexity for faster reads.
   </div>
 
   <div id="predict1"></div>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Bill Karwin, *SQL Antipatterns*, Chapter 10: 'Phantom Files' & Chapter 21: 'Cryptic Column'.
+    <a href="https://www.postgresql.org/docs/current/rules-materializedviews.html">Materialized Views</a> (PostgreSQL documentation). It shows how stored query results are refreshed and when stale data is acceptable.
   </div>
 
   <div class="ask-teacher">
@@ -138,7 +138,7 @@
       "# Product Catalog: Book price = $20",
       "# Ada buys Book today -> order_items copies price_cents = 2000",
       "# Next month: Publisher raises Book price to $30 in catalog",
-      "# Ada's past invoice still displays $20! (Intentional snapshot redundancy preserves legal truth)"
+      "# Ada's past invoice still displays $20! (It records what was charged, not today's price)"
 ],
     steps: [
       {
@@ -162,7 +162,7 @@
       {
             "line": 3,
             "vars": {
-                  "historical_integrity": "past invoice remains legally accurate at $20"
+                  "historical_integrity": "past invoice still shows the $20 charged"
             }
       }
 ]
@@ -205,16 +205,16 @@
       why: "Premature denormalization introduces bugs; only optimize when real metrics justify the trade-off."
     },
     {
-      q: "Why is copying 'price_at_purchase' into an order_items table considered a necessary denormalization?",
+      q: "Why is copying 'price_at_purchase' into an order_items table needed, even though it looks like denormalization?",
       a: ["It preserves historical financial truth: if the catalog price changes next year, past invoices remain accurate","Because SQL databases forbid referencing product tables from orders","It saves hard drive storage space","It prevents the server from needing memory"],
       c: 0,
       why: "Historical snapshots are business requirements: past financial records must not mutate when prices change."
     },
     {
       q: "What is a Materialized View?",
-      a: ["A query result physically computed and stored on disk like a table, refreshed on a periodic schedule","A 3D virtual reality display for database administrators","A view that deletes all data after twenty seconds","A visual chart showing database CPU usage"],
+      a: ["A query result physically computed and stored on disk like a table, refreshed when you run REFRESH (often on a schedule)","A 3D virtual reality display for database administrators","A view that deletes all data after twenty seconds","A visual chart showing database CPU usage"],
       c: 0,
-      why: "Materialized views persist precalculated complex joins to provide instant read performance."
+      why: "Materialized views persist precalculated complex joins so reads are fast, at the cost of possibly stale data."
     },
     {
       q: "What mechanism is commonly used inside databases to keep denormalized counters synchronized automatically?",

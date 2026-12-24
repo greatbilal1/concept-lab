@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">Reading query plans with EXPLAIN ANALYZE</h1>
   <p class="lesson-lede">
-    Stop guessing why queries are slow. Learn how to run EXPLAIN (ANALYZE, BUFFERS) to see actual execution times, memory usage, and the exact node where time is lost.
+    Stop guessing why queries are slow. Learn how to run EXPLAIN (ANALYZE, BUFFERS) to see actual execution times, buffer usage, and the node where time is lost.
   </p>
 
   <div class="lesson-meta">
@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>From estimates to ground truth</h2>
-  <p><code>EXPLAIN</code> shows what the planner <i>thinks</i> will happen. But to see what <i>actually</i> happened, you must run <b>EXPLAIN (ANALYZE, BUFFERS)</b>. This command executes the query in real time and reports actual elapsed time (in milliseconds) and actual row counts.</p><p>WARNING: <b>EXPLAIN ANALYZE actually executes the statement!</b> If you run <code>EXPLAIN ANALYZE DELETE FROM users;</code>, you will actually delete all your users! Always wrap mutations in a transaction and rollback when testing.</p>
+  <p><code>EXPLAIN</code> shows what the planner <i>thinks</i> will happen. But to see what <i>actually</i> happened, you must run <b>EXPLAIN (ANALYZE, BUFFERS)</b>. This command executes the query in real time and reports actual elapsed time (in milliseconds) and actual row counts. (Since PostgreSQL 18, ANALYZE includes BUFFERS automatically.)</p><p>WARNING: <b>EXPLAIN ANALYZE actually executes the statement!</b> If you run <code>EXPLAIN ANALYZE DELETE FROM users;</code>, you will actually delete all your users! Always wrap mutations in a transaction and rollback when testing.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -46,8 +46,8 @@
 
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The three primary scan nodes</h2>
-  <p>Recognize the three fundamental scan strategies in execution plan outputs.</p>
+  <h2><span class="n">2</span>Three common scan nodes</h2>
+  <p>Recognize three scan strategies you will see in plans. (There are others, such as the Bitmap Heap Scan.)</p>
 
   <div id="diagram1"></div>
 
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *EXPLAIN* (postgresql.org/docs/current/sql-explain.html).
+    <a href="https://www.postgresql.org/docs/current/sql-explain.html">EXPLAIN</a> (PostgreSQL documentation). It covers ANALYZE really running the statement, BUFFERS, and the BEGIN ... ROLLBACK precaution.
   </div>
 
   <div class="ask-teacher">
@@ -123,10 +123,10 @@
             ]
       },
       {
-            "title": "Index Only Scan (Fastest)",
+            "title": "Index Only Scan (often fastest)",
             "lines": [
                   "all requested columns in index",
-                  "zero heap page reads!"
+                  "skips the heap for all-visible pages"
             ]
       }
 ]
@@ -135,29 +135,29 @@
   TeachWidgets.trace("#trace1", {
     code: [
       "# EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM users WHERE email = 'ada@example.com';",
-      "Index Scan using idx_email on users (cost=0.29..8.30 rows=1) (actual time=0.042..0.043 rows=1 loops=1)",
+      "Index Scan using idx_email on users (cost=0.42..8.44 rows=1 width=47) (actual time=0.001..0.002 rows=1 loops=1)",
       "  Index Cond: (email = 'ada@example.com')",
-      "  Buffers: shared hit=3",
-      "Planning Time: 0.120 ms",
-      "Execution Time: 0.065 ms"
+      "  Buffers: shared hit=4",
+      "Planning Time: 0.008 ms",
+      "Execution Time: 0.003 ms"
 ],
     steps: [
       {
             "line": 1,
             "vars": {
-                  "scan_type": "Index Scan used; completed in 0.043ms"
+                  "scan_type": "Index Scan used; node finished in 0.002ms (PostgreSQL 17, 100,000 rows)"
             }
       },
       {
             "line": 3,
             "vars": {
-                  "memory": "shared hit=3 (all 3 pages found in RAM cache; zero disk reads!)"
+                  "memory": "shared hit=4 (all 4 pages were already in PostgreSQL's cache)"
             }
       },
       {
             "line": 5,
             "vars": {
-                  "duration": "total query execution completed in 65 microseconds"
+                  "duration": "total execution took 3 microseconds; your timings will differ"
             }
       }
 ]
@@ -168,7 +168,7 @@
     lines: [
       "The flag that actually executes a query to measure runtime is <0>.",
       "The flag reporting buffer cache hits and disk reads is <1>.",
-      "The fastest scan node that avoids reading table heap pages is Index <2> Scan."
+      "The scan node that can avoid reading table heap pages is Index <2> Scan."
 ],
     blanks: [
       {
@@ -181,7 +181,7 @@
             "a": [
                   "BUFFERS"
             ],
-            "why": "BUFFERS reveals whether pages came from RAM (hit) or disk (read)."
+            "why": "BUFFERS shows whether pages were found in PostgreSQL's cache (hit) or had to be read in (read)."
       },
       {
             "a": [
@@ -195,21 +195,21 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "What does 'Buffers: shared hit=4 read=0' mean in an EXPLAIN (ANALYZE, BUFFERS) report?",
-      a: ["All 4 required 8KB pages were already cached in server RAM (hit), requiring zero physical disk reads","The query failed 4 times before succeeding","The database deleted 4 buffer files","The query returned 4 rows"],
+      a: ["All 4 required 8KB pages were already in PostgreSQL's cache (hit), so none had to be read in","The query failed 4 times before succeeding","The database deleted 4 buffer files","The query returned 4 rows"],
       c: 0,
       why: "shared hit means the page was found in PostgreSQL's shared_buffers RAM cache."
     },
     {
       q: "What is an 'Index Only Scan'?",
-      a: ["A scan where all columns requested by SELECT and WHERE are present in the index leaf pages, avoiding heap reads entirely","A scan that only runs on index creation","A scan that deletes the table heap","A query that cannot use WHERE clauses"],
+      a: ["A scan where all columns requested by SELECT and WHERE are present in the index leaf pages, so the heap is skipped for pages marked all-visible","A scan that only runs on index creation","A scan that deletes the table heap","A query that cannot use WHERE clauses"],
       c: 0,
-      why: "If all required data lives in the index, the engine never touches the table heap file."
+      why: "The index supplies the values. PostgreSQL still visits the heap for rows on pages not marked all-visible (see Heap Fetches)."
     },
     {
-      q: "What red flag in EXPLAIN ANALYZE indicates that table statistics are severely out of date?",
+      q: "What red flag in EXPLAIN ANALYZE suggests that table statistics may be out of date?",
       a: ["A massive difference between estimated rows (e.g. rows=1) and actual rows (e.g. actual rows=500000)","The query plan is printed in red font","Execution time is measured in seconds","The query plan contains more than three lines"],
       c: 0,
-      why: "When estimated rows diverges radically from actual rows, the planner is operating on blind statistics."
+      why: "A large gap means the planner misjudged the data. Stale statistics are a common cause; run ANALYZE and check again."
     },
     {
       q: "Why should you be extremely cautious running EXPLAIN ANALYZE on a production server?",
