@@ -201,6 +201,20 @@ const TESTS = {
     assert.match(await tab.run("document.getElementById('continueCard').innerText"), /Continue where you left off/);
   },
 
+  "progress can be reset, after asking": async (tab) => {
+    await tab.open("progress.html");
+    await tab.run("localStorage.setItem('teachlab:data-structures:progress', '[1]'); localStorage.setItem('teachlab:data-structures:lab:1:x', 'code'); localStorage.setItem('labby_api_model', 'kept')");
+    await tab.open("progress.html");
+    await tab.run("window.confirm = () => false; document.getElementById('resetAll').click()");
+    assert.strictEqual(await tab.run("localStorage.getItem('teachlab:data-structures:progress')"), "[1]", "cancel erased progress");
+    await tab.run("window.confirm = () => true; document.getElementById('resetAll').click()");
+    assert.deepStrictEqual(await tab.run("Object.keys(localStorage).filter(k => k.startsWith('teachlab:'))"), []);
+    assert.strictEqual(await tab.run("localStorage.getItem('labby_api_model')"), "kept");
+    assert.match(await tab.run("document.getElementById('progressPage').innerText"), /Nothing finished yet/);
+    assert.strictEqual(await tab.run("document.getElementById('continueCard').hidden"), true);
+    await tab.run("localStorage.removeItem('labby_api_model')");
+  },
+
   "search finds a lesson": async (tab) => {
     await tab.open("index.html");
     await tab.run("var s = document.getElementById('siteSearch'); s.focus(); s.value = 'stacks'; s.dispatchEvent(new Event('input'))");
