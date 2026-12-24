@@ -50,7 +50,7 @@ window.TeachGlossary = [
       { term: "Parameter annotation", def: "A type written after a parameter name, describing what the function accepts.", lesson: 2, tags: ["python", "types"] },
       { term: "Return annotation", def: "A type written after the arrow, describing what the function returns.", lesson: 2, tags: ["python", "types"] },
       { term: "Variable annotation", def: "A type written after a variable name, describing what it will hold.", lesson: 2, tags: ["python", "types"] },
-      { term: "None return", def: "The annotation for a function that returns nothing useful, written as -> None.", lesson: 2, tags: ["python", "types"] },
+      { term: "None return", def: "The annotation for a function that returns nothing useful, written as -> None.", as: ["None"], lesson: 2, tags: ["python", "types"] },
       { term: "int / float / str / bool", def: "The four built-in scalar types used most often in annotations.", lesson: 3, tags: ["python", "types"] },
       { term: "Any", def: "The escape hatch type that disables checking for a value.", lesson: 3, tags: ["python", "types"] },
       { term: "object", def: "The type that accepts every value, useful when you truly mean anything.", lesson: 3, tags: ["python", "types"] },
@@ -64,7 +64,7 @@ window.TeachGlossary = [
   {
     id: "generics", title: "Generics", terms: [
       { term: "Generic", def: "A type that takes other types as parameters, such as list[int].", lesson: 5, tags: ["python", "types"] },
-      { term: "Type parameter", def: "The type argument written inside brackets, such as the int in list[int].", lesson: 5, tags: ["python", "types"] },
+      { term: "Type parameter", def: "The type argument written inside brackets, such as the int in list[int].", as: ["TypeVar"], lesson: 5, tags: ["python", "types"] },
       { term: "list / dict / set / tuple", def: "The built-in collections, each annotated with the type of what it holds.", lesson: 5, tags: ["python", "types"] },
       { term: "TypeVar", def: "A placeholder type used to express that two positions must share the same type.", lesson: 5, tags: ["python", "types"] },
       { term: "Type alias", def: "A name given to a type expression so it can be reused and read clearly.", lesson: 6, tags: ["python", "types"] },
@@ -81,7 +81,7 @@ window.TeachGlossary = [
       { term: "mypy", def: "The most widely used static type checker for Python.", lesson: 8, tags: ["python", "tooling"] },
       { term: "Type error", def: "A mismatch between an annotation and how a value is actually used.", lesson: 8, tags: ["python", "tooling"] },
       { term: "Strict mode", def: "A checker configuration that refuses to silently ignore unannotated code.", lesson: 8, tags: ["python", "tooling"] },
-      { term: "Type stub", def: "A .pyi file that declares types for code without changing the code itself.", lesson: 8, tags: ["python", "tooling"] },
+      { term: "Type stub", def: "A .pyi file that declares types for code without changing the code itself.", as: ["stub"], lesson: 8, tags: ["python", "tooling"] },
       { term: "__annotations__", def: "The dictionary holding a module or function's annotations at runtime.", lesson: 9, tags: ["python", "types"] },
       { term: "get_type_hints", def: "The helper that resolves annotations, including forward references, at runtime.", lesson: 9, tags: ["python", "types"] },
       { term: "Forward reference", def: "An annotation written as a string because the name is not defined yet.", lesson: 9, tags: ["python", "types"] },
@@ -92,7 +92,7 @@ window.TeachGlossary = [
     id: "together", title: "Together", terms: [
       { term: "Runtime validation", def: "Checking types while the program runs, using the annotations as data.", lesson: 10, tags: ["python", "types"] },
       { term: "Type coverage", def: "The proportion of a codebase that carries useful annotations.", lesson: 10, tags: ["python", "types"] },
-      { term: "Incremental adoption", def: "Adding annotations to an existing codebase gradually, file by file.", lesson: 10, tags: ["python", "types"] }
+      { term: "Incremental adoption", def: "Adding annotations to an existing codebase gradually, file by file.", as: ["gradually"], lesson: 10, tags: ["python", "types"] }
     ]
   }
 ];

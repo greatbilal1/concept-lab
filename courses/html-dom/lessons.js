@@ -37,16 +37,16 @@ window.TeachGlossary = [
       { term: "DOM", def: "Document Object Model: a live in-memory tree representation of an HTML document created by the browser.", lesson: 3, tags: ["dom"] },
       { term: "Node", def: "The generic base interface for all objects in the DOM tree, including elements, text chunks, and comments.", lesson: 4, tags: ["dom"] },
       { term: "Element", def: "A specific node type corresponding to an HTML tag, possessing attributes, tag names, and child elements.", lesson: 4, tags: ["dom"] },
-      { term: "DOM parsing", def: "The process where a browser tokenizes raw HTML markup bytes into tokens and constructs tree nodes.", lesson: 3, tags: ["browser"] }
+      { term: "DOM parsing", def: "The process where a browser tokenizes raw HTML markup bytes into tokens and constructs tree nodes.", as: ["Document Object Model","DOM"], lesson: 3, tags: ["browser"] }
     ]
   },
   {
     id: "forms-inputs", title: "Forms & User Input",
     terms: [
-      { term: "Form element", def: "An interactive document section (<form>) collecting user inputs and submitting them to a server.", lesson: 5, tags: ["forms"] },
-      { term: "Label association", def: "Linking an input to a <label> using matching for and id attributes for accessibility and touch targets.", lesson: 5, tags: ["a11y","forms"] },
-      { term: "Client validation", def: "Browser-enforced constraints (required, type=email, pattern) checked before form submission.", lesson: 5, tags: ["forms"] },
-      { term: "Responsive image", def: "An image implementation (<picture> or srcset) serving optimized file sizes tailored to display density.", lesson: 6, tags: ["media"] }
+      { term: "Form element", def: "An interactive document section (&lt;form&gt;) collecting user inputs and submitting them to a server.", as: ["form"], lesson: 5, tags: ["forms"] },
+      { term: "Label association", def: "Linking an input to a &lt;label&gt; using matching for and id attributes for accessibility and touch targets.", lesson: 5, tags: ["a11y","forms"] },
+      { term: "Client validation", def: "Browser-enforced constraints (required, type=email, pattern) checked before form submission.", as: ["validation"], lesson: 5, tags: ["forms"] },
+      { term: "Responsive image", def: "An image implementation (&lt;picture&gt; or srcset) serving optimized file sizes tailored to display density.", lesson: 6, tags: ["media"] }
     ]
   },
   {

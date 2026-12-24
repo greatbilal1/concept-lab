@@ -45,8 +45,8 @@ window.TeachGlossary = [
       { term: "Sorting", def: "Rearranging a collection so its items are in a defined order — usually smallest to largest. It is the setup step that makes fast searching possible.", lesson: 4, tags: ["sorting", "fundamentals"] },
       { term: "Selection sort", def: "Repeatedly scan the unsorted part for the smallest remaining item and swap it into place. Simple, but it always does about $n^2/2$ comparisons.", lesson: 4, tags: ["sorting", "algorithm"] },
       { term: "Insertion sort", def: "Take the next item and slide it left until it sits in the right place, like sorting a hand of playing cards. Fast on nearly-sorted data.", lesson: 4, tags: ["sorting", "algorithm"] },
-      { term: "In-place sort", def: "A sort that rearranges the items inside the original array, using only a constant amount of extra memory.", lesson: 4, tags: ["sorting", "memory"] },
-      { term: "Stable sort", def: "A sort that keeps items with equal keys in their original relative order — important when you sort by one field after another.", lesson: 4, tags: ["sorting", "property"] },
+      { term: "In-place sort", def: "A sort that rearranges the items inside the original array, using only a constant amount of extra memory.", as: ["in-place"], lesson: 4, tags: ["sorting", "memory"] },
+      { term: "Stable sort", def: "A sort that keeps items with equal keys in their original relative order — important when you sort by one field after another.", as: ["stable"], lesson: 4, tags: ["sorting", "property"] },
       { term: "Merge sort", def: "Split the list in half, sort each half the same way, then merge the two sorted halves. Guaranteed $O(n \\log n)$ and the classic divide-and-conquer example.", lesson: 5, tags: ["sorting", "algorithm"] },
       { term: "Merge", def: "The combine step of merge sort: walk two sorted lists in parallel, always taking the smaller front item, until both are empty.", lesson: 5, tags: ["sorting", "algorithm"] },
       { term: "Divide and conquer", def: "A strategy that splits a problem into smaller copies of itself, solves those, then combines the results. Merge sort and binary search are both examples.", lesson: 5, tags: ["method", "strategy"] }
@@ -57,10 +57,10 @@ window.TeachGlossary = [
     terms: [
       { term: "Searching", def: "Looking through a collection for a particular item, or for the position where it belongs.", lesson: 2, tags: ["searching", "fundamentals"] },
       { term: "Linear search", def: "Check every item from the start until you find the target or run out. Works on any list, sorted or not, but takes $O(n)$ time.", lesson: 2, tags: ["searching", "algorithm"] },
-      { term: "Sentinel", def: "A value placed at the end of a list so the search loop does not need a separate bounds check on every iteration.", lesson: 2, tags: ["searching", "technique"] },
+      { term: "Sentinel", def: "A value placed at the end of a list so the search loop does not need a separate bounds check on every iteration.", as: ["-1"], lesson: 2, tags: ["searching", "technique"] },
       { term: "Binary search", def: "Repeatedly halve a <b>sorted</b> range by comparing the target with the middle item. Finds any item in about $\\log_2 n$ steps.", lesson: 3, tags: ["searching", "algorithm"] },
       { term: "Sorted precondition", def: "The requirement that the data is already in order. Binary search is meaningless without it — this is the most common bug in the algorithm.", lesson: 3, tags: ["searching", "correctness"] },
-      { term: "Midpoint", def: "The index halfway between the low and high ends of the current range, computed as <code>low + (high - low) / 2</code> to avoid overflow.", lesson: 3, tags: ["searching", "technique"] },
+      { term: "Midpoint", def: "The index halfway between the low and high ends of the current range, computed as <code>low + (high - low) / 2</code> to avoid overflow.", as: ["middle"], lesson: 3, tags: ["searching", "technique"] },
       { term: "Search space", def: "The set of positions that could still contain the answer. Every good search algorithm shrinks it as fast as it can.", lesson: 3, tags: ["searching", "method"] }
     ]
   },

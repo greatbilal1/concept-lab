@@ -35,7 +35,7 @@ window.TeachGlossary = [
     id: "isolation", title: "Reproduction & Search",
     terms: [
       { term: "Minimal reproduction", def: "The smallest script and simplest input guaranteed to trigger a software failure.", lesson: 2, tags: ["testing","technique"] },
-      { term: "Delta debugging", def: "Systematically halving inputs or configurations to find the minimal difference causing a failure.", lesson: 3, tags: ["strategy"] },
+      { term: "Delta debugging", def: "Systematically halving inputs or configurations to find the minimal difference causing a failure.", as: ["halve"], lesson: 3, tags: ["strategy"] },
       { term: "Git bisect", def: "A tool using binary search across commit history to pinpoint which change introduced a bug.", lesson: 4, tags: ["tools","git"] },
       { term: "Flaky bug", def: "A defect whose symptoms appear intermittently due to timing, concurrency, or uninitialised state.", lesson: 2, tags: ["defects"] }
     ]
@@ -53,7 +53,7 @@ window.TeachGlossary = [
     id: "resolution", title: "Root Cause & Prevention",
     terms: [
       { term: "Root cause", def: "The underlying fundamental flaw in design or logic that originated the faulty behavior.", lesson: 7, tags: ["analysis"] },
-      { term: "Symptom masking", def: "Modifying code to hide visible errors without addressing the faulty internal condition.", lesson: 8, tags: ["anti-pattern"] },
+      { term: "Symptom masking", def: "Modifying code to hide visible errors without addressing the faulty internal condition.", as: ["symptom"], lesson: 8, tags: ["anti-pattern"] },
       { term: "Regression test", def: "An automated test asserting that an identified defect remains fixed in future releases.", lesson: 8, tags: ["testing","prevention"] },
       { term: "Post-mortem", def: "A blameless engineering review documenting how a defect happened and how to prevent similar issues.", lesson: 8, tags: ["process"] }
     ]

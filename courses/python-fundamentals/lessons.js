@@ -52,7 +52,7 @@ window.TeachGlossary = [
       { term: "Comment", def: "Text after a <code>#</code> that Python ignores. Comments explain intent to humans; they are not executed.", lesson: 1, tags: ["syntax", "style"] },
       { term: "Variable", def: "A name bound to a value. <code>score = 10</code> makes <code>score</code> refer to the integer <code>10</code> until you rebind it.", lesson: 2, tags: ["names", "fundamentals"] },
       { term: "Assignment", def: "The <code>=</code> statement that binds a name to a value. It is not a comparison — it stores the right-hand value under the left-hand name.", lesson: 2, tags: ["names", "syntax"] },
-      { term: "Identifier", def: "A legal name for a variable, function or module: letters, digits and underscores, not starting with a digit, and case-sensitive.", lesson: 2, tags: ["names", "syntax"] },
+      { term: "Identifier", def: "A legal name for a variable, function or module: letters, digits and underscores, not starting with a digit, and case-sensitive.", as: ["label"], lesson: 2, tags: ["names", "syntax"] },
       { term: "Rebinding", def: "Pointing an existing name at a different value. <code>x = 1</code> then <code>x = 2</code> leaves one name and two values, the second now current.", lesson: 2, tags: ["names", "fundamentals"] }
     ]
   },
@@ -65,13 +65,13 @@ window.TeachGlossary = [
       { term: "bool", def: "The type with exactly two values, <code>True</code> and <code>False</code>. It is a subtype of <code>int</code>, where <code>True == 1</code>.", lesson: 3, tags: ["types", "logic"] },
       { term: "None", def: "The single value of type <code>NoneType</code>, meaning \"no value here\". Functions that return nothing return <code>None</code>.", lesson: 3, tags: ["types", "fundamentals"] },
       { term: "type()", def: "The built-in that reports a value's type, e.g. <code>type(3.0)</code> is <code>&lt;class 'float'&gt;</code>. Your first debugging tool.", lesson: 3, tags: ["types", "tools"] },
-      { term: "Type conversion", def: "Turning a value of one type into another with <code>int()</code>, <code>float()</code> or <code>str()</code>. It copies and reinterprets, it does not mutate.", lesson: 3, tags: ["types", "conversion"] },
+      { term: "Type conversion", def: "Turning a value of one type into another with <code>int()</code>, <code>float()</code> or <code>str()</code>. It copies and reinterprets, it does not mutate.", as: ["convert"], lesson: 3, tags: ["types", "conversion"] },
       { term: "String", def: "An immutable sequence of Unicode characters, written between quotes. <code>\"cat\"</code> and <code>'cat'</code> are the same value.", lesson: 4, tags: ["types", "text"] },
       { term: "f-string", def: "A string prefixed with <code>f</code> whose <code>{…}</code> holes are replaced by the values of the expressions inside them.", lesson: 4, tags: ["types", "text"] },
       { term: "Index", def: "The position of an item in a sequence, counted from <code>0</code>. Negative indices count back from the end, so <code>-1</code> is the last item.", lesson: 5, tags: ["sequences", "fundamentals"] },
       { term: "Slice", def: "A sub-sequence taken with <code>[start:stop]</code>. The start is included and the stop is excluded, so <code>s[0:2]</code> gives two items.", lesson: 5, tags: ["sequences", "syntax"] },
       { term: "List", def: "An ordered, mutable sequence written with square brackets. You can change, add and remove items after creating it.", lesson: 5, tags: ["types", "sequences"] },
-      { term: "Mutation", def: "Changing an object in place, as <code>items.append(4)</code> does. The object keeps its identity; only its contents change.", lesson: 5, tags: ["sequences", "fundamentals"] }
+      { term: "Mutation", def: "Changing an object in place, as <code>items.append(4)</code> does. The object keeps its identity; only its contents change.", as: ["mutable","mutate"], lesson: 5, tags: ["sequences", "fundamentals"] }
     ]
   },
   {
@@ -83,7 +83,7 @@ window.TeachGlossary = [
       { term: "else", def: "The final branch of an <code>if</code> chain, run when no earlier condition matched. It takes no condition of its own.", lesson: 6, tags: ["control", "syntax"] },
       { term: "Truthiness", def: "How non-boolean values behave in a condition: <code>0</code>, <code>0.0</code>, <code>\"\"</code>, <code>[]</code> and <code>None</code> are falsy; almost everything else is truthy.", lesson: 6, tags: ["logic", "control"] },
       { term: "Comparison operator", def: "An operator that produces a boolean: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>. Note <code>==</code> compares, <code>=</code> assigns.", lesson: 6, tags: ["logic", "operators"] },
-      { term: "Boolean operator", def: "<code>and</code>, <code>or</code> and <code>not</code>. They combine conditions and short-circuit: <code>and</code> stops at the first falsy value.", lesson: 6, tags: ["logic", "operators"] },
+      { term: "Boolean operator", def: "<code>and</code>, <code>or</code> and <code>not</code>. They combine conditions and short-circuit: <code>and</code> stops at the first falsy value.", as: ["and","or"], lesson: 6, tags: ["logic", "operators"] },
       { term: "for loop", def: "The loop that walks a sequence, binding the loop variable to each item in turn: <code>for item in items:</code>.", lesson: 7, tags: ["control", "loops"] },
       { term: "while loop", def: "The loop that repeats as long as its condition stays true. Use it when you do not know the number of repetitions in advance.", lesson: 7, tags: ["control", "loops"] },
       { term: "range()", def: "The built-in that produces a lazy sequence of integers, commonly used to repeat a block a fixed number of times.", lesson: 7, tags: ["control", "loops"] },
@@ -104,8 +104,8 @@ window.TeachGlossary = [
       { term: "Default argument", def: "A parameter value used when the caller omits it: <code>def greet(name=\"world\")</code>. Defaults are evaluated once, at definition time.", lesson: 9, tags: ["functions", "syntax"] },
       { term: "Keyword argument", def: "An argument passed by parameter name, as in <code>greet(name=\"Ada\")</code>. It makes call sites readable and order-independent.", lesson: 9, tags: ["functions", "syntax"] },
       { term: "Scope", def: "The region of a program where a name is visible. Python resolves names with the LEGB rule: Local, Enclosing, Global, Built-in.", lesson: 9, tags: ["scope", "fundamentals"] },
-      { term: "Local variable", def: "A name assigned inside a function. It exists only while that call runs and disappears when the function returns.", lesson: 9, tags: ["scope", "functions"] },
-      { term: "Global variable", def: "A name assigned at the top level of a module. Functions can read it freely but must declare <code>global</code> to rebind it.", lesson: 9, tags: ["scope", "functions"] },
+      { term: "Local variable", def: "A name assigned inside a function. It exists only while that call runs and disappears when the function returns.", as: ["local"], lesson: 9, tags: ["scope", "functions"] },
+      { term: "Global variable", def: "A name assigned at the top level of a module. Functions can read it freely but must declare <code>global</code> to rebind it.", as: ["global"], lesson: 9, tags: ["scope", "functions"] },
       { term: "Mutable default", def: "A default argument that is a list or dict — a classic bug, because the same object is reused across every call that omits it.", lesson: 9, tags: ["scope", "pitfalls"] }
     ]
   },
@@ -114,7 +114,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Module", def: "A single <code>.py</code> file whose top-level names other files can import. Every Python file is already a module.", lesson: 10, tags: ["modules", "fundamentals"] },
       { term: "import", def: "The statement that loads a module and binds its name in the current file: <code>import math</code> then <code>math.sqrt(2)</code>.", lesson: 10, tags: ["modules", "syntax"] },
-      { term: "from … import", def: "A form that binds selected names directly: <code>from math import sqrt</code> lets you call <code>sqrt(2)</code> without the prefix.", lesson: 10, tags: ["modules", "syntax"] },
+      { term: "from … import", def: "A form that binds selected names directly: <code>from math import sqrt</code> lets you call <code>sqrt(2)</code> without the prefix.", as: ["from math import"], lesson: 10, tags: ["modules", "syntax"] },
       { term: "Standard library", def: "The large set of modules that ships with Python — <code>math</code>, <code>random</code>, <code>json</code>, <code>pathlib</code> and hundreds more. No install needed.", lesson: 10, tags: ["modules", "tools"] },
       { term: "Package", def: "A directory of modules with an <code>__init__.py</code>, imported with dotted names like <code>os.path</code>. Packages group related modules.", lesson: 10, tags: ["modules", "structure"] },
       { term: "Namespace", def: "The mapping from names to objects that a module provides. Importing keeps each module's names separate, which prevents collisions.", lesson: 10, tags: ["modules", "scope"] },
@@ -128,8 +128,7 @@ window.TeachGlossary = [
       { term: "PEP 8", def: "The official style guide for Python code: four-space indents, <code>snake_case</code> names, two blank lines between top-level definitions.", lesson: 2, tags: ["style", "conventions"] },
       { term: "Indentation", def: "The leading whitespace that defines a block in Python. It is syntax, not decoration — inconsistent indentation is an error.", lesson: 6, tags: ["syntax", "style"] },
       { term: "Traceback", def: "The error report Python prints when a program fails: the exception type, message, and the call stack that led to it.", lesson: 1, tags: ["errors", "tools"] },
-      { term: "Exception", def: "An error signalled at runtime, like <code>ValueError</code> or <code>TypeError</code>. Unhandled, it stops the program and prints a traceback.", lesson: 1, tags: ["errors", "fundamentals"] },
-      { term: "Duck typing", def: "The Python habit of caring about what an object can do, not what class it is: if it walks and quacks, treat it as a duck.", lesson: 3, tags: ["types", "design"] },
+      { term: "Exception", def: "An error signalled at runtime, like <code>ValueError</code> or <code>TypeError</code>. Unhandled, it stops the program and prints a traceback.", as: ["error"], lesson: 1, tags: ["errors", "fundamentals"] },
       { term: "Immutability", def: "The property of values that cannot change after creation — numbers, strings and tuples. Rebinding a name is not mutation.", lesson: 5, tags: ["types", "fundamentals"] }
     ]
   }

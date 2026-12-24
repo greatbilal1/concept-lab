@@ -46,7 +46,7 @@ window.TeachGlossary = [
       { term: "Reference type", def: "Objects, arrays, and functions stored on the heap, accessed and passed via memory references.", lesson: 5, tags: ["objects"] },
       { term: "Shallow copy", def: "A copy of an object where top-level properties are duplicated, but nested objects remain shared references.", lesson: 5, tags: ["memory"] },
       { term: "Pure function", def: "A function that always produces the same output for the same input and causes zero observable side effects.", lesson: 6, tags: ["functional"] },
-      { term: "Reduce method", def: "An array method executing a reducer callback over all items to accumulate them into a single result value.", lesson: 6, tags: ["arrays"] }
+      { term: "Reduce method", def: "An array method executing a reducer callback over all items to accumulate them into a single result value.", as: ["reduce"], lesson: 6, tags: ["arrays"] }
     ]
   },
   {

@@ -121,6 +121,14 @@ async function openBrowser() {
 const LESSON = "courses/data-structures/lessons/0003-stacks.html";
 
 const TESTS = {
+  "a term in a lesson links to its definition in the glossary": async (tab) => {
+    await tab.open("courses/rag/lessons/0006-prompt-construction-grounding-context.html");
+    const link = await tab.run("(function () { var a = document.querySelector('.lesson-wrap a.gterm'); return a && a.getAttribute('href') + '|' + a.title; })()");
+    assert(link && link.startsWith("../reference/rag-glossary.html#term-") && link.split("|")[1], "no glossary link: " + link);
+    await tab.run("document.querySelector('.lesson-wrap a.gterm').click()");
+    await tab.until("document.readyState === 'complete' && !!document.querySelector('.gloss.gloss-hit')");
+  },
+
   "a quiz can be answered, scored and tried again": async (tab) => {
     await tab.open(LESSON);
     const n = await tab.run("document.querySelectorAll('.tq-card').length");

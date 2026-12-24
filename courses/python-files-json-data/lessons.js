@@ -67,9 +67,9 @@ window.TeachGlossary = [
   },
   {
     id: "together", title: "Together", terms: [
-      { term: "Format conversion", def: "Reading data in one format and writing it out in another without losing meaning.", lesson: 8, tags: ["python", "data"] },
+      { term: "Format conversion", def: "Reading data in one format and writing it out in another without losing meaning.", as: ["choosing a shape","convert"], lesson: 8, tags: ["python", "data"] },
       { term: "Round-trip", def: "Writing data out and reading it back to confirm nothing changed.", lesson: 8, tags: ["python", "data"] },
-      { term: "Malformed data", def: "Input that does not match the expected format, such as a broken JSON file.", lesson: 9, tags: ["python", "data"] },
+      { term: "Malformed data", def: "Input that does not match the expected format, such as a broken JSON file.", as: ["malformed"], lesson: 9, tags: ["python", "data"] },
       { term: "Validation", def: "Checking that data has the shape and types the program expects before using it.", lesson: 9, tags: ["python", "data"] },
       { term: "Pipeline", def: "A sequence of steps that reads, transforms and writes data in order.", lesson: 10, tags: ["python", "data"] },
       { term: "Idempotent", def: "A step that produces the same result whether it runs once or many times.", lesson: 10, tags: ["python", "data"] }

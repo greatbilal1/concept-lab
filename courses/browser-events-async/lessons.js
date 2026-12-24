@@ -34,8 +34,8 @@ window.TeachGlossary = [
   {
     id: "dom-events", title: "DOM Events & Delegation",
     terms: [
-      { term: "Event bubbling", def: "The event propagation phase where an event triggers handlers on target and ascends ancestor nodes.", lesson: 3, tags: ["events"] },
-      { term: "Event capturing", def: "The initial event propagation phase descending from window down to the target node.", lesson: 3, tags: ["events"] },
+      { term: "Event bubbling", def: "The event propagation phase where an event triggers handlers on target and ascends ancestor nodes.", as: ["bubbling"], lesson: 3, tags: ["events"] },
+      { term: "Event capturing", def: "The initial event propagation phase descending from window down to the target node.", as: ["capturing"], lesson: 3, tags: ["events"] },
       { term: "Event delegation", def: "A pattern attaching a single listener to a parent element to handle events for all children.", lesson: 4, tags: ["patterns"] },
       { term: "preventDefault", def: "A method canceling the default browser action associated with an event.", lesson: 4, tags: ["events"] }
     ]
@@ -46,7 +46,7 @@ window.TeachGlossary = [
       { term: "Promise", def: "An object representing the eventual completion or failure of an asynchronous operation.", lesson: 5, tags: ["promises"] },
       { term: "Pending state", def: "The initial state of a promise before it is either fulfilled or rejected.", lesson: 5, tags: ["promises"] },
       { term: "Fulfilled state", def: "The resolved state of a promise indicating the asynchronous operation succeeded.", lesson: 5, tags: ["promises"] },
-      { term: "Rejected state", def: "The failure state of a promise indicating the asynchronous operation threw an error.", lesson: 5, tags: ["promises"] }
+      { term: "Rejected state", def: "The failure state of a promise indicating the asynchronous operation threw an error.", as: ["Rejected"], lesson: 5, tags: ["promises"] }
     ]
   },
   {

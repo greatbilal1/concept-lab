@@ -27,13 +27,13 @@ window.TeachGlossary = [
     terms: [
       { term: "Partial Failure", def: "Some parts of a system fail or go silent while others keep working, so the survivors must act without knowing what happened.", lesson: 1, tags: ["distributed","failures"] },
       { term: "CAP Theorem", def: "During a network partition a replicated store cannot stay both consistent and available.", lesson: 2, tags: ["theory","cap"] },
-      { term: "PACELC Theorem", def: "If there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency (Abadi).", lesson: 2, tags: ["theory","pacelc"] }
+      { term: "PACELC Theorem", def: "If there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency (Abadi).", as: ["PACELC"], lesson: 2, tags: ["theory","pacelc"] }
     ]
   },
   {
     id: "consensus-partition", title: "Consensus & Hashing",
     terms: [
-      { term: "Raft Consensus", def: "A consensus algorithm in which a majority elects a leader per term and the leader replicates a log to followers.", lesson: 3, tags: ["consensus","raft"] },
+      { term: "Raft Consensus", def: "A consensus algorithm in which a majority elects a leader per term and the leader replicates a log to followers.", as: ["Raft"], lesson: 3, tags: ["consensus","raft"] },
       { term: "Split-Brain", def: "Two nodes each believe they are in charge and both accept writes.", lesson: 3, tags: ["failures","splitbrain"] },
       { term: "Consistent Hashing", def: "Hashing servers and keys onto a ring, each key going to the next server clockwise, so adding or removing a server moves only nearby keys.", lesson: 4, tags: ["scaling","hashing"] }
     ]
@@ -49,7 +49,7 @@ window.TeachGlossary = [
   {
     id: "causality", title: "Causality & CRDTs",
     terms: [
-      { term: "Clock Skew", def: "The difference between the clocks of different machines, which makes wall-clock timestamps unsafe for ordering.", lesson: 7, tags: ["time","clocks"] },
+      { term: "Happened before", def: "The ordering of events by what could have influenced what, not by clock time.", lesson: 7, tags: ["time","clocks"] },
       { term: "Vector Clock", def: "One counter per node, used to tell whether one version descends from another or the two are concurrent.", lesson: 7, tags: ["time","causality"] },
       { term: "CRDT", def: "Conflict-free replicated data type: replicas accept updates independently and reach the same state once they have the same updates.", lesson: 7, tags: ["crdt","concurrency"] }
     ]

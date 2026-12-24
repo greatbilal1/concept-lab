@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Software Specification", def: "A prompt, or a file it points to, that states the behaviour you will accept in a way that can be checked.", lesson: 1, tags: ["specs","engineering"] },
       { term: "Living Contract", def: "This course's name for a spec stored with the code, changed in the same commit and checked by something that can fail.", lesson: 8, tags: ["specs","quality"] },
-      { term: "System Invariant", def: "Something that stays true for every valid input, such as the shares adding up to the bill.", lesson: 5, tags: ["architecture","invariants"] }
+      { term: "Invariant", def: "A statement that must stay true whatever the program does.", lesson: 5, tags: ["architecture","invariants"] }
     ]
   },
   {
@@ -41,7 +41,7 @@ window.TeachGlossary = [
   {
     id: "verification", title: "Verification & Grounding",
     terms: [
-      { term: "Machine-Verifiable Criterion", def: "An acceptance condition that a command can answer pass or fail with no opinion involved.", lesson: 4, tags: ["testing","verification"] },
+      { term: "Acceptance criterion", def: "A condition that says, checkably, when a piece of work is done.", lesson: 4, tags: ["testing","verification"] },
       { term: "Example-Driven Specification", def: "A spec that fixes the meaning of its rules with concrete inputs and expected results.", lesson: 6, tags: ["specs","examples"] },
       { term: "Golden Reference", def: "An existing file in the project that a spec names as the pattern to copy.", lesson: 6, tags: ["architecture","patterns"] }
     ]

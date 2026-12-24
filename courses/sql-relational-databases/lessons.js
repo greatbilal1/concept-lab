@@ -45,7 +45,7 @@ window.TeachGlossary = [
     terms: [
       { term: "DML", def: "Data Manipulation Language: SQL commands (INSERT, UPDATE, DELETE) modifying row data inside tables.", lesson: 5, tags: ["dml"] },
       { term: "CHECK constraint", def: "A database rule restricting the allowed values in a column using a Boolean expression.", lesson: 5, tags: ["constraints"] },
-      { term: "Cascade delete", def: "A foreign key rule automatically deleting child rows when the referenced parent row is deleted.", lesson: 6, tags: ["integrity"] },
+      { term: "Cascade delete", def: "A foreign key rule automatically deleting child rows when the referenced parent row is deleted.", as: ["cascade"], lesson: 6, tags: ["integrity"] },
       { term: "Referential integrity", def: "The guarantee that every foreign key reference points to an existing, valid parent row.", lesson: 6, tags: ["integrity"] }
     ]
   },

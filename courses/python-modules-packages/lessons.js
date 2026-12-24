@@ -129,7 +129,7 @@ window.TeachGlossary = [
       },
       {
         term: "from ... import ...",
-        def: "An import form that binds selected names directly instead of the whole module object.",
+        def: "An import form that binds selected names directly instead of the whole module object.", as: ["from helpers import","from math import"],
         lesson: 2,
         tags: ["imports", "syntax"]
       },
@@ -231,7 +231,7 @@ window.TeachGlossary = [
       },
       {
         term: "Version pin",
-        def: "An exact version constraint such as <code>requests==2.32.3</code> that makes installs reproducible.",
+        def: "An exact version constraint such as <code>requests==2.32.3</code> that makes installs reproducible.", as: ["pin","pinned"],
         lesson: 8,
         tags: ["environments", "tooling"]
       }

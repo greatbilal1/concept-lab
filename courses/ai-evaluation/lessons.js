@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "vibes-datasets", title: "Vibes & Golden Datasets",
     terms: [
-      { term: "Vibe-Based Testing", def: "Judging a change by trying a few questions by hand and seeing whether the answers look right.", lesson: 1, tags: ["evals","pitfalls"] },
+      { term: "Vibe-Based Testing", def: "Judging a change by trying a few questions by hand and seeing whether the answers look right.", as: ["vibe check"], lesson: 1, tags: ["evals","pitfalls"] },
       { term: "Golden Dataset", def: "A set of inputs with expected answers or rules that a person has checked.", lesson: 2, tags: ["evals","datasets"] },
       { term: "Regression", def: "A test case that passed before a change and fails after it.", lesson: 1, tags: ["testing","quality"] }
     ]
@@ -49,7 +49,7 @@ window.TeachGlossary = [
   {
     id: "production-flywheels", title: "Production & Flywheels",
     terms: [
-      { term: "Quality Flywheel", def: "Turning confirmed failures from real use into test cases, so fixed mistakes stay fixed.", lesson: 7, tags: ["mlops","flywheels"] },
+      { term: "A/B test", def: "Showing two versions to different users at random and comparing the results.", lesson: 7, tags: ["mlops","flywheels"] },
       { term: "Implicit Feedback", def: "Clues from what users do, such as asking again, rather than what they rate or write.", lesson: 7, tags: ["telemetry","ux"] },
       { term: "Eval Harness", def: "A program that loads cases, runs the system, grades the replies and reports.", lesson: 8, tags: ["tooling","evals"] }
     ]

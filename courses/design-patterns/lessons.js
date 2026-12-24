@@ -55,7 +55,7 @@ window.TeachGlossary = [
       { term: "Patternitis", def: "The antipattern of prematurely forcing design patterns into simple code where they add unnecessary complexity.", lesson: 8, tags: ["antipattern"] },
       { term: "YAGNI", def: "You Aren't Gonna Need It: an extreme programming principle stating functionality should not be added until required.", lesson: 8, tags: ["principles"] },
       { term: "Singleton pattern", def: "A creational pattern ensuring a class has only one instance while providing a global access point to it.", lesson: 7, tags: ["creational"] },
-      { term: "Null Object pattern", def: "A pattern substituting a neutral, do-nothing object in place of null to eliminate null-check boilerplate.", lesson: 7, tags: ["patterns"] }
+      { term: "Null Object pattern", def: "A pattern substituting a neutral, do-nothing object in place of null to eliminate null-check boilerplate.", as: ["Null Object"], lesson: 7, tags: ["patterns"] }
     ]
   }
 ];

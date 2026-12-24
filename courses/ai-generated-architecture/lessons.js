@@ -26,24 +26,24 @@ window.TeachGlossary = [
     id: "drift", title: "Drift & Boundaries",
     terms: [
       { term: "Architectural Drift", def: "The gap that grows between the intended design and the code, often one reasonable-looking shortcut at a time.", lesson: 1, tags: ["architecture","quality"] },
-      { term: "Inward Dependency Rule", def: "Imports point from outer code (web, database) toward the domain rules, never the other way.", lesson: 2, tags: ["architecture","clean"] },
-      { term: "Layer Contamination", def: "Core rule code importing a database, web or other outer module, which ties the rules to that tool.", lesson: 2, tags: ["architecture","smells"] }
+      { term: "Domain layer", def: "The code holding the business rules, which should not depend on outer layers.", as: ["domain"], lesson: 2, tags: ["architecture","clean"] },
+      { term: "Service layer", def: "The code that carries out an operation by calling the domain rules and storage.", lesson: 2, tags: ["architecture","smells"] }
     ]
   },
   {
     id: "schemas", title: "Schemas & Purity",
     terms: [
-      { term: "Schema Discipline", def: "Stating the fields and types of data that crosses a boundary, and rejecting anything that does not match.", lesson: 4, tags: ["contracts","types"] },
-      { term: "Pure Domain Model", def: "Business types and rules that need only the values passed in: no database, web request, file or clock.", lesson: 5, tags: ["architecture","domain"] },
-      { term: "Extra Forbid", def: "A Pydantic setting that raises an error for unknown fields. The default is to ignore them.", lesson: 4, tags: ["pydantic","validation"] }
+      { term: "Contract", def: "The agreed shape of the data passed between two parts of a system.", lesson: 4, tags: ["contracts","types"] },
+      { term: "Domain model", def: "The objects and rules of the business, written without storage or web code.", lesson: 5, tags: ["architecture","domain"] },
+      { term: "Extra Forbid", def: "A Pydantic setting that raises an error for unknown fields. The default is to ignore them.", as: ["extra=\"forbid\""], lesson: 4, tags: ["pydantic","validation"] }
     ]
   },
   {
     id: "hardening", title: "Production Hardening",
     terms: [
-      { term: "Happy-Path Myopia", def: "Code written as if input is always correct, requests arrive once and nothing fails halfway.", lesson: 6, tags: ["reliability","prototypes"] },
-      { term: "Idempotency", def: "Repeating the same request has no extra effect beyond the first time.", lesson: 6, tags: ["api","reliability"] },
-      { term: "Structured Logging", def: "Writing each log event as named fields, such as JSON, so it can be filtered.", lesson: 6, tags: ["observability","devops"] }
+      { term: "Happy-Path Myopia", def: "Code written as if input is always correct, requests arrive once and nothing fails halfway.", as: ["happy case"], lesson: 6, tags: ["reliability","prototypes"] },
+      { term: "Idempotent", def: "Safe to repeat: doing it twice has the same effect as doing it once.", lesson: 6, tags: ["api","reliability"] },
+      { term: "Structured Logging", def: "Writing each log event as named fields, such as JSON, so it can be filtered.", as: ["log"], lesson: 6, tags: ["observability","devops"] }
     ]
   },
   {
@@ -51,7 +51,6 @@ window.TeachGlossary = [
     terms: [
       { term: "Architectural Fitness Function", def: "An automated, objective check that the code still has a chosen structural or quality property.", lesson: 7, tags: ["ci","architecture"] },
       { term: "Circular Dependency", def: "Modules that import each other, directly or through other modules.", lesson: 7, tags: ["architecture","smells"] },
-      { term: "Sustainable Velocity", def: "Being able to keep shipping at a steady pace because code health does not keep falling.", lesson: 8, tags: ["culture","craft"] }
     ]
   }
 ];

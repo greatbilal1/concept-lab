@@ -58,7 +58,7 @@ window.TeachGlossary = [
       { term: "Function name", def: "The identifier bound to a function. Calling it means writing the name followed by parentheses.", lesson: 1, tags: ["functions", "syntax"] },
       { term: "Call", def: "Running a function by writing its name and a pair of parentheses, optionally with arguments inside.", lesson: 2, tags: ["functions", "calls"] },
       { term: "Call site", def: "The exact place in the code where a function is called — the line the program returns to when the call finishes.", lesson: 2, tags: ["functions", "calls"] },
-      { term: "Definition vs call", def: "A definition says what the work is; a call does the work. Defining a function does not run its body.", lesson: 2, tags: ["functions", "calls"] }
+      { term: "Definition vs call", def: "A definition says what the work is; a call does the work. Defining a function does not run its body.", as: ["define"], lesson: 2, tags: ["functions", "calls"] }
     ]
   },
   {
@@ -79,7 +79,7 @@ window.TeachGlossary = [
       { term: "return", def: "The statement that ends a function immediately and hands a value back to the call site.", lesson: 5, tags: ["functions", "return"] },
       { term: "Return value", def: "The value a call evaluates to — what the call site receives in place of the call expression.", lesson: 5, tags: ["functions", "return"] },
       { term: "print vs return", def: "Printing shows a value on screen; returning hands it back to the program. Only a return can be used in further work.", lesson: 5, tags: ["functions", "return"] },
-      { term: "Early return", def: "A <code>return</code> placed before the end of the body to leave as soon as the answer is known.", lesson: 6, tags: ["functions", "return"] },
+      { term: "Early return", def: "A <code>return</code> placed before the end of the body to leave as soon as the answer is known.", as: ["returns early","first one reached"], lesson: 6, tags: ["functions", "return"] },
       { term: "None", def: "Python's value for \"no value\". A function with no <code>return</code> hands back <code>None</code>.", lesson: 6, tags: ["functions", "return"] },
       { term: "Implicit None", def: "The <code>None</code> a function returns when its body finishes without reaching a <code>return</code>.", lesson: 6, tags: ["functions", "return"] }
     ]
@@ -91,8 +91,8 @@ window.TeachGlossary = [
       { term: "Frame", def: "The record of one active call: its parameters, its local names, and the line it is currently on.", lesson: 7, tags: ["functions", "stack"] },
       { term: "Traceback", def: "The report Python prints when an error escapes, listing the frames from the outermost call to the failing line.", lesson: 7, tags: ["functions", "errors"] },
       { term: "Scope", def: "The region of a program where a name can be seen and used.", lesson: 8, tags: ["functions", "scope"] },
-      { term: "Local variable", def: "A name created inside a function body. It exists only while that call is running.", lesson: 8, tags: ["functions", "scope"] },
-      { term: "Global variable", def: "A name created at the top level of a module, visible to every function in that module.", lesson: 8, tags: ["functions", "scope"] },
+      { term: "Local variable", def: "A name created inside a function body. It exists only while that call is running.", as: ["local"], lesson: 8, tags: ["functions", "scope"] },
+      { term: "Global variable", def: "A name created at the top level of a module, visible to every function in that module.", as: ["global"], lesson: 8, tags: ["functions", "scope"] },
       { term: "Shadowing", def: "When a local name hides a global name with the same spelling inside a function.", lesson: 8, tags: ["functions", "scope"] }
     ]
   },
@@ -102,7 +102,6 @@ window.TeachGlossary = [
       { term: "Contract", def: "What a function promises: what it takes in, what it gives back, and what it does not do.", lesson: 9, tags: ["functions", "design"] },
       { term: "Docstring", def: "A string literal as the first line of a function body, describing what the function does.", lesson: 9, tags: ["functions", "documentation"] },
       { term: "Type hint", def: "An annotation such as <code>def f(x: int) -&gt; str</code> that records the intended types without enforcing them.", lesson: 9, tags: ["functions", "types"] },
-      { term: "Pure function", def: "A function whose result depends only on its arguments and which changes nothing outside itself.", lesson: 9, tags: ["functions", "design"] },
       { term: "Side effect", def: "Any change a function makes beyond returning a value — printing, writing a file, mutating an argument.", lesson: 9, tags: ["functions", "design"] },
       { term: "Single responsibility", def: "The rule that a function should do one thing, so its name can describe it without the word \"and\".", lesson: 10, tags: ["functions", "design"] },
       { term: "Decomposition", def: "Breaking a long program into named functions, each with one clear job.", lesson: 10, tags: ["functions", "design"] },

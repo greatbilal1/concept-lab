@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "problem", title: "Problem & Splitting",
     terms: [
       { term: "Model", def: "A mathematical relationship derived from data that a system uses to make predictions, such as rent = w x size.", lesson: 1, tags: ["ml","math"] },
-      { term: "Feature Matrix", def: "The table of inputs, called X: one row per example, one column per feature.", lesson: 2, tags: ["ml","data"] },
+      { term: "Feature Matrix", def: "The table of inputs, called X: one row per example, one column per feature.", as: ["features"], lesson: 2, tags: ["ml","data"] },
       { term: "Data Leakage", def: "Building a model with information that would not be available at prediction time, such as averages computed from test rows.", lesson: 2, tags: ["ml","pitfalls"] }
     ]
   },
@@ -34,7 +34,7 @@ window.TeachGlossary = [
     id: "optimization", title: "Loss & Optimization",
     terms: [
       { term: "Mean Squared Error", def: "The average of the squared differences between predictions and labels, so large misses weigh heavily.", lesson: 3, tags: ["loss","regression"] },
-      { term: "Cross-Entropy Loss", def: "Also called log loss: minus the logarithm of the probability given to what actually happened.", lesson: 3, tags: ["loss","classification"] },
+      { term: "Log loss", def: "A loss that punishes confident wrong probabilities heavily.", lesson: 3, tags: ["loss","classification"] },
       { term: "Gradient Descent", def: "Repeatedly measuring the slope of the loss and stepping the parameters against it.", lesson: 4, tags: ["optimization","math"] }
     ]
   },
@@ -49,7 +49,7 @@ window.TeachGlossary = [
   {
     id: "metrics-ops", title: "Metrics & Production",
     terms: [
-      { term: "F1-Score", def: "The harmonic mean of precision and recall; it stays low if either one is low.", lesson: 6, tags: ["metrics","evaluation"] },
+      { term: "F1-Score", def: "The harmonic mean of precision and recall; it stays low if either one is low.", as: ["F1"], lesson: 6, tags: ["metrics","evaluation"] },
       { term: "Training-Serving Skew", def: "A difference between the input data used in training and the input data the model receives when serving.", lesson: 7, tags: ["mlops","production"] },
       { term: "XGBoost", def: "A library that builds ensembles of decision trees whose scores are added together.", lesson: 8, tags: ["algorithms","tabular"] }
     ]

@@ -25,16 +25,16 @@ window.TeachGlossary = [
   {
     id: "boundaries", title: "Unit Boundaries & Performance",
     terms: [
-      { term: "Unit of Behavior", def: "One thing the code does that a user of it could name. It may take one function or a few classes.", lesson: 1, tags: ["testing","units"] },
+      { term: "Test double", def: "A stand-in that replaces a real collaborator in a test.", lesson: 1, tags: ["testing","units"] },
       { term: "Sociable Unit Test", def: "A unit test that lets the code call its real collaborators.", lesson: 1, tags: ["testing","architecture"] },
-      { term: "In-Memory Testing", def: "Testing with no network, database or file access, using values and fakes held in memory.", lesson: 2, tags: ["testing","performance"] }
+      { term: "Dependency injection", def: "Passing a collaborator in from outside, so that a test can pass a different one.", lesson: 2, tags: ["testing","performance"] }
     ]
   },
   {
     id: "doubles", title: "Mocks & Network Seams",
     terms: [
-      { term: "Transport Interception", def: "Replacing the part that would send a request, so a test can inspect it or make it fail without reaching the network.", lesson: 3, tags: ["testing","http"] },
-      { term: "Architectural Seam", def: "A place where two parts of a system meet, and where one can be swapped or the pair tested together.", lesson: 4, tags: ["testing","patterns"] },
+      { term: "Mock", def: "A test double that records the calls made to it, so the test can check them.", lesson: 3, tags: ["testing","http"] },
+      { term: "Seam", def: "A place where behaviour can be changed without editing the code at that place.", lesson: 4, tags: ["testing","patterns"] },
       { term: "Fake", def: "A simple working stand-in for a dependency, such as a dictionary in place of a table.", lesson: 2, tags: ["testing","mocks"] }
     ]
   },
@@ -43,15 +43,15 @@ window.TeachGlossary = [
     terms: [
       { term: "Testcontainers", def: "A library that starts real services in Docker containers for tests and removes them afterwards.", lesson: 5, tags: ["testing","docker"] },
       { term: "Ephemeral Database", def: "A database created for a test and discarded afterwards, so nothing carries over.", lesson: 5, tags: ["testing","databases"] },
-      { term: "In-Process Test Client", def: "A client that sends requests to a web application directly, without a network connection.", lesson: 6, tags: ["testing","api"] }
+      { term: "WSGI", def: "The standard Python interface between a web server and an application, which a test can call directly.", lesson: 6, tags: ["testing","api"] }
     ]
   },
   {
     id: "philosophy", title: "Testing Philosophy",
     terms: [
       { term: "Testing Trophy", def: "Kent C. Dodds's shape for a test suite: static, unit, integration and end-to-end, with integration largest.", lesson: 7, tags: ["testing","strategy"] },
-      { term: "Static Analysis", def: "Checking code without running it, as linters and type checkers do.", lesson: 7, tags: ["testing","tooling"] },
-      { term: "Test Isolation", def: "No test depends on what another test did.", lesson: 8, tags: ["testing","determinism"] }
+      { term: "Test pyramid", def: "A guide that asks for many small, fast tests and fewer broad, slow ones.", lesson: 7, tags: ["testing","tooling"] },
+      { term: "Quarantine", def: "Moving an unreliable test out of the blocking run until it is fixed.", lesson: 8, tags: ["testing","determinism"] }
     ]
   }
 ];

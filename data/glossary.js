@@ -8,2862 +8,6 @@
 
 window.GLOSSARY = [
   {
-    "term": "Class",
-    "def": "A blueprint or type that describes the data and behaviour its objects will have.",
-    "course": "oop",
-    "section": "class",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Object",
-    "def": "A concrete instance built from a class, holding its own copy of the state.",
-    "course": "oop",
-    "section": "class",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Attribute",
-    "def": "Data stored on an object, usually set in the initializer and read through self.",
-    "course": "oop",
-    "section": "self",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Method",
-    "def": "A function that belongs to a class and operates on an instance.",
-    "course": "oop",
-    "section": "methods",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "self",
-    "def": "The reference an instance method uses to reach the object it was called on.",
-    "course": "oop",
-    "section": "self",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Constructor / initializer",
-    "def": "The __init__ method that sets up an object's state when it is created.",
-    "course": "oop",
-    "section": "init",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Encapsulation",
-    "def": "Keeping state and the behaviour that guards it together, and controlling outside access.",
-    "course": "oop",
-    "section": "encap",
-    "tags": [
-      "oop",
-      "design"
-    ]
-  },
-  {
-    "term": "Inheritance",
-    "def": "Deriving one class from another so it reuses and extends the parent's behaviour.",
-    "course": "oop",
-    "section": "inherit",
-    "tags": [
-      "oop",
-      "design"
-    ]
-  },
-  {
-    "term": "Polymorphism",
-    "def": "The same call working on different types, each responding in its own way.",
-    "course": "oop",
-    "section": "poly",
-    "tags": [
-      "oop",
-      "design"
-    ]
-  },
-  {
-    "term": "Abstraction",
-    "def": "Exposing a simple interface while hiding the messy details behind it.",
-    "course": "oop",
-    "section": "abstract",
-    "tags": [
-      "oop",
-      "design"
-    ],
-    "concept": "abstraction"
-  },
-  {
-    "term": "Composition",
-    "def": "Building a larger object by containing smaller, focused objects.",
-    "course": "oop",
-    "section": "composition",
-    "tags": [
-      "oop",
-      "design"
-    ],
-    "concept": "composition"
-  },
-  {
-    "term": "Dunder method",
-    "def": "A special method with double underscores that hooks into Python syntax, such as __str__ or __len__.",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "__init__",
-    "def": "The initializer dunder that runs when an object is constructed.",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "__str__",
-    "def": "The dunder that returns the human-friendly string used by print().",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "__repr__",
-    "def": "The dunder that returns the developer-oriented representation of an object.",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "__len__",
-    "def": "The dunder that lets len(obj) work on your object.",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "__eq__",
-    "def": "The dunder that customises what == means for your objects.",
-    "course": "oop",
-    "section": "special",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Property",
-    "def": "A method exposed as an attribute, so reads and writes can run validation logic.",
-    "course": "oop",
-    "section": "property",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Instance method",
-    "def": "A method that receives self and works with one particular object.",
-    "course": "oop",
-    "section": "classmethods",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Class method",
-    "def": "A method that receives the class as cls — often used as an alternate constructor.",
-    "course": "oop",
-    "section": "classmethods",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Static method",
-    "def": "A method grouped with a class that needs neither the instance nor the class.",
-    "course": "oop",
-    "section": "classmethods",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Dataclass",
-    "def": "A decorator that generates boilerplate like __init__ and __repr__ for data-focused classes.",
-    "course": "oop",
-    "section": "dataclass",
-    "tags": [
-      "oop",
-      "python"
-    ]
-  },
-  {
-    "term": "Over-engineering",
-    "def": "Adding classes and abstraction the problem does not need — a common OOP failure mode.",
-    "course": "oop",
-    "section": "design",
-    "tags": [
-      "oop",
-      "design"
-    ]
-  },
-  {
-    "term": "Single responsibility",
-    "def": "Giving each class one clear job, so state and behaviour stay together and change stays local.",
-    "course": "oop",
-    "section": "kyc",
-    "tags": [
-      "oop",
-      "design"
-    ]
-  },
-  {
-    "term": "State",
-    "def": "The data an object or program holds at a given moment — what it currently is.",
-    "course": "oop",
-    "section": "mental",
-    "tags": [
-      "design",
-      "fundamentals"
-    ],
-    "concept": "state-behavior"
-  },
-  {
-    "term": "Behaviour",
-    "def": "The operations an object exposes — what it can do with its state.",
-    "course": "oop",
-    "section": "mental",
-    "tags": [
-      "design",
-      "fundamentals"
-    ],
-    "concept": "state-behavior"
-  },
-  {
-    "term": "Interface",
-    "def": "The set of operations a caller may use, separated from how they are implemented.",
-    "course": "oop",
-    "section": "abstract",
-    "tags": [
-      "design",
-      "fundamentals"
-    ],
-    "concept": "abstraction"
-  },
-  {
-    "term": "Coupling",
-    "def": "How much one part of a system depends on another; lower coupling makes change cheaper.",
-    "course": "oop",
-    "section": "design",
-    "tags": [
-      "design",
-      "architecture"
-    ]
-  },
-  {
-    "term": "Cohesion",
-    "def": "How focused a single unit is on one job; higher cohesion makes code easier to reason about.",
-    "course": "oop",
-    "section": "design",
-    "tags": [
-      "design",
-      "architecture"
-    ]
-  },
-  {
-    "term": "Refactoring",
-    "def": "Improving the structure of code without changing what it does.",
-    "course": "oop",
-    "section": "design",
-    "tags": [
-      "craft",
-      "quality"
-    ]
-  },
-  {
-    "term": "Trade-off",
-    "def": "A choice that buys one quality at the cost of another — the core of design decisions.",
-    "course": "oop",
-    "section": "design",
-    "tags": [
-      "design",
-      "architecture"
-    ],
-    "concept": "design-tradeoffs"
-  },
-  {
-    "term": "Variable",
-    "def": "A name bound to a value, so the value can be referred to later.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Value",
-    "def": "The actual data a name refers to — a number, a string, a list, and so on.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Binding",
-    "def": "The association between a name and the value it currently refers to.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Assignment",
-    "def": "The statement that binds a name to a value, written with a single equals sign.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Rebinding",
-    "def": "Pointing an existing name at a different value, leaving the old value unchanged.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Expression",
-    "def": "A piece of code that produces a value, such as 2 + 3 or a function call.",
-    "course": "variables-types-memory",
-    "section": "names",
-    "tags": [
-      "fundamentals",
-      "python"
-    ]
-  },
-  {
-    "term": "Type",
-    "def": "A set of rules describing which operations are valid for a value.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "Type error",
-    "def": "An error raised when an operation is not valid for a value's type.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "Integer",
-    "def": "A whole number with no fractional part, stored exactly.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "Float",
-    "def": "A number with a fractional part, stored in binary and therefore approximate.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "String",
-    "def": "A sequence of characters — text — that can never be changed after creation.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "Boolean",
-    "def": "A value that is either True or False, usually produced by a comparison.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "python"
-    ]
-  },
-  {
-    "term": "Mutable",
-    "def": "Able to be changed in place, so changes are visible through every name that refers to it.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "memory"
-    ]
-  },
-  {
-    "term": "Immutable",
-    "def": "Unable to be changed after creation, which makes the value safe to share.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "memory"
-    ]
-  },
-  {
-    "term": "Identity",
-    "def": "Which particular value a name refers to, as opposed to what its contents are.",
-    "course": "variables-types-memory",
-    "section": "types",
-    "tags": [
-      "types",
-      "memory"
-    ]
-  },
-  {
-    "term": "Reference",
-    "def": "A pointer from a name to the value it refers to; assignment copies the reference, not the value.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Aliasing",
-    "def": "Two or more names referring to the very same value, so changes are shared.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Object",
-    "def": "A value that lives on the heap and is referred to by one or more names.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Stack",
-    "def": "The fast, ordered region of memory that holds call frames and the names inside them.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Heap",
-    "def": "The large, flexible region of memory where objects themselves live.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Frame",
-    "def": "One function call's workspace, pushed onto the stack on entry and popped on return.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Garbage collection",
-    "def": "Reclaiming the memory of objects that can no longer be reached by any reference.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Reference count",
-    "def": "The number of references pointing at an object; when it reaches zero the object is freed.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Memory leak",
-    "def": "Memory that stays reachable but is no longer useful, so it can never be reclaimed.",
-    "course": "variables-types-memory",
-    "section": "memory",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Shallow copy",
-    "def": "A copy that duplicates the outer container but shares the items inside it.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Deep copy",
-    "def": "A copy that duplicates the container and everything inside it, recursively.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Pass by reference",
-    "def": "Passing a value to a function by sharing its reference, so mutations are visible to the caller.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "memory",
-      "python"
-    ]
-  },
-  {
-    "term": "Naming convention",
-    "def": "An agreed style for names, such as lowercase_with_underscores for variables.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "craft",
-      "python"
-    ]
-  },
-  {
-    "term": "Constant",
-    "def": "A name written in capitals that signals a promise not to rebind it.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "craft",
-      "python"
-    ]
-  },
-  {
-    "term": "Shadowing",
-    "def": "When a name in an inner scope hides a name with the same spelling in an outer scope.",
-    "course": "variables-types-memory",
-    "section": "together",
-    "tags": [
-      "craft",
-      "python"
-    ]
-  },
-  {
-    "term": "Boolean",
-    "def": "A value that is either True or False, usually produced by a comparison.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Truthiness",
-    "def": "Whether a value counts as true when used where a boolean is expected.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Falsy",
-    "def": "A value that counts as false — zero, empty text, empty containers, and None.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Comparison operator",
-    "def": "An operator such as < or == that compares two values and produces a boolean.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Equality",
-    "def": "Whether two values have the same contents, tested with the == operator.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Chained comparison",
-    "def": "Writing 0 <= x < 10 to test a value against two bounds at once.",
-    "course": "control-flow-logic",
-    "section": "booleans",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Logical operator",
-    "def": "An operator that combines boolean values: and, or and not.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "and",
-    "def": "A logical operator that is true only when both of its operands are true.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "or",
-    "def": "A logical operator that is true when at least one of its operands is true.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "not",
-    "def": "A logical operator that flips a boolean, turning true into false and back.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Truth table",
-    "def": "A table listing every combination of inputs and the result for each.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "De Morgan's laws",
-    "def": "Rules for pushing not inside brackets by swapping and with or.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Short-circuit evaluation",
-    "def": "Stopping a boolean expression as soon as the answer is already known.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Guard clause",
-    "def": "A condition placed first so later checks are only reached when it is safe.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Operator precedence",
-    "def": "The order in which operators are applied when an expression has no brackets.",
-    "course": "control-flow-logic",
-    "section": "logic",
-    "tags": [
-      "logic",
-      "python"
-    ]
-  },
-  {
-    "term": "Condition",
-    "def": "An expression a branch tests to decide whether its block should run.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "if statement",
-    "def": "A statement that runs its block only when its condition is true.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Block",
-    "def": "A group of statements that run together, marked by indentation in Python.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Indentation",
-    "def": "The leading whitespace that defines which statements belong to a block.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "else clause",
-    "def": "The block that runs when the matching if condition was false.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "elif clause",
-    "def": "An extra condition tested only when every earlier condition was false.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Branch",
-    "def": "One possible path through a decision, taken when its condition matches.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Nested condition",
-    "def": "A condition written inside the block of another condition.",
-    "course": "control-flow-logic",
-    "section": "branching",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Loop",
-    "def": "A statement that repeats a block of code more than once.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "while loop",
-    "def": "A loop that repeats while its condition stays true, re-checking before each pass.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Infinite loop",
-    "def": "A loop whose condition never becomes false, so it never finishes.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Loop variable",
-    "def": "The name rebound to each item in turn as a for loop walks a collection.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Iterable",
-    "def": "Any value that can hand out its items one at a time, such as a list or string.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "range",
-    "def": "A built-in that produces a sequence of numbers, excluding its stop value.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Accumulator",
-    "def": "A variable updated inside a loop to build up a result across passes.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "break",
-    "def": "A statement that ends the nearest enclosing loop immediately.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "continue",
-    "def": "A statement that abandons the current pass and moves to the next item.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Loop else",
-    "def": "A block after a loop that runs only if the loop finished without a break.",
-    "course": "control-flow-logic",
-    "section": "loops",
-    "tags": [
-      "control-flow",
-      "python"
-    ]
-  },
-  {
-    "term": "Control flow",
-    "def": "The order in which a program's statements actually run, including branches and loops.",
-    "course": "control-flow-logic",
-    "section": "together",
-    "tags": [
-      "control-flow",
-      "design"
-    ]
-  },
-  {
-    "term": "Nesting depth",
-    "def": "How many levels of branches and loops you are currently inside.",
-    "course": "control-flow-logic",
-    "section": "together",
-    "tags": [
-      "control-flow",
-      "design"
-    ]
-  },
-  {
-    "term": "Early exit",
-    "def": "Handling failure cases first and returning, so the main path stays flat.",
-    "course": "control-flow-logic",
-    "section": "together",
-    "tags": [
-      "control-flow",
-      "design"
-    ]
-  },
-  {
-    "term": "Sentinel value",
-    "def": "A special value that signals a loop to stop, such as -1 for end of input.",
-    "course": "control-flow-logic",
-    "section": "together",
-    "tags": [
-      "control-flow",
-      "design"
-    ]
-  },
-  {
-    "term": "State machine",
-    "def": "A program whose behaviour depends on its current state and the events it receives.",
-    "course": "control-flow-logic",
-    "section": "together",
-    "tags": [
-      "control-flow",
-      "design"
-    ]
-  },
-  {
-    "term": "Function",
-    "def": "A named block of work that runs only when it is called.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "def",
-    "def": "The keyword that creates a function and binds it to a name.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Function body",
-    "def": "The indented block of statements that runs when the function is called.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Function name",
-    "def": "The identifier a definition binds, used later to call the function.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Call",
-    "def": "Writing a function's name with parentheses to run its body.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Call site",
-    "def": "The place in the code where a function is actually called.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Definition vs call",
-    "def": "A definition creates the function; a call runs it — they are different acts.",
-    "course": "functions-modular-thinking",
-    "section": "defining",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Parameter",
-    "def": "A name in the definition that receives a value when the function is called.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Argument",
-    "def": "The actual value supplied at the call site for a parameter.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Positional argument",
-    "def": "An argument matched to a parameter by its position in the call.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Keyword argument",
-    "def": "An argument matched to a parameter by writing its name in the call.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Default value",
-    "def": "A value used for a parameter when the caller leaves that argument out.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Optional parameter",
-    "def": "A parameter with a default, which the caller may omit entirely.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Mutable default trap",
-    "def": "A list or dict default is created once, so every call shares the same object.",
-    "course": "functions-modular-thinking",
-    "section": "passing",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "return",
-    "def": "The statement that ends a function and hands a value back to the call.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Return value",
-    "def": "The value a call evaluates to, handed back by the return statement.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "print vs return",
-    "def": "print shows a value to a human; return hands it to the program.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Early return",
-    "def": "Returning as soon as the answer is known, leaving the rest of the body unrun.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "None",
-    "def": "Python's value for no value, handed back when a function returns nothing.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Implicit None",
-    "def": "The None a function returns when its body finishes without any return.",
-    "course": "functions-modular-thinking",
-    "section": "returning",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Call stack",
-    "def": "The list of calls that are still running, newest call on top.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Frame",
-    "def": "The record of one active call: its parameters, locals and current line.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Traceback",
-    "def": "The stack of frames printed when an error escapes, read from the bottom up.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Scope",
-    "def": "The region of a program where a particular name can be seen and used.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Local variable",
-    "def": "A name assigned inside a function, visible only during that call.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Global variable",
-    "def": "A name assigned at the top level of a file, visible throughout the module.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Shadowing",
-    "def": "A local name hiding a global name that has the same spelling.",
-    "course": "functions-modular-thinking",
-    "section": "scope",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Contract",
-    "def": "What a function needs as input and what it gives back as output.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Docstring",
-    "def": "A string on the first line of a body that says what the function does.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Type hint",
-    "def": "A note in the signature giving the expected types in and out.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "python"
-    ]
-  },
-  {
-    "term": "Pure function",
-    "def": "A function whose result depends only on its arguments, with no side effects.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Side effect",
-    "def": "A change a function makes outside itself, such as printing or mutating state.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Single responsibility",
-    "def": "The rule that each function should do exactly one job.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Decomposition",
-    "def": "Breaking a problem into smaller pieces that can each be named and solved.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Refactoring",
-    "def": "Changing the structure of code without changing what it does.",
-    "course": "functions-modular-thinking",
-    "section": "modular",
-    "tags": [
-      "functions",
-      "design"
-    ]
-  },
-  {
-    "term": "Procedural programming",
-    "def": "Organising a program as a sequence of named steps that run in order.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Procedure",
-    "def": "A named block of steps that can be called by name from elsewhere.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Sequence",
-    "def": "Statements that run one after another, top to bottom, in the order written.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Top-level code",
-    "def": "Statements written outside any procedure, which run when the file runs.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Function definition",
-    "def": "The def statement that creates a procedure and gives it a name.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Function call",
-    "def": "Writing a procedure's name with parentheses to run its body.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Body",
-    "def": "The indented block of statements that runs when a procedure is called.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Docstring",
-    "def": "A string on the first line of a body that says what the procedure is for.",
-    "course": "procedural-programming",
-    "section": "steps",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Parameter",
-    "def": "A name in a procedure's definition that receives a value when it is called.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Argument",
-    "def": "The actual value passed to a procedure at the call site.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Default value",
-    "def": "A value a parameter falls back to when the caller omits that argument.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Keyword argument",
-    "def": "An argument passed by name, so its position in the call no longer matters.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Return value",
-    "def": "The value a procedure hands back to whoever called it.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "return statement",
-    "def": "The statement that ends a procedure and sends a value back to the caller.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "None",
-    "def": "Python's value for nothing, returned by any procedure with no return statement.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Side effect",
-    "def": "Anything a procedure does beyond returning a value, such as printing or writing state.",
-    "course": "procedural-programming",
-    "section": "data",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Single responsibility",
-    "def": "The rule that a procedure should do exactly one job, so its name can describe it.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Refactoring",
-    "def": "Changing the structure of code without changing what it does.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Extract function",
-    "def": "Pulling a block of statements out into a new named procedure.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Cohesion",
-    "def": "How closely the statements inside a procedure belong together around one job.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Global variable",
-    "def": "A variable defined at the top level of a file, outside any procedure.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Global state",
-    "def": "Data shared by every procedure in a file through a top-level variable.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "global statement",
-    "def": "The statement that lets a procedure assign to a variable defined at the top level.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Hidden dependency",
-    "def": "A real dependency a procedure has that is not visible in its parameter list.",
-    "course": "procedural-programming",
-    "section": "structure",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Module",
-    "def": "A Python file, named after the file without its extension, that holds procedures.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Namespace",
-    "def": "The place a module's names live, which keeps them separate from other modules.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "import statement",
-    "def": "The statement that makes another module's names available in the current file.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Main guard",
-    "def": "The if __name__ == \"__main__\" check that runs code only when the file is run directly.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "from ... import",
-    "def": "An import form that brings one name in directly, without the module prefix.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Alias",
-    "def": "A new name given to a module on import, as in import prices as pr.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Circular import",
-    "def": "When two modules import each other, so neither finishes loading.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Reusability",
-    "def": "The property of a step being callable from many places instead of copied.",
-    "course": "procedural-programming",
-    "section": "modules",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Coupling",
-    "def": "How much one procedure depends on the exact shape of another's data.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Data clump",
-    "def": "A group of values that always travel together but have no name of their own.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Passing the same data around",
-    "def": "The smell of repeating the same parameters through many procedures.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Procedural limit",
-    "def": "The point where data and the behaviour belonging to it live in different places.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Program shape",
-    "def": "The overall form of a program: a short entry point above a set of named steps.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Entry point",
-    "def": "Where a program starts, usually the main guard or the main procedure it calls.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Helper function",
-    "def": "A named step that the entry point uses to do part of its job.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "python"
-    ]
-  },
-  {
-    "term": "Pipeline",
-    "def": "A chain of steps where each takes the previous step's output as its input.",
-    "course": "procedural-programming",
-    "section": "together",
-    "tags": [
-      "procedural",
-      "design"
-    ]
-  },
-  {
-    "term": "Data structure",
-    "def": "A way of arranging data in memory so that chosen operations are cheap.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Array",
-    "def": "A block of contiguous slots, each reachable by a numeric index.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Index",
-    "def": "The position of an item in an array, counted from zero.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Linked list",
-    "def": "A chain of nodes where each one points to the next, scattered in memory.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Node",
-    "def": "A small container holding a value plus one or more links to other nodes.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Pointer",
-    "def": "A reference from one node to another, used to walk a linked structure.",
-    "course": "data-structures",
-    "section": "layout",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Stack",
-    "def": "A structure that adds and removes items at one end only, the top.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "LIFO",
-    "def": "Last In, First Out — the rule a stack obeys when removing items.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Push",
-    "def": "Adding an item to the top of a stack.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Pop",
-    "def": "Removing and returning the item at the top of a stack.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Queue",
-    "def": "A structure that adds at the back and removes from the front.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "FIFO",
-    "def": "First In, First Out — the rule a queue obeys when removing items.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Enqueue",
-    "def": "Adding an item to the back of a queue.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Dequeue",
-    "def": "Removing and returning the item at the front of a queue.",
-    "course": "data-structures",
-    "section": "ordered",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Hash table",
-    "def": "A structure that maps keys to slots using a hash function for fast lookup.",
-    "course": "data-structures",
-    "section": "keyed",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Hash function",
-    "def": "A function that turns a key into an index in the underlying array.",
-    "course": "data-structures",
-    "section": "keyed",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Collision",
-    "def": "When two different keys hash to the same slot in a hash table.",
-    "course": "data-structures",
-    "section": "keyed",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Load factor",
-    "def": "The ratio of stored items to available slots, which triggers resizing.",
-    "course": "data-structures",
-    "section": "keyed",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Dictionary",
-    "def": "Python's built-in hash table, written as key-value pairs in braces.",
-    "course": "data-structures",
-    "section": "keyed",
-    "tags": [
-      "cs",
-      "python"
-    ]
-  },
-  {
-    "term": "Tree",
-    "def": "A branching structure of nodes with one root and no cycles.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Root",
-    "def": "The single top node of a tree, the only one with no parent.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Leaf",
-    "def": "A node in a tree that has no children.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Binary tree",
-    "def": "A tree in which every node has at most two children.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Binary search tree",
-    "def": "A binary tree keeping smaller values left and larger values right.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Traversal",
-    "def": "Visiting every node of a tree in a defined order.",
-    "course": "data-structures",
-    "section": "hierarchy",
-    "tags": [
-      "cs",
-      "data-structures"
-    ]
-  },
-  {
-    "term": "Big-O",
-    "def": "A notation describing how an operation's cost grows as the data grows.",
-    "course": "data-structures",
-    "section": "cost",
-    "tags": [
-      "cs",
-      "complexity"
-    ]
-  },
-  {
-    "term": "Amortised cost",
-    "def": "The average cost of an operation over many calls, including rare expensive ones.",
-    "course": "data-structures",
-    "section": "cost",
-    "tags": [
-      "cs",
-      "complexity"
-    ]
-  },
-  {
-    "term": "Trade-off",
-    "def": "The exchange you accept when a structure buys one strength by giving up another.",
-    "course": "data-structures",
-    "section": "cost",
-    "tags": [
-      "cs",
-      "design"
-    ]
-  },
-  {
-    "term": "Module",
-    "def": "A single .py file whose top-level names can be imported by other files.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "Import statement",
-    "def": "The statement that loads a module and binds its name in the current namespace.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "from ... import ...",
-    "def": "An import form that binds selected names from a module directly into the current namespace.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "Alias (as)",
-    "def": "A local name given to an imported module or symbol with the as keyword.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "sys.path",
-    "def": "The list of directories Python searches, in order, when resolving an import.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "Module cache (sys.modules)",
-    "def": "The dictionary of already-imported modules, so a module's code runs only once.",
-    "course": "python-modules-packages",
-    "section": "imports",
-    "tags": [
-      "python",
-      "modules"
-    ]
-  },
-  {
-    "term": "Package",
-    "def": "A directory of modules that can be imported as a single dotted name.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "__init__.py",
-    "def": "The file that marks a directory as a package and runs when the package is imported.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "Dotted path",
-    "def": "The dot-separated name that walks from a package down to a module or attribute.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "Absolute import",
-    "def": "An import written from the project root, naming the full path to the module.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "Relative import",
-    "def": "An import written with leading dots that resolves within the current package.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "__name__",
-    "def": "The variable holding the name a module was loaded under — its own name, or __main__ when run.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "__main__ guard",
-    "def": "The if __name__ == \"__main__\" check that runs code only when the file is executed directly.",
-    "course": "python-modules-packages",
-    "section": "packages",
-    "tags": [
-      "python",
-      "packages"
-    ]
-  },
-  {
-    "term": "Virtual environment",
-    "def": "A per-project directory holding its own installed packages, separate from the global interpreter.",
-    "course": "python-modules-packages",
-    "section": "environments",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "site-packages",
-    "def": "The directory inside an environment where pip installs third-party packages.",
-    "course": "python-modules-packages",
-    "section": "environments",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "pip",
-    "def": "Python's package installer, which fetches and installs distributions into the active environment.",
-    "course": "python-modules-packages",
-    "section": "environments",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "requirements.txt",
-    "def": "A plain text list of a project's dependencies, one per line, used to rebuild an environment.",
-    "course": "python-modules-packages",
-    "section": "environments",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "Version pin",
-    "def": "A requirement fixed to one exact version with ==, so installs are reproducible.",
-    "course": "python-modules-packages",
-    "section": "environments",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "Circular import",
-    "def": "A cycle where two modules import each other, leaving one partially initialised.",
-    "course": "python-modules-packages",
-    "section": "together",
-    "tags": [
-      "python",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Shadowing",
-    "def": "A local file whose name matches a library module, found first on sys.path and replacing it.",
-    "course": "python-modules-packages",
-    "section": "together",
-    "tags": [
-      "python",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Star import",
-    "def": "The from module import * form that copies every public name and hides where each came from.",
-    "course": "python-modules-packages",
-    "section": "together",
-    "tags": [
-      "python",
-      "debugging"
-    ]
-  },
-  {
-    "term": "pyproject.toml",
-    "def": "The file declaring a project's name, version, dependencies and build backend.",
-    "course": "python-modules-packages",
-    "section": "together",
-    "tags": [
-      "python",
-      "packaging"
-    ]
-  },
-  {
-    "term": "Distribution",
-    "def": "A built, installable artifact — a wheel or sdist — produced from a source tree.",
-    "course": "python-modules-packages",
-    "section": "together",
-    "tags": [
-      "python",
-      "packaging"
-    ]
-  },
-  {
-    "term": "File",
-    "def": "A named sequence of bytes on disk that a program can open, read and write.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "File handle",
-    "def": "The object returned by open() that represents an open connection to a file.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "Mode",
-    "def": "The short string passed to open() that decides whether you read, write or append.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "Encoding",
-    "def": "The rule that maps bytes to characters, named explicitly so behaviour is identical everywhere.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "with statement",
-    "def": "The block form that guarantees cleanup runs when the block exits, even after an exception.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "Context manager",
-    "def": "An object defining __enter__ and __exit__ so it can be used with the with statement.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "Path",
-    "def": "A pathlib object representing a filesystem location, joined with the / operator.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "pathlib",
-    "def": "The standard library module providing the Path class for filesystem paths.",
-    "course": "python-files-json-data",
-    "section": "files",
-    "tags": [
-      "python",
-      "files"
-    ]
-  },
-  {
-    "term": "JSON",
-    "def": "A strict text format with six value types, used to move data between systems.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Serialisation",
-    "def": "Turning an in-memory object into a storable or transmittable representation such as JSON text.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Deserialisation",
-    "def": "Turning stored or transmitted text back into in-memory objects.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "json.dumps / json.loads",
-    "def": "The pair that serialises to and deserialises from a string held in memory.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "json.dump / json.load",
-    "def": "The pair that serialises to and deserialises from an open file object.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "CSV",
-    "def": "A tabular text format of rows and columns where every value is stored as a string.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "csv module",
-    "def": "The standard library module that parses and writes CSV correctly, including quoting.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "DictReader",
-    "def": "A csv reader that yields one dictionary per row, keyed by the header names.",
-    "course": "python-files-json-data",
-    "section": "formats",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Format conversion",
-    "def": "Reshaping the same data between representations such as CSV rows and JSON objects.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Round trip",
-    "def": "Writing data out and reading it back to confirm nothing was lost or changed.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Malformed data",
-    "def": "Input that does not follow its format's rules and therefore fails to parse.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Validation",
-    "def": "Checking that parsed data has the keys, types and ranges your program requires.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Pipeline",
-    "def": "A program shaped as read, transform, write, with validation at the edges.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Idempotent",
-    "def": "A property of a pipeline where running it twice gives the same result as running it once.",
-    "course": "python-files-json-data",
-    "section": "together",
-    "tags": [
-      "python",
-      "data"
-    ]
-  },
-  {
-    "term": "Type hint",
-    "def": "An annotation that records the intended type of a variable, parameter or return value.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Annotation",
-    "def": "The syntax that attaches a type expression to a name, written after a colon.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Static checking",
-    "def": "Analysing code for type errors without running it, using the annotations as evidence.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Gradual typing",
-    "def": "The property that lets annotated and unannotated code coexist in one program.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Parameter annotation",
-    "def": "A type written after a parameter name, describing what the function accepts.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Return annotation",
-    "def": "A type written after the arrow, describing what the function returns.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Variable annotation",
-    "def": "A type written after a variable name, describing what it will hold.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "None return",
-    "def": "The annotation for a function that returns nothing useful, written as -> None.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "int / float / str / bool",
-    "def": "The four built-in scalar types used most often in annotations.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Any",
-    "def": "The escape hatch type that disables checking for a value.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "object",
-    "def": "The type that accepts every value, useful when you truly mean anything.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "NoneType",
-    "def": "The type of None, written as None in annotations.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Optional",
-    "def": "A shorthand meaning a value of this type or None.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Union",
-    "def": "A type meaning any one of several listed types.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Pipe syntax",
-    "def": "The modern X | Y form of a union, available from Python 3.10.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Narrowing",
-    "def": "The checker's ability to refine a union to one member after a runtime check.",
-    "course": "python-type-hints",
-    "section": "annotations",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Generic",
-    "def": "A type that takes other types as parameters, such as list[int].",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Type parameter",
-    "def": "The type argument written inside brackets, such as the int in list[int].",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "list / dict / set / tuple",
-    "def": "The built-in collections, each annotated with the type of what it holds.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "TypeVar",
-    "def": "A placeholder type used to express that two positions must share the same type.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Type alias",
-    "def": "A name given to a type expression so it can be reused and read clearly.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "NewType",
-    "def": "A distinct type built from an existing one, so the checker will not confuse them.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Literal",
-    "def": "A type restricted to a fixed set of exact values.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "TypedDict",
-    "def": "A dictionary type with a fixed set of named keys and value types.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Protocol",
-    "def": "A structural type describing the methods an object must have, without inheritance.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Callable",
-    "def": "The type of a function value, written with its parameter and return types.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Structural typing",
-    "def": "Matching types by the shape of their interface rather than by inheritance.",
-    "course": "python-type-hints",
-    "section": "generics",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "mypy",
-    "def": "The most widely used static type checker for Python.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "Type error",
-    "def": "A mismatch between an annotation and how a value is actually used.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "Strict mode",
-    "def": "A checker configuration that refuses to silently ignore unannotated code.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "Type stub",
-    "def": "A .pyi file that declares types for code without changing the code itself.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "tooling"
-    ]
-  },
-  {
-    "term": "__annotations__",
-    "def": "The dictionary holding a module or function's annotations at runtime.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "get_type_hints",
-    "def": "The helper that resolves annotations, including forward references, at runtime.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Forward reference",
-    "def": "An annotation written as a string because the name is not defined yet.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "from __future__ import annotations",
-    "def": "The import that makes all annotations lazy strings, avoiding most forward-reference problems.",
-    "course": "python-type-hints",
-    "section": "checking",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Runtime validation",
-    "def": "Checking types while the program runs, using the annotations as data.",
-    "course": "python-type-hints",
-    "section": "together",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Type coverage",
-    "def": "The proportion of a codebase that carries useful annotations.",
-    "course": "python-type-hints",
-    "section": "together",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
-    "term": "Incremental adoption",
-    "def": "Adding annotations to an existing codebase gradually, file by file.",
-    "course": "python-type-hints",
-    "section": "together",
-    "tags": [
-      "python",
-      "types"
-    ]
-  },
-  {
     "term": "Bit",
     "def": "The smallest unit of information — a single position that is either 0 or 1. Short for binary digit.",
     "course": "how-computers-work",
@@ -3413,17 +557,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Black box",
-    "def": "A part you can use without knowing how it works inside, because its interface is enough.",
-    "course": "programming-computational-thinking",
-    "section": "abstraction",
-    "tags": [
-      "abstraction"
-    ]
-  },
-  {
     "term": "Level of detail",
-    "def": "How much of the inside you choose to show. The right level depends on who is reading.",
+    "def": "Choosing which details the reader needs and leaving the rest out.",
     "course": "programming-computational-thinking",
     "section": "abstraction",
     "tags": [
@@ -3485,26 +620,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Termination",
-    "def": "The guarantee that an algorithm eventually stops. An algorithm that never stops is not an algorithm.",
-    "course": "programming-computational-thinking",
-    "section": "algorithms",
-    "tags": [
-      "algorithms"
-    ]
-  },
-  {
     "term": "Trace",
     "def": "Following an algorithm by hand, step by step, writing down the state after each step to check it is correct.",
-    "course": "programming-computational-thinking",
-    "section": "algorithms",
-    "tags": [
-      "algorithms"
-    ]
-  },
-  {
-    "term": "Pseudocode",
-    "def": "Algorithm steps written in plain language with a loose structure, so they can be read before they are coded.",
     "course": "programming-computational-thinking",
     "section": "algorithms",
     "tags": [
@@ -3611,15 +728,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Over-generalisation",
-    "def": "Generalising from too few cases, so you invent a parameter that no future case actually needs.",
-    "course": "programming-computational-thinking",
-    "section": "generalisation",
-    "tags": [
-      "generalisation"
-    ]
-  },
-  {
     "term": "Reusable method",
     "def": "The moves themselves, generalised into a procedure that works on problems nobody has shown you yet.",
     "course": "programming-computational-thinking",
@@ -3680,6 +788,2021 @@ window.GLOSSARY = [
     "section": "together",
     "tags": [
       "together"
+    ]
+  },
+  {
+    "term": "Variable",
+    "def": "A name that refers to a value. The name is not the value — it is a label pointing at one.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "naming"
+    ]
+  },
+  {
+    "term": "Value",
+    "def": "The actual data a program works with — the number, the text, the object. Values live in memory; names point at them.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "memory"
+    ]
+  },
+  {
+    "term": "Binding",
+    "def": "The association between a name and the value it currently refers to. Assignment creates or replaces a binding.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "assignment"
+    ]
+  },
+  {
+    "term": "Assignment",
+    "def": "The statement that binds a name to a value, written name = value. It points the name at the value; it does not copy it.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "assignment"
+    ]
+  },
+  {
+    "term": "Rebinding",
+    "def": "Pointing an existing name at a different value. The old value is untouched — only the name moves.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "assignment"
+    ]
+  },
+  {
+    "term": "Expression",
+    "def": "A piece of code that produces a value, such as 2 + 3 or name.upper(). Assignment stores the result.",
+    "course": "variables-types-memory",
+    "section": "names",
+    "tags": [
+      "fundamentals",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Type",
+    "def": "The kind of value something is — a number, a string, a list — which decides what operations are allowed on it.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "fundamentals"
+    ]
+  },
+  {
+    "term": "Type error",
+    "def": "The error raised when an operation is applied to a value whose type does not support it, such as adding a number to text.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "errors"
+    ]
+  },
+  {
+    "term": "Integer",
+    "def": "A whole number with no fractional part, such as 7 or -3. Exact, with no rounding.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "numbers"
+    ]
+  },
+  {
+    "term": "Float",
+    "def": "A number with a fractional part, stored in binary, so most decimals are only approximated.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "numbers"
+    ]
+  },
+  {
+    "term": "String",
+    "def": "A sequence of characters — text. Strings are immutable: you can build new ones but never change one in place.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "text"
+    ]
+  },
+  {
+    "term": "Boolean",
+    "def": "A value that is either True or False, produced by comparisons and used by conditions.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "logic"
+    ]
+  },
+  {
+    "term": "Mutable",
+    "def": "A value that can be changed in place after it is created, such as a list or a dictionary.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "memory"
+    ]
+  },
+  {
+    "term": "Immutable",
+    "def": "A value that can never be changed after it is created, such as a number, a string or a tuple.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "memory"
+    ]
+  },
+  {
+    "term": "Identity",
+    "def": "Which particular object a name refers to, distinct from whether it equals another. Tested with is.",
+    "course": "variables-types-memory",
+    "section": "types",
+    "tags": [
+      "types",
+      "memory"
+    ]
+  },
+  {
+    "term": "Reference",
+    "def": "A pointer to where a value lives in memory. A variable holds a reference, not the value itself.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "fundamentals"
+    ]
+  },
+  {
+    "term": "Aliasing",
+    "def": "Two names referring to the same object, so a change through one is visible through the other.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "bugs"
+    ]
+  },
+  {
+    "term": "Object",
+    "def": "A distinct thing in memory with its own identity, type and value. Two equal objects can still be two objects.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "fundamentals"
+    ]
+  },
+  {
+    "term": "Stack",
+    "def": "The region of memory that holds the names and frames of the code currently running. Fast, ordered, and freed automatically.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Heap",
+    "def": "The region of memory where objects live. Larger and less ordered than the stack, and managed by the runtime.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Frame",
+    "def": "The block of stack memory belonging to one function call, holding its local names until the call returns.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Garbage collection",
+    "def": "The runtime reclaiming memory from objects no longer reachable by any name, so you do not free them by hand.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Reference count",
+    "def": "The number of references pointing at an object. When it drops to zero, the object can be reclaimed.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Memory leak",
+    "def": "Memory that stays reachable but is never used again, so the runtime cannot reclaim it.",
+    "course": "variables-types-memory",
+    "section": "memory",
+    "tags": [
+      "memory",
+      "bugs"
+    ]
+  },
+  {
+    "term": "Shallow copy",
+    "def": "A new container holding references to the same inner objects, so nested changes still show through.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "memory",
+      "copying"
+    ]
+  },
+  {
+    "term": "Deep copy",
+    "def": "A copy that recursively duplicates everything inside, so the result shares nothing with the original.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "memory",
+      "copying"
+    ]
+  },
+  {
+    "term": "Pass by reference",
+    "def": "Handing a function a reference to an object, so the function can change the object the caller sees.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "memory",
+      "functions"
+    ]
+  },
+  {
+    "term": "Naming convention",
+    "def": "An agreed style for names — snake_case for variables, UPPER_CASE for constants — that makes code readable.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "craft",
+      "naming"
+    ]
+  },
+  {
+    "term": "Constant",
+    "def": "A name whose value is not meant to change, written in UPPER_CASE to signal that intent to readers.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "craft",
+      "naming"
+    ]
+  },
+  {
+    "term": "Shadowing",
+    "def": "Reusing a name that already exists in an outer scope, hiding the original and inviting confusion.",
+    "course": "variables-types-memory",
+    "section": "together",
+    "tags": [
+      "craft",
+      "bugs"
+    ]
+  },
+  {
+    "term": "Boolean",
+    "def": "A value with exactly two possibilities, True and False. Named after the mathematician George Boole.",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "types"
+    ]
+  },
+  {
+    "term": "Truthiness",
+    "def": "The rule that decides whether a non-boolean value counts as true or false when used in a condition. Empty things are falsy.",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "types"
+    ]
+  },
+  {
+    "term": "Falsy",
+    "def": "A value that behaves like False in a condition: 0, 0.0, \"\", [], {}, None.",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "types"
+    ]
+  },
+  {
+    "term": "Comparison operator",
+    "def": "An operator that compares two values and produces a boolean: ==, !=, <, <=, >, >=.",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "Equality",
+    "def": "The == test: do two values have the same content? It is not the same question as identity (is).",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "Chained comparison",
+    "def": "Writing 0 <= x < 10 in Python, which means both comparisons at once — not the same as in most languages.",
+    "course": "control-flow-logic",
+    "section": "booleans",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "Logical operator",
+    "def": "An operator that combines booleans: and, or, not.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "and",
+    "def": "True only when both sides are true. If either side is false, the whole expression is false.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "or",
+    "def": "True when at least one side is true. It is false only when both sides are false.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "not",
+    "def": "Flips a boolean: not True is False. It takes one value, not two.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "Truth table",
+    "def": "A table listing the result of a logical operator for every combination of its inputs. Two inputs means four rows.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "method"
+    ]
+  },
+  {
+    "term": "De Morgan's laws",
+    "def": "Two rules for pushing not inward: not (a and b) equals not a or not b, and not (a or b) equals not a and not b.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "method"
+    ]
+  },
+  {
+    "term": "Short-circuit evaluation",
+    "def": "Python stops evaluating a logical expression as soon as the answer is certain, so the right side may never run.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "evaluation"
+    ]
+  },
+  {
+    "term": "Guard clause",
+    "def": "A condition placed first specifically to prevent the rest of an expression from running — for example checking a list is non-empty before indexing it.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Operator precedence",
+    "def": "The fixed order in which operators are applied: comparisons bind tighter than not, which binds tighter than and, which binds tighter than or.",
+    "course": "control-flow-logic",
+    "section": "logic",
+    "tags": [
+      "logic",
+      "operators"
+    ]
+  },
+  {
+    "term": "Condition",
+    "def": "Any expression used where a true/false decision is needed. Python evaluates it for its truthiness.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "if statement",
+    "def": "Runs a block of code only when its condition is true. Otherwise the block is skipped entirely.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "Block",
+    "def": "A group of statements that run together, marked in Python by indentation rather than braces.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Indentation",
+    "def": "Leading whitespace that defines block structure in Python. It is part of the syntax, not decoration.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "syntax"
+    ]
+  },
+  {
+    "term": "else clause",
+    "def": "The block that runs when the if condition is false — the fallback path.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "elif clause",
+    "def": "An extra condition tested only when every earlier condition was false. Short for \"else if\".",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "Branch",
+    "def": "One of the possible paths through a decision. A chain of if/elif/else has one branch per clause.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "Nested condition",
+    "def": "A decision placed inside the block of another decision, used when the second question only makes sense after the first.",
+    "course": "control-flow-logic",
+    "section": "branching",
+    "tags": [
+      "control-flow",
+      "branching"
+    ]
+  },
+  {
+    "term": "Loop",
+    "def": "A construct that repeats a block of code. Python has two: while and for.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "while loop",
+    "def": "Repeats while a condition stays true. The condition is re-checked before every pass, so it can run zero times.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Infinite loop",
+    "def": "A loop whose condition never becomes false, so it never stops. Usually a bug; sometimes deliberate.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Loop variable",
+    "def": "The name that holds the current item on each pass of a for loop.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Iterable",
+    "def": "Any value a for loop can walk through: a list, string, tuple, dict, set, or range.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "range",
+    "def": "A built-in that produces a sequence of integers. range(5) gives 0, 1, 2, 3, 4 — the stop value is excluded.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Accumulator",
+    "def": "A variable that collects a result across loop passes — a running total, a count, or a growing list.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "patterns"
+    ]
+  },
+  {
+    "term": "break",
+    "def": "Ends the nearest enclosing loop immediately, skipping any remaining passes.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "continue",
+    "def": "Skips the rest of the current pass and jumps straight to the next one. The loop itself keeps going.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Loop else",
+    "def": "An else block on a loop that runs only if the loop finished without hitting break.",
+    "course": "control-flow-logic",
+    "section": "loops",
+    "tags": [
+      "control-flow",
+      "loops"
+    ]
+  },
+  {
+    "term": "Control flow",
+    "def": "The order in which a program's statements run. Conditions and loops are what make it more than a straight line.",
+    "course": "control-flow-logic",
+    "section": "together",
+    "tags": [
+      "control-flow",
+      "fundamentals"
+    ]
+  },
+  {
+    "term": "Nesting depth",
+    "def": "How many blocks deep a statement sits. Deep nesting is hard to read, so early exits are preferred.",
+    "course": "control-flow-logic",
+    "section": "together",
+    "tags": [
+      "control-flow",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Early exit",
+    "def": "Returning or breaking as soon as the answer is known, instead of wrapping the rest of the work in another condition.",
+    "course": "control-flow-logic",
+    "section": "together",
+    "tags": [
+      "control-flow",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Sentinel value",
+    "def": "A special value that marks the end of a sequence of input, such as None or an empty string.",
+    "course": "control-flow-logic",
+    "section": "together",
+    "tags": [
+      "control-flow",
+      "patterns"
+    ]
+  },
+  {
+    "term": "State machine",
+    "def": "A program shaped as a set of named states plus the conditions that move between them — control flow made explicit.",
+    "course": "control-flow-logic",
+    "section": "together",
+    "tags": [
+      "control-flow",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Function",
+    "def": "A named block of code you define once and can run as many times as you like by calling its name.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "fundamentals"
+    ]
+  },
+  {
+    "term": "def",
+    "def": "The keyword that starts a function definition: def, a name, parentheses, a colon, then an indented body.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Function body",
+    "def": "The indented block under a def line — the work that runs each time the function is called.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Function name",
+    "def": "The identifier bound to a function. Calling it means writing the name followed by parentheses.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Call",
+    "def": "Running a function by writing its name and a pair of parentheses, optionally with arguments inside.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "calls"
+    ]
+  },
+  {
+    "term": "Call site",
+    "def": "The exact place in the code where a function is called — the line the program returns to when the call finishes.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "calls"
+    ]
+  },
+  {
+    "term": "Definition vs call",
+    "def": "A definition says what the work is; a call does the work. Defining a function does not run its body.",
+    "course": "functions-modular-thinking",
+    "section": "defining",
+    "tags": [
+      "functions",
+      "calls"
+    ]
+  },
+  {
+    "term": "Parameter",
+    "def": "A name in the function definition that receives a value when the function is called.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Argument",
+    "def": "The actual value supplied at the call site, which the matching parameter is bound to.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Positional argument",
+    "def": "An argument matched to a parameter by its position in the call, left to right.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Keyword argument",
+    "def": "An argument written as name=value, matched to the parameter by name rather than position.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Default value",
+    "def": "A value given to a parameter in the definition, used when the caller does not supply that argument.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Optional parameter",
+    "def": "A parameter with a default value, so the caller may leave it out entirely.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "parameters"
+    ]
+  },
+  {
+    "term": "Mutable default trap",
+    "def": "The bug where a default list or dict is created once and shared across every call, so it accumulates.",
+    "course": "functions-modular-thinking",
+    "section": "passing",
+    "tags": [
+      "functions",
+      "pitfalls"
+    ]
+  },
+  {
+    "term": "return",
+    "def": "The statement that ends a function immediately and hands a value back to the call site.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "Return value",
+    "def": "The value a call evaluates to — what the call site receives in place of the call expression.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "print vs return",
+    "def": "Printing shows a value on screen; returning hands it back to the program. Only a return can be used in further work.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "Early return",
+    "def": "A return placed before the end of the body to leave as soon as the answer is known.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "None",
+    "def": "Python's value for \"no value\". A function with no return hands back None.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "Implicit None",
+    "def": "The None a function returns when its body finishes without reaching a return.",
+    "course": "functions-modular-thinking",
+    "section": "returning",
+    "tags": [
+      "functions",
+      "return"
+    ]
+  },
+  {
+    "term": "Call stack",
+    "def": "The stack of active calls, newest on top. Each call adds a frame and each return removes one.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "stack"
+    ]
+  },
+  {
+    "term": "Frame",
+    "def": "The record of one active call: its parameters, its local names, and the line it is currently on.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "stack"
+    ]
+  },
+  {
+    "term": "Traceback",
+    "def": "The report Python prints when an error escapes, listing the frames from the outermost call to the failing line.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "errors"
+    ]
+  },
+  {
+    "term": "Scope",
+    "def": "The region of a program where a name can be seen and used.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "scope"
+    ]
+  },
+  {
+    "term": "Local variable",
+    "def": "A name created inside a function body. It exists only while that call is running.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "scope"
+    ]
+  },
+  {
+    "term": "Global variable",
+    "def": "A name created at the top level of a module, visible to every function in that module.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "scope"
+    ]
+  },
+  {
+    "term": "Shadowing",
+    "def": "When a local name hides a global name with the same spelling inside a function.",
+    "course": "functions-modular-thinking",
+    "section": "scope",
+    "tags": [
+      "functions",
+      "scope"
+    ]
+  },
+  {
+    "term": "Contract",
+    "def": "What a function promises: what it takes in, what it gives back, and what it does not do.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Docstring",
+    "def": "A string literal as the first line of a function body, describing what the function does.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "documentation"
+    ]
+  },
+  {
+    "term": "Type hint",
+    "def": "An annotation such as def f(x: int) -> str that records the intended types without enforcing them.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "types"
+    ]
+  },
+  {
+    "term": "Side effect",
+    "def": "Any change a function makes beyond returning a value — printing, writing a file, mutating an argument.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Single responsibility",
+    "def": "The rule that a function should do one thing, so its name can describe it without the word \"and\".",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Decomposition",
+    "def": "Breaking a long program into named functions, each with one clear job.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Refactoring",
+    "def": "Changing the shape of code without changing what it does — for example, extracting a function.",
+    "course": "functions-modular-thinking",
+    "section": "modular",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Procedural programming",
+    "def": "A style that organises a program as a sequence of named steps that operate on shared data.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "procedural",
+      "design"
+    ]
+  },
+  {
+    "term": "Procedure",
+    "def": "A named block of code that performs one step. In Python it is written with def.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "procedural",
+      "functions"
+    ]
+  },
+  {
+    "term": "Sequence",
+    "def": "The order in which a program's steps run. In procedural code, that order is the program's structure.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "procedural",
+      "control-flow"
+    ]
+  },
+  {
+    "term": "Top-level code",
+    "def": "Statements that sit outside any procedure and run when the file is loaded, top to bottom.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "procedural",
+      "structure"
+    ]
+  },
+  {
+    "term": "Function definition",
+    "def": "The def statement that names a step and gives it a body. Defining it does not run it.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Function call",
+    "def": "The expression that runs a procedure, written as its name followed by parentheses.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Body",
+    "def": "The indented block of statements that a procedure runs when it is called.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Docstring",
+    "def": "A string on the first line of a procedure that says what the step does, in one sentence.",
+    "course": "procedural-programming",
+    "section": "steps",
+    "tags": [
+      "functions",
+      "craft"
+    ]
+  },
+  {
+    "term": "Parameter",
+    "def": "A name in a procedure's definition that receives a value when the procedure is called.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "data"
+    ]
+  },
+  {
+    "term": "Argument",
+    "def": "The actual value passed to a procedure at the call site, which fills one of its parameters.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "data"
+    ]
+  },
+  {
+    "term": "Default value",
+    "def": "A value a parameter falls back to when the caller does not supply an argument for it.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "data"
+    ]
+  },
+  {
+    "term": "Keyword argument",
+    "def": "An argument passed by name, as f(x=1), so its position does not matter.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "data"
+    ]
+  },
+  {
+    "term": "Return value",
+    "def": "The value a procedure hands back to its caller with return. Without one, it returns None.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "data"
+    ]
+  },
+  {
+    "term": "return statement",
+    "def": "The statement that ends a procedure immediately and sends a value back to the caller.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "term": "None",
+    "def": "Python's value for \"nothing\" — what a procedure returns when it has no return value.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "types"
+    ]
+  },
+  {
+    "term": "Side effect",
+    "def": "Anything a procedure does besides returning a value — printing, writing a file, changing shared data.",
+    "course": "procedural-programming",
+    "section": "data",
+    "tags": [
+      "functions",
+      "design"
+    ]
+  },
+  {
+    "term": "Single responsibility",
+    "def": "The rule that a procedure should do one job, so its name can describe it completely.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "design",
+      "craft"
+    ]
+  },
+  {
+    "term": "Refactoring",
+    "def": "Changing the structure of code without changing what it does — for example, extracting a step.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "design",
+      "craft"
+    ]
+  },
+  {
+    "term": "Extract function",
+    "def": "The refactoring that pulls a block of statements out into a named procedure.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "design",
+      "craft"
+    ]
+  },
+  {
+    "term": "Cohesion",
+    "def": "How closely the statements inside a procedure belong together. High cohesion means one clear job.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "design",
+      "craft"
+    ]
+  },
+  {
+    "term": "Global variable",
+    "def": "A name defined at the top level of a file, visible to every procedure in it.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "state",
+      "scope"
+    ]
+  },
+  {
+    "term": "Global state",
+    "def": "Data that many procedures read and write, so any of them can change it at any time.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "state",
+      "design"
+    ]
+  },
+  {
+    "term": "global statement",
+    "def": "The keyword that lets a procedure rebind a module-level name instead of creating a local one.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "state",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Hidden dependency",
+    "def": "A procedure that relies on global data, so its behaviour depends on something its signature does not show.",
+    "course": "procedural-programming",
+    "section": "structure",
+    "tags": [
+      "state",
+      "design"
+    ]
+  },
+  {
+    "term": "Module",
+    "def": "A single .py file whose procedures can be imported and reused by other files.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "structure"
+    ]
+  },
+  {
+    "term": "Namespace",
+    "def": "The set of names a module owns. Importing a module keeps its names separate from yours.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "scope"
+    ]
+  },
+  {
+    "term": "import statement",
+    "def": "The statement that loads another module and makes its names available to the current file.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Main guard",
+    "def": "The if __name__ == \"__main__\": check that runs a file's top-level code only when it is run directly.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "patterns"
+    ]
+  },
+  {
+    "term": "from ... import",
+    "def": "An import form that copies specific names out of a module into the current namespace.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Alias",
+    "def": "A second name for an imported module, written with as, such as import math as m.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Circular import",
+    "def": "When two modules import each other, so neither can finish loading. Usually a sign of tangled structure.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "pitfalls"
+    ]
+  },
+  {
+    "term": "Reusability",
+    "def": "The property that a procedure or module can be used in a new program without being rewritten.",
+    "course": "procedural-programming",
+    "section": "modules",
+    "tags": [
+      "modules",
+      "design"
+    ]
+  },
+  {
+    "term": "Coupling",
+    "def": "How much one part of a program depends on another. Loose coupling makes change easier.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "craft"
+    ]
+  },
+  {
+    "term": "Data clump",
+    "def": "The same group of values passed to procedure after procedure — a sign they belong together.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Passing the same data around",
+    "def": "The smell where every procedure takes the same dictionary, because the data has no home of its own.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Procedural limit",
+    "def": "The point where a program's shared data outgrows the procedures that operate on it.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Program shape",
+    "def": "The overall arrangement of a program's steps — its entry point, its helpers, and the order they run in.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "structure"
+    ]
+  },
+  {
+    "term": "Entry point",
+    "def": "The step a program starts from, usually the top-level code or the main guard.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "structure"
+    ]
+  },
+  {
+    "term": "Helper function",
+    "def": "A small procedure that exists only to support a larger step, and is not meant to be called alone.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "structure"
+    ]
+  },
+  {
+    "term": "Pipeline",
+    "def": "A program shaped as a chain of steps, where each one's output is the next one's input.",
+    "course": "procedural-programming",
+    "section": "together",
+    "tags": [
+      "design",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Object",
+    "def": "A bundle of state (data it remembers) and behaviour (operations it can perform). The fundamental unit of OOP.",
+    "course": "oop",
+    "section": "class",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Class",
+    "def": "The blueprint that describes what every object of a kind will have. Written with class Name:. One class can build many objects.",
+    "course": "oop",
+    "section": "class",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Instance",
+    "def": "Another word for an object built from a class. \"Instance of Book\" means \"an object created by Book(...)\".",
+    "course": "oop",
+    "section": "class",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "State",
+    "def": "The data an object remembers — its attributes. A book's title, author, copies.",
+    "course": "oop",
+    "section": "mental",
+    "tags": [
+      "oop",
+      "fundamentals"
+    ],
+    "concept": "state-behavior"
+  },
+  {
+    "term": "Behaviour",
+    "def": "The operations an object can perform — its methods. A book's borrow(), restock().",
+    "course": "oop",
+    "section": "mental",
+    "tags": [
+      "oop",
+      "fundamentals"
+    ],
+    "concept": "state-behavior"
+  },
+  {
+    "term": "Attribute",
+    "def": "A piece of data stored on an object, reached with dot syntax: book.title. Set inside methods as self.title = ….",
+    "course": "oop",
+    "section": "self",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "self",
+    "def": "The particular object a method was called on. Always the first parameter of an instance method. It is how a method reaches its own data.",
+    "course": "oop",
+    "section": "self",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Constructor / initializer",
+    "def": "__init__ — runs automatically when an object is created, and fills in its starting state. It initializes an already-created object; it is not the creation mechanism itself.",
+    "course": "oop",
+    "section": "init",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Instance method",
+    "def": "Receives self first. Works with one particular object's state. def borrow(self):",
+    "course": "oop",
+    "section": "classmethods",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Class method",
+    "def": "Decorated @classmethod, receives the class as cls. Used for alternate constructors, e.g. Book.from_json(data).",
+    "course": "oop",
+    "section": "classmethods",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Static method",
+    "def": "Decorated @staticmethod. Needs neither the object nor the class — a utility logically grouped with the class.",
+    "course": "oop",
+    "section": "classmethods",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Property",
+    "def": "Decorated @property. Exposes method-backed logic as if it were a plain attribute, so you get clean syntax with validation underneath.",
+    "course": "oop",
+    "section": "property",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Dunder method",
+    "def": "A method with double underscores on both sides (__str__, __len__, __eq__). Lets your objects plug into Python's built-in syntax.",
+    "course": "oop",
+    "section": "special",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Inheritance",
+    "def": "A child class gets everything the parent has, then adds or overrides its own parts. Models an is-a relationship: class BusinessCustomer(Customer):",
+    "course": "oop",
+    "section": "inherit",
+    "tags": [
+      "oop",
+      "design"
+    ]
+  },
+  {
+    "term": "Composition",
+    "def": "An object contains another object. Models a has-a relationship: a Customer has an Address. Often more flexible than inheritance.",
+    "course": "oop",
+    "section": "composition",
+    "tags": [
+      "oop",
+      "design"
+    ],
+    "concept": "composition"
+  },
+  {
+    "term": "Polymorphism",
+    "def": "One call, many behaviours — each object decides how it responds to the same message. for c in customers: c.risk_type()",
+    "course": "oop",
+    "section": "poly",
+    "tags": [
+      "oop",
+      "design"
+    ]
+  },
+  {
+    "term": "Encapsulation",
+    "def": "Keeping state and the rules that change it together, so callers cannot bypass the rules. In Python this is a convention, not enforcement.",
+    "course": "oop",
+    "section": "encap",
+    "tags": [
+      "oop",
+      "design"
+    ]
+  },
+  {
+    "term": "Abstraction",
+    "def": "Exposing a simple interface while hiding the messy details behind it. Callers depend on what it does, not how.",
+    "course": "oop",
+    "section": "abstract",
+    "tags": [
+      "oop",
+      "design"
+    ],
+    "concept": "abstraction"
+  },
+  {
+    "term": "Duck typing",
+    "def": "Python often cares less about an object's class and more about whether it supports the operation you need. \"If it walks like a duck…\"",
+    "course": "oop",
+    "section": "inherit",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "super()",
+    "def": "Calls behaviour from the parent class — most often super().__init__(…) inside a child's initializer.",
+    "course": "oop",
+    "section": "core",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "@dataclass",
+    "def": "Writes the boring __init__, __repr__ and equality methods for a data-focused class, so you only declare the fields.",
+    "course": "oop",
+    "section": "core",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "ABC / @abstractmethod",
+    "def": "Defines an interface that cannot be instantiated directly and forces subclasses to implement the marked methods.",
+    "course": "oop",
+    "section": "core",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "_name (single underscore)",
+    "def": "A convention meaning \"internal — do not touch from outside\". Python does not enforce it.",
+    "course": "oop",
+    "section": "core",
+    "tags": [
+      "oop",
+      "convention"
+    ]
+  },
+  {
+    "term": "__name (double underscore)",
+    "def": "Triggers name mangling: __balance becomes _ClassName__balance. Used to avoid accidental clashes in subclasses.",
+    "course": "oop",
+    "section": "core",
+    "tags": [
+      "oop",
+      "convention"
+    ]
+  },
+  {
+    "term": "Method",
+    "def": "A function that belongs to a class and operates on an instance.",
+    "course": "oop",
+    "section": "methods",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "__str__",
+    "def": "The dunder that returns the human-friendly string used by print().",
+    "course": "oop",
+    "section": "special",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "__repr__",
+    "def": "The dunder that returns the developer-oriented representation of an object.",
+    "course": "oop",
+    "section": "special",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "__len__",
+    "def": "The dunder that lets len(obj) work on your object.",
+    "course": "oop",
+    "section": "special",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "__eq__",
+    "def": "The dunder that customises what == means for your objects.",
+    "course": "oop",
+    "section": "special",
+    "tags": [
+      "oop",
+      "python"
+    ]
+  },
+  {
+    "term": "Single responsibility",
+    "def": "Giving each class one clear job, so state and behaviour stay together and change stays local.",
+    "course": "oop",
+    "section": "kyc",
+    "tags": [
+      "oop",
+      "design"
+    ]
+  },
+  {
+    "term": "Interface",
+    "def": "The set of operations a caller may use, separated from how they are implemented.",
+    "course": "oop",
+    "section": "abstract",
+    "tags": [
+      "design",
+      "fundamentals"
+    ],
+    "concept": "abstraction"
+  },
+  {
+    "term": "Data structure",
+    "def": "A way of arranging data in memory so that certain operations become cheap. The arrangement is the point, not the data.",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Array",
+    "def": "A block of contiguous memory holding items of the same size, so any item can be reached instantly by index.",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Index",
+    "def": "The position of an item in an array, counted from 0. Because items are contiguous, the address is start + index × size.",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Linked list",
+    "def": "A chain of nodes, each holding a value and a pointer to the next node — no contiguity required.",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Node",
+    "def": "One link in a linked list: a value plus a reference to the next node (and, in a doubly linked list, the previous one).",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Pointer",
+    "def": "A reference to another place in memory. In Python it is the object reference stored in a variable or attribute.",
+    "course": "data-structures",
+    "section": "layout",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Stack",
+    "def": "A structure where the last item in is the first item out (LIFO). You only ever touch the top.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "LIFO",
+    "def": "Last In, First Out — the rule a stack obeys. The most recent addition is the next one removed.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Push",
+    "def": "Add an item to the top of a stack.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Pop",
+    "def": "Remove and return the item on top of a stack.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Queue",
+    "def": "A structure where the first item in is the first item out (FIFO). You add at the back and remove from the front.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "FIFO",
+    "def": "First In, First Out — the rule a queue obeys. Items leave in the order they arrived.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Enqueue",
+    "def": "Add an item to the back of a queue.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Dequeue",
+    "def": "Remove and return the item at the front of a queue.",
+    "course": "data-structures",
+    "section": "ordered",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Hash table",
+    "def": "A structure that maps a key to a value by hashing the key to an array slot, giving near-instant lookup.",
+    "course": "data-structures",
+    "section": "keyed",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Hash function",
+    "def": "A function that turns a key into an array index. The same key always produces the same index.",
+    "course": "data-structures",
+    "section": "keyed",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Collision",
+    "def": "When two different keys hash to the same slot. Handled by chaining (a list per slot) or probing (look for the next free slot).",
+    "course": "data-structures",
+    "section": "keyed",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Load factor",
+    "def": "The ratio of stored items to slots. When it grows too high, the table is resized to keep lookups fast.",
+    "course": "data-structures",
+    "section": "keyed",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Dictionary",
+    "def": "Python's built-in hash table, written {key: value}. Lookup, insert and delete are all near-constant time.",
+    "course": "data-structures",
+    "section": "keyed",
+    "tags": [
+      "cs",
+      "python"
+    ]
+  },
+  {
+    "term": "Tree",
+    "def": "A structure of nodes connected by edges with no cycles, where each node has one parent and zero or more children.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Root",
+    "def": "The single top node of a tree — the only node with no parent.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Leaf",
+    "def": "A node with no children.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Binary tree",
+    "def": "A tree where every node has at most two children, usually called left and right.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Binary search tree",
+    "def": "A binary tree kept in order: everything left of a node is smaller, everything right is larger, so search can halve the space each step.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Traversal",
+    "def": "Visiting every node of a tree in a defined order — depth-first (in/pre/post-order) or breadth-first.",
+    "course": "data-structures",
+    "section": "hierarchy",
+    "tags": [
+      "cs",
+      "data-structures"
+    ]
+  },
+  {
+    "term": "Big-O",
+    "def": "A notation for how an operation's cost grows as the data grows — O(1) constant, O(n) linear, O(log n) logarithmic.",
+    "course": "data-structures",
+    "section": "cost",
+    "tags": [
+      "cs",
+      "complexity"
+    ]
+  },
+  {
+    "term": "Amortised cost",
+    "def": "The average cost of an operation over many calls, even if a single call is occasionally expensive (like a list resize).",
+    "course": "data-structures",
+    "section": "cost",
+    "tags": [
+      "cs",
+      "complexity"
+    ]
+  },
+  {
+    "term": "Trade-off",
+    "def": "Every structure makes some operations cheap by making others expensive. Choosing a structure means choosing which costs you accept.",
+    "course": "data-structures",
+    "section": "cost",
+    "tags": [
+      "cs",
+      "data-structures"
     ]
   },
   {
@@ -4173,16 +3296,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Amortized Analysis",
-    "def": "Averaging the execution cost of an operation over a long sequence, accounting for rare expensive spikes.",
-    "course": "big-o-complexity",
-    "section": "tradeoffs",
-    "tags": [
-      "complexity",
-      "algorithms"
-    ]
-  },
-  {
     "term": "Interpreter",
     "def": "The program that reads your .py file and executes it line by line, top to bottom. Python ships with one called python3.",
     "course": "python-fundamentals",
@@ -4334,7 +3447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "type()",
-    "def": "The built-in that reports a value's type, e.g. type(3.0) is &lt;class 'float'&gt;. Your first debugging tool.",
+    "def": "The built-in that reports a value's type, e.g. type(3.0) is <class 'float'>. Your first debugging tool.",
     "course": "python-fundamentals",
     "section": "types",
     "tags": [
@@ -4424,7 +3537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "if statement",
-    "def": "The construct that runs a block only when its condition is true: if x &gt; 0: followed by an indented block.",
+    "def": "The construct that runs a block only when its condition is true: if x > 0: followed by an indented block.",
     "course": "python-fundamentals",
     "section": "control",
     "tags": [
@@ -4464,7 +3577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Comparison operator",
-    "def": "An operator that produces a boolean: ==, !=, &lt;, &lt;=, &gt;, &gt;=. Note == compares, = assigns.",
+    "def": "An operator that produces a boolean: ==, !=, <, <=, >, >=. Note == compares, = assigns.",
     "course": "python-fundamentals",
     "section": "control",
     "tags": [
@@ -4783,16 +3896,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Duck typing",
-    "def": "The Python habit of caring about what an object can do, not what class it is: if it walks and quacks, treat it as a duck.",
-    "course": "python-fundamentals",
-    "section": "together",
-    "tags": [
-      "types",
-      "design"
-    ]
-  },
-  {
     "term": "Immutability",
     "def": "The property of values that cannot change after creation — numbers, strings and tuples. Rebinding a name is not mutation.",
     "course": "python-fundamentals",
@@ -4800,6 +3903,236 @@ window.GLOSSARY = [
     "tags": [
       "types",
       "fundamentals"
+    ]
+  },
+  {
+    "term": "Module",
+    "def": "A single .py file. Its top-level names become attributes of the module object once imported.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "basics"
+    ]
+  },
+  {
+    "term": "Import statement",
+    "def": "The syntax that loads a module, runs its top-level code once, and binds a name in your namespace.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "syntax"
+    ]
+  },
+  {
+    "term": "from ... import ...",
+    "def": "An import form that binds selected names directly instead of the whole module object.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Alias (as)",
+    "def": "A local rename applied to an imported module or name, usually to shorten or disambiguate it.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "syntax"
+    ]
+  },
+  {
+    "term": "sys.path",
+    "def": "The ordered list of directories Python searches, left to right, when resolving an import.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "resolution"
+    ]
+  },
+  {
+    "term": "Module cache (sys.modules)",
+    "def": "The dictionary of already-imported modules. A second import returns the cached object instead of re-running the file.",
+    "course": "python-modules-packages",
+    "section": "imports",
+    "tags": [
+      "imports",
+      "resolution"
+    ]
+  },
+  {
+    "term": "Package",
+    "def": "A directory of modules that Python treats as one importable unit, addressed with dotted names.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "structure"
+    ]
+  },
+  {
+    "term": "__init__.py",
+    "def": "The file that marks a directory as a regular package and runs when the package is first imported.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "structure"
+    ]
+  },
+  {
+    "term": "Dotted path",
+    "def": "The a.b.c notation that walks from a top-level package down to a submodule.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "syntax"
+    ]
+  },
+  {
+    "term": "Absolute import",
+    "def": "An import written from the project root, e.g. from myapp.utils import clean. Unambiguous and preferred.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "imports"
+    ]
+  },
+  {
+    "term": "Relative import",
+    "def": "An import written with leading dots to mean 'sibling or parent inside this package', e.g. from .utils import clean.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "imports"
+    ]
+  },
+  {
+    "term": "__name__",
+    "def": "The string holding the name a module was imported under: its dotted path, or \"__main__\" when run as a script.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "runtime"
+    ]
+  },
+  {
+    "term": "__main__ guard",
+    "def": "The if __name__ == \"__main__\": block that runs code only when the file is executed directly, not when imported.",
+    "course": "python-modules-packages",
+    "section": "packages",
+    "tags": [
+      "packages",
+      "runtime"
+    ]
+  },
+  {
+    "term": "Virtual environment",
+    "def": "An isolated directory holding its own interpreter link and site-packages, so projects do not share dependencies.",
+    "course": "python-modules-packages",
+    "section": "environments",
+    "tags": [
+      "environments",
+      "tooling"
+    ]
+  },
+  {
+    "term": "site-packages",
+    "def": "The directory inside an environment where installed third-party packages are placed and found.",
+    "course": "python-modules-packages",
+    "section": "environments",
+    "tags": [
+      "environments",
+      "tooling"
+    ]
+  },
+  {
+    "term": "pip",
+    "def": "The installer that fetches distributions from an index and unpacks them into the active environment.",
+    "course": "python-modules-packages",
+    "section": "environments",
+    "tags": [
+      "environments",
+      "tooling"
+    ]
+  },
+  {
+    "term": "requirements.txt",
+    "def": "A plain list of dependencies, optionally pinned with ==, used to reproduce an environment.",
+    "course": "python-modules-packages",
+    "section": "environments",
+    "tags": [
+      "environments",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Version pin",
+    "def": "An exact version constraint such as requests==2.32.3 that makes installs reproducible.",
+    "course": "python-modules-packages",
+    "section": "environments",
+    "tags": [
+      "environments",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Circular import",
+    "def": "Two modules importing each other, so one sees a partially initialised module and raises ImportError or AttributeError.",
+    "course": "python-modules-packages",
+    "section": "together",
+    "tags": [
+      "together",
+      "errors"
+    ]
+  },
+  {
+    "term": "Shadowing",
+    "def": "A local file whose name matches a standard-library or installed module, silently replacing it on the import path.",
+    "course": "python-modules-packages",
+    "section": "together",
+    "tags": [
+      "together",
+      "errors"
+    ]
+  },
+  {
+    "term": "Star import",
+    "def": "from module import *, which dumps every public name into your namespace and hides where names came from.",
+    "course": "python-modules-packages",
+    "section": "together",
+    "tags": [
+      "together",
+      "errors"
+    ]
+  },
+  {
+    "term": "pyproject.toml",
+    "def": "The modern project metadata file declaring name, version, dependencies and build backend for a distributable package.",
+    "course": "python-modules-packages",
+    "section": "together",
+    "tags": [
+      "together",
+      "packaging"
+    ]
+  },
+  {
+    "term": "Distribution",
+    "def": "A built artifact — wheel or sdist — that pip installs, as opposed to the source tree you develop in.",
+    "course": "python-modules-packages",
+    "section": "together",
+    "tags": [
+      "together",
+      "packaging"
     ]
   },
   {
@@ -5003,16 +4336,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Exception group",
-    "def": "A single exception that wraps several others, raised together with except* in Python 3.11 and later.",
-    "course": "python-errors-exceptions",
-    "section": "raising",
-    "tags": [
-      "types",
-      "modern"
-    ]
-  },
-  {
     "term": "Error message",
     "def": "The text a human reads when something fails. A good one names the value, the expectation, and the fix.",
     "course": "python-errors-exceptions",
@@ -5110,6 +4433,606 @@ window.GLOSSARY = [
     "tags": [
       "design",
       "resources"
+    ]
+  },
+  {
+    "term": "File",
+    "def": "A named sequence of bytes on disk that a program can open, read and write.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "File handle",
+    "def": "The object returned by open() that represents an open connection to a file.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "Mode",
+    "def": "The string passed to open() — r, w, a, or b — that decides how the file is used.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "Encoding",
+    "def": "The mapping between bytes and characters, such as UTF-8, used when reading text.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "with statement",
+    "def": "The block form that closes a file automatically, even if an error occurs.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "Context manager",
+    "def": "An object that defines setup and teardown for a with block.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "Path",
+    "def": "The address of a file or directory, either absolute or relative to the current directory.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "pathlib",
+    "def": "The standard-library module whose Path objects represent filesystem paths.",
+    "course": "python-files-json-data",
+    "section": "files",
+    "tags": [
+      "python",
+      "files"
+    ]
+  },
+  {
+    "term": "JSON",
+    "def": "A text format for structured data built from objects, arrays, strings, numbers, booleans and null.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Serialisation",
+    "def": "Turning an in-memory object into a storable or transmittable representation.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Deserialisation",
+    "def": "Turning stored or transmitted data back into in-memory objects.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "json.dumps / json.loads",
+    "def": "The functions that convert between Python objects and JSON strings.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "json.dump / json.load",
+    "def": "The functions that read and write JSON directly to a file object.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "CSV",
+    "def": "A plain-text format of comma-separated rows, one record per line.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "csv module",
+    "def": "The standard-library module with reader and writer objects for CSV data.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "DictReader",
+    "def": "A csv reader that yields each row as a dictionary keyed by the header row.",
+    "course": "python-files-json-data",
+    "section": "formats",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Format conversion",
+    "def": "Reading data in one format and writing it out in another without losing meaning.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Round-trip",
+    "def": "Writing data out and reading it back to confirm nothing changed.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Malformed data",
+    "def": "Input that does not match the expected format, such as a broken JSON file.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Validation",
+    "def": "Checking that data has the shape and types the program expects before using it.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Pipeline",
+    "def": "A sequence of steps that reads, transforms and writes data in order.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Idempotent",
+    "def": "A step that produces the same result whether it runs once or many times.",
+    "course": "python-files-json-data",
+    "section": "together",
+    "tags": [
+      "python",
+      "data"
+    ]
+  },
+  {
+    "term": "Type hint",
+    "def": "An annotation that records the intended type of a variable, parameter or return value.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Annotation",
+    "def": "The syntax that attaches a type expression to a name, written after a colon.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Static checking",
+    "def": "Analysing code for type errors without running it, using the annotations as evidence.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Gradual typing",
+    "def": "The property that lets annotated and unannotated code coexist in one program.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Parameter annotation",
+    "def": "A type written after a parameter name, describing what the function accepts.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Return annotation",
+    "def": "A type written after the arrow, describing what the function returns.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Variable annotation",
+    "def": "A type written after a variable name, describing what it will hold.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "None return",
+    "def": "The annotation for a function that returns nothing useful, written as -> None.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "int / float / str / bool",
+    "def": "The four built-in scalar types used most often in annotations.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Any",
+    "def": "The escape hatch type that disables checking for a value.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "object",
+    "def": "The type that accepts every value, useful when you truly mean anything.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "NoneType",
+    "def": "The type of None, written as None in annotations.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Optional",
+    "def": "A shorthand meaning a value of this type or None.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Union",
+    "def": "A type meaning any one of several listed types.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Pipe syntax",
+    "def": "The modern X | Y form of a union, available from Python 3.10.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Narrowing",
+    "def": "The checker's ability to refine a union to one member after a runtime check.",
+    "course": "python-type-hints",
+    "section": "annotations",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Generic",
+    "def": "A type that takes other types as parameters, such as list[int].",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Type parameter",
+    "def": "The type argument written inside brackets, such as the int in list[int].",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "list / dict / set / tuple",
+    "def": "The built-in collections, each annotated with the type of what it holds.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "TypeVar",
+    "def": "A placeholder type used to express that two positions must share the same type.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Type alias",
+    "def": "A name given to a type expression so it can be reused and read clearly.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "NewType",
+    "def": "A distinct type built from an existing one, so the checker will not confuse them.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Literal",
+    "def": "A type restricted to a fixed set of exact values.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "TypedDict",
+    "def": "A dictionary type with a fixed set of named keys and value types.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Protocol",
+    "def": "A structural type describing the methods an object must have, without inheritance.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Callable",
+    "def": "The type of a function value, written with its parameter and return types.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Structural typing",
+    "def": "Matching types by the shape of their interface rather than by inheritance.",
+    "course": "python-type-hints",
+    "section": "generics",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "mypy",
+    "def": "The most widely used static type checker for Python.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Type error",
+    "def": "A mismatch between an annotation and how a value is actually used.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Strict mode",
+    "def": "A checker configuration that refuses to silently ignore unannotated code.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Type stub",
+    "def": "A .pyi file that declares types for code without changing the code itself.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "tooling"
+    ]
+  },
+  {
+    "term": "__annotations__",
+    "def": "The dictionary holding a module or function's annotations at runtime.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "get_type_hints",
+    "def": "The helper that resolves annotations, including forward references, at runtime.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Forward reference",
+    "def": "An annotation written as a string because the name is not defined yet.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "from __future__ import annotations",
+    "def": "The import that makes all annotations lazy strings, avoiding most forward-reference problems.",
+    "course": "python-type-hints",
+    "section": "checking",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Runtime validation",
+    "def": "Checking types while the program runs, using the annotations as data.",
+    "course": "python-type-hints",
+    "section": "together",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Type coverage",
+    "def": "The proportion of a codebase that carries useful annotations.",
+    "course": "python-type-hints",
+    "section": "together",
+    "tags": [
+      "python",
+      "types"
+    ]
+  },
+  {
+    "term": "Incremental adoption",
+    "def": "Adding annotations to an existing codebase gradually, file by file.",
+    "course": "python-type-hints",
+    "section": "together",
+    "tags": [
+      "python",
+      "types"
     ]
   },
   {
@@ -6506,7 +6429,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Form element",
-    "def": "An interactive document section () collecting user inputs and submitting them to a server.",
+    "def": "An interactive document section (<form>) collecting user inputs and submitting them to a server.",
     "course": "html-dom",
     "section": "forms-inputs",
     "tags": [
@@ -6515,7 +6438,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Label association",
-    "def": "Linking an input to a  using matching for and id attributes for accessibility and touch targets.",
+    "def": "Linking an input to a <label> using matching for and id attributes for accessibility and touch targets.",
     "course": "html-dom",
     "section": "forms-inputs",
     "tags": [
@@ -6534,7 +6457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Responsive image",
-    "def": "An image implementation ( or srcset) serving optimized file sizes tailored to display density.",
+    "def": "An image implementation (<picture> or srcset) serving optimized file sizes tailored to display density.",
     "course": "html-dom",
     "section": "forms-inputs",
     "tags": [
@@ -7142,15 +7065,6 @@ window.GLOSSARY = [
     "section": "versioning-docs",
     "tags": [
       "docs"
-    ]
-  },
-  {
-    "term": "HATEOAS",
-    "def": "Hypermedia as the Engine of Application State: a REST constraint where clients navigate APIs via hypermedia links.",
-    "course": "rest-apis-json",
-    "section": "versioning-docs",
-    "tags": [
-      "rest"
     ]
   },
   {
@@ -8000,15 +7914,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "VACUUM",
-    "def": "A PostgreSQL maintenance process reclaiming storage occupied by dead row tuples created by updates/deletes.",
-    "course": "database-indexes-performance",
-    "section": "maintenance-costs",
-    "tags": [
-      "maintenance"
-    ]
-  },
-  {
     "term": "Index bloat",
     "def": "Unusable empty space inside index leaf pages caused by frequent updates, degrading scan performance.",
     "course": "database-indexes-performance",
@@ -8186,15 +8091,6 @@ window.GLOSSARY = [
     "section": "types-jsonb",
     "tags": [
       "types"
-    ]
-  },
-  {
-    "term": "Existence operator (?)",
-    "def": "A JSONB operator testing whether a specified top-level key exists inside a document.",
-    "course": "postgresql",
-    "section": "types-jsonb",
-    "tags": [
-      "operators"
     ]
   },
   {
@@ -9866,8 +9762,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Unit of Behavior",
-    "def": "One thing the code does that a user of it could name. It may take one function or a few classes.",
+    "term": "Test double",
+    "def": "A stand-in that replaces a real collaborator in a test.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9886,8 +9782,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "In-Memory Testing",
-    "def": "Testing with no network, database or file access, using values and fakes held in memory.",
+    "term": "Dependency injection",
+    "def": "Passing a collaborator in from outside, so that a test can pass a different one.",
     "course": "unit-integration-testing",
     "section": "boundaries",
     "tags": [
@@ -9896,8 +9792,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Transport Interception",
-    "def": "Replacing the part that would send a request, so a test can inspect it or make it fail without reaching the network.",
+    "term": "Mock",
+    "def": "A test double that records the calls made to it, so the test can check them.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9906,8 +9802,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Architectural Seam",
-    "def": "A place where two parts of a system meet, and where one can be swapped or the pair tested together.",
+    "term": "Seam",
+    "def": "A place where behaviour can be changed without editing the code at that place.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9946,8 +9842,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "In-Process Test Client",
-    "def": "A client that sends requests to a web application directly, without a network connection.",
+    "term": "WSGI",
+    "def": "The standard Python interface between a web server and an application, which a test can call directly.",
     "course": "unit-integration-testing",
     "section": "containers",
     "tags": [
@@ -9966,8 +9862,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Static Analysis",
-    "def": "Checking code without running it, as linters and type checkers do.",
+    "term": "Test pyramid",
+    "def": "A guide that asks for many small, fast tests and fewer broad, slow ones.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -9976,8 +9872,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Test Isolation",
-    "def": "No test depends on what another test did.",
+    "term": "Quarantine",
+    "def": "Moving an unreliable test out of the blocking run until it is fixed.",
     "course": "unit-integration-testing",
     "section": "philosophy",
     "tags": [
@@ -10036,8 +9932,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Interface-First Design",
-    "def": "Deciding how code is called, by writing the call in a test, before deciding how it works inside.",
+    "term": "Test first",
+    "def": "Writing a failing test before the code that makes it pass.",
     "course": "tdd",
     "section": "design",
     "tags": [
@@ -10046,8 +9942,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Chicago School",
-    "def": "Also called classical TDD: use real objects when practical and check the resulting state.",
+    "term": "Inside-out",
+    "def": "Building from the small inner parts outward, mostly with real collaborators.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10066,8 +9962,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Spike Solution",
-    "def": "The simplest possible program written to explore a potential solution and learn something.",
+    "term": "Spike",
+    "def": "A short throwaway experiment that answers a question before the real work.",
     "course": "tdd",
     "section": "schools",
     "tags": [
@@ -10076,30 +9972,20 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Defect Reproduction Test",
-    "def": "A test that fails because of a reported bug, written before the fix.",
+    "term": "Outside-in",
+    "def": "Building from the behaviour a user sees inward, adding collaborators as needed.",
     "course": "tdd",
-    "section": "quality",
-    "tags": [
-      "tdd",
-      "debugging"
-    ]
-  },
-  {
-    "term": "Test Friction",
-    "def": "Trouble writing a test, such as long setup or unpredictable results. A reason to look at the design, not proof it is wrong.",
-    "course": "tdd",
-    "section": "quality",
+    "section": "rhythm",
     "tags": [
       "tdd",
       "architecture"
     ]
   },
   {
-    "term": "Code Smell",
-    "def": "A surface sign in code that may point to a deeper design problem.",
+    "term": "Refactor step",
+    "def": "The step after green where the code is tidied while the tests stay passing.",
     "course": "tdd",
-    "section": "quality",
+    "section": "rhythm",
     "tags": [
       "tdd",
       "quality"
@@ -10126,8 +10012,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Cognitive Drag",
-    "def": "The extra effort of reading and understanding unclear code before you can change it safely.",
+    "term": "Interest",
+    "def": "The extra effort that technical debt costs each time the code is changed.",
     "course": "refactoring-technical-debt",
     "section": "concepts",
     "tags": [
@@ -10136,8 +10022,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Two Hats Discipline",
-    "def": "Keeping two kinds of work apart: adding behaviour, or restructuring in behaviour-preserving steps. You wear one hat at a time.",
+    "term": "Two hats",
+    "def": "Either add behaviour or restructure at any one time, never both together.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10156,8 +10042,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Rename Symbol",
-    "def": "Change a name so it says what the thing is, updating every place that uses it.",
+    "term": "Extract Function",
+    "def": "Moving a piece of code into its own function with a name that says what it does.",
     "course": "refactoring-technical-debt",
     "section": "discipline",
     "tags": [
@@ -10226,8 +10112,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "AI Coding Agent",
-    "def": "A model used in a loop with tools, such as reading files, editing and running commands, that reacts to the results.",
+    "term": "Agent",
+    "def": "A model that works in a loop, using tools and reading their results until the job is done.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10236,8 +10122,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "ReAct Pattern",
-    "def": "A method from a 2022 research paper in which a model alternates written reasoning with actions.",
+    "term": "Harness",
+    "def": "The program around the model that runs its tool calls and returns the results.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10246,8 +10132,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Agency",
-    "def": "How far a system chooses its own steps and tool use instead of following a fixed, coded path.",
+    "term": "Observe",
+    "def": "The loop step where the agent reads what its action actually did.",
     "course": "ai-coding-agents",
     "section": "agents",
     "tags": [
@@ -10266,8 +10152,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Exact String Replacement",
-    "def": "An edit that gives old and new text, where the old text must match exactly one place.",
+    "term": "Tool call",
+    "def": "A request from the model to run a named tool with given arguments.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10276,8 +10162,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Lexical Search",
-    "def": "Searching files for exact text or a pattern, for example with grep.",
+    "term": "Semantic search",
+    "def": "Search by meaning, using embeddings, not by matching the same words.",
     "course": "ai-coding-agents",
     "section": "tools",
     "tags": [
@@ -10296,8 +10182,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Persistent Memory",
-    "def": "Files such as CLAUDE.md or AGENTS.md that are loaded in new sessions. Guidance, not enforcement.",
+    "term": "Just-in-time",
+    "def": "Fetching information when it is needed, instead of loading it all at the start.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10306,8 +10192,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Context Compaction",
-    "def": "Summarizing or clearing parts of a long conversation to free room in the context window.",
+    "term": "Compaction",
+    "def": "Replacing a long conversation with a summary so the work can continue.",
     "course": "ai-coding-agents",
     "section": "memory",
     "tags": [
@@ -10316,8 +10202,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Agent Thrashing",
-    "def": "Repeated edits that keep failing in the same ways without new information.",
+    "term": "Thrashing",
+    "def": "Repeating similar failed attempts without making progress.",
     "course": "ai-coding-agents",
     "section": "reliability",
     "tags": [
@@ -10366,8 +10252,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "System Invariant",
-    "def": "Something that stays true for every valid input, such as the shares adding up to the bill.",
+    "term": "Invariant",
+    "def": "A statement that must stay true whatever the program does.",
     "course": "prompting-vs-specification",
     "section": "spec",
     "tags": [
@@ -10406,8 +10292,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Machine-Verifiable Criterion",
-    "def": "An acceptance condition that a command can answer pass or fail with no opinion involved.",
+    "term": "Acceptance criterion",
+    "def": "A condition that says, checkably, when a piece of work is done.",
     "course": "prompting-vs-specification",
     "section": "verification",
     "tags": [
@@ -10516,8 +10402,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Attention Dilution",
-    "def": "The idea that extra tokens draw down a model's limited attention, so important text may be used less well.",
+    "term": "Context rot",
+    "def": "The drop in a model's ability to use information as the context grows longer.",
     "course": "context-engineering",
     "section": "attention",
     "tags": [
@@ -10526,8 +10412,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "AST Pruning",
-    "def": "Using a syntax tree to keep signatures and docstrings and drop function bodies, as a reading copy for the model.",
+    "term": "Pruning",
+    "def": "Removing parts of a document that the task does not need.",
     "course": "context-engineering",
     "section": "reduction",
     "tags": [
@@ -10746,8 +10632,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Falsification Experiment",
-    "def": "A check whose result could rule a hypothesis out.",
+    "term": "Hypothesis",
+    "def": "A suggested cause that predicts something you can check and might find false.",
     "course": "ai-assisted-debugging",
     "section": "methodology",
     "tags": [
@@ -10766,8 +10652,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Silent Logic Error",
-    "def": "A wrong result from a program that runs without raising any exception.",
+    "term": "Logic error",
+    "def": "Code that runs without complaint and gives the wrong result.",
     "course": "ai-assisted-debugging",
     "section": "failure-modes",
     "tags": [
@@ -10783,16 +10669,6 @@ window.GLOSSARY = [
     "tags": [
       "ai",
       "safety"
-    ]
-  },
-  {
-    "term": "Agent Thrashing",
-    "def": "Repeated untested edits that pile up without bringing the bug closer to a cause.",
-    "course": "ai-assisted-debugging",
-    "section": "failure-modes",
-    "tags": [
-      "ai",
-      "debugging"
     ]
   },
   {
@@ -10816,18 +10692,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Circuit Breaker",
-    "def": "A stopping rule set in advance, such as restarting after two failed corrections.",
-    "course": "ai-assisted-debugging",
-    "section": "defense",
-    "tags": [
-      "ai",
-      "safety"
-    ]
-  },
-  {
-    "term": "Mechanical Review",
-    "def": "Checking for defects visible from the code alone, such as an unhandled None or a shared default, without knowing the business rules.",
+    "term": "Claim to check",
+    "def": "A review comment treated as a statement to verify before acting on it.",
     "course": "ai-assisted-code-review",
     "section": "strengths",
     "tags": [
@@ -10846,16 +10712,6 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Reviewer Ergonomics",
-    "def": "Shaping a change so it can be read well: one purpose, a manageable size, and a description that says why and where to look first.",
-    "course": "ai-assisted-code-review",
-    "section": "strengths",
-    "tags": [
-      "workflow",
-      "ergonomics"
-    ]
-  },
-  {
     "term": "AI Blind Spot",
     "def": "A defect an AI reviewer can easily miss because the answer is not in what it was shown, such as a race, a business rule or how services fit together.",
     "course": "ai-assisted-code-review",
@@ -10866,8 +10722,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Package Hallucination",
-    "def": "A model naming a package that does not exist. Someone could publish malicious code under that name.",
+    "term": "Hallucinated package",
+    "def": "A library name a model invents, which an attacker could register.",
     "course": "ai-assisted-code-review",
     "section": "blind-spots",
     "tags": [
@@ -10886,8 +10742,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Two-Layer Review Pipeline",
-    "def": "Deterministic checks (linters, type checkers, tests) run first; a model then comments on meaning, and a person decides.",
+    "term": "Linter",
+    "def": "A tool that finds mechanical problems in code without running it.",
     "course": "ai-assisted-code-review",
     "section": "pipeline",
     "tags": [
@@ -10956,8 +10812,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Inward Dependency Rule",
-    "def": "Imports point from outer code (web, database) toward the domain rules, never the other way.",
+    "term": "Domain layer",
+    "def": "The code holding the business rules, which should not depend on outer layers.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10966,8 +10822,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Layer Contamination",
-    "def": "Core rule code importing a database, web or other outer module, which ties the rules to that tool.",
+    "term": "Service layer",
+    "def": "The code that carries out an operation by calling the domain rules and storage.",
     "course": "ai-generated-architecture",
     "section": "drift",
     "tags": [
@@ -10976,8 +10832,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Schema Discipline",
-    "def": "Stating the fields and types of data that crosses a boundary, and rejecting anything that does not match.",
+    "term": "Contract",
+    "def": "The agreed shape of the data passed between two parts of a system.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -10986,8 +10842,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Pure Domain Model",
-    "def": "Business types and rules that need only the values passed in: no database, web request, file or clock.",
+    "term": "Domain model",
+    "def": "The objects and rules of the business, written without storage or web code.",
     "course": "ai-generated-architecture",
     "section": "schemas",
     "tags": [
@@ -11016,8 +10872,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Idempotency",
-    "def": "Repeating the same request has no extra effect beyond the first time.",
+    "term": "Idempotent",
+    "def": "Safe to repeat: doing it twice has the same effect as doing it once.",
     "course": "ai-generated-architecture",
     "section": "hardening",
     "tags": [
@@ -11056,18 +10912,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Sustainable Velocity",
-    "def": "Being able to keep shipping at a steady pace because code health does not keep falling.",
-    "course": "ai-generated-architecture",
-    "section": "governance",
-    "tags": [
-      "culture",
-      "craft"
-    ]
-  },
-  {
-    "term": "Safety Net Prerequisite",
-    "def": "Having tests that pass on the current code before you change its structure.",
+    "term": "Characterization test",
+    "def": "A test that records what existing code does now, before it is changed.",
     "course": "ai-assisted-refactoring",
     "section": "safety",
     "tags": [
@@ -11096,38 +10942,38 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Step-by-Step Slicing",
-    "def": "Moving one related group of functions at a time out of a large file, checking after each move.",
+    "term": "Refactoring",
+    "def": "Changing how code is built without changing what it does.",
     "course": "ai-assisted-refactoring",
-    "section": "decomposition",
+    "section": "safety",
     "tags": [
       "architecture",
       "refactoring"
     ]
   },
   {
-    "term": "Re-Export Seam",
-    "def": "Importing a moved name back into its old module so existing imports keep working.",
+    "term": "Re-export",
+    "def": "Keeping an old import path working by importing the moved name back into the old module.",
     "course": "ai-assisted-refactoring",
-    "section": "decomposition",
+    "section": "safety",
     "tags": [
       "architecture",
       "compatibility"
     ]
   },
   {
-    "term": "Repository Pattern",
-    "def": "One object that owns storage, so business code calls its methods and contains no queries.",
+    "term": "Branch by abstraction",
+    "def": "Putting a layer in front of old code so a replacement can grow behind it.",
     "course": "ai-assisted-refactoring",
-    "section": "decomposition",
+    "section": "safety",
     "tags": [
       "patterns",
       "architecture"
     ]
   },
   {
-    "term": "Whole-Project Type Check",
-    "def": "Running a type checker over all the code to find callers that no longer match a signature.",
+    "term": "Parallel change",
+    "def": "Add the new form, move callers over, then remove the old form.",
     "course": "ai-assisted-refactoring",
     "section": "verification",
     "tags": [
@@ -11163,16 +11009,6 @@ window.GLOSSARY = [
     "tags": [
       "performance",
       "databases"
-    ]
-  },
-  {
-    "term": "Memory Materialization",
-    "def": "Holding a whole dataset in memory at once, for example by turning a generator into a list.",
-    "course": "ai-assisted-refactoring",
-    "section": "performance",
-    "tags": [
-      "performance",
-      "memory"
     ]
   },
   {
@@ -11266,8 +11102,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Pre-Committed Contract",
-    "def": "The shared names, types and units, committed before parallel branches are made.",
+    "term": "Contract",
+    "def": "An agreement about inputs, outputs and rules, written before the code.",
     "course": "large-ai-coding-projects",
     "section": "lifecycle",
     "tags": [
@@ -11286,18 +11122,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Prompt Stubbornness",
-    "def": "Repeating a correction that has already failed instead of clearing the session or writing the fix.",
-    "course": "large-ai-coding-projects",
-    "section": "governance",
-    "tags": [
-      "workflow",
-      "craft"
-    ]
-  },
-  {
-    "term": "3-Turn Rule",
-    "def": "A heuristic mandating that developers take manual control if an agent fails to resolve an issue within 3 turns.",
+    "term": "Two-Correction Signal",
+    "def": "After the same correction fails twice, stop: clear and re-ask with what you learned, or type the fix yourself.",
     "course": "large-ai-coding-projects",
     "section": "governance",
     "tags": [
@@ -11306,8 +11132,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Calibrated Trust",
-    "def": "Matching the amount of checking to how likely a change is to be wrong and how bad that would be.",
+    "term": "Likelihood",
+    "def": "How probable it is that a piece of code is wrong.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11316,8 +11142,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Blast Radius",
-    "def": "How far the damage from a failure reaches: what money, data, access or users it touches.",
+    "term": "Impact",
+    "def": "How much harm follows if a piece of code is wrong.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11326,8 +11152,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Plausible Hallucination",
-    "def": "Confident, well-formed output that is not backed by anything, such as an import of a package that does not exist.",
+    "term": "Hallucination",
+    "def": "Output that looks right and is not, such as a function that does not exist.",
     "course": "trusting-ai-generated-code",
     "section": "trust",
     "tags": [
@@ -11546,8 +11372,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Function Approximation",
-    "def": "The mathematical framing of machine learning: learning parameters to approximate an unknown true relationship.",
+    "term": "Model",
+    "def": "A mathematical relationship derived from data that a system uses to make predictions, such as rent = w x size.",
     "course": "machine-learning",
     "section": "problem",
     "tags": [
@@ -11586,8 +11412,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Cross-Entropy Loss",
-    "def": "Also called log loss: minus the logarithm of the probability given to what actually happened.",
+    "term": "Log loss",
+    "def": "A loss that punishes confident wrong probabilities heavily.",
     "course": "machine-learning",
     "section": "optimization",
     "tags": [
@@ -11616,8 +11442,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Weight Decay",
-    "def": "L2 regularization adding a penalty proportional to squared weight magnitudes to prevent erratic parameters.",
+    "term": "L2 Regularization",
+    "def": "Adding the sum of squared weights, times a rate, to the loss to keep weights small.",
     "course": "machine-learning",
     "section": "regularization",
     "tags": [
@@ -11646,8 +11472,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Concept Drift",
-    "def": "The statistical divergence of real-world production inputs from training distributions over time.",
+    "term": "Training-Serving Skew",
+    "def": "A difference between the input data used in training and the input data the model receives when serving.",
     "course": "machine-learning",
     "section": "metrics-ops",
     "tags": [
@@ -11686,8 +11512,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Universal Approximation Theorem",
-    "def": "With enough neurons in one hidden layer and a non-linear activation, a network can approximate any continuous function. It does not say training will find the weights.",
+    "term": "Sigmoid",
+    "def": "An activation function that squashes any number into the range 0 to 1.",
     "course": "neural-networks",
     "section": "neuron",
     "tags": [
@@ -11786,8 +11612,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Embedding Vector",
-    "def": "A list of numbers standing for one item, placed so that alike items are close together.",
+    "term": "Embedding",
+    "def": "A list of numbers that represents a piece of content by its meaning.",
     "course": "embeddings",
     "section": "geometry",
     "tags": [
@@ -11966,8 +11792,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Permutation Invariance",
-    "def": "A result that does not change when the input order changes. Self-attention without positions is permutation equivariant: shuffled input gives the same outputs, shuffled.",
+    "term": "Permutation equivariant",
+    "def": "Reordering the inputs reorders the outputs in the same way and changes nothing else.",
     "course": "transformers-attention",
     "section": "order-masks",
     "tags": [
@@ -12026,8 +11852,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Autoregressive Generation",
-    "def": "Producing text one token at a time, feeding each output back in as input.",
+    "term": "Autoregressive",
+    "def": "Producing one token at a time, each based on the ones before it.",
     "course": "llms",
     "section": "pretraining",
     "tags": [
@@ -12136,8 +11962,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Language Model Head",
-    "def": "The final layer that maps the model's internal state to one score (logit) per vocabulary token.",
+    "term": "Logit",
+    "def": "The raw score a model gives each possible next token before softmax.",
     "course": "llms",
     "section": "inference",
     "tags": [
@@ -12466,13 +12292,12 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Speculative Decoding",
-    "def": "An inference optimization using a small draft model to generate candidates verified in parallel by a larger model.",
+    "term": "Time to First Token",
+    "def": "The time from sending a prompt until the first token of the answer is generated.",
     "course": "model-selection",
     "section": "economics",
     "tags": [
-      "inference",
-      "optimization"
+      "latency"
     ]
   },
   {
@@ -12626,8 +12451,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "LLM Application Pipeline",
-    "def": "The steps your code runs for one request: check the input, build the request, call the model, check the reply.",
+    "term": "Stateless",
+    "def": "The server keeps no memory between requests, so each request carries what is needed.",
     "course": "first-llm-application",
     "section": "architecture",
     "tags": [
@@ -12716,8 +12541,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Token Quota",
-    "def": "A limit your own code sets on the tokens one user may use in a period.",
+    "term": "Quota",
+    "def": "A limit on how much one user may use in a period.",
     "course": "first-llm-application",
     "section": "operations",
     "tags": [
@@ -12756,23 +12581,13 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Structural Delimiters",
-    "def": "Markers such as XML-style tags that show where a piece of content starts and ends. They clarify structure and are not a security boundary.",
+    "term": "Delimiter",
+    "def": "A marker that shows where a part of a prompt starts and ends.",
     "course": "prompt-engineering",
     "section": "prompts",
     "tags": [
       "prompting",
       "security"
-    ]
-  },
-  {
-    "term": "Conversational Filler",
-    "def": "Greetings and chatter around the answer, which break a program expecting one exact value.",
-    "course": "prompt-engineering",
-    "section": "prompts",
-    "tags": [
-      "prompting",
-      "efficiency"
     ]
   },
   {
@@ -12836,8 +12651,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Prompt Eval Pipeline",
-    "def": "A repeatable run of one prompt version over labelled test cases, with grading and comparison.",
+    "term": "Eval",
+    "def": "A repeatable test that scores a prompt's answers on a set of examples.",
     "course": "prompt-engineering",
     "section": "evaluation",
     "tags": [
@@ -12870,120 +12685,98 @@ window.GLOSSARY = [
     "def": "Model output made to follow a schema you supply, so code can parse it.",
     "course": "structured-outputs",
     "section": "integration",
-    "tags": [
-      "structured",
-      "json"
-    ]
-  },
-  {
-    "term": "Conversational Pollution",
-    "def": "Unsolicited introductory text ('Sure, here is your data:') that breaks downstream programmatic JSON decoders.",
-    "course": "structured-outputs",
-    "section": "integration",
-    "tags": [
-      "json",
-      "pitfalls"
-    ]
+    "tags": []
   },
   {
     "term": "Data Contract",
     "def": "The agreed keys, types and allowed values that both sides rely on.",
     "course": "structured-outputs",
     "section": "integration",
-    "tags": [
-      "architecture",
-      "contracts"
-    ]
+    "tags": []
   },
   {
-    "term": "Constrained Decoding",
-    "def": "Removing, before each token is chosen, the tokens that could not lead to a valid result.",
+    "term": "Extraction",
+    "def": "Copying facts out of free text into named fields.",
     "course": "structured-outputs",
-    "section": "decoding",
-    "tags": [
-      "decoding",
-      "grammars"
-    ]
+    "section": "integration",
+    "tags": []
   },
   {
     "term": "JSON Mode",
     "def": "A provider setting aimed at valid JSON that does not ensure your schema.",
     "course": "structured-outputs",
     "section": "decoding",
-    "tags": [
-      "api",
-      "json"
-    ]
+    "tags": []
   },
   {
-    "term": "Grammar Masking",
-    "def": "Setting the logits of all tokens that would violate the schema grammar to -infinity before sampling.",
+    "term": "Constrained Decoding",
+    "def": "Removing, before each token is chosen, the tokens that could not lead to a valid result.",
     "course": "structured-outputs",
     "section": "decoding",
-    "tags": [
-      "math",
-      "sampling"
-    ]
+    "tags": []
   },
   {
-    "term": "Pydantic v2",
-    "def": "The leading Python data validation library that compiles typed classes directly into standard JSON Schema specifications.",
+    "term": "Stop Reason",
+    "def": "The field saying why generation ended; check it before parsing.",
+    "course": "structured-outputs",
+    "section": "decoding",
+    "tags": []
+  },
+  {
+    "term": "JSON Schema",
+    "def": "A JSON document that describes what other JSON must look like.",
     "course": "structured-outputs",
     "section": "authoring",
-    "tags": [
-      "pydantic",
-      "python"
-    ]
+    "tags": []
+  },
+  {
+    "term": "Pydantic",
+    "def": "A Python library that builds schemas from classes and validates data against them.",
+    "course": "structured-outputs",
+    "section": "authoring",
+    "tags": []
   },
   {
     "term": "Zod",
     "def": "A TypeScript schema and validation library.",
     "course": "structured-outputs",
     "section": "authoring",
-    "tags": [
-      "typescript",
-      "zod"
-    ]
+    "tags": []
   },
   {
-    "term": "Field Description",
-    "def": "Metadata attached to a schema property that functions as a micro-prompt guiding the model during generation.",
+    "term": "Enum",
+    "def": "A fixed list of allowed values.",
     "course": "structured-outputs",
     "section": "authoring",
-    "tags": [
-      "prompting",
-      "schemas"
-    ]
+    "tags": []
   },
   {
-    "term": "JSON Repair Loop",
-    "def": "An automated self-healing retry pattern feeding schema validation errors back to the model for correction.",
+    "term": "Nullable",
+    "def": "Allowed to be null; separate from whether the key may be left out.",
     "course": "structured-outputs",
-    "section": "resilience",
-    "tags": [
-      "resilience",
-      "json"
-    ]
+    "section": "authoring",
+    "tags": []
   },
   {
-    "term": "Defensive Nullability",
-    "def": "Declaring fields as optional (T | None) to give models permission to return null rather than hallucinating fake data.",
+    "term": "Repair Loop",
+    "def": "Validating a reply and asking again with the specific errors, a limited number of times.",
     "course": "structured-outputs",
-    "section": "resilience",
-    "tags": [
-      "schemas",
-      "safety"
-    ]
+    "section": "integration",
+    "tags": []
   },
   {
-    "term": "Additive Default Rule",
-    "def": "The migration rule requiring new schema fields to provide default values to maintain backward compatibility.",
+    "term": "Backward Compatible",
+    "def": "New readers can read old data.",
     "course": "structured-outputs",
-    "section": "resilience",
-    "tags": [
-      "migrations",
-      "architecture"
-    ]
+    "section": "integration",
+    "tags": []
+  },
+  {
+    "term": "Forward Compatible",
+    "def": "Old readers can read new data.",
+    "course": "structured-outputs",
+    "section": "integration",
+    "tags": []
   },
   {
     "term": "Function Calling",
@@ -13086,8 +12879,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Least Privilege",
-    "def": "Giving an agent only the tools and permissions its task needs.",
+    "term": "Excessive agency",
+    "def": "Giving a model more tools or rights than its task needs.",
     "course": "function-calling",
     "section": "security",
     "tags": [
@@ -13116,8 +12909,18 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Parametric Memory",
-    "def": "Facts a model absorbed into its internal numbers (parameters) during training, as opposed to text it is shown.",
+    "term": "Hallucination",
+    "def": "A fluent, confident model answer that is not true or not supported by its sources.",
+    "course": "rag",
+    "section": "fundamentals",
+    "tags": [
+      "models",
+      "limits"
+    ]
+  },
+  {
+    "term": "Large language model",
+    "def": "A model trained on text that answers by predicting what comes next.",
     "course": "rag",
     "section": "fundamentals",
     "tags": [
@@ -13136,8 +12939,57 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Ingestion Pipeline",
-    "def": "The work done before any question arrives: parse documents, cut them into chunks, embed the chunks and index them.",
+    "term": "Token",
+    "def": "A short piece of text, often part of a word. Models read and write in tokens.",
+    "course": "rag",
+    "section": "fundamentals",
+    "tags": [
+      "models",
+      "text"
+    ]
+  },
+  {
+    "term": "Ingest",
+    "def": "The step that reads documents, splits them into chunks and stores them for search.",
+    "course": "rag",
+    "section": "pipeline",
+    "tags": [
+      "data",
+      "pipeline"
+    ]
+  },
+  {
+    "term": "Embedding",
+    "def": "A list of numbers that stands for a text, made so that texts with similar meanings get similar numbers.",
+    "course": "rag",
+    "section": "pipeline",
+    "tags": [
+      "embeddings",
+      "search"
+    ]
+  },
+  {
+    "term": "Index",
+    "def": "The stored embeddings of all chunks, ready to be searched.",
+    "course": "rag",
+    "section": "pipeline",
+    "tags": [
+      "search",
+      "pipeline"
+    ]
+  },
+  {
+    "term": "Chunk",
+    "def": "A short passage cut from a document. The unit that is embedded, retrieved and cited.",
+    "course": "rag",
+    "section": "pipeline",
+    "tags": [
+      "chunking"
+    ]
+  },
+  {
+    "term": "Parsing",
+    "def": "Pulling the useful text out of a file and leaving out menus, layout and other clutter.",
     "course": "rag",
     "section": "pipeline",
     "tags": [
@@ -13163,6 +13015,26 @@ window.GLOSSARY = [
     "tags": [
       "chunking",
       "context"
+    ]
+  },
+  {
+    "term": "Metadata",
+    "def": "Labels stored with a chunk, such as its source, date and who may read it. Used to filter and to cite.",
+    "course": "rag",
+    "section": "pipeline",
+    "tags": [
+      "filtering",
+      "data"
+    ]
+  },
+  {
+    "term": "Cosine Similarity",
+    "def": "A score for how closely two vectors point the same way. 1 means the same direction, 0 means at right angles.",
+    "course": "rag",
+    "section": "retrieval",
+    "tags": [
+      "similarity",
+      "search"
     ]
   },
   {
@@ -13203,6 +13075,16 @@ window.GLOSSARY = [
     "tags": [
       "search",
       "hybrid"
+    ]
+  },
+  {
+    "term": "Missing Content",
+    "def": "A failure where no document holds the answer, so no search or prompt can produce it.",
+    "course": "rag",
+    "section": "triage",
+    "tags": [
+      "debugging",
+      "rag"
     ]
   },
   {
@@ -13296,8 +13178,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Single-Stage Filtered Search",
-    "def": "Applying a metadata filter while walking the index, not before or after the search.",
+    "term": "Metadata",
+    "def": "Extra fields stored with a vector, used to filter the search.",
     "course": "vector-databases",
     "section": "metrics-search",
     "tags": [
@@ -13396,8 +13278,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "System Prompt Pinning",
-    "def": "Always sending the system text and counting it against the budget before adding history.",
+    "term": "Pinning",
+    "def": "Keeping chosen content in the context however much else is removed.",
     "course": "ai-memory-context",
     "section": "buffers",
     "tags": [
@@ -13406,30 +13288,30 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Semantic Entity Memory",
-    "def": "Stored facts about a user or thing, as one updated profile or a collection of small memories.",
+    "term": "Profile",
+    "def": "A single up-to-date record of facts about one user.",
     "course": "ai-memory-context",
-    "section": "entities",
+    "section": "nature",
     "tags": [
       "memory",
       "vectors"
     ]
   },
   {
-    "term": "Working Memory Scratchpad",
-    "def": "A short note of goal, progress and next step, kept outside the messages and added to each request.",
+    "term": "Scratchpad",
+    "def": "Notes an agent writes outside the context and reads back later.",
     "course": "ai-memory-context",
-    "section": "entities",
+    "section": "nature",
     "tags": [
       "agents",
       "working-memory"
     ]
   },
   {
-    "term": "Memory Reconciliation",
-    "def": "Deciding whether a new fact adds to stored memory or replaces an old one.",
+    "term": "Reconciliation",
+    "def": "Deciding how a new fact updates or replaces what is already stored.",
     "course": "ai-memory-context",
-    "section": "entities",
+    "section": "nature",
     "tags": [
       "memory",
       "hygiene"
@@ -13446,8 +13328,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Memory TTL",
-    "def": "An expiry time on a memory. Expired items must be filtered out and then removed.",
+    "term": "TTL",
+    "def": "Time to live: how long a stored item is kept before it expires.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13456,8 +13338,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "PII Scrubbing",
-    "def": "Removing personal or secret data before it is saved. Pattern filters can miss things.",
+    "term": "Data minimisation",
+    "def": "Storing only the personal data that is actually needed.",
     "course": "ai-memory-context",
     "section": "governance",
     "tags": [
@@ -13516,8 +13398,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Dynamic Replanning",
-    "def": "Replacing the rest of a plan when an observation contradicts what it assumed.",
+    "term": "Replanning",
+    "def": "Changing the plan when a step's result shows that it no longer fits.",
     "course": "ai-agents",
     "section": "planning",
     "tags": [
@@ -13536,8 +13418,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "State Checkpoint",
-    "def": "A saved copy of state that a run can resume from.",
+    "term": "Checkpoint",
+    "def": "A saved copy of the state from which a run can continue.",
     "course": "ai-agents",
     "section": "state",
     "tags": [
@@ -13596,8 +13478,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Supervisor Topology",
-    "def": "A central agent that calls specialist agents and combines their results. All routing passes through it.",
+    "term": "Supervisor",
+    "def": "An agent that decides which other agent works next.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13606,8 +13488,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Swarm Topology",
-    "def": "A design with no central planner: the active agent decides when to hand control to another.",
+    "term": "Swarm",
+    "def": "Agents that hand the conversation to each other without a central controller.",
     "course": "multi-agent-systems",
     "section": "topologies",
     "tags": [
@@ -13626,8 +13508,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Structured Handoff",
-    "def": "Passing work on as a record with named fields, checked before the receiver uses it.",
+    "term": "Handoff",
+    "def": "Passing a task, with what is needed to do it, from one agent to another.",
     "course": "multi-agent-systems",
     "section": "specialization",
     "tags": [
@@ -13646,8 +13528,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Blackboard Pattern",
-    "def": "A common store that specialists read and add to, with a control part that decides who acts next.",
+    "term": "Blackboard",
+    "def": "A shared store that agents read from and write to instead of messaging each other.",
     "course": "multi-agent-systems",
     "section": "state-consensus",
     "tags": [
@@ -13916,8 +13798,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Quality Flywheel",
-    "def": "Turning confirmed failures from real use into test cases, so fixed mistakes stay fixed.",
+    "term": "A/B test",
+    "def": "Showing two versions to different users at random and comparing the results.",
     "course": "ai-evaluation",
     "section": "production-flywheels",
     "tags": [
@@ -14166,8 +14048,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Audit Trail",
-    "def": "A record of who decided what, when, and on which evidence, protected against quiet edits.",
+    "term": "Automation bias",
+    "def": "The habit of accepting what a system says without checking it.",
     "course": "hallucination-reliability",
     "section": "governance",
     "tags": [
@@ -14506,8 +14388,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "OpenAI Moderation API",
-    "def": "An endpoint returning flags and 0 to 1 scores per harm category. Free according to OpenAI's guide (December 2026).",
+    "term": "Moderation model",
+    "def": "A model that labels text as harmful or not, by category.",
     "course": "ai-guardrails",
     "section": "frameworks",
     "tags": [
@@ -14516,8 +14398,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Action Allow-List",
-    "def": "A list of the only tools and arguments that may run. Everything else is refused.",
+    "term": "Allow-list",
+    "def": "A list of the only things permitted; everything else is refused.",
     "course": "ai-guardrails",
     "section": "architecture-ops",
     "tags": [
@@ -14546,8 +14428,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Pre-Fill Phase",
-    "def": "The stage where the model reads the whole prompt, many tokens at once, before writing anything.",
+    "term": "Prefill",
+    "def": "The stage where the model reads the input, before writing anything.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14556,8 +14438,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Decoding Phase",
-    "def": "The stage where the model writes the reply, one token per step, each depending on the ones before.",
+    "term": "Decode",
+    "def": "The stage where the model writes the output, one token at a time.",
     "course": "ai-cost-latency",
     "section": "inference-regimes",
     "tags": [
@@ -14656,8 +14538,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Typewriter Smoothing",
-    "def": "Holding back streamed text briefly so that uneven bursts appear at a steady pace.",
+    "term": "Optimistic UI",
+    "def": "Showing the expected result at once and correcting it if the request fails.",
     "course": "ai-cost-latency",
     "section": "cascades",
     "tags": [
@@ -14686,8 +14568,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Route Centroid",
-    "def": "One vector summing or averaging the vectors of a route's example sentences.",
+    "term": "Centroid",
+    "def": "The average of a group of vectors, standing for the whole group.",
     "course": "ai-model-routing",
     "section": "spectrum-routing",
     "tags": [
@@ -14786,8 +14668,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Decoupled Architecture",
-    "def": "Splitting slow work from request handling, usually with a queue and workers, so one does not block the other.",
+    "term": "Web-Queue-Worker",
+    "def": "A web front end puts slow work on a queue that separate workers process.",
     "course": "production-ai-architecture",
     "section": "platform-queues",
     "tags": [
@@ -14826,8 +14708,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Stateless Session Hydration",
-    "def": "Loading a conversation from a shared store at the start of a request, so any server can continue it.",
+    "term": "Stateless",
+    "def": "Any server can handle any request, because the state is kept elsewhere.",
     "course": "production-ai-architecture",
     "section": "streaming-sessions",
     "tags": [
@@ -14916,8 +14798,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Silent Semantic Failure",
-    "def": "A request that succeeds, for example with HTTP 200, but whose content is wrong.",
+    "term": "Drift",
+    "def": "A gradual change in behaviour or quality with no error to signal it.",
     "course": "reliable-ai-systems",
     "section": "reliability-foundations",
     "tags": [
@@ -14956,8 +14838,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Exponential Backoff with Full Jitter",
-    "def": "Waiting a random time between zero and a capped ceiling that doubles with each attempt.",
+    "term": "Jitter",
+    "def": "Random delay added to retries so that clients do not retry all at once.",
     "course": "reliable-ai-systems",
     "section": "resilience-degradation",
     "tags": [
@@ -14996,30 +14878,30 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Canary Rollout",
-    "def": "A partial, time-limited release to some users, compared with the rest before going further.",
+    "term": "Canary release",
+    "def": "Sending a change to a small share of traffic first and watching it.",
     "course": "reliable-ai-systems",
-    "section": "chaos-fivenines",
+    "section": "reliability-foundations",
     "tags": [
       "releases",
       "canary"
     ]
   },
   {
-    "term": "AI Chaos Engineering",
-    "def": "Experiments that inject faults such as timeouts or bad replies to test a hypothesis about steady behaviour.",
+    "term": "Steady state",
+    "def": "The normal measured behaviour that a failure experiment tries to disturb.",
     "course": "reliable-ai-systems",
-    "section": "chaos-fivenines",
+    "section": "reliability-foundations",
     "tags": [
       "chaos",
       "testing"
     ]
   },
   {
-    "term": "Five-Nines Availability",
-    "def": "99.999% availability, about 5.26 minutes of downtime a year.",
+    "term": "Error budget",
+    "def": "The amount of failure an objective still allows in a period.",
     "course": "reliable-ai-systems",
-    "section": "chaos-fivenines",
+    "section": "reliability-foundations",
     "tags": [
       "sla",
       "availability"
@@ -15376,8 +15258,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Zero-Trust Secret Architecture",
-    "def": "A design where network location earns no trust and each access is checked, limited and recorded.",
+    "term": "Zero trust",
+    "def": "A design where network location earns no trust and each access is checked.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15426,8 +15308,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Nonce Delimiters",
-    "def": "Boundary tags with a fresh random part, so a sender cannot write the matching close in advance. The model may still follow text inside them.",
+    "term": "Spotlighting",
+    "def": "Marking untrusted text so the model can tell it apart from instructions.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15476,8 +15358,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "AI Red Teaming",
-    "def": "Attacking your own system, with permission, to find weaknesses and fix them.",
+    "term": "Red teaming",
+    "def": "Attacking your own system on purpose to find weaknesses before others do.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15606,8 +15488,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "WORM Storage",
-    "def": "Write once, read many: storage where saved records cannot be changed.",
+    "term": "Hash chain",
+    "def": "Log entries that each include a hash of the previous one, so edits can be detected.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15616,8 +15498,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Secure Agent Environment",
-    "def": "A setup where every tool call passes one gate, with sandbox, permissions, approval and logging around it.",
+    "term": "Complete mediation",
+    "def": "Every access is checked, each time, with no way around the check.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15626,8 +15508,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Docker Container",
-    "def": "An ordinary process that runs in isolation, with its own filesystem and view of the system, sharing the host's kernel.",
+    "term": "Container",
+    "def": "A process run from an image, isolated from the rest of the machine.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15636,8 +15518,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Linux Namespaces",
-    "def": "Kernel feature that limits what a container's processes can see, such as other processes and network stacks.",
+    "term": "Namespaces",
+    "def": "A kernel feature that gives a process its own view of the system.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15646,8 +15528,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "OverlayFS",
-    "def": "A union filesystem that presents stacked read-only layers and one writable layer as a single filesystem.",
+    "term": "Layer",
+    "def": "One set of file changes in an image, reused from cache when unchanged.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15736,8 +15618,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Immutable Git SHA Tag",
-    "def": "A tag named after the source commit that a team agrees never to reuse. Only a digest is fixed by content.",
+    "term": "Digest",
+    "def": "A hash that identifies exactly one image and never changes.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15856,8 +15738,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Configuration Drift",
-    "def": "A gap between the real system and the files that describe it.",
+    "term": "Drift",
+    "def": "The difference that builds up between what is declared and what is running.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15896,8 +15778,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Serverless Computing",
-    "def": "Running code in response to events while the provider manages the servers and scaling, within its limits.",
+    "term": "Serverless function",
+    "def": "Code the provider runs when an event arrives, with no server for you to manage.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -16076,8 +15958,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Clock Skew",
-    "def": "The difference between the clocks of different machines, which makes wall-clock timestamps unsafe for ordering.",
+    "term": "Happened before",
+    "def": "The ordering of events by what could have influenced what, not by clock time.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16186,8 +16068,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Bulkhead Pattern",
-    "def": "Separate resource pools, so one failing dependency cannot use up what the others need.",
+    "term": "Circuit breaker",
+    "def": "A wrapper that stops calling a failing service for a while.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16216,13 +16098,1266 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Planetary-Scale Architecture",
-    "def": "A distributed system architecture combining global Anycast CDNs, multi-region replication, and zero-trust security.",
+    "term": "Architecture Decision Record",
+    "def": "A short note of context, options, decision and trade-offs, replaced by a new record when the decision changes.",
     "course": "system-design",
     "section": "sre-synthesis",
     "tags": [
       "architecture",
-      "planetary"
+      "decisions"
+    ]
+  },
+  {
+    "term": "Type annotation",
+    "def": "Explicit syntax (e.g. : string) telling the TypeScript compiler what type a variable, parameter, or return value must be.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "syntax",
+      "types"
+    ]
+  },
+  {
+    "term": "Type inference",
+    "def": "TypeScript's automatic deduction of a variable or expression's type based on its assigned value and context.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "compiler",
+      "inference"
+    ]
+  },
+  {
+    "term": "Type erasure",
+    "def": "The compile-time process where all TypeScript types, interfaces, and annotations are stripped out, emitting plain JavaScript.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "compiler"
+    ]
+  },
+  {
+    "term": "Unknown type",
+    "def": "The type-safe counterpart of any. Represents any value, but forbids property access or method calls without prior type narrowing.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "safety",
+      "types"
+    ]
+  },
+  {
+    "term": "Interface",
+    "def": "A TypeScript declaration that defines a contract for the shape of an object, supporting inheritance and declaration merging.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "objects",
+      "interfaces"
+    ]
+  },
+  {
+    "term": "Type alias",
+    "def": "A name given to any type definition using the `type` keyword, capable of representing primitives, unions, and intersections.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "syntax",
+      "types"
+    ]
+  },
+  {
+    "term": "Structural typing",
+    "def": "A type system where type compatibility and equivalence are determined by the shape and members of a value, not explicit nominal inheritance.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "theory"
+    ]
+  },
+  {
+    "term": "Tuple",
+    "def": "An array with a fixed number of elements whose types are known at specific positions.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "arrays",
+      "tuples"
+    ]
+  },
+  {
+    "term": "Union type",
+    "def": "A type formed from two or more other types (A | B), representing values that may be any one of those types.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "unions",
+      "types"
+    ]
+  },
+  {
+    "term": "Type guard",
+    "def": "An expression that performs a runtime check that guarantees the type of a value within a conditional branch (e.g. typeof, instanceof).",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "narrowing"
+    ]
+  },
+  {
+    "term": "Discriminated union",
+    "def": "A pattern where each member of a union has a common literal property (the discriminant), enabling TypeScript to narrow exact variants.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "patterns",
+      "unions"
+    ]
+  },
+  {
+    "term": "Never type",
+    "def": "The bottom type representing values that never occur or functions that never return (e.g., throwing an error or infinite loops).",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "types",
+      "theory"
+    ]
+  },
+  {
+    "term": "Generic type",
+    "def": "A type or function parameterized by one or more type variables (e.g. <T>), allowing the creation of reusable type-safe components.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "generics"
+    ]
+  },
+  {
+    "term": "Generic constraint",
+    "def": "Using the `extends` keyword in a generic parameter to restrict the allowable types to a specific shape or subtype.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "generics"
+    ]
+  },
+  {
+    "term": "Partial utility",
+    "def": "A built-in utility type that constructs a type with all properties of T set to optional.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "utilities"
+    ]
+  },
+  {
+    "term": "Pick utility",
+    "def": "A built-in utility type that constructs a type by picking the set of properties Keys from type T.",
+    "course": "typescript-fundamentals",
+    "section": "types-and-inference",
+    "tags": [
+      "utilities"
+    ]
+  },
+  {
+    "term": "Event Loop",
+    "def": "The single-threaded coordination loop in libuv that continuously monitors, schedules, and executes callbacks across distinct phases.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "architecture",
+      "concurrency"
+    ]
+  },
+  {
+    "term": "Libuv",
+    "def": "The multi-platform C library that powers Node.js with an asynchronous event loop and a background worker thread pool for file and DNS operations.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "libuv",
+      "c"
+    ]
+  },
+  {
+    "term": "V8 Engine",
+    "def": "Google's open-source C++ JavaScript execution engine that compiles JS to native machine code and manages memory allocation.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "engine",
+      "v8"
+    ]
+  },
+  {
+    "term": "Microtask Queue",
+    "def": "High-priority queue containing process.nextTick and resolved Promise callbacks, drained immediately after the current operation finishes.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "async"
+    ]
+  },
+  {
+    "term": "Buffer",
+    "def": "A fixed-size chunk of raw binary memory allocated outside the V8 JavaScript heap, used for handling network packets and files.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "binary",
+      "memory"
+    ]
+  },
+  {
+    "term": "Stream",
+    "def": "An abstract interface for handling streaming data chunk-by-chunk, enabling processing of files larger than available RAM.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "streams",
+      "io"
+    ]
+  },
+  {
+    "term": "Backpressure",
+    "def": "A mechanism where a slow data consumer signals a fast data producer to pause reading until buffered memory drains.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "performance",
+      "streams"
+    ]
+  },
+  {
+    "term": "Transform Stream",
+    "def": "A duplex stream where output is computed from input (such as gzip compression, decryption, or hashing).",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "streams"
+    ]
+  },
+  {
+    "term": "IncomingMessage",
+    "def": "The readable stream representing an incoming HTTP client request in Node.js, delivering headers, method, URL, and body chunks.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "http",
+      "network"
+    ]
+  },
+  {
+    "term": "ServerResponse",
+    "def": "The writable stream representing an outgoing HTTP response, used to set headers, status codes, and stream body data.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "http",
+      "network"
+    ]
+  },
+  {
+    "term": "Middleware",
+    "def": "A function in Express or similar frameworks with access to (req, res, next) that processes or alters requests in a sequential chain.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "express",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Router",
+    "def": "An isolated instance of middleware and routes capable of performing routing functions as a mini-application.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "routing"
+    ]
+  },
+  {
+    "term": "Connection Pooling",
+    "def": "A cache of active database socket connections maintained to avoid the latency and overhead of establishing new handshakes per request.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "database",
+      "sockets"
+    ]
+  },
+  {
+    "term": "Cluster Module",
+    "def": "A built-in Node.js module that forks multiple worker processes sharing server ports to fully utilize multi-core CPU architectures.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "scaling",
+      "multicore"
+    ]
+  },
+  {
+    "term": "Worker Threads",
+    "def": "A Node.js module enabling execution of CPU-intensive JavaScript code on parallel background OS threads without blocking the main event loop.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "threads",
+      "concurrency"
+    ]
+  },
+  {
+    "term": "Graceful Shutdown",
+    "def": "The procedure of rejecting new incoming requests, allowing in-flight requests to complete, and closing database pools before process exit.",
+    "course": "nodejs-backend",
+    "section": "runtime-architecture",
+    "tags": [
+      "operations",
+      "devops"
+    ]
+  },
+  {
+    "term": "kube-apiserver",
+    "def": "The central management hub of the control plane that exposes the Kubernetes HTTP REST API and validates all state requests.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "control-plane",
+      "api"
+    ]
+  },
+  {
+    "term": "etcd",
+    "def": "A consistent, highly-available distributed key-value store used as Kubernetes' single source of truth for all cluster state data.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "storage",
+      "etcd"
+    ]
+  },
+  {
+    "term": "Kubelet",
+    "def": "The primary node agent running on every worker machine that registers the node and ensures assigned containers are running and healthy.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "node",
+      "agent"
+    ]
+  },
+  {
+    "term": "Reconciliation loop",
+    "def": "The continuous control loop where controllers compare actual cluster state against declared desired state and execute corrections.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "architecture",
+      "controllers"
+    ]
+  },
+  {
+    "term": "Pod",
+    "def": "The smallest deployable computing unit in Kubernetes, representing a shared context of one or more co-located containers with shared storage and IP.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "workload",
+      "pods"
+    ]
+  },
+  {
+    "term": "Deployment",
+    "def": "A higher-level controller that manages declarative creation, scaling, and zero-downtime rolling updates of stateless ReplicaSets and Pods.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "controllers",
+      "deployments"
+    ]
+  },
+  {
+    "term": "StatefulSet",
+    "def": "A workload controller that manages stateful applications requiring unique, persistent identities, stable network hostnames, and ordered storage.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "controllers",
+      "stateful"
+    ]
+  },
+  {
+    "term": "DaemonSet",
+    "def": "A controller ensuring that all (or some) nodes run an exact copy of a Pod (ideal for logging agents and monitoring daemons).",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "controllers"
+    ]
+  },
+  {
+    "term": "ClusterIP",
+    "def": "The default Kubernetes Service type that exposes a stable internal virtual IP address accessible only from within the cluster.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "networking",
+      "services"
+    ]
+  },
+  {
+    "term": "Kube-proxy",
+    "def": "A network proxy running on each node that maintains network routing rules (iptables or IPVS) to direct Service traffic to target Pods.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "networking",
+      "proxy"
+    ]
+  },
+  {
+    "term": "Ingress",
+    "def": "An API object that manages external HTTP/HTTPS routing and TLS termination into cluster Services via a reverse proxy controller.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "networking",
+      "ingress"
+    ]
+  },
+  {
+    "term": "NetworkPolicy",
+    "def": "A declarative firewall specification controlling how groups of pods are permitted to communicate with each other and network endpoints.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "security",
+      "networking"
+    ]
+  },
+  {
+    "term": "ConfigMap",
+    "def": "An API object used to store non-confidential configuration data in key-value pairs, injected as environment variables or mounted files.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "config"
+    ]
+  },
+  {
+    "term": "Secret",
+    "def": "An API object intended to hold sensitive data (passwords, tokens, keys) base64-encoded and mounted securely into pods.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "security",
+      "secrets"
+    ]
+  },
+  {
+    "term": "PersistentVolumeClaim",
+    "def": "A request for storage by a user or workload that binds to an available PersistentVolume of matching capacity and access mode.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "storage"
+    ]
+  },
+  {
+    "term": "Liveness Probe",
+    "def": "A diagnostic check performed by the kubelet to determine if a container is running; if it fails, the container is restarted.",
+    "course": "kubernetes-orchestration",
+    "section": "cluster-architecture",
+    "tags": [
+      "probes",
+      "reliability"
+    ]
+  },
+  {
+    "term": "Infrastructure as Code",
+    "def": "The practice of managing and provisioning computing infrastructure through version-controlled code rather than physical hardware or manual interactive tools.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "iac",
+      "devops"
+    ]
+  },
+  {
+    "term": "Declarative model",
+    "def": "A paradigm where code specifies the desired end-state of a system, and the tooling computes the necessary actions to achieve it.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "theory"
+    ]
+  },
+  {
+    "term": "Configuration drift",
+    "def": "The divergence between the actual state of live infrastructure and the declared state in version control caused by out-of-band manual edits.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "drift",
+      "operations"
+    ]
+  },
+  {
+    "term": "Idempotence",
+    "def": "The property where executing an operation multiple times produces the identical result with zero unintended side effects.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "theory"
+    ]
+  },
+  {
+    "term": "Terraform Provider",
+    "def": "A plugin that translates Terraform resource declarations into API calls for cloud platforms, SaaS tools, and on-premise hardware.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "terraform",
+      "providers"
+    ]
+  },
+  {
+    "term": "State file",
+    "def": "A JSON file (terraform.tfstate) mapping declared code resources to real-world cloud resource identifiers and tracking metadata.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "terraform",
+      "state"
+    ]
+  },
+  {
+    "term": "Remote backend",
+    "def": "A shared remote storage location (like AWS S3 or Google Cloud Storage) hosting state files for collaborative team access.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "backend",
+      "state"
+    ]
+  },
+  {
+    "term": "State locking",
+    "def": "A concurrency control mechanism (using DynamoDB or GCS locks) preventing multiple engineers or CI runs from modifying state simultaneously.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "locking",
+      "concurrency"
+    ]
+  },
+  {
+    "term": "Input variable",
+    "def": "A parameter passed into a Terraform configuration or module to customize behavior without altering source code.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "variables"
+    ]
+  },
+  {
+    "term": "Output value",
+    "def": "An exported value from a Terraform configuration or module, exposing resource attributes to callers or state consumers.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "outputs"
+    ]
+  },
+  {
+    "term": "Terraform Module",
+    "def": "A self-contained directory of Terraform configuration files grouped together to create a reusable infrastructure component.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "modules",
+      "architecture"
+    ]
+  },
+  {
+    "term": "Data source",
+    "def": "A Terraform block that fetches and queries existing information outside of Terraform's managed scope for use in resource definitions.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "data"
+    ]
+  },
+  {
+    "term": "Execution plan",
+    "def": "The detailed preview generated by terraform plan displaying precisely what resources will be created, updated, or destroyed.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "plan",
+      "workflow"
+    ]
+  },
+  {
+    "term": "Drift detection",
+    "def": "The process of querying live cloud APIs to detect unauthorized or manual changes that contradict the declared IaC state.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "drift",
+      "monitoring"
+    ]
+  },
+  {
+    "term": "Policy as Code",
+    "def": "The practice of writing security, compliance, and architectural rules as code (e.g. OPA, Checkov) evaluated before infrastructure is provisioned.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "security",
+      "policy"
+    ]
+  },
+  {
+    "term": "GitOps",
+    "def": "An operational framework that uses Git pull requests as the single source of truth and automated gate for all infrastructure deployments.",
+    "course": "infrastructure-as-code",
+    "section": "iac-philosophy",
+    "tags": [
+      "gitops",
+      "cicd"
+    ]
+  },
+  {
+    "term": "ETL",
+    "def": "Extract, Transform, Load: a data integration process where raw data is extracted, transformed in a middle tier, and loaded into a destination repository.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "etl",
+      "architecture"
+    ]
+  },
+  {
+    "term": "ELT",
+    "def": "Extract, Load, Transform: a modern pattern where raw data is loaded directly into a scalable data warehouse or lake, and transformations occur inside the warehouse using SQL.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "elt",
+      "warehouse"
+    ]
+  },
+  {
+    "term": "Batch processing",
+    "def": "The execution of data jobs over high-volume blocks of accumulated historical data on a periodic schedule (e.g. hourly, nightly).",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "batch",
+      "processing"
+    ]
+  },
+  {
+    "term": "Stream processing",
+    "def": "The continuous, real-time ingestion and computation of unbounded event streams with sub-second latency.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "streaming",
+      "events"
+    ]
+  },
+  {
+    "term": "Idempotence",
+    "def": "The property where re-running a pipeline task or batch multiple times on the same input produces the exact same final state without duplicates.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "reliability",
+      "theory"
+    ]
+  },
+  {
+    "term": "Schema evolution",
+    "def": "The ability of data formats and pipelines to handle changes in structure over time (adding, renaming, or deleting columns) without crashing.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "schema",
+      "validation"
+    ]
+  },
+  {
+    "term": "Upsert",
+    "def": "A database operation that atomically updates an existing record if a matching primary key exists, or inserts a new row if absent.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "database",
+      "sql"
+    ]
+  },
+  {
+    "term": "Deduplication",
+    "def": "The programmatic removal of duplicate records caused by network retries, at-least-once message delivery, or re-run pipeline batches.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "quality"
+    ]
+  },
+  {
+    "term": "Data Warehouse",
+    "def": "A centralized, column-oriented database optimized for fast analytical SQL queries over structured historical data (e.g. Snowflake, BigQuery).",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "storage",
+      "warehouse"
+    ]
+  },
+  {
+    "term": "Data Lake",
+    "def": "A centralized storage repository holding vast amounts of raw, semi-structured, and structured data in object stores like S3 in open formats like Parquet.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "lake",
+      "storage"
+    ]
+  },
+  {
+    "term": "Columnar format",
+    "def": "A storage layout (e.g. Apache Parquet) that organizes data by column rather than row, drastically reducing I/O and boosting analytical compression.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "parquet",
+      "performance"
+    ]
+  },
+  {
+    "term": "DAG",
+    "def": "Directed Acyclic Graph: a mathematical representation of a pipeline where nodes represent tasks and directed edges represent execution dependencies with no circular loops.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "orchestration",
+      "airflow"
+    ]
+  },
+  {
+    "term": "Apache Kafka",
+    "def": "A distributed, partitioned, replicated commit log and event streaming platform capable of handling trillions of events per day.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "kafka",
+      "streaming"
+    ]
+  },
+  {
+    "term": "Consumer offset",
+    "def": "A sequential integer assigned to each record in a Kafka partition that tracks the consumer group's read progress.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "kafka",
+      "offsets"
+    ]
+  },
+  {
+    "term": "Data contract",
+    "def": "An agreement between data producers and consumers specifying schema, semantics, SLAs, and quality standards for emitted data.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "governance",
+      "contracts"
+    ]
+  },
+  {
+    "term": "Data observability",
+    "def": "The degree of visibility into the health of data systems, monitoring freshness, volume, distribution, schema changes, and lineage.",
+    "course": "data-pipelines-etl",
+    "section": "ingestion-and-patterns",
+    "tags": [
+      "monitoring",
+      "observability"
+    ]
+  },
+  {
+    "term": "WCAG",
+    "def": "Web Content Accessibility Guidelines: the international technical standard developed by the W3C defining criteria for accessible digital content across A, AA, and AAA levels.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "standards",
+      "wcag"
+    ]
+  },
+  {
+    "term": "Accessibility Tree",
+    "def": "A specialized parallel tree structure generated by the browser from the DOM, consumed by assistive technologies like screen readers to convey names, roles, and values.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "browser",
+      "aom"
+    ]
+  },
+  {
+    "term": "Accessible Name",
+    "def": "The programmatic string that assistive technologies use to identify an element (computed from label, text content, title, or aria-label).",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "aom",
+      "semantics"
+    ]
+  },
+  {
+    "term": "Screen Reader",
+    "def": "Software that converts on-screen graphical content into synthesized audio speech or tactile refreshable Braille output for blind and low-vision users.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "assistive-tech"
+    ]
+  },
+  {
+    "term": "Landmark element",
+    "def": "A structural HTML5 element (such as header, nav, main, aside, footer) that allows screen reader users to jump directly to major sections of a page.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "html",
+      "semantics"
+    ]
+  },
+  {
+    "term": "Heading hierarchy",
+    "def": "The structured, sequential nesting of h1 through h6 headings without skipping levels, representing the document's outline.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "headings"
+    ]
+  },
+  {
+    "term": "aria-describedby",
+    "def": "An attribute establishing a programmatic relationship between an element and the element(s) that provide additional descriptive help or error text.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "aria",
+      "forms"
+    ]
+  },
+  {
+    "term": "Skip link",
+    "def": "A hidden link placed at the very top of a web page that becomes visible on keyboard focus, allowing keyboard users to bypass repetitive header navigation.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "keyboard",
+      "navigation"
+    ]
+  },
+  {
+    "term": "WAI-ARIA",
+    "def": "Web Accessibility Initiative - Accessible Rich Internet Applications: a W3C specification of attributes that enhance accessibility when native HTML is insufficient.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "aria",
+      "standards"
+    ]
+  },
+  {
+    "term": "First Rule of ARIA",
+    "def": "The foundational design rule stating that developers should always use native semantic HTML elements instead of retrofitting generic elements with ARIA.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "rules",
+      "semantics"
+    ]
+  },
+  {
+    "term": "Live Region",
+    "def": "A DOM element configured with aria-live that instructs screen readers to announce dynamic content changes without requiring the user to move focus.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "aria",
+      "live-regions"
+    ]
+  },
+  {
+    "term": "aria-expanded",
+    "def": "A state attribute applied to collapsible interactive widgets (accordions, dropdown menus) indicating whether their associated content is visible or hidden.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "aria",
+      "states"
+    ]
+  },
+  {
+    "term": "Focus trap",
+    "def": "A scripting technique that keeps keyboard tab navigation confined within an active modal dialog, preventing focus from escaping to the obscured background page.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "keyboard",
+      "focus"
+    ]
+  },
+  {
+    "term": "Tabindex",
+    "def": "An HTML attribute controlling whether an element is focusable via keyboard; 0 adds to natural tab order, while -1 enables programmatic script focus only.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "html",
+      "focus"
+    ]
+  },
+  {
+    "term": "Color contrast ratio",
+    "def": "The quantitative measurement of visual luminance difference between text foreground and background; WCAG AA requires at least 4.5:1 for normal text.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "design",
+      "contrast"
+    ]
+  },
+  {
+    "term": "Axe Core",
+    "def": "The industry-standard open-source automated accessibility testing engine used in Lighthouse, Cypress, and browser devtools.",
+    "course": "web-accessibility",
+    "section": "a11y-foundations",
+    "tags": [
+      "testing",
+      "tools"
+    ]
+  },
+  {
+    "term": "WebAssembly",
+    "def": "A compact binary instruction format for a stack-based virtual machine designed to execute at near-native speed in sandboxed environments.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "wasm",
+      "bytecode"
+    ]
+  },
+  {
+    "term": "Stack machine",
+    "def": "A computing architecture where instructions push operands onto an evaluation stack and pop results, rather than operating on named hardware registers.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "vm",
+      "architecture"
+    ]
+  },
+  {
+    "term": "WAT",
+    "def": "WebAssembly Text format: a human-readable S-expression representation of binary Wasm instructions, converted using wat2wasm.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "wat",
+      "syntax"
+    ]
+  },
+  {
+    "term": "JIT Compilation",
+    "def": "Just-In-Time compilation where the browser's engine translates portable Wasm bytecode into native machine instructions directly on the host CPU.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "compiler"
+    ]
+  },
+  {
+    "term": "Linear Memory",
+    "def": "A contiguous, resizable array of raw bytes allocated by the browser and exposed to WebAssembly and JavaScript simultaneously.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "memory",
+      "buffer"
+    ]
+  },
+  {
+    "term": "Wasm Page",
+    "def": "The fixed atomic unit of WebAssembly memory allocation, equal to exactly 65,536 bytes (64 kilobytes).",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "memory",
+      "pages"
+    ]
+  },
+  {
+    "term": "instantiateStreaming",
+    "def": "The primary browser API that downloads, compiles, and instantiates a WebAssembly module in a single streaming pipeline.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "api",
+      "browser"
+    ]
+  },
+  {
+    "term": "TypedArray",
+    "def": "A JavaScript view (such as Uint8Array or Float32Array) providing structured read and write access to raw binary ArrayBuffers.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "javascript",
+      "memory"
+    ]
+  },
+  {
+    "term": "Emscripten",
+    "def": "An open-source LLVM-to-WebAssembly compiler toolchain that ports large C and C++ projects (including POSIX and OpenGL APIs) to the web.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "c",
+      "emscripten"
+    ]
+  },
+  {
+    "term": "wasm-bindgen",
+    "def": "A Rust library and CLI tool facilitating high-level interactions between Wasm modules and JavaScript objects.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "rust",
+      "tooling"
+    ]
+  },
+  {
+    "term": "Memory pointer",
+    "def": "An integer offset indicating the starting byte address of an object or string in Wasm linear memory.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "pointers",
+      "memory"
+    ]
+  },
+  {
+    "term": "wasm-pack",
+    "def": "A one-stop CLI tool for building, profiling, and packaging Rust-generated WebAssembly code for npm publication.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "rust",
+      "npm"
+    ]
+  },
+  {
+    "term": "SIMD",
+    "def": "Single Instruction, Multiple Data: hardware instructions that perform the same calculation across multiple data points in parallel in a single CPU cycle.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "simd",
+      "performance"
+    ]
+  },
+  {
+    "term": "WASI",
+    "def": "WebAssembly System Interface: a standardized modular system interface providing sandboxed POSIX-like system calls (files, clocks, sockets) outside browsers.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "wasi",
+      "systems"
+    ]
+  },
+  {
+    "term": "SharedArrayBuffer",
+    "def": "A shared memory primitive that allows multiple parallel Web Workers and Wasm instances to read and write to the same memory block.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "threads",
+      "concurrency"
+    ]
+  },
+  {
+    "term": "Sandboxing",
+    "def": "The security model where WebAssembly code executes in an isolated environment with zero access to system calls, host files, or DOM unless explicitly imported.",
+    "course": "webassembly",
+    "section": "wasm-architecture",
+    "tags": [
+      "security"
+    ]
+  },
+  {
+    "term": "Affordance",
+    "def": "The perceived and actual properties of an object that determine how it could possibly be used (e.g. a flat plate affords pushing).",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "psychology",
+      "ux"
+    ]
+  },
+  {
+    "term": "Signifier",
+    "def": "Any perceivable indicator that communicates where action should take place (e.g. a drop shadow on a button indicating it is clickable).",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "design",
+      "ui"
+    ]
+  },
+  {
+    "term": "Mental model",
+    "def": "A user's internal conceptual understanding of how a system works, built from past experiences with real-world objects and other software.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "psychology"
+    ]
+  },
+  {
+    "term": "Norman door",
+    "def": "A door with confusing visual signifiers (such as a handle that you must push instead of pull), symbolizing flawed interface design.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "usability"
+    ]
+  },
+  {
+    "term": "Visual hierarchy",
+    "def": "The intentional arrangement of visual elements on a screen to signify their order of importance using size, weight, color, and spacing.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "layout",
+      "hierarchy"
+    ]
+  },
+  {
+    "term": "F-Pattern",
+    "def": "The natural eye-tracking pattern where web users read horizontally across the top, down the left edge, and horizontally across the middle.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "reading",
+      "ux"
+    ]
+  },
+  {
+    "term": "8pt Grid",
+    "def": "A design system layout standard where all element dimensions, paddings, and margins are multiples of 8 pixels (with 4px half-steps).",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "spacing",
+      "grid"
+    ]
+  },
+  {
+    "term": "Whitespace",
+    "def": "Negative space around and between user interface elements, used to declutter layouts, separate groups, and focus attention.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "design"
+    ]
+  },
+  {
+    "term": "Typographic scale",
+    "def": "A harmonious progression of font sizes derived from a mathematical ratio (e.g. Major Third 1.25) to ensure consistent text hierarchy.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "typography"
+    ]
+  },
+  {
+    "term": "Measure",
+    "def": "The length of a line of text, ideally maintained between 45 and 75 characters for comfortable horizontal reading tracking.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "typography",
+      "readability"
+    ]
+  },
+  {
+    "term": "60-30-10 Rule",
+    "def": "A classic interior and UI color distribution rule: 60% dominant neutral background, 30% secondary surface structure, and 10% accent color.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "color",
+      "ui"
+    ]
+  },
+  {
+    "term": "Semantic color",
+    "def": "Colors assigned explicit functional meanings in an interface (e.g. red for danger/destruction, green for success, blue for information).",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "color",
+      "tokens"
+    ]
+  },
+  {
+    "term": "Progressive disclosure",
+    "def": "A technique that defers advanced or rarely used features to secondary screens or dropdowns to prevent initial cognitive overload.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "ux",
+      "patterns"
+    ]
+  },
+  {
+    "term": "Optimistic UI",
+    "def": "A frontend pattern where the UI updates immediately upon user action before the server network response arrives, rolling back if an error occurs.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "frontend",
+      "feedback"
+    ]
+  },
+  {
+    "term": "Skeleton screen",
+    "def": "A low-fidelity wireframe placeholder displayed while content loads, reducing perceived wait time compared to spinning spinners.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "loading",
+      "feedback"
+    ]
+  },
+  {
+    "term": "Hick's Law",
+    "def": "A psychological law stating that the time it takes to make a decision increases logarithmically with the number and complexity of choices.",
+    "course": "ui-ux-for-engineers",
+    "section": "design-thinking-and-affordances",
+    "tags": [
+      "psychology",
+      "laws"
     ]
   }
 ];

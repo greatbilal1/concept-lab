@@ -97,5 +97,17 @@ window.TeachGlossary = [
       { term: "<code>_name</code> (single underscore)", def: "A convention meaning \"internal — do not touch from outside\". Python does not enforce it.", lesson: 5, tags: ["oop", "convention"] },
       { term: "<code>__name</code> (double underscore)", def: "Triggers <b>name mangling</b>: <code>__balance</code> becomes <code>_ClassName__balance</code>. Used to avoid accidental clashes in subclasses.", lesson: 5, tags: ["oop", "convention"] }
     ]
+  },
+  {
+    id: "more", title: "Methods and design words",
+    terms: [
+      { term: "Method", def: "A function that belongs to a class and operates on an instance.", lesson: 4, tags: ["oop", "python"] },
+      { term: "__str__", def: "The dunder that returns the human-friendly string used by print().", lesson: 11, tags: ["oop", "python"] },
+      { term: "__repr__", def: "The dunder that returns the developer-oriented representation of an object.", lesson: 11, tags: ["oop", "python"] },
+      { term: "__len__", def: "The dunder that lets len(obj) work on your object.", lesson: 11, tags: ["oop", "python"] },
+      { term: "__eq__", def: "The dunder that customises what == means for your objects.", lesson: 11, tags: ["oop", "python"] },
+      { term: "Single responsibility", def: "Giving each class one clear job, so state and behaviour stay together and change stays local.", as: ["one job"], lesson: 14, tags: ["oop", "design"] },
+      { term: "Interface", def: "The set of operations a caller may use, separated from how they are implemented.", lesson: 14, tags: ["design", "fundamentals"] },
+    ]
   }
 ];

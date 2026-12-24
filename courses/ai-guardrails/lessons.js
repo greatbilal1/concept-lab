@@ -26,16 +26,16 @@ window.TeachGlossary = [
     id: "guardrail-core", title: "Guardrails & Perimeter",
     terms: [
       { term: "AI Guardrail", def: "A check in your own code, outside the model, on what goes in, what comes out or what gets run.", lesson: 1, tags: ["guardrails","security"] },
-      { term: "Topicality Filtering", def: "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.", lesson: 2, tags: ["filtering","topicality"] },
-      { term: "Llama Guard", def: "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.", lesson: 2, tags: ["models","safety"] }
+      { term: "Topicality Filtering", def: "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.", as: ["on topic","off_topic"], lesson: 2, tags: ["filtering","topicality"] },
+      { term: "Llama Guard", def: "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.", as: ["classifier model"], lesson: 2, tags: ["models","safety"] }
     ]
   },
   {
     id: "validation-output", title: "Validation & Secrets",
     terms: [
       { term: "Output Validation", def: "Checking a reply's format, values and facts before your program uses or shows it.", lesson: 3, tags: ["validation","schemas"] },
-      { term: "Credential Leak Scanning", def: "Searching a reply for known secret patterns or values. It finds only what it was told about.", lesson: 3, tags: ["security","secrets"] },
-      { term: "Self-Healing Schema Loop", def: "Asking the model to repair an invalid reply, with a retry limit and the full checks run again.", lesson: 3, tags: ["patterns","schemas"] }
+      { term: "Credential Leak Scanning", def: "Searching a reply for known secret patterns or values. It finds only what it was told about.", as: ["secrets"], lesson: 3, tags: ["security","secrets"] },
+      { term: "Self-Healing Schema Loop", def: "Asking the model to repair an invalid reply, with a retry limit and the full checks run again.", as: ["invalid reply"], lesson: 3, tags: ["patterns","schemas"] }
     ]
   },
   {
@@ -43,14 +43,14 @@ window.TeachGlossary = [
     terms: [
       { term: "NeMo Guardrails", def: "NVIDIA's open-source library with input, retrieval, dialog, execution and output rails.", lesson: 4, tags: ["tools","frameworks"] },
       { term: "Guardrails AI", def: "A Python library that runs validators on a Guard, each with a chosen action on failure.", lesson: 4, tags: ["tools","frameworks"] },
-      { term: "OpenAI Moderation API", def: "An endpoint returning flags and 0 to 1 scores per harm category. Free according to OpenAI's guide (December 2026).", lesson: 5, tags: ["apis","moderation"] }
+      { term: "Moderation model", def: "A model that labels text as harmful or not, by category.", lesson: 5, tags: ["apis","moderation"] }
     ]
   },
   {
     id: "architecture-ops", title: "Architecture & Operations",
     terms: [
-      { term: "Action Allow-List", def: "A list of the only tools and arguments that may run. Everything else is refused.", lesson: 6, tags: ["security","rbac"] },
-      { term: "Human Escalation Protocol", def: "Pausing a risky action until an authorised person approves it, and recording the decision.", lesson: 7, tags: ["operations","human"] },
+      { term: "Allow-list", def: "A list of the only things permitted; everything else is refused.", lesson: 6, tags: ["security","rbac"] },
+      { term: "Human Escalation Protocol", def: "Pausing a risky action until an authorised person approves it, and recording the decision.", as: ["ask a person"], lesson: 7, tags: ["operations","human"] },
       { term: "Guardrail Gateway", def: "One shared function or service that applies input and output checks for several assistants.", lesson: 8, tags: ["architecture","gateways"] }
     ]
   }

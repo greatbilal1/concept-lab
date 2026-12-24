@@ -27,14 +27,14 @@ window.TeachGlossary = [
     terms: [
       { term: "Prompt Injection", def: "Input that changes a model's behaviour or output in unintended ways. It can be typed by the user or arrive inside content the app reads.", lesson: 1, tags: ["security","injection"] },
       { term: "Indirect Prompt Injection", def: "Injection carried by outside content, such as a web page, file or email, that the app feeds to the model.", lesson: 2, tags: ["vectors","indirect"] },
-      { term: "Markdown Image Exfiltration", def: "Leaking data by getting the model to write an image address containing it, which the browser then requests when it draws the reply.", lesson: 3, tags: ["exfiltration","markdown"] }
+      { term: "Markdown Image Exfiltration", def: "Leaking data by getting the model to write an image address containing it, which the browser then requests when it draws the reply.", as: ["image"], lesson: 3, tags: ["exfiltration","markdown"] }
     ]
   },
   {
     id: "extraction-delimiters", title: "Extraction & Delimiters",
     terms: [
       { term: "Prompt Leaking", def: "Getting a model to reveal the instructions it was given. Treat a system prompt as readable.", lesson: 4, tags: ["attacks","leaking"] },
-      { term: "Nonce Delimiters", def: "Boundary tags with a fresh random part, so a sender cannot write the matching close in advance. The model may still follow text inside them.", lesson: 5, tags: ["defense","delimiters"] },
+      { term: "Spotlighting", def: "Marking untrusted text so the model can tell it apart from instructions.", lesson: 5, tags: ["defense","delimiters"] },
       { term: "Tag Breakout", def: "Untrusted text writes a closing boundary so that what follows appears to be outside it.", lesson: 5, tags: ["attacks","breakout"] }
     ]
   },
@@ -42,14 +42,14 @@ window.TeachGlossary = [
     id: "classifiers-architecture", title: "Classifiers & Dual-LLM",
     terms: [
       { term: "Dual-LLM Architecture", def: "A split design: a quarantined model without tools reads untrusted text, a privileged model that never sees it calls tools, and ordinary code passes data between them.", lesson: 7, tags: ["architecture","dualllm"] },
-      { term: "Pre-Prompt Classifier", def: "A detector that screens text before it reaches the model. It can miss attacks and can block honest messages.", lesson: 6, tags: ["defense","classifiers"] },
-      { term: "GCG Attack", def: "Greedy Coordinate Gradient: an automated search for text suffixes that make aligned models drop their refusals (Zou et al., 2023).", lesson: 6, tags: ["research","gcg"] }
+      { term: "Pre-Prompt Classifier", def: "A detector that screens text before it reaches the model. It can miss attacks and can block honest messages.", as: ["detector"], lesson: 6, tags: ["defense","classifiers"] },
+      { term: "GCG Attack", def: "Greedy Coordinate Gradient: an automated search for text suffixes that make aligned models drop their refusals (Zou et al., 2023).", as: ["suffix"], lesson: 6, tags: ["research","gcg"] }
     ]
   },
   {
     id: "redteaming", title: "Red Teaming & Auditing",
     terms: [
-      { term: "AI Red Teaming", def: "Attacking your own system, with permission, to find weaknesses and fix them.", lesson: 8, tags: ["operations","redteam"] },
+      { term: "Red teaming", def: "Attacking your own system on purpose to find weaknesses before others do.", lesson: 8, tags: ["operations","redteam"] },
       { term: "PyRIT", def: "Python Risk Identification Tool: Microsoft's open-source toolkit for finding risks in generative AI systems.", lesson: 8, tags: ["tools","redteam"] },
       { term: "Garak", def: "NVIDIA's open-source scanner that probes language models for failures such as prompt injection and data leakage.", lesson: 8, tags: ["tools","scanners"] }
     ]

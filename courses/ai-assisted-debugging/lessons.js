@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "evidence", title: "Evidence & Diagnostics",
     terms: [
-      { term: "Evidence-First Debugging", def: "Checking each explanation against what the program actually did before changing code.", lesson: 1, tags: ["debugging","evidence"] },
+      { term: "Evidence-First Debugging", def: "Checking each explanation against what the program actually did before changing code.", as: ["evidence"], lesson: 1, tags: ["debugging","evidence"] },
       { term: "Traceback", def: "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.", lesson: 2, tags: ["debugging","python"] },
       { term: "Minimal Reproducible Example", def: "As little code as possible that is complete and still shows the problem when run.", lesson: 3, tags: ["debugging","isolation"] }
     ]
@@ -33,17 +33,16 @@ window.TeachGlossary = [
   {
     id: "methodology", title: "Scientific Methodology",
     terms: [
-      { term: "Scientific Debugging", def: "Forming a hypothesis, predicting what it implies, testing the prediction, then refining or rejecting it.", lesson: 4, tags: ["debugging","methodology"] },
-      { term: "Falsification Experiment", def: "A check whose result could rule a hypothesis out.", lesson: 4, tags: ["debugging","testing"] },
+      { term: "Scientific Debugging", def: "Forming a hypothesis, predicting what it implies, testing the prediction, then refining or rejecting it.", as: ["hypothesis"], lesson: 4, tags: ["debugging","methodology"] },
+      { term: "Hypothesis", def: "A suggested cause that predicts something you can check and might find false.", lesson: 4, tags: ["debugging","testing"] },
       { term: "Git Bisection", def: "A binary search between a known good and a known bad commit for the first one that changed the behaviour.", lesson: 5, tags: ["git","debugging"] }
     ]
   },
   {
     id: "failure-modes", title: "Error Classes & Pitfalls",
     terms: [
-      { term: "Silent Logic Error", def: "A wrong result from a program that runs without raising any exception.", lesson: 6, tags: ["debugging","logic"] },
+      { term: "Logic error", def: "Code that runs without complaint and gives the wrong result.", lesson: 6, tags: ["debugging","logic"] },
       { term: "Sycophantic False Fix", def: "A change that satisfies the test or the request without fixing the fault, for example by copying the expected value.", lesson: 7, tags: ["ai","safety"] },
-      { term: "Agent Thrashing", def: "Repeated untested edits that pile up without bringing the bug closer to a cause.", lesson: 4, tags: ["ai","debugging"] }
     ]
   },
   {
@@ -51,7 +50,6 @@ window.TeachGlossary = [
     terms: [
       { term: "Regression Test", def: "A test kept to fail if a fixed fault comes back.", lesson: 8, tags: ["testing","quality"] },
       { term: "Root Cause", def: "The mistake that produces the symptom, such as a > where the rule says >=.", lesson: 1, tags: ["debugging","analysis"] },
-      { term: "Circuit Breaker", def: "A stopping rule set in advance, such as restarting after two failed corrections.", lesson: 4, tags: ["ai","safety"] }
     ]
   }
 ];

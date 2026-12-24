@@ -25,17 +25,17 @@ window.TeachGlossary = [
   {
     id: "pretraining", title: "Autoregressive & Pre-training",
     terms: [
-      { term: "Autoregressive Generation", def: "Producing text one token at a time, feeding each output back in as input.", lesson: 1, tags: ["llms","generation"] },
+      { term: "Autoregressive", def: "Producing one token at a time, each based on the ones before it.", lesson: 1, tags: ["llms","generation"] },
       { term: "Base Model", def: "A model after pre-training on next-token prediction and before instruction tuning.", lesson: 5, tags: ["models","training"] },
-      { term: "MinHash Deduplication", def: "Finding near-copy documents by comparing short hash signatures that estimate Jaccard similarity.", lesson: 2, tags: ["data","preprocessing"] }
+      { term: "MinHash Deduplication", def: "Finding near-copy documents by comparing short hash signatures that estimate Jaccard similarity.", as: ["MinHash"], lesson: 2, tags: ["data","preprocessing"] }
     ]
   },
   {
     id: "tokenization", title: "Tokenization & Scaling",
     terms: [
       { term: "Byte-Pair Encoding", def: "A subword method that repeatedly merges the most frequent adjacent pair of symbols.", lesson: 3, tags: ["tokenization","nlp"] },
-      { term: "Chinchilla Scaling Laws", def: "The 2022 finding that for compute-optimal training, model size and training tokens should double together.", lesson: 4, tags: ["scaling","theory"] },
-      { term: "Emergent Capability", def: "An ability absent in smaller models and present in larger ones; some such jumps come from the metric used.", lesson: 4, tags: ["theory","scale"] }
+      { term: "Chinchilla Scaling Laws", def: "The 2022 finding that for compute-optimal training, model size and training tokens should double together.", as: ["Chinchilla"], lesson: 4, tags: ["scaling","theory"] },
+      { term: "Emergent Capability", def: "An ability absent in smaller models and present in larger ones; some such jumps come from the metric used.", as: ["emergent"], lesson: 4, tags: ["theory","scale"] }
     ]
   },
   {
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Reasoning Model", def: "A model trained to write out intermediate steps before its final answer.", lesson: 7, tags: ["reasoning","models"] },
       { term: "Test-Time Compute", def: "Extra computation spent while answering, such as longer reasoning or several tries.", lesson: 7, tags: ["inference","scaling"] },
-      { term: "Language Model Head", def: "The final layer that maps the model's internal state to one score (logit) per vocabulary token.", lesson: 8, tags: ["architecture","transformers"] }
+      { term: "Logit", def: "The raw score a model gives each possible next token before softmax.", lesson: 8, tags: ["architecture","transformers"] }
     ]
   }
 ];

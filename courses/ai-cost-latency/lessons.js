@@ -25,8 +25,8 @@ window.TeachGlossary = [
   {
     id: "inference-regimes", title: "Inference & Caching",
     terms: [
-      { term: "Pre-Fill Phase", def: "The stage where the model reads the whole prompt, many tokens at once, before writing anything.", lesson: 1, tags: ["inference","gpu"] },
-      { term: "Decoding Phase", def: "The stage where the model writes the reply, one token per step, each depending on the ones before.", lesson: 1, tags: ["inference","decoding"] },
+      { term: "Prefill", def: "The stage where the model reads the input, before writing anything.", lesson: 1, tags: ["inference","gpu"] },
+      { term: "Decode", def: "The stage where the model writes the output, one token at a time.", lesson: 1, tags: ["inference","decoding"] },
       { term: "Prompt Caching", def: "Reusing the work done on an identical start of an earlier prompt. It stops at the first difference.", lesson: 2, tags: ["caching","tokens"] }
     ]
   },
@@ -35,7 +35,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Semantic Cache", def: "A cache that returns a stored answer when a new question is close enough in meaning, judged by comparing embeddings. It can return a wrong answer.", lesson: 3, tags: ["caching","embeddings"] },
       { term: "Speculative Decoding", def: "A small model drafts several tokens and the large model checks them in one pass, keeping the ones it accepts.", lesson: 4, tags: ["decoding","speedup"] },
-      { term: "Time-to-First-Token", def: "The time from sending a request until the first piece of the reply arrives.", lesson: 5, tags: ["metrics","latency"] }
+      { term: "Time-to-First-Token", def: "The time from sending a request until the first piece of the reply arrives.", as: ["first token"], lesson: 5, tags: ["metrics","latency"] }
     ]
   },
   {
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Model Cascade", def: "Trying a cheaper model first and passing the request to a stronger one when a check fails.", lesson: 7, tags: ["routing","cascades"] },
       { term: "Dynamic Token Budget", def: "Choosing an output limit for each kind of task. The limit caps the reply; you pay for tokens actually written.", lesson: 7, tags: ["economics","optimization"] },
-      { term: "Typewriter Smoothing", def: "Holding back streamed text briefly so that uneven bursts appear at a steady pace.", lesson: 5, tags: ["ux","frontend"] }
+      { term: "Optimistic UI", def: "Showing the expected result at once and correcting it if the request fails.", lesson: 5, tags: ["ux","frontend"] }
     ]
   }
 ];

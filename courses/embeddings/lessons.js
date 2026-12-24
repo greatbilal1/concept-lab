@@ -25,8 +25,8 @@ window.TeachGlossary = [
   {
     id: "geometry", title: "Geometry & Representation",
     terms: [
-      { term: "Embedding Vector", def: "A list of numbers standing for one item, placed so that alike items are close together.", lesson: 1, tags: ["embeddings","math"] },
-      { term: "Dense Representation", def: "A short vector with a value in most positions, learned from data, unlike a long mostly-zero one-hot vector.", lesson: 2, tags: ["embeddings","types"] },
+      { term: "Embedding", def: "A list of numbers that represents a piece of content by its meaning.", lesson: 1, tags: ["embeddings","math"] },
+      { term: "Dense Representation", def: "A short vector with a value in most positions, learned from data, unlike a long mostly-zero one-hot vector.", as: ["dense"], lesson: 2, tags: ["embeddings","types"] },
       { term: "Semantic Vector Space", def: "The space embeddings live in, where closeness stands for similarity as the model learned it.", lesson: 1, tags: ["math","nlp"] }
     ]
   },
@@ -50,7 +50,7 @@ window.TeachGlossary = [
     id: "production", title: "Production & Visualization",
     terms: [
       { term: "UMAP", def: "A method that reduces vectors to fewer dimensions, often 2 for plotting. It can distort density and split clusters.", lesson: 7, tags: ["visualization","dimension-reduction"] },
-      { term: "Matryoshka Embeddings", def: "Embeddings trained so that the first part of each vector is useful on its own.", lesson: 8, tags: ["embeddings","efficiency"] },
+      { term: "Matryoshka Embeddings", def: "Embeddings trained so that the first part of each vector is useful on its own.", as: ["Matryoshka"], lesson: 8, tags: ["embeddings","efficiency"] },
       { term: "MTEB", def: "Massive Text Embedding Benchmark: tests text embedding models across many tasks and languages.", lesson: 8, tags: ["benchmarks","evals"] }
     ]
   }

@@ -93,7 +93,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Shallow copy", def: "A new container holding references to the same inner objects, so nested changes still show through.", lesson: 9, tags: ["memory", "copying"] },
       { term: "Deep copy", def: "A copy that recursively duplicates everything inside, so the result shares nothing with the original.", lesson: 9, tags: ["memory", "copying"] },
-      { term: "Pass by reference", def: "Handing a function a reference to an object, so the function can change the object the caller sees.", lesson: 9, tags: ["memory", "functions"] },
+      { term: "Pass by reference", def: "Handing a function a reference to an object, so the function can change the object the caller sees.", as: ["passed around"], lesson: 9, tags: ["memory", "functions"] },
       { term: "Naming convention", def: "An agreed style for names — <code>snake_case</code> for variables, <code>UPPER_CASE</code> for constants — that makes code readable.", lesson: 10, tags: ["craft", "naming"] },
       { term: "Constant", def: "A name whose value is not meant to change, written in <code>UPPER_CASE</code> to signal that intent to readers.", lesson: 10, tags: ["craft", "naming"] },
       { term: "Shadowing", def: "Reusing a name that already exists in an outer scope, hiding the original and inviting confusion.", lesson: 10, tags: ["craft", "bugs"] }

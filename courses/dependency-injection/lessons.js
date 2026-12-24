@@ -44,7 +44,7 @@ window.TeachGlossary = [
     id: "containers-lifecycles", title: "Containers & Lifecycles",
     terms: [
       { term: "IoC Container", def: "A library or framework automatically resolving, instantiating, and wiring object dependencies based on registered types.", lesson: 5, tags: ["containers"] },
-      { term: "Transient lifecycle", def: "An object lifecycle where a brand new instance is instantiated on every single injection request.", lesson: 5, tags: ["lifecycles"] },
+      { term: "Transient lifecycle", def: "An object lifecycle where a brand new instance is instantiated on every single injection request.", as: ["Transient"], lesson: 5, tags: ["lifecycles"] },
       { term: "Scoped lifecycle", def: "An object lifecycle where a single instance is shared within a bounded context (like a single HTTP request).", lesson: 5, tags: ["lifecycles"] },
       { term: "Singleton lifecycle", def: "An object lifecycle where a single instance is instantiated once and shared across the entire application runtime.", lesson: 5, tags: ["lifecycles"] }
     ]

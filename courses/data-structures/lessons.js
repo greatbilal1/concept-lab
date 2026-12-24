@@ -70,7 +70,7 @@ window.TeachGlossary = [
       { term: "Hash function", def: "A function that turns a key into an array index. The same key always produces the same index.", lesson: 5, tags: ["cs", "data-structures"] },
       { term: "Collision", def: "When two different keys hash to the same slot. Handled by chaining (a list per slot) or probing (look for the next free slot).", lesson: 5, tags: ["cs", "data-structures"] },
       { term: "Load factor", def: "The ratio of stored items to slots. When it grows too high, the table is resized to keep lookups fast.", lesson: 5, tags: ["cs", "data-structures"] },
-      { term: "Dictionary", def: "Python's built-in hash table, written <code>{key: value}</code>. Lookup, insert and delete are all near-constant time.", lesson: 5, tags: ["cs", "python"] }
+      { term: "Dictionary", def: "Python's built-in hash table, written <code>{key: value}</code>. Lookup, insert and delete are all near-constant time.", as: ["dict"], lesson: 5, tags: ["cs", "python"] }
     ]
   },
   {

@@ -33,7 +33,7 @@ window.TeachGlossary = [
   {
     id: "compute-storage", title: "Compute & Storage",
     terms: [
-      { term: "Serverless Computing", def: "Running code in response to events while the provider manages the servers and scaling, within its limits.", lesson: 3, tags: ["compute","serverless"] },
+      { term: "Serverless function", def: "Code the provider runs when an event arrives, with no server for you to manage.", lesson: 3, tags: ["compute","serverless"] },
       { term: "Amazon S3", def: "An object storage service: data and metadata kept in buckets, each object found by its key.", lesson: 4, tags: ["storage","s3"] },
       { term: "Amazon EBS", def: "Block storage volumes attached to virtual machines; by default each lives in one availability zone.", lesson: 4, tags: ["storage","ebs"] }
     ]
@@ -41,7 +41,7 @@ window.TeachGlossary = [
   {
     id: "iam-traffic", title: "IAM & Global Traffic",
     terms: [
-      { term: "Service Control Policy", def: "An AWS Organizations guardrail that sets the maximum permissions in member accounts and grants nothing itself.", lesson: 5, tags: ["iam","governance"] },
+      { term: "Service Control Policy", def: "An AWS Organizations guardrail that sets the maximum permissions in member accounts and grants nothing itself.", as: ["service control policies"], lesson: 5, tags: ["iam","governance"] },
       { term: "Content Delivery Network", def: "Edge locations that keep copies of content near visitors and fetch from the origin on a miss.", lesson: 6, tags: ["networking","cdn"] },
       { term: "Application Load Balancer", def: "A load balancer working at the HTTP level that routes requests to targets and checks their health.", lesson: 6, tags: ["networking","alb"] }
     ]
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "RPO", def: "Recovery Point Objective: the maximum acceptable time since the last data recovery point.", lesson: 7, tags: ["dr","metrics"] },
       { term: "RTO", def: "Recovery Time Objective: the maximum acceptable delay between interruption of service and its restoration.", lesson: 7, tags: ["dr","metrics"] },
-      { term: "Multi-AZ Deployment", def: "Running redundant parts in more than one availability zone of a region, so one zone failing does not stop the system.", lesson: 8, tags: ["architecture","resilience"] }
+      { term: "Multi-AZ Deployment", def: "Running redundant parts in more than one availability zone of a region, so one zone failing does not stop the system.", as: ["zone"], lesson: 8, tags: ["architecture","resilience"] }
     ]
   }
 ];

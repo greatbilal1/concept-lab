@@ -100,7 +100,7 @@ window.TeachGlossary = [
       { term: "UTF-8", def: "A variable-width encoding that stores ASCII in one byte and everything else in two to four, so it is backwards-compatible.", lesson: 9, tags: ["data", "text"] },
       { term: "Floating point", def: "A way of storing real numbers as a sign, an exponent and a fraction — like scientific notation in binary. It cannot represent most decimals exactly.", lesson: 10, tags: ["data", "numbers"] },
       { term: "IEEE 754", def: "The standard that defines how floating-point numbers are stored: 1 sign bit, 8 exponent bits, 23 fraction bits for a 32-bit float.", lesson: 10, tags: ["data", "numbers"] },
-      { term: "Rounding error", def: "The small difference between a real number and its nearest representable float. It is why <code>0.1 + 0.2</code> is not exactly <code>0.3</code>.", lesson: 10, tags: ["data", "numbers"] },
+      { term: "Rounding error", def: "The small difference between a real number and its nearest representable float. It is why <code>0.1 + 0.2</code> is not exactly <code>0.3</code>.", as: ["rounding"], lesson: 10, tags: ["data", "numbers"] },
       { term: "Compiler", def: "A program that translates source code into machine code ahead of time, producing a file you can run later.", lesson: 11, tags: ["software", "tools"] },
       { term: "Interpreter", def: "A program that reads and executes source code as it goes, rather than translating the whole thing up front.", lesson: 11, tags: ["software", "tools"] },
       { term: "Bytecode", def: "An intermediate instruction format — simpler than machine code, more compact than source — that a virtual machine executes.", lesson: 11, tags: ["software", "tools"] },

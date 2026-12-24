@@ -27,8 +27,8 @@ window.TeachGlossary = [
     terms: [
       { term: "Working directory", def: "The current folder context in which a shell session resolves relative file paths.", lesson: 1, tags: ["filesystem"] },
       { term: "Absolute path", def: "A complete path specification starting from the filesystem root slash.", lesson: 1, tags: ["filesystem"] },
-      { term: "Globbing", def: "Shell wildcard expansion patterns such as asterisk or question mark used to match filenames.", lesson: 2, tags: ["shell"] },
-      { term: "Symlink", def: "A symbolic link file that acts as a pointer or alias to another filesystem path.", lesson: 2, tags: ["filesystem"] }
+      { term: "Globbing", def: "Shell wildcard expansion patterns such as asterisk or question mark used to match filenames.", as: ["glob","wildcard"], lesson: 2, tags: ["shell"] },
+      { term: "Symlink", def: "A symbolic link file that acts as a pointer or alias to another filesystem path.", as: ["symbolic link"], lesson: 2, tags: ["filesystem"] }
     ]
   },
   {
@@ -46,7 +46,7 @@ window.TeachGlossary = [
       { term: "Process ID", def: "A unique integer (PID) assigned by the operating system kernel to a running program.", lesson: 5, tags: ["kernel"] },
       { term: "Signal", def: "An asynchronous operating system notification sent to a process to request an action like termination.", lesson: 5, tags: ["signals"] },
       { term: "File mode", def: "A bitmask specifying read, write, and execute permissions for user, group, and others.", lesson: 6, tags: ["security"] },
-      { term: "Executable bit", def: "The permission flag that grants permission for a file to be executed as a program.", lesson: 6, tags: ["permissions"] }
+      { term: "Executable bit", def: "The permission flag that grants permission for a file to be executed as a program.", as: ["execute permission"], lesson: 6, tags: ["permissions"] }
     ]
   },
   {

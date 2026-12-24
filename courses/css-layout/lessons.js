@@ -53,9 +53,9 @@ window.TeachGlossary = [
     id: "responsive-design", title: "Responsive Design & Debugging",
     terms: [
       { term: "Media query", def: "A CSS technique applying styles conditionally based on device characteristics like viewport width.", lesson: 7, tags: ["responsive"] },
-      { term: "Fluid typography", def: "Text sizing that scales smoothly between minimum and maximum bounds using the clamp() function.", lesson: 7, tags: ["typography"] },
+      { term: "Fluid typography", def: "Text sizing that scales smoothly between minimum and maximum bounds using the clamp() function.", as: ["clamp"], lesson: 7, tags: ["typography"] },
       { term: "Horizontal overflow", def: "A visual defect where content exceeds the viewport width, creating an unwanted horizontal scrollbar.", lesson: 8, tags: ["debugging"] },
-      { term: "DevTools Layout overlays", def: "Interactive browser tooling displaying flexbox axes, grid tracks, and box model boundaries.", lesson: 8, tags: ["tools"] }
+      { term: "DevTools Layout overlays", def: "Interactive browser tooling displaying flexbox axes, grid tracks, and box model boundaries.", as: ["DevTools"], lesson: 8, tags: ["tools"] }
     ]
   }
 ];

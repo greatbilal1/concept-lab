@@ -46,16 +46,16 @@ window.TeachGlossary = [
       { term: "Union type", def: "A type formed from two or more other types (A | B), representing values that may be any one of those types.", lesson: 5, tags: ["unions","types"] },
       { term: "Type guard", def: "An expression that performs a runtime check that guarantees the type of a value within a conditional branch (e.g. typeof, instanceof).", lesson: 6, tags: ["narrowing"] },
       { term: "Discriminated union", def: "A pattern where each member of a union has a common literal property (the discriminant), enabling TypeScript to narrow exact variants.", lesson: 6, tags: ["patterns","unions"] },
-      { term: "Never type", def: "The bottom type representing values that never occur or functions that never return (e.g., throwing an error or infinite loops).", lesson: 5, tags: ["types","theory"] }
+      { term: "Never type", def: "The bottom type representing values that never occur or functions that never return (e.g., throwing an error or infinite loops).", as: ["never"], lesson: 5, tags: ["types","theory"] }
     ]
   },
   {
     id: "generics-and-utilities", title: "Generics & Utility Types",
     terms: [
-      { term: "Generic type", def: "A type or function parameterized by one or more type variables (e.g. <T>), allowing the creation of reusable type-safe components.", lesson: 7, tags: ["generics"] },
+      { term: "Generic type", def: "A type or function parameterized by one or more type variables (e.g. &lt;T&gt;), allowing the creation of reusable type-safe components.", lesson: 7, tags: ["generics"] },
       { term: "Generic constraint", def: "Using the `extends` keyword in a generic parameter to restrict the allowable types to a specific shape or subtype.", lesson: 7, tags: ["generics"] },
-      { term: "Partial utility", def: "A built-in utility type that constructs a type with all properties of T set to optional.", lesson: 8, tags: ["utilities"] },
-      { term: "Pick utility", def: "A built-in utility type that constructs a type by picking the set of properties Keys from type T.", lesson: 8, tags: ["utilities"] }
+      { term: "Partial utility", def: "A built-in utility type that constructs a type with all properties of T set to optional.", as: ["Partial"], lesson: 8, tags: ["utilities"] },
+      { term: "Pick utility", def: "A built-in utility type that constructs a type by picking the set of properties Keys from type T.", as: ["Pick"], lesson: 8, tags: ["utilities"] }
     ]
   }
 ];

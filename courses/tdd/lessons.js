@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "rhythm", title: "TDD Rhythm & Cycles",
     terms: [
-      { term: "Red-Green-Refactor", def: "The TDD loop: write a test and see it fail, write enough code to pass it, then tidy the code with the tests still passing.", lesson: 1, tags: ["tdd","patterns"] },
+      { term: "Red-Green-Refactor", def: "The TDD loop: write a test and see it fail, write enough code to pass it, then tidy the code with the tests still passing.", as: ["red","green"], lesson: 1, tags: ["tdd","patterns"] },
       { term: "Test-First", def: "Writing an automated test before the code that will make it pass.", lesson: 2, tags: ["tdd","methodology"] },
       { term: "Triangulation", def: "Adding a second, different example so that a fixed answer can no longer pass and the code needs a general rule.", lesson: 3, tags: ["tdd","techniques"] }
     ]
@@ -35,23 +35,22 @@ window.TeachGlossary = [
     terms: [
       { term: "Refactoring", def: "Changing internal structure to make code easier to understand and cheaper to modify, without changing observable behaviour.", lesson: 4, tags: ["tdd","craft"] },
       { term: "YAGNI", def: "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.", lesson: 3, tags: ["tdd","principles"] },
-      { term: "Interface-First Design", def: "Deciding how code is called, by writing the call in a test, before deciding how it works inside.", lesson: 5, tags: ["tdd","architecture"] }
+      { term: "Test first", def: "Writing a failing test before the code that makes it pass.", lesson: 5, tags: ["tdd","architecture"] }
     ]
   },
   {
     id: "schools", title: "Schools of TDD",
     terms: [
-      { term: "Chicago School", def: "Also called classical TDD: use real objects when practical and check the resulting state.", lesson: 6, tags: ["tdd","schools"] },
+      { term: "Inside-out", def: "Building from the small inner parts outward, mostly with real collaborators.", lesson: 6, tags: ["tdd","schools"] },
       { term: "London School", def: "Also called mockist TDD: replace collaborators with mocks and check which calls were made.", lesson: 6, tags: ["tdd","schools"] },
-      { term: "Spike Solution", def: "The simplest possible program written to explore a potential solution and learn something.", lesson: 8, tags: ["tdd","prototyping"] }
+      { term: "Spike", def: "A short throwaway experiment that answers a question before the real work.", lesson: 8, tags: ["tdd","prototyping"] }
     ]
   },
   {
     id: "quality", title: "Quality & Regressions",
     terms: [
-      { term: "Defect Reproduction Test", def: "A test that fails because of a reported bug, written before the fix.", lesson: 8, tags: ["tdd","debugging"] },
-      { term: "Test Friction", def: "Trouble writing a test, such as long setup or unpredictable results. A reason to look at the design, not proof it is wrong.", lesson: 5, tags: ["tdd","architecture"] },
-      { term: "Code Smell", def: "A surface sign in code that may point to a deeper design problem.", lesson: 4, tags: ["tdd","quality"] }
+      { term: "Outside-in", def: "Building from the behaviour a user sees inward, adding collaborators as needed.", lesson: 5, tags: ["tdd","architecture"] },
+      { term: "Refactor step", def: "The step after green where the code is tidied while the tests stay passing.", lesson: 4, tags: ["tdd","quality"] }
     ]
   }
 ];

@@ -322,7 +322,7 @@
 
     host.innerHTML = groups.map(function (g) {
       var terms = (g.terms || []).map(function (t) {
-        return '<div class="gloss">' +
+        return '<div class="gloss" id="' + escapeHtml(termSlug(plain(t.term))) + '">' +
           "<dt>" + t.term + "</dt>" +
           "<dd>" + t.def + lessonLink(t.lesson) + "</dd>" +
         "</div>";
@@ -330,6 +330,100 @@
       return '<h2 id="' + escapeHtml(g.id) + '">' + g.title + "</h2>" +
         "<dl>" + terms + "</dl>";
     }).join("");
+
+    /* the terms arrive after the page load, so follow the #term-… link ourselves */
+    var hit = document.getElementById(decodeURIComponent(global.location.hash.slice(1)));
+    if (hit) { hit.classList.add("gloss-hit"); hit.scrollIntoView({ block: "center" }); }
+  }
+
+  /* ---------- glossary links in lessons ----------
+     The first use of each course term links to its definition; hovering shows it. */
+  function plain(html) {
+    var d = document.createElement("div");
+    d.innerHTML = html;
+    return d.textContent.trim();
+  }
+
+  function termSlug(term) {
+    return "term-" + term.toLowerCase().replace(/\s+/g, "-");
+  }
+
+  /* Keywords that are also ordinary English link only where they are written as code. */
+  var COMMON = /^(and|or|not|if|in|is|for|as|with|from|return)$/;
+
+  /* "Top-P (Nucleus)" and "json.dump / json.load" are found under either name,
+     and a term's `as` lists other wordings the lessons use. */
+  function termPattern(name, also, inCode) {
+    var names = [];
+    name.split(" / ").concat(also || []).forEach(function (part) {
+      var m = part.match(/^(.+?)\s+\(([^)]+)\)$/);
+      if (!m) names.push(part);
+      else { names.push(m[1]); if (/^[A-Z][A-Za-z0-9-]{1,8}$/.test(m[2])) names.push(m[2]); }
+    });
+    names = names.filter(function (n) { return n.length > 1 && (inCode || !COMMON.test(n)); });
+    if (!names.length) return null;
+    var body = names.map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|");
+    /* AND, SET and other all-capitals words must not match the ordinary word */
+    var flags = names.some(function (n) { return (n === n.toUpperCase() && /[A-Z]/.test(n)) || n === "None"; }) ? "u" : "iu";
+    return new RegExp("(?<![\\p{L}\\p{N}_.-])(?:" + body + ")(?:e?s)?(?![\\p{L}\\p{N}_-])", flags);
+  }
+
+  var SKIP = "a, pre, button, summary, label, h1, h2, h3, h4, svg, script, .quiz, .lab, .lesson-foot, .lesson-meta";
+
+  function linkTerms() {
+    var root = document.querySelector("body[data-lesson] .lesson-wrap");
+    var course = courseId();
+    if (!root) return;
+    var terms = [];
+    glossary().forEach(function (g) {
+      (g.terms || []).forEach(function (t) {
+        var name = plain(t.term);
+        var re = termPattern(name, t.as, true);
+        if (!re) return;
+        var codeOnly = /^<code>[^<]*<\/code>$/.test(t.term);
+        terms.push({ name: name, re: re, def: plain(t.def), prose: codeOnly ? null : termPattern(name, t.as) });
+      });
+    });
+    terms.sort(function (a, b) { return b.name.length - a.name.length; });
+
+    function link(t) {
+      var a = document.createElement("a");
+      a.className = "gterm";
+      a.href = rootPrefix() + "reference/" + course + "-glossary.html#" + encodeURIComponent(termSlug(t.name));
+      a.title = t.def;
+      terms.splice(terms.indexOf(t), 1);
+      return a;
+    }
+
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+
+    nodes.forEach(function (node) {
+      var el = node.parentElement;
+      if (!el.closest("p, li, td, dd") || el.closest(SKIP)) return;
+      var code = el.closest("code");
+      if (code) {
+        /* a code word links only when it is the whole term */
+        var word = code.textContent.replace(/\(\)$/, "");
+        var whole = terms.filter(function (t) { var m = word.match(t.re); return m && m[0] === word; })[0];
+        if (whole) { var a = link(whole); code.replaceWith(a); a.appendChild(code); }
+        return;
+      }
+      while (node) {
+        var best = null, at = null;
+        for (var i = 0; i < terms.length; i++) {
+          var m = terms[i].prose && node.data.match(terms[i].prose);
+          if (m && (!at || m.index < at.index)) { best = terms[i]; at = m; }
+        }
+        if (!best) return;
+        var found = node.splitText(at.index);
+        var rest = found.splitText(at[0].length);
+        var anchor = link(best);
+        found.replaceWith(anchor);
+        anchor.appendChild(found);
+        node = rest;
+      }
+    });
   }
 
   /* ---------- boot ---------- */
@@ -357,6 +451,7 @@
     renderFooterNav();
     renderCourseMap();
     renderCourseGlossary();
+    linkTerms();
   }
 
   global.TeachLesson = {

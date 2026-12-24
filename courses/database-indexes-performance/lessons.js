@@ -36,7 +36,7 @@ window.TeachGlossary = [
     terms: [
       { term: "EXPLAIN", def: "An SQL command displaying the physical execution plan chosen by the query optimizer without executing it.", lesson: 3, tags: ["explain"] },
       { term: "EXPLAIN ANALYZE", def: "An SQL command that actually executes the query and reports true runtime measurements alongside estimates.", lesson: 4, tags: ["explain"] },
-      { term: "Cost estimate", def: "The query planner's arbitrary unit calculating anticipated disk I/O and CPU work for a plan node.", lesson: 3, tags: ["optimizer"] },
+      { term: "Cost estimate", def: "The query planner's arbitrary unit calculating anticipated disk I/O and CPU work for a plan node.", as: ["cost"], lesson: 3, tags: ["optimizer"] },
       { term: "Index-only scan", def: "A high-speed scan satisfying a query entirely from index leaf nodes without touching table heap pages.", lesson: 4, tags: ["scans"] }
     ]
   },
@@ -54,7 +54,6 @@ window.TeachGlossary = [
     terms: [
       { term: "GIN index", def: "Generalized Inverted Index: an index format optimized for arrays, full-text search, and JSONB documents.", lesson: 7, tags: ["postgres"] },
       { term: "Write penalty", def: "The CPU and disk I/O overhead imposed on INSERT, UPDATE, and DELETE operations to update indexes.", lesson: 8, tags: ["performance"] },
-      { term: "VACUUM", def: "A PostgreSQL maintenance process reclaiming storage occupied by dead row tuples created by updates/deletes.", lesson: 8, tags: ["maintenance"] },
       { term: "Index bloat", def: "Unusable empty space inside index leaf pages caused by frequent updates, degrading scan performance.", lesson: 8, tags: ["maintenance"] }
     ]
   }

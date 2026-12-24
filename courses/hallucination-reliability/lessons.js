@@ -41,16 +41,16 @@ window.TeachGlossary = [
   {
     id: "prompts", title: "Defensive Prompting",
     terms: [
-      { term: "Quotes-First Extraction", def: "Asking for word-for-word quotes from the source before the answer, so code can check them.", lesson: 6, tags: ["prompting","grounding"] },
-      { term: "Uncertainty Permission", def: "Telling the model it may say that it does not know.", lesson: 6, tags: ["prompting","truthfulness"] },
-      { term: "Premise Challenge", def: "Asking the model to correct a wrong assumption in the question before answering.", lesson: 6, tags: ["prompting","sycophancy"] }
+      { term: "Quotes-First Extraction", def: "Asking for word-for-word quotes from the source before the answer, so code can check them.", as: ["quotes first"], lesson: 6, tags: ["prompting","grounding"] },
+      { term: "Uncertainty Permission", def: "Telling the model it may say that it does not know.", as: ["I don't know"], lesson: 6, tags: ["prompting","truthfulness"] },
+      { term: "Premise Challenge", def: "Asking the model to correct a wrong assumption in the question before answering.", as: ["premise"], lesson: 6, tags: ["prompting","sycophancy"] }
     ]
   },
   {
     id: "governance", title: "Governance & Defense",
     terms: [
       { term: "Defense in Depth", def: "Several safeguards that fail in different ways, measured together.", lesson: 8, tags: ["security","architecture"] },
-      { term: "Audit Trail", def: "A record of who decided what, when, and on which evidence, protected against quiet edits.", lesson: 7, tags: ["compliance","governance"] },
+      { term: "Automation bias", def: "The habit of accepting what a system says without checking it.", lesson: 7, tags: ["compliance","governance"] },
       { term: "Conformal Prediction", def: "A method that returns a set of answers with a chosen coverage, assuming calibration and new data share a distribution.", lesson: 5, tags: ["statistics","safety"] }
     ]
   }

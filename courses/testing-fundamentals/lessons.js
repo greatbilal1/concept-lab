@@ -26,14 +26,14 @@ window.TeachGlossary = [
     id: "fundamentals", title: "Testing Fundamentals",
     terms: [
       { term: "Regression", def: "Behaviour that used to work and stopped working after a change.", lesson: 1, tags: ["testing","quality"] },
-      { term: "Automated Testing", def: "Code that runs your code and compares the result with what you expected.", lesson: 1, tags: ["testing","automation"] },
-      { term: "Living Documentation", def: "Tests read as examples of behaviour; running them shows when an example is no longer true.", lesson: 1, tags: ["testing","docs"] }
+      { term: "Automated Testing", def: "Code that runs your code and compares the result with what you expected.", as: ["automated test"], lesson: 1, tags: ["testing","automation"] },
+      { term: "Living Documentation", def: "Tests read as examples of behaviour; running them shows when an example is no longer true.", as: ["documentation"], lesson: 1, tags: ["testing","docs"] }
     ]
   },
   {
     id: "structure", title: "Test Structure & Mechanics",
     terms: [
-      { term: "Arrange-Act-Assert", def: "A test shape: prepare the situation, perform one behaviour, check the result.", lesson: 2, tags: ["testing","patterns"] },
+      { term: "Arrange-Act-Assert", def: "A test shape: prepare the situation, perform one behaviour, check the result.", as: ["Arrange"], lesson: 2, tags: ["testing","patterns"] },
       { term: "Assertion", def: "A check that fails the test when an expectation is not met.", lesson: 3, tags: ["testing","assertions"] },
       { term: "Fixture", def: "What a test needs before it runs, together with any cleanup afterwards.", lesson: 4, tags: ["testing","fixtures"] }
     ]

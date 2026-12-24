@@ -26,15 +26,15 @@ window.TeachGlossary = [
     id: "tokens", title: "Tokens & Pricing",
     terms: [
       { term: "Token", def: "A piece of text a model works with: a word, part of a word, a character or a byte. How much text one covers depends on the model and language.", lesson: 1, tags: ["tokens","nlp"] },
-      { term: "Pre-Fill Phase", def: "The stage where the model processes the input prompt before it produces the first output token.", lesson: 2, tags: ["inference","gpu"] },
-      { term: "Decoding Phase", def: "The stage where the model writes its output, one token after another.", lesson: 2, tags: ["inference","decoding"] }
+      { term: "Pre-Fill Phase", def: "The stage where the model processes the input prompt before it produces the first output token.", as: ["input tokens"], lesson: 2, tags: ["inference","gpu"] },
+      { term: "Decoding Phase", def: "The stage where the model writes its output, one token after another.", as: ["output tokens"], lesson: 2, tags: ["inference","decoding"] }
     ]
   },
   {
     id: "latency", title: "Latency & Complexity",
     terms: [
-      { term: "Time-to-First-Token", def: "The time from sending a prompt until the first piece of output appears.", lesson: 2, tags: ["latency","metrics"] },
-      { term: "Tokens-Per-Second", def: "How many output tokens arrive each second once writing has started.", lesson: 2, tags: ["performance","metrics"] },
+      { term: "Time-to-First-Token", def: "The time from sending a prompt until the first piece of output appears.", as: ["first token"], lesson: 2, tags: ["latency","metrics"] },
+      { term: "Tokens-Per-Second", def: "How many output tokens arrive each second once writing has started.", as: ["tokens per second"], lesson: 2, tags: ["performance","metrics"] },
       { term: "Quadratic Attention", def: "Full self-attention, whose time and memory grow with the square of the sequence length: double the length, about four times the work.", lesson: 4, tags: ["math","complexity"] }
     ]
   },
@@ -49,9 +49,9 @@ window.TeachGlossary = [
   {
     id: "architecture", title: "Memory & Architecture",
     terms: [
-      { term: "Summarization Buffer", def: "A running summary of evicted turns, sent ahead of the recent turns.", lesson: 6, tags: ["context","memory"] },
+      { term: "Summarization Buffer", def: "A running summary of evicted turns, sent ahead of the recent turns.", as: ["summary buffer"], lesson: 6, tags: ["context","memory"] },
       { term: "Output Reserve", def: "Room deliberately left in the context window for the reply.", lesson: 7, tags: ["context","budget"] },
-      { term: "Map-Reduce Summarization", def: "Processing chunks separately (map), then combining the partial results (reduce).", lesson: 8, tags: ["architecture","scale"] }
+      { term: "Map-Reduce Summarization", def: "Processing chunks separately (map), then combining the partial results (reduce).", as: ["map-reduce","reduce"], lesson: 8, tags: ["architecture","scale"] }
     ]
   }
 ];

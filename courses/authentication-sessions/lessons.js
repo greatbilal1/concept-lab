@@ -34,9 +34,9 @@ window.TeachGlossary = [
   {
     id: "stateful-sessions", title: "Stateful Session Systems",
     terms: [
-      { term: "Session identifier", def: "A high-entropy random token stored in an HTTP cookie matching a session record in a server database.", lesson: 3, tags: ["sessions"] },
+      { term: "Session identifier", def: "A high-entropy random token stored in an HTTP cookie matching a session record in a server database.", as: ["session ID"], lesson: 3, tags: ["sessions"] },
       { term: "Session store", def: "A high-speed fast-access database (often Redis or Memcached) storing active session states.", lesson: 4, tags: ["sessions"] },
-      { term: "Session hijacking", def: "An attack where an adversary steals a valid session ID to impersonate an authenticated user.", lesson: 3, tags: ["security"] },
+      { term: "Session hijacking", def: "An attack where an adversary steals a valid session ID to impersonate an authenticated user.", as: ["hijack"], lesson: 3, tags: ["security"] },
       { term: "CSRF", def: "Cross-Site Request Forgery: an attack forcing an authenticated browser to submit unwanted actions to a trusted site.", lesson: 4, tags: ["security"] }
     ]
   },

@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Depends", def: "FastAPI's dependency injection function declaring that a route parameter requires a dependency helper.", lesson: 3, tags: ["di"] },
       { term: "Yield dependency", def: "A dependency using 'yield' to execute setup code before the route and cleanup code after the response.", lesson: 3, tags: ["di"] },
       { term: "APIRouter", def: "A class allowing modular decomposition of route definitions across multiple files and packages.", lesson: 4, tags: ["routing"] },
-      { term: "Path parameter", def: "A variable part of a URL path (e.g. /items/{item_id}) captured directly by a route function.", lesson: 4, tags: ["routing"] }
+      { term: "Path parameter", def: "A variable part of a URL path (e.g. /items/{item_id}) captured directly by a route function.", as: ["path"], lesson: 4, tags: ["routing"] }
     ]
   },
   {

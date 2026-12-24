@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "TruffleHog", def: "A secret scanner that can check whether a found credential works by calling its provider.", lesson: 7, tags: ["tools","scanning"] },
       { term: "Gitleaks", def: "A rule-based scanner for Git history, files and input, also usable as a pre-commit hook.", lesson: 7, tags: ["tools","hooks"] },
-      { term: "Zero-Trust Secret Architecture", def: "A design where network location earns no trust and each access is checked, limited and recorded.", lesson: 8, tags: ["architecture","zerotrust"] }
+      { term: "Zero trust", def: "A design where network location earns no trust and each access is checked.", lesson: 8, tags: ["architecture","zerotrust"] }
     ]
   }
 ];

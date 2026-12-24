@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "problem", title: "The Protocol & Handshake",
     terms: [
       { term: "Model Context Protocol", def: "An open protocol for connecting LLM applications to external data and tools, using JSON-RPC 2.0 messages.", lesson: 1, tags: ["mcp","protocols"] },
-      { term: "M*N Problem", def: "Connecting M applications to N systems pair by pair needs M times N adapters. A shared protocol needs about M plus N.", lesson: 1, tags: ["architecture","standards"] },
+      { term: "M*N Problem", def: "Connecting M applications to N systems pair by pair needs M times N adapters. A shared protocol needs about M plus N.", as: ["M × N"], lesson: 1, tags: ["architecture","standards"] },
       { term: "JSON-RPC 2.0", def: "A message format with requests (method, params, id), responses (result or error) and notifications that get no reply.", lesson: 2, tags: ["protocols","json"] }
     ]
   },
@@ -35,7 +35,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Resource", def: "Data identified by a URI that a server exposes. The host application decides how to use it.", lesson: 3, tags: ["mcp","resources"] },
       { term: "Tool", def: "A function a model can call, described by a name, a description and a JSON Schema for its arguments.", lesson: 3, tags: ["mcp","tools"] },
-      { term: "Prompt Primitive", def: "A message template a server offers for the user to pick, for example as a slash command.", lesson: 3, tags: ["mcp","prompts"] }
+      { term: "Prompt Primitive", def: "A message template a server offers for the user to pick, for example as a slash command.", as: ["prompts"], lesson: 3, tags: ["mcp","prompts"] }
     ]
   },
   {
@@ -49,9 +49,9 @@ window.TeachGlossary = [
   {
     id: "governance", title: "Security & Architecture",
     terms: [
-      { term: "Root Scoping", def: "Limiting file access to chosen folders. The protocol's Roots feature is deprecated; the server must still enforce the limit itself.", lesson: 7, tags: ["security","filesystem"] },
-      { term: "Client Confirmation", def: "Asking the person to approve a sensitive tool call. The specification says applications should keep a human able to refuse.", lesson: 7, tags: ["security","governance"] },
-      { term: "MCP Host", def: "The AI application that runs the model, creates one client per server and handles consent.", lesson: 2, tags: ["architecture","clients"] }
+      { term: "Root Scoping", def: "Limiting file access to chosen folders. The protocol's Roots feature is deprecated; the server must still enforce the limit itself.", as: ["root"], lesson: 7, tags: ["security","filesystem"] },
+      { term: "Client Confirmation", def: "Asking the person to approve a sensitive tool call. The specification says applications should keep a human able to refuse.", as: ["approval","confirm"], lesson: 7, tags: ["security","governance"] },
+      { term: "MCP Host", def: "The AI application that runs the model, creates one client per server and handles consent.", as: ["host"], lesson: 2, tags: ["architecture","clients"] }
     ]
   }
 ];

@@ -34,7 +34,7 @@ window.TeachGlossary = [
     id: "gates-testing", title: "Gates & Matrix",
     terms: [
       { term: "Quality Gate", def: "An automated check whose non-zero exit code stops the pipeline.", lesson: 3, tags: ["quality","gates"] },
-      { term: "Branch Protection Rule", def: "Repository settings that can require passing status checks or reviews before a branch changes.", lesson: 3, tags: ["github","governance"] },
+      { term: "Branch Protection Rule", def: "Repository settings that can require passing status checks or reviews before a branch changes.", as: ["status checks"], lesson: 3, tags: ["github","governance"] },
       { term: "Matrix Build", def: "One job definition run once for each combination of listed values, such as system and version.", lesson: 4, tags: ["testing","matrix"] }
     ]
   },
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Infrastructure as Code", def: "Describing infrastructure in version-controlled files that a tool applies.", lesson: 7, tags: ["iac","terraform"] },
       { term: "GitOps", def: "Desired state is declared and versioned in Git, pulled by agents and continuously reconciled.", lesson: 7, tags: ["gitops","argocd"] },
-      { term: "Configuration Drift", def: "A gap between the real system and the files that describe it.", lesson: 7, tags: ["drift","cloud"] }
+      { term: "Drift", def: "The difference that builds up between what is declared and what is running.", lesson: 7, tags: ["drift","cloud"] }
     ]
   }
 ];
