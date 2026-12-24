@@ -23,75 +23,77 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Storage & Volumes</span>
+  <span class="lesson-kicker"><span class="n">Lesson 05</span> · Storage &amp; Volumes</span>
 
   <h1 class="lesson-title">Persistent Storage: Bind Mounts vs Named Volumes</h1>
-  <p class="lesson-lede">
-    Data persistence: why containers are ephemeral by default, Named Volumes (managed by Docker), and Bind Mounts (local directories).
-  </p>
+  <p class="lesson-lede">You updated the database image: stop, remove, run again. The application starts happily, and every book record is gone. Nothing failed. The data lived in the container you removed.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to manage persistent data using Bind Mounts, Named Volumes, and tmpfs.</span>
-    <span><b>Mission link</b> Mastering persistent storage: bind mounts vs named volumes across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Pick a named volume or a bind mount, and know what each one hides or destroys</span>
+    <span><b>Mission link</b> Containers are disposable, so data must live outside them</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Persistent Storage: Bind Mounts vs Named Volumes</h2>
-  <p>By default, containers are <strong>ephemeral and stateless</strong>. If you run a PostgreSQL container, insert 10,000 customers, and run `docker rm -f pg_container`, <strong>all your data is gone forever</strong>. The container's writable layer is destroyed along with the container.</p>
+  <h2><span class="n">1</span>The writable layer is temporary</h2>
+<p>Everything a container writes, unless you arrange otherwise, goes into its writable layer, and that layer is deleted with the container. This is a feature. Docker's advice is that containers should be as ephemeral as possible: stopped, destroyed and rebuilt with little setup. It only works if the things worth keeping live somewhere else.</p>
+<p>Stopping a container is not removing it. A stopped container keeps its writable layer and can be started again with its files intact. That is why the problem often hides during development and appears on the first upgrade, when the old container is removed and a new one created.</p>
+  <pre><code data-lang="python">volume = {}
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Data persistence: why containers are ephemeral by default, Named Volumes (managed by Docker), and Bind Mounts (local directories).
-  </div>
+def new_container():
+    return {"layer": {}, "data": volume}    # "data" is the mounted path
 
-  <div id="predict1"></div>
+old = new_container()
+old["layer"]["cache.tmp"] = "scratch"
+old["data"]["books.db"] = "3 books"
 
-  <h2><span class="n">2</span>Bind Mounts vs Named Volumes</h2>
-  <p>The Two Storage Paradigms in Docker:</p>
+new = new_container()                        # old one removed, new one run
+print("writable layer:", new["layer"])
+print("mounted volume:", new["data"])</code></pre>
+  <pre><code data-lang="text">writable layer: {}
+mounted volume: {'books.db': '3 books'}</code></pre>
+<p>So before you remove any container, ask what it has written that you cannot create again. Logs, caches and temporary files usually can be recreated. Database files and uploaded documents usually cannot. A quick way to test your answer is to remove the container in a development setup on purpose, run a new one and see what is missing.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">2</span>Named volumes: storage Docker manages</h2>
+<p>A <b>volume</b> is storage that Docker manages outside any container's writable layer. Give it a name and mount it at the path where the program keeps its data. The next container mounts the same name and finds the files. Removing a container does not remove its named volume; you remove one yourself with <code>docker volume rm</code>.</p>
+  <pre><code data-lang="bash">docker volume create shelfdata
+docker run -d --name db -e POSTGRES_PASSWORD=change-me \
+  --mount source=shelfdata,target=/var/lib/postgresql/data postgres:17</code></pre>
+<p>Check the data path in the documentation of the image you use, since it is chosen by the image's authors and can differ between versions. If an empty volume is mounted over a directory that already has files, Docker copies those files into the volume first. A volume is not a backup: to back one up, mount it into a temporary container and archive its contents to the host.</p>
+<p>Names matter. If you mount a volume without giving it a name, Docker creates an anonymous one with a long random identifier. It survives an ordinary removal, but nothing tells you which data it holds, and the next container gets a different one. Name every volume whose contents you care about, and use the same name in the command that replaces the container.</p>
+<p>Volumes are also easier to manage with Docker's own commands: you can list them, inspect one to see details, and remove the ones you no longer need. Removing is deliberate, so check the name twice before you run it.</p>
 
-  <h2><span class="n">3</span>Data Persistence Guarantee</h2>
-  <ul><li><strong>1. Named Volumes (Production Standard — Managed by Docker):</strong> Docker manages a dedicated storage area on the host filesystem (`/var/lib/docker/volumes/`). Volumes are independent of container lifecycles: you can delete, upgrade, or replace the container, and mount the volume to a new container with <strong>zero data loss</strong>! High performance on all OSs.</li><li><strong>2. Bind Mounts (Local Development Standard):</strong> Mounts an exact directory on your host laptop directly into the container: `-v $(pwd):/app`. When you edit code in VS Code, the container sees the changes instantly (live reload!). Slower on macOS/Windows due to filesystem translation.</li><li><strong>3. In-Memory tmpfs Mounts:</strong> Mounts temporary storage in host RAM (`--tmpfs /tmp`). Never written to disk; wiped on stop. Ideal for sensitive secrets or fast temp caches!</li></ul><pre><code># Persistent Database using Named Volumes (CLI):
-# 1. Create a persistent named volume:
-docker volume create pg_data
-
-# 2. Mount named volume to PostgreSQL data directory:
-docker run -d \
-    --name prod_db \
-    -v pg_data:/var/lib/postgresql/data \
-    postgres:16-alpine
-# Even if prod_db is deleted and upgraded to postgres:17, pg_data remains 100% intact!</code></pre><div class="callout"><p><strong>The Golden Storage Rule:</strong> Use <strong>Bind Mounts</strong> for active local code editing during development; use <strong>Named Volumes</strong> for persistent databases and state in production.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the persistent storage sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Bind mounts: a folder from your machine</h2>
+<p>A <b>bind mount</b> maps a specific host directory or file into the container. You edit a file in your editor and the container sees it at once, which is convenient during development. Volumes suit data the application owns; bind mounts suit files the host needs to reach directly.</p>
+<p>Two things deserve care. A bind mount is <b>writable by default</b>, so a process in the container can change or delete your files; add <code>readonly</code> when it only needs to read. And mounting over a non-empty container directory <b>hides</b> what the image had there while the mount is active. Mounting an empty folder over <code>/app</code> makes your code seem to disappear.</p>
+  <pre><code data-lang="bash">docker run --mount type=bind,source="$PWD",target=/app,readonly shelf:dev</code></pre>
+<p>The two spellings also differ. If the host path does not exist, <code>-v</code> creates it as a directory, so a typo gives you a puzzling empty folder. <code>--mount</code> returns an error instead, which is usually what you want.</p>
+  <div id="cards1"></div>
+  <div id="predict2"></div>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to manage persistent data using Bind Mounts, Named Volumes, and tmpfs.</p>
+    <p>You can keep data across container replacement and choose the right kind of mount.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where persistent storage: bind mounts vs named volumes applies.</li>
-    <li>Author a unit test or verification script exercising persistent storage: bind mounts vs named volumes.</li>
-    <li>Document team architectural conventions regarding persistent storage: bind mounts vs named volumes.</li>
+    <li>List every path your application writes to and decide where each should live.</li>
+    <li>Go on to <a href="0006-multi-container-docker-compose.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Persistent Storage: Bind Mounts vs Named Volumes.
+    <a href="https://docs.docker.com/engine/storage/volumes/">Docker Docs: Volumes</a>, on lifecycle and backup. Obscuring, read-only and -v behaviour are in <a href="https://docs.docker.com/engine/storage/bind-mounts/">Bind mounts</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where are volumes stored on disk?", "how do I move a volume to another server?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,125 +110,105 @@ docker run -d \
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens to data written inside a container's writable filesystem layer when the container is removed (`docker rm`)?",
-    a: ["All data written inside the container layer is permanently deleted and lost, unless persistent volumes or bind mounts were attached","The data is saved to the desktop","The data is automatically uploaded to AWS","The container cannot be deleted if it has data"],
-    c: 0,
-    why: "Container filesystems are ephemeral by default; persistent data must be stored in Docker volumes or bind mounts."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Writable layer",
+      "body": "Scratch files. Gone when the container is removed."
+    },
+    {
+      "title": "Named volume",
+      "body": "Database files and other data the application owns."
+    },
+    {
+      "title": "Bind mount",
+      "body": "Source code or config you edit on the host."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Bind Mounts (-v /host/path:/container/path)",
-            "lines": [
-                  "Mounts exact host folder into container",
-                  "Perfect for local dev & live reloading (hot-reload)",
-                  "Tied to specific host directory structure"
-            ]
-      },
-      {
-            "title": "Named Volumes (-v my_data:/var/lib/data)",
-            "lines": [
-                  "Managed by Docker in /var/lib/docker/volumes",
-                  "Completely decoupled from container lifecycle",
-                  "Gold standard for production databases & state"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The image has shelf.py in /app. You bind mount an empty host folder onto /app. What is in /app?",
+  "a": [
+    "Nothing, the folder hides it",
+    "Both sets of files",
+    "shelf.py, copied to the host"
+  ],
+  "c": 0,
+  "why": "A bind mount covers the image's directory. Unlike an empty volume, nothing is copied into the host folder."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Persistent Storage: Bind Mounts vs Named Volumes",
-      "def execute_flow():",
-      "    # Data persistence: why containers are ephemeral by ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Persistent Storage: Bind Mounts vs Named Volumes"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Container Lifecycle"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Volume Lifecycle"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Containers are ephemeral by default, requiring {1} mounts for local code live-reloading and Docker-managed named {2} for production database persistence."
-],
-    blanks: [
-      {
-            "a": [
-                  "bind"
-            ],
-            "why": "Host-relative directory mount"
-      },
-      {
-            "a": [
-                  "volumes"
-            ],
-            "why": "Docker-managed storage pools"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Keep the data",
+  "lines": [
+    "docker run --mount source=shelfdata,<0>=/data shelf:dev",
+    "docker volume <1> shelfdata   # deletes the data"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "target",
+        "dst",
+        "destination"
+      ],
+      "why": "target is the path inside the container."
+    },
+    {
+      "a": [
+        "rm",
+        "remove"
+      ],
+      "why": "Volumes go only when you remove them on purpose."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why are Named Volumes preferred over Bind Mounts for production database deployments?",
-      a: ["Volumes are managed entirely by Docker, isolated from host OS directory structure differences, and offer optimized I/O performance","Named volumes are encrypted by default","Bind mounts cannot store databases","Named volumes run in memory only"],
-      c: 0,
-      why: "Named volumes are platform-agnostic, decoupled from host filesystem layouts, and fully managed by Docker."
-    },
-    {
-      q: "What is the primary benefit of using a Bind Mount during local web development?",
-      a: ["Changes made to source code files on the host computer are reflected inside the container instantly without rebuilding the image","It speeds up Python execution by 10x","It makes Docker images smaller","It compiles code to C"],
-      c: 0,
-      why: "Bind mounts mirror host files into the container, enabling instant hot-reloading during development."
-    },
-    {
-      q: "Where does Docker store Named Volumes on a Linux host by default?",
-      a: ["Under /var/lib/docker/volumes/","Inside the user's home Documents folder","On the desktop","In /tmp"],
-      c: 0,
-      why: "Docker maintains its managed volumes in the /var/lib/docker/volumes directory on Linux hosts."
-    },
-    {
-      q: "What does a 'tmpfs' mount do in Docker?",
-      a: ["Mounts an ephemeral storage volume directly in host RAM that is never written to physical disk and is cleared when the container stops","Formats the hard drive","Stores files in the cloud","Compresses image layers"],
-      c: 0,
-      why: "tmpfs mounts store data in host memory only, ensuring high-speed access and zero disk persistence."
-    }
-  ]);
+  {
+    "q": "A container is stopped, then started again. What happens to files in its writable layer?",
+    "a": [
+      "They move into a new volume",
+      "They are written back to the image",
+      "They are still there",
+      "They are wiped on every stop"
+    ],
+    "c": 2,
+    "why": "The layer lasts until the container is removed, not stopped."
+  },
+  {
+    "q": "Which fits a database's files best?",
+    "a": [
+      "An environment variable",
+      "The writable layer of its own container",
+      "A named volume",
+      "A line in the Dockerfile"
+    ],
+    "c": 2,
+    "why": "A volume outlives the container and Docker manages it. The writable layer dies with the container."
+  },
+  {
+    "q": "What can a process do through a default bind mount?",
+    "a": [
+      "Read them but not list them",
+      "Change and delete host files",
+      "Copy them into the image layers",
+      "Only read the files"
+    ],
+    "c": 1,
+    "why": "Bind mounts are read-write unless you add readonly."
+  },
+  {
+    "q": "With --mount, the host source path does not exist. What happens by default?",
+    "a": [
+      "A named volume is used instead",
+      "The container starts without it",
+      "An error",
+      "An empty folder is silently created"
+    ],
+    "c": 2,
+    "why": "--mount reports the mistake. It is -v that creates the missing directory."
+  }
+]);
 </script>
 </body>
 </html>

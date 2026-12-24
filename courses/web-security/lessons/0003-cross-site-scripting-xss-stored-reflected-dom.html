@@ -26,70 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · XSS Defenses</span>
 
   <h1 class="lesson-title">Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based</h1>
-  <p class="lesson-lede">
-    Client-side compromise: Stored XSS, Reflected XSS, DOM-based XSS, context-aware output encoding, and DOMPurify.
-  </p>
+  <p class="lesson-lede">Bob saves a note. When Alice opens the board, her browser runs a script that Bob wrote, as if the club's own site had sent it. The note was only text. When did it stop being text?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to diagnose, exploit, and prevent Stored, Reflected, and DOM-Based XSS attacks.</span>
-    <span><b>Mission link</b> Mastering cross-site scripting (xss): stored, reflected, and dom-based across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Show untrusted text safely by encoding it, or by using a safe DOM property</span>
+    <span><b>Mission link</b> Keep other people's text from running in your page</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based</h2>
-  <p>While SQL Injection targets the server's database, <strong>Cross-Site Scripting (XSS) targets other users' browsers</strong>. If an attacker can inject malicious JavaScript into your web application, that script executes with the full privileges of the victim: it can read session cookies, steal auth tokens from `localStorage`, log keystrokes, and execute unauthorized actions.</p>
+  <h2><span class="n">1</span>Three ways in</h2>
+<p><b>Cross-site scripting</b> (XSS) means an attacker gets their own script to run in another person's browser, inside your site. It can then act with that person's session: read what they see and send requests as them.</p>
+<p>It is usually sorted by how the script arrives. <b>Stored</b> XSS is saved by the server, like Bob's note, and served to everyone who views it. <b>Reflected</b> XSS comes in with a request, often inside a link, and is echoed straight back, for instance in "No results for ...". <b>DOM-based</b> XSS happens entirely in the browser: your own JavaScript reads a value such as part of the address and writes it into the page in a way that runs it.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Client-side compromise: Stored XSS, Reflected XSS, DOM-based XSS, context-aware output encoding, and DOMPurify.
-  </div>
+  <h2><span class="n">2</span>Encode on the way out</h2>
+<p>The board builds HTML with string formatting. Watch what reaches the browser. The tag below is harmless sample text, printed, never run:</p>
+  <pre><code data-lang="python">note = "&lt;img src=x onerror=alert(1)&gt;"
+print(f"&lt;li&gt;{note}&lt;/li&gt;")</code></pre>
+  <pre><code data-lang="text">&lt;li&gt;&lt;img src=x onerror=alert(1)&gt;&lt;/li&gt;</code></pre>
+<p>A browser would see a real image element with an error handler. <b>Output encoding</b> replaces characters that have a meaning in HTML with entities that only display them. OWASP lists five for HTML text: <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, the double quote and the single quote. Python's <code>html.escape</code> converts them:</p>
+  <pre><code data-lang="python">import html
 
-  <div id="predict1"></div>
+note = "&lt;img src=x onerror=alert(1)&gt;"
+print(f"&lt;li&gt;{html.escape(note)}&lt;/li&gt;")</code></pre>
+  <pre><code data-lang="text">&lt;li&gt;&amp;lt;img src=x onerror=alert(1)&amp;gt;&lt;/li&gt;</code></pre>
+<p>The reader now sees the characters Bob typed, and nothing runs. Encode at the moment of output, for the place the value is going. HTML text, attributes, JavaScript, CSS and URLs are parsed differently, so one encoding does not fit them all. Template engines and frameworks often escape by default; learn where yours offers a way out, such as React's <code>dangerouslySetInnerHTML</code>, because that is where the protection stops.</p>
+<p>Links need one extra check. A value like <code>javascript:alert(1)</code> contains none of the five characters, so encoding leaves it alone. Before using a visitor's address in <code>href</code>, allow only the schemes you expect, such as <code>http</code> and <code>https</code>.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">2</span>The Three XSS Variants</h2>
-  <p>The Three Flavors of XSS:</p>
+  <h2><span class="n">3</span>In the browser, and when you need HTML</h2>
+<p>A useful review question for every place that writes to a page is: who could have supplied this value? A display name, a file name, a note, a search word and a value returned by another service all count. It makes no difference that the person is a member. Bob was a member, logged in normally, and his note was the attack.</p>
+<p>Test with a harmless marker. Save a note such as <code>&lt;b&gt;test&lt;/b&gt;</code> in your own copy of the app. If the page shows the angle brackets, the value is being treated as text. If the word turns bold, markup is getting through, and a script could use the same route. Then repeat for each place that shows the value, because the list view, the detail view and an email may be built by different code.</p>
+<p>DOM-based XSS connects a <b>source</b>, where untrusted data enters your script, to a <b>sink</b>, something that interprets it. <code>innerHTML</code> parses its input as HTML. <code>textContent</code> treats it as text. OWASP calls <code>textContent</code> the most fundamental safe way to put untrusted data into the DOM.</p>
+  <pre><code data-lang="javascript">const word = new URLSearchParams(location.search).get("q");   // source
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Automatic Escaping vs Dangerous Inners</h2>
-  <ul><li><strong>1. Stored XSS (Persistent — Most Dangerous):</strong> Malicious script is saved in the database (e.g. a blog comment or user profile bio: <code>&lt;script&gt;stealTokens()&lt;/script&gt;</code>). Every user who views that profile executes the attack!</li><li><strong>2. Reflected XSS:</strong> Malicious script is reflected off the server via query parameters (e.g. `https://bank.com/search?q=&lt;script&gt;...`). Delivered via phishing links.</li><li><strong>3. DOM-Based XSS:</strong> The vulnerability exists entirely on the client side: JavaScript code reads an untrusted source (`location.hash`) and writes it directly to an unsafe sink (`element.innerHTML = hash`).</li></ul><p>The Modern Defenses:</p><ul><li><strong>Context-Aware HTML Escaping:</strong> Modern frontend frameworks (React, Vue, Angular) automatically escape HTML by default when rendering variables: `<div>{userInput}</div>` converts `&lt;` to `&amp;lt;`.</li><li><strong>Sanitizing Rich Text with DOMPurify:</strong> If you must render user HTML, always scrub it with `DOMPurify.sanitize(dirtyHtml)`.</li><li><strong>HttpOnly Cookie Flag:</strong> Marks session cookies so client-side JavaScript <strong>cannot read them</strong>, rendering token-stealing XSS ineffective!</li></ul><pre><code>// Sanitizing User HTML before rendering in React:
-import DOMPurify from 'dompurify';
-
-function SafeUserBio({ rawBioHtml }) {
-    // DOMPurify strips malicious &lt;script&gt;, onload, and onerror handlers!
-    const cleanHtml = DOMPurify.sanitize(rawBioHtml);
-    return &lt;div dangerouslySetInnerHTML={{ __html: cleanHtml }} /&gt;;
-}</code></pre><div class="callout"><p><strong>The HttpOnly Shield:</strong> Store sensitive authentication tokens in <code>HttpOnly</code> cookies rather than <code>localStorage</code>. An XSS attacker cannot steal a cookie that JavaScript cannot see.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the XSS sentence</p>
-
-  <div id="fill1"></div>
+box.innerHTML = "No results for " + word;     // unsafe sink: parses HTML
+box.textContent = "No results for " + word;   // safe: shows the characters</code></pre>
+  <div id="diagram3"></div>
+<p>Sometimes the feature really is formatted text, such as bold words in a note. Encoding would show the tags instead. Use a maintained HTML <b>sanitizer</b> that removes dangerous parts and keeps allowed ones; OWASP recommends DOMPurify for this. Do not write your own with a few replacements, and do not edit the string after it has been sanitized. A Content Security Policy, in Lesson 06, adds a second layer; it does not replace this one.</p>
+  <div id="fill4"></div>
+  <div id="lab5"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to diagnose, exploit, and prevent Stored, Reflected, and DOM-Based XSS attacks.</p>
+    <p>You can display untrusted text safely</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cross-site scripting (xss): stored, reflected, and dom-based applies.</li>
-    <li>Author a unit test or verification script exercising cross-site scripting (xss): stored, reflected, and dom-based.</li>
-    <li>Document team architectural conventions regarding cross-site scripting (xss): stored, reflected, and dom-based.</li>
+    <li>Search a project for innerHTML and decide for each whether the value could come from someone else.</li>
+    <li>Go on to <a href="0004-csrf-and-samesite-cookies.html">Lesson 04, CSRF</a>: requests your user never meant to send.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">OWASP Cross Site Scripting Prevention Cheat Sheet</a> and the <a href="https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html">DOM based XSS Prevention Cheat Sheet</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does my framework escape attributes too?", "why not clean the input once?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -106,131 +106,152 @@ function SafeUserBio({ rawBioHtml }) {
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Cross-Site Scripting' (XSS) in web applications?",
-    a: ["A vulnerability where an application injects untrusted user input into an HTML page without proper encoding, allowing attacker JavaScript to execute in victims' browsers","A style sheet bug in CSS","A broken hyperlink between two websites","A technique for writing fast JavaScript"],
-    c: 0,
-    why: "XSS enables attackers to execute arbitrary JavaScript in the victim's browser, stealing session tokens or defacing pages."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Stored",
+      "body": "Saved in your database, then shown to others."
+    },
+    {
+      "title": "Reflected",
+      "body": "Sent in a request and echoed in the response."
+    },
+    {
+      "title": "DOM-based",
+      "body": "Moved from source to sink by your own script."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Stored XSS (Persistent)",
-            "lines": [
-                  "Script saved in database (comments/bios)",
-                  "Executes for EVERY user who loads page",
-                  "High severity, widespread impact"
-            ]
-      },
-      {
-            "title": "Reflected XSS",
-            "lines": [
-                  "Script reflected in error message or search",
-                  "Delivered via malicious phishing URL"
-            ]
-      },
-      {
-            "title": "DOM-Based XSS",
-            "lines": [
-                  "Client JS writes to unsafe sink (innerHTML)",
-                  "Executes entirely in the browser"
-            ]
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A visitor's website field holds javascript:alert(1). You HTML-escape it and put it in href. What happens to the value?",
+  "a": [
+    "It is unchanged and still a script link",
+    "Escaping removes it",
+    "The browser gets an empty link"
+  ],
+  "c": 0,
+  "why": "There is nothing for HTML escaping to replace. Only checking the scheme against an allow-list rejects it."
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based",
-      "def execute_flow():",
-      "    # Client-side compromise: Stored XSS, Reflected XSS,...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Standard React: {userInput}"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Unsafe: innerHTML / dangerouslySetInnerHTML"
-            }
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram3", {
+  "boxes": [
+    {
+      "title": "1. Source",
+      "lines": [
+        "location.search",
+        "untrusted"
+      ]
+    },
+    {
+      "title": "2. Your script",
+      "lines": [
+        "builds a string"
+      ]
+    },
+    {
+      "title": "3. Sink",
+      "lines": [
+        "innerHTML parses",
+        "textContent not"
+      ]
+    },
+    {
+      "title": "4. Page",
+      "lines": [
+        "runs it, or",
+        "just shows it"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Cross-Site Scripting allows attackers to run arbitrary JavaScript in browsers, but storing tokens in {1} cookies prevents scripts from stealing session {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "HttpOnly"
-            ],
-            "why": "Cookie flag blocking JavaScript access"
-      },
-      {
-            "a": [
-                  "credentials"
-            ],
-            "why": "Authentication tokens and cookies"
-      }
-]
-  });
+  TeachWidgets.fill("#fill4", {
+  "label": "Pick the safe property",
+  "lines": [
+    "li.<0> = note;"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "textContent"
+      ],
+      "why": "textContent writes the value as text, so tags in it are shown and not parsed."
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab5", {
+  "label": "Run it, then fix it",
+  "task": "render puts a note into a list item. Make the note display as text.",
+  "starter": "import html\n\ndef render(note):\n    return f\"<li>{note}<\/li>\"\n\nprint(render(\"Tea & <b>cake<\/b>\"))\n",
+  "solution": "import html\n\ndef render(note):\n    return f\"<li>{html.escape(note)}<\/li>\"\n\nprint(render(\"Tea & <b>cake<\/b>\"))\n",
+  "tests": [
+    {
+      "code": "assert render(\"hi\") == \"<li>hi<\/li>\"",
+      "message": "Plain text is unchanged"
+    },
+    {
+      "code": "assert \"<img\" not in render(\"<img src=x onerror=alert(1)>\")",
+      "message": "Tags from the note are encoded"
+    },
+    {
+      "code": "assert render(\"a & b\") == \"<li>a &amp; b<\/li>\"",
+      "message": "Ampersands are encoded once"
+    }
+  ],
+  "hints": [
+    "The html module is already imported.",
+    "Wrap note in html.escape(...)."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is storing JWT auth tokens in browser 'localStorage' risky compared to 'HttpOnly' cookies?",
-      a: ["Any XSS vulnerability on the site allows malicious JavaScript to read localStorage and steal the JWT instantly, whereas HttpOnly cookies cannot be read by JavaScript","localStorage is slower","localStorage has a 5-byte limit","localStorage deletes tokens on reload"],
-      c: 0,
-      why: "JavaScript has full read access to localStorage, making it vulnerable to extraction via XSS."
-    },
-    {
-      q: "What open-source JavaScript library is the gold standard for sanitizing HTML to prevent XSS?",
-      a: ["DOMPurify","jQuery","React","Lodash"],
-      c: 0,
-      why: "DOMPurify is a fast, heavily audited library that strips malicious tags and attributes from HTML strings."
-    },
-    {
-      q: "How does React prevent XSS by default when using standard JSX syntax like '<h1>{user_name}</h1>'?",
-      a: ["React automatically encodes and escapes special HTML characters (&, <, >, \", ') before inserting strings into the DOM","React deletes user names","React runs on the server only","React bans JavaScript"],
-      c: 0,
-      why: "React treats standard JSX expressions as text strings, escaping all HTML entities automatically."
-    },
-    {
-      q: "What is an 'Unsafe DOM Sink' in JavaScript web development?",
-      a: ["A property or function (like element.innerHTML, document.write, or eval) that interprets strings as executable code or HTML markup","A kitchen sink in an office","A broken CSS file","A slow network socket"],
-      c: 0,
-      why: "DOM sinks parse and execute input as markup or code, creating XSS vulnerabilities when fed unvalidated data."
-    }
-  ]);
+  {
+    "q": "A script is saved in a profile and runs for every visitor. Which kind is it?",
+    "a": [
+      "Reflected",
+      "DOM-based",
+      "Stored",
+      "Cross-site request forgery"
+    ],
+    "c": 2,
+    "why": "It lives on the server and is served to others. Reflected XSS needs the victim to send the payload in their own request."
+  },
+  {
+    "q": "Where should HTML encoding happen?",
+    "a": [
+      "At output, for the context the value goes into",
+      "Once at input, so the database is always clean",
+      "Only in the browser",
+      "Only for logged-out users"
+    ],
+    "c": 0,
+    "why": "The right encoding depends on where the value is used, which is known at output. Encoding at input fits one context and corrupts data for others."
+  },
+  {
+    "q": "Which assignment treats a value purely as text?",
+    "a": [
+      "innerHTML",
+      "textContent",
+      "outerHTML",
+      "document.write"
+    ],
+    "c": 1,
+    "why": "textContent never parses markup. The other three all interpret their input as HTML."
+  },
+  {
+    "q": "Users may write bold and italic text. What is the sound approach?",
+    "a": [
+      "Escape everything",
+      "Delete the word script",
+      "Trust logged-in members",
+      "Run it through a maintained HTML sanitizer"
+    ],
+    "c": 3,
+    "why": "A sanitizer keeps permitted markup and removes the rest. Deleting one word misses event handlers and many other routes."
+  }
+]);
 </script>
 </body>
 </html>

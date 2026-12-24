@@ -26,86 +26,70 @@
   <span class="lesson-kicker"><span class="n">Lesson 08</span> · Planetary System Design</span>
 
   <h1 class="lesson-title">Designing a Planetary-Scale Distributed System End-to-End</h1>
-  <p class="lesson-lede">
-    The ultimate architectural synthesis: designing a global, multi-region, 100M DAU distributed platform from scratch with complete defense in depth.
-  </p>
+  <p class="lesson-lede">"Now make snip work for the whole world." The wrong reply is a bigger diagram. The right one is a question: which requirement is the current design about to break?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Congratulations! You have completed the final course of the Concept Lab curriculum. You have mastered System Design from Idea to Production.</span>
-    <span><b>Mission link</b> Mastering designing a planetary-scale distributed system end-to-end across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Present a design from requirements to trade-offs, and change it when a requirement changes</span>
+    <span><b>Mission link</b> Put the seven earlier decisions into one argument someone else can check</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Designing a Planetary-Scale Distributed System End-to-End</h2>
-  <p><strong>Congratulations! You have reached Lesson 8 of Course 100 — the final lesson of the Concept Lab curriculum.</strong></p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The ultimate architectural synthesis: designing a global, multi-region, 100M DAU distributed platform from scratch with complete defense in depth.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Planetary-Scale Architecture Blueprint</h2>
-  <p>Over 100 courses and 800 lessons, you have mastered the entire craft of modern computer science and software engineering: from binary bits, memory layouts, and algorithms, to web backends, databases, AI prompt engineering, autonomous multi-agent systems, cybersecurity, containerization, and distributed systems.</p>
-
+  <h2><span class="n">1</span>Walk the design in order</h2>
+<p>A design explanation is a chain. Each step should follow from the one before, so a reviewer can point at the link they doubt. Requirements lead to numbers, numbers to the simplest design, and failures and limits to each added part.</p>
   <div id="diagram1"></div>
+<p>For snip: stateless servers behind a load balancer, a relational database keyed by the short code, a cache for popular links, click events through a broker, timeouts around the safety check, and objectives on redirects. Sharding is not there, because Lesson 01 showed no need for it yet.</p>
+  <div id="fill2"></div>
+<p>Say what each part costs, not only what it buys. The cache brings stale answers, the broker brings delayed counts, and every extra box needs monitoring and someone who knows how it fails. If you cannot name the requirement or number that justifies a box, remove it and see whether anyone can argue it back in.</p>
 
-  <h2><span class="n">3</span>The Complete Curriculum Journey</h2>
-  <p>Now, we synthesize every lesson into the <strong>Ultimate Planetary-Scale Distributed Architecture</strong> (Designing a Global Social & AI Platform for 100 Million Active Users):</p><ul><li><strong>1. Global Edge Ingress Tier:</strong> Anycast DNS (Route 53) routes to 200+ Cloudflare/CloudFront CDN edge PoPs. Terminates TLS in 10ms, serves 85% of static assets and cached reads from edge memory. WAF blocks DDoS and prompt injections at the perimeter!</li><li><strong>2. Decoupled Ingress & API Gateway:</strong> Reverse proxy enforces JWT authentication, tenant rate limiting (Token Bucket in Redis), and PII scrubbing. Dispatches interactive chat to SSE streaming and long workflows to async job queues.</li><li><strong>3. Multi-Region Active Compute (Kubernetes / EKS):</strong> Hardened non-root containers orchestrated across Multi-AZ Kubernetes clusters in US, Europe, and Asia. Autoscaled via KEDA event metrics.</li><li><strong>4. Horizontally Partitioned Data Tier:</strong> High-throughput key lookups partitioned across a Consistent Hashing ring in DynamoDB/Cassandra. Core financial transactions run on PostgreSQL with Multi-AZ failover and read replicas.</li><li><strong>5. Resilient Event Streaming (Apache Kafka):</strong> Asynchronous event stream handles clickstreams and analytics at 100,000 events/sec. Sagas coordinate distributed transactions with compensating rollbacks.</li><li><strong>6. Telemetry & Reliability Governance:</strong> Full OpenTelemetry tracing to self-hosted Langfuse/Datadog. Multi-provider circuit breakers guarantee 99.999% uptime. Monitored against SRE SLOs with automated chaos testing.</li></ul><pre><code># THE PLANETARY-SCALE DISTRIBUTED ARCHITECTURE MASTER BLUEPRINT:
-# [100 Million Global Clients]
-#             │
-#             ▼ (Anycast DNS)
-# [Global CDN & WAF Edge PoPs] ──(85% Cached Reads & Static Assets Absorbed!)
-#             │ (15% Dynamic API Calls)
-#             ▼
-# [Multi-Region API Gateways (Envoy / LiteLLM Proxy)]
-#       ├── Ingress Guardrails (PII Scrubbing, Rate Limiting, JWT Auth)
-#       ├── Path A: Real-Time Token Streaming Proxy (SSE, TTFT < 200ms)
-#       └── Path B: Decoupled Async Message Bus (Kafka / BullMQ)
-#             │
-#             ▼
-# [Stateless Microservices (Multi-AZ Kubernetes Clusters)]
-#       ├── Bulkhead Thread Pools & Multi-Provider Circuit Breakers
-#       ├── Semantic Vector Cache (Redis, 15ms Sub-Cent Hit Rate)
-#       └── Consistent Hashing Partition Ring (DynamoDB / Cassandra)
-#             │
-#             ▼
-# [Storage, Coordination & Telemetry Tier]
-#       ├── etcd Raft Consensus Cluster (CP Cluster State Governance)
-#       ├── PostgreSQL Multi-AZ Synchronous DB (ACID Core Ledger)
-#       ├── Immutable S3 Glacier Archive (WORM Forensic Audit Trail)
-#       └── OpenTelemetry Tracing & SRE SLO Error Budget Monitoring</code></pre><div class="callout"><p><strong>The Architect's Milestone:</strong> You have completed the 100-course Concept Lab journey. You now possess the deep theoretical foundations and battle-tested practical craftsmanship to design, build, and lead world-class software and AI systems at any scale.</p></div>
+  <h2><span class="n">2</span>Change a requirement, then change the design</h2>
+<p>Now the owner says: visitors far away find redirects slow. The new requirement is latency by region, so measure first: how much of the time is distance, and how much is our servers? If it is distance, copies must move closer to readers. One option is to cache redirects at edge locations near users. Another is to run app servers and database replicas in several regions.</p>
+<p>Both buy speed with staleness or complexity. An edge cache may keep sending people to a disabled link until it expires. A replica in another region may not yet have a link created seconds ago. Writing in several regions at once raises the question of who decides when two regions disagree. One simpler choice is to keep writes in one region and copy data outward for reads. The distributed systems and cloud courses cover how; your design job is to say which promise changes and whether the owner accepts it.</p>
+  <pre><code data-lang="python">requests = 5787            # average reads per second, Lesson 01
+for hit_rate in [0.0, 0.5, 0.9, 0.99]:
+    print(f"{hit_rate:&gt;4.0%} cached -&gt; {round(requests * (1 - hit_rate))} reach the database per second")</code></pre>
+  <pre><code data-lang="text">  0% cached -&gt; 5787 reach the database per second
+ 50% cached -&gt; 2894 reach the database per second
+ 90% cached -&gt; 579 reach the database per second
+ 99% cached -&gt; 58 reach the database per second</code></pre>
+<p>Run the sensitivity of your own assumptions like this. Look at the last two rows: a drop from 99% to 90% hits multiplies database load by ten, although it sounds like a small change.</p>
+  <div id="predict3"></div>
+<p>Other changes pull in other directions. If links must expire, the data model needs an expiry time and the cache must not keep an entry past it. If statistics must be exact, dropping click events is no longer allowed. In each case go back to the start of the chain: change the requirement, redo the numbers that depend on it, then ask which part of the design no longer holds.</p>
 
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the planetary system design sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Record the decision</h2>
+<p>Six months later someone will ask why there is no sharding. An <b>architecture decision record</b> answers: the context, the options considered, the decision, the trade-offs and how confident you were. Microsoft's guidance treats the log as append-only: when a decision changes, write a new record that replaces the old one.</p>
+  <pre><code data-lang="text">Decision: one database with a replica, no sharding
+Context: about 12 writes/s on average, under 1 TB raw over 5 years (assumed)
+Options: shard by code hash; key-value store; single database
+Trade-off: simpler to run; resharding later will take real work
+Revisit when: writes or storage approach what one machine handles in our load tests
+Confidence: medium, traffic is a guess</code></pre>
+<p>Before presenting, attack your own design. Name the single points of failure that remain, the assumption you trust least, what you would measure first, and what you chose not to build. A design with stated limits is more useful than one that claims none.</p>
+  <div id="trace4"></div>
+<p>Keep the record close to the code, where the next person will find it, and keep it short enough that someone will actually read it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>Congratulations! You have completed the final course of the Concept Lab curriculum. You have mastered System Design from Idea to Production.</p>
+    <p>You can walk through a design, find its weak points and record why you chose it.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where designing a planetary-scale distributed system end-to-end applies.</li>
-    <li>Author a unit test or verification script exercising designing a planetary-scale distributed system end-to-end.</li>
-    <li>Document team architectural conventions regarding designing a planetary-scale distributed system end-to-end.</li>
+    <li>Explain snip's design aloud in five minutes, then add link expiry and see what changes.</li>
+    <li>Pick a service you use and write its requirements and estimate from the outside.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Designing a Planetary-Scale Distributed System End-to-End.
+    <a href="https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record">Microsoft, Azure Well-Architected Framework: Architecture decision record</a>, on what a record holds and why it is append-only.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I present trade-offs to a non-engineer?", "when would snip need sharding?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -122,150 +106,171 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What distinguishes an elite, planetary-scale system architecture from a standard web application?",
-    a: ["End-to-end resilience: global Anycast CDN, multi-region active-active replication, consistent hashing, decoupled message streams, circuit breakers, and zero-trust security","Having the fastest processor on earth","Writing all software in one single file","A system that has no users"],
-    c: 0,
-    why: "Planetary-scale systems unify global edge routing, multi-region replication, consistent hashing, decoupled streams, and zero-trust security."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Global Edge Ingress",
-            "lines": [
-                  "Anycast DNS + 200 CDN PoPs",
-                  "85% static traffic absorbed at edge"
-            ]
-      },
-      {
-            "title": "2. Decoupled Ingress",
-            "lines": [
-                  "JWT Auth, Rate Limiting, PII Scrubbing",
-                  "SSE streaming + Async Kafka queue"
-            ]
-      },
-      {
-            "title": "3. Multi-Region Compute",
-            "lines": [
-                  "Multi-AZ Kubernetes, non-root containers",
-                  "Autoscaled via KEDA event metrics"
-            ]
-      },
-      {
-            "title": "4. Distributed Persistence",
-            "lines": [
-                  "Consistent Hashing Ring (Cassandra)",
-                  "Multi-AZ Postgres + S3 Glacier WORM"
-            ]
-      },
-      {
-            "title": "5. Reliability & Governance",
-            "lines": [
-                  "Raft consensus, Circuit Breakers, SRE SLOs",
-                  "OpenTelemetry tracing & five-nines uptime"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Needs",
+      "lines": [
+        "create, follow",
+        "reads keep working"
+      ]
+    },
+    {
+      "title": "2. Numbers",
+      "lines": [
+        "reads 100x writes"
+      ]
+    },
+    {
+      "title": "3. Design",
+      "lines": [
+        "balancer, app",
+        "cache, database"
+      ]
+    },
+    {
+      "title": "4. Failures",
+      "lines": [
+        "timeouts, queue",
+        "SLOs"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Designing a Planetary-Scale Distributed System End-to-End",
-      "def execute_flow():",
-      "    # The ultimate architectural synthesis: designing a ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Designing a Planetary-Scale Distributed System End-to-End"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Foundations (Tiers 1-4)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Systems & AI (Tiers 5-8)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Production & Security (Tiers 9-10)"
-            }
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Tie each part to its reason",
+  "lines": [
+    "The cache exists because <0> far outnumber writes.",
+    "Click counting goes through a queue so a redirect never <1> for it.",
+    "The unique constraint stops two links sharing one <2>."
+  ],
+  "blanks": [
+    {
+      "a": [
+        "reads"
+      ],
+      "why": "About 100 reads per write in our assumptions."
+    },
+    {
+      "a": [
+        "waits"
+      ],
+      "why": "The visitor only needs the address."
+    },
+    {
+      "a": [
+        "code"
+      ],
+      "why": "The code is the primary key."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Planetary-scale system architecture synthesizes global edge routing, stateless microservices, consistent hashing, and {1} consensus into an unbreakable {2} platform."
-],
-    blanks: [
-      {
-            "a": [
-                  "Raft"
-            ],
-            "why": "Distributed consensus protocol"
-      },
-      {
-            "a": [
-                  "distributed"
-            ],
-            "why": "Multi-node resilient infrastructure"
+  TeachWidgets.predict("#predict3", {
+  "q": "An empty cache goes into service at average load. How many reads a second reach the database at first?",
+  "a": [
+    "About 58",
+    "About 579",
+    "About 5,787"
+  ],
+  "c": 2,
+  "why": "With nothing cached, every read is a miss until entries fill."
+});
+
+  TeachWidgets.trace("#trace4", {
+  "label": "Database load by hit rate",
+  "code": [
+    "reads = 5787",
+    "for misses_in_100 in [100, 10, 1]:",
+    "    to_database = reads * misses_in_100 // 100"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "misses_in_100": "100"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "to_database": "5787"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "misses_in_100": "10"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "to_database": "578"
+      }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "misses_in_100": "1"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "to_database": "57"
+      }
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary role of the CDN edge layer in a system serving 100 million daily active users?",
-      a: ["Terminating TLS and absorbing the vast majority of static asset and cached read requests close to users, shielding origin servers from massive load","Mining cryptocurrency","Running user Python scripts","Editing database schemas"],
-      c: 0,
-      why: "Edge caching absorbs 80-90% of global web requests, protecting origin infrastructure from overload."
-    },
-    {
-      q: "How does combining consistent hashing, multi-AZ database replication, and circuit breakers guarantee high availability?",
-      a: ["Consistent hashing distributes load uniformly, multi-AZ replication survives physical data center fires, and circuit breakers halt cascading failures","It makes servers run without electricity","It deletes all bugs","It writes code automatically"],
-      c: 0,
-      why: "These three layers together prevent hotspots, survive hardware failures, and stop cascading outages."
-    },
-    {
-      q: "Why is asynchronous event streaming (Kafka) critical for decouple services in a high-volume social or financial platform?",
-      a: ["It allows transactions to execute in milliseconds without blocking on slow secondary services (notifications, analytics, indexing)","Kafka makes computers faster","Kafka replaces databases","Kafka is required by law"],
-      c: 0,
-      why: "Decoupling secondary processing ensures user-facing transactions complete with sub-second responsiveness."
-    },
-    {
-      q: "What is the final, ultimate takeaway from the entire 100-course Concept Lab curriculum?",
-      a: ["Mastery of software engineering is the ability to break complex problems into decoupled, observable, reliable, and mathematically sound components that stand the test of time","Using the largest model for every task","Writing code without testing","Memorizing syntax instead of principles"],
-      c: 0,
-      why: "Mastery of software and AI engineering lies in deep first-principles understanding, decoupled architecture, and disciplined reliability."
-    }
-  ]);
+  {
+    "q": "snip must serve the world. What comes first?",
+    "a": [
+      "Add app servers and database copies in every region immediately",
+      "Shard the database",
+      "Find which requirement the current design fails, and measure",
+      "Rewrite in a faster language"
+    ],
+    "c": 2,
+    "why": "A change without a failing requirement adds cost with no way to tell whether it helped."
+  },
+  {
+    "q": "What is the cost of caching redirects at the edge?",
+    "a": [
+      "A changed or disabled link may linger until expiry",
+      "Newly created links are permanently lost whenever an edge restarts",
+      "Codes stop being unique",
+      "The database gets more reads"
+    ],
+    "c": 0,
+    "why": "Another copy is another place to be stale. It reduces reads at the origin."
+  },
+  {
+    "q": "The hit rate falls from 99% to 90%. What happens to database reads?",
+    "a": [
+      "They rise about 9%",
+      "They rise about tenfold",
+      "They fall",
+      "They double"
+    ],
+    "c": 1,
+    "why": "Misses go from 1 in 100 to 10 in 100."
+  },
+  {
+    "q": "A recorded decision has changed. What do you do?",
+    "a": [
+      "Edit the old record so that it shows only the new decision",
+      "Delete it",
+      "Leave the log as it is",
+      "Write a new record that supersedes it"
+    ],
+    "c": 3,
+    "why": "Keeping the old one preserves why it was right at the time."
+  }
+]);
 </script>
 </body>
 </html>

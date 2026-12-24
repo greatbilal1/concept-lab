@@ -33,58 +33,65 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">AsyncPG Parameterized SQL Query</a>
-    <a href="#sec-2">Secure Session Cookie Holy Trinity</a>
-    <a href="#sec-3">DOMPurify Rich Text Sanitization</a>
-    <a href="#sec-4">Hardened Security Headers Middleware</a>
+    <a href="#sec-1">Parameterized query</a>
+    <a href="#sec-2">Show text as text</a>
+    <a href="#sec-3">Session cookie and CSRF</a>
+    <a href="#sec-4">Ownership check</a>
+    <a href="#sec-5">Response headers</a>
+    <a href="#sec-6">Token and request checks</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>AsyncPG Parameterized SQL Query</h2>
+  <h2 id="sec-1"><span class="n">1</span>Parameterized query</h2>
   <div class="snippet">
-    <div class="lbl">100% SQL injection immunity</div>
-    <pre><code># Code and data are strictly separated:
-row = await db.fetchrow(
-    "SELECT id, email, role FROM users WHERE email = $1 AND is_active = $2",
-    untrusted_user_input, True
-)</code></pre>
+    <div class="lbl">Values never become SQL</div>
+    <pre><code>row = db.execute("SELECT body FROM notes WHERE id = ? AND owner = ?",
+                 (note_id, session_user)).fetchone()</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0002-injection-attacks-sqli-parameterized-queries.html">Lesson 02 — Injection Attacks: SQLi, Command Injection, and Parameterized Queries</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Secure Session Cookie Holy Trinity</h2>
+  <h2 id="sec-2"><span class="n">2</span>Show text as text</h2>
   <div class="snippet">
-    <div class="lbl">Maximum browser cookie protection</div>
-    <pre><code>response.set_cookie(
-    key="session_token", value=secure_token,
-    httponly=True,  # Blocks XSS JavaScript read access
-    secure=True,    # Requires HTTPS transmission
-    samesite="Lax"  # Blocks CSRF cross-origin POSTs
-)</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0004-csrf-and-samesite-cookies.html">Lesson 04 — Cross-Site Request Forgery (CSRF) and SameSite Cookies</a>.</p>
-
-  <h2 id="sec-3"><span class="n">3</span>DOMPurify Rich Text Sanitization</h2>
-  <div class="snippet">
-    <div class="lbl">Client-side XSS prevention</div>
-    <pre><code>import DOMPurify from 'dompurify';
-// Strips &lt;script&gt;, onerror, and dangerous attributes:
-const cleanHtml = DOMPurify.sanitize(userContent);
-document.getElementById('bio').innerHTML = cleanHtml;</code></pre>
+    <div class="lbl">Encode at output</div>
+    <pre><code>import html
+safe = f"&lt;li&gt;{html.escape(note)}&lt;/li&gt;"
+// in the browser: element.textContent = note;</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-cross-site-scripting-xss-stored-reflected-dom.html">Lesson 03 — Cross-Site Scripting (XSS): Stored, Reflected, and DOM-Based</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Hardened Security Headers Middleware</h2>
+  <h2 id="sec-3"><span class="n">3</span>Session cookie and CSRF</h2>
   <div class="snippet">
-    <div class="lbl">FastAPI browser defense headers</div>
-    <pre><code>@app.middleware("http")
-async def add_security_headers(request, call_next):
-    res = await call_next(request)
-    res.headers["Content-Security-Policy"] = "default-src 'self'"
-    res.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    res.headers["X-Frame-Options"] = "DENY"
-    res.headers["X-Content-Type-Options"] = "nosniff"
-    return res</code></pre>
+    <div class="lbl">Cookie flags plus a token</div>
+    <pre><code>Set-Cookie: sid=...; Secure; HttpOnly; SameSite=Lax; Path=/
+# and on every POST/PUT/DELETE (compare as bytes):
+hmac.compare_digest(sent.encode(), session["csrf"].encode())</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0004-csrf-and-samesite-cookies.html">Lesson 04 — Cross-Site Request Forgery (CSRF) and SameSite Cookies</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Ownership check</h2>
+  <div class="snippet">
+    <div class="lbl">Deny unless clearly allowed</div>
+    <pre><code>if note is None or note["owner"] != session_user:
+    return (404, "not found")</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-broken-access-control-and-idor.html">Lesson 05 — Broken Access Control and IDOR (Insecure Direct Object References)</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Response headers</h2>
+  <div class="snippet">
+    <div class="lbl">Second line of defence</div>
+    <pre><code>Content-Security-Policy: default-src 'self'; script-src 'nonce-RANDOM'; object-src 'none'; base-uri 'none'
+Strict-Transport-Security: max-age=31536000; includeSubDomains</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0006-security-headers-csp-hsts-cors.html">Lesson 06 — Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Token and request checks</h2>
+  <div class="snippet">
+    <div class="lbl">Server decides what to accept</div>
+    <pre><code>1. signature, with the algorithm your server chose
+2. exp, iss, aud
+3. permission on the object
+4. size and rate limits (429)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-secure-api-design-rate-limiting-jwt.html">Lesson 07 — Secure API Design: Rate Limiting, Input Validation, and JWT Security</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

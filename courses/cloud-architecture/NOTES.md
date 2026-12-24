@@ -1,3 +1,6 @@
 # Notes — Cloud Architecture
 
-Databases belong in private subnets with zero public internet routing. High availability requires multi-AZ redundancy across load balancers, compute pods, and databases. S3 lifecycle rules slash storage costs by 80%.
+- One example through the course: RunShots, a running club's photo site.
+- Vendor-neutral ideas; AWS documentation is the worked source, so limits and defaults are AWS's.
+- Figures for load, availability and timings in the examples are invented. Cited limits were checked 24 December 2026.
+- Distributed systems and system design have their own courses.

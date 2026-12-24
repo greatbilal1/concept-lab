@@ -33,61 +33,79 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">AWS S3 Pre-Signed Upload URL (Python)</a>
-    <a href="#sec-2">Terraform Multi-AZ VPC Subnet (HCL)</a>
-    <a href="#sec-3">AWS Service Control Policy (SCP)</a>
-    <a href="#sec-4">RDS PostgreSQL Multi-AZ Terraform</a>
+    <a href="#sec-1">Who secures what</a>
+    <a href="#sec-2">Public or private subnet</a>
+    <a href="#sec-3">Choose compute</a>
+    <a href="#sec-4">Choose storage</a>
+    <a href="#sec-5">Access decisions</a>
+    <a href="#sec-6">Traffic</a>
+    <a href="#sec-7">Recovery targets</a>
+    <a href="#sec-8">Availability</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>AWS S3 Pre-Signed Upload URL (Python)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Who secures what</h2>
   <div class="snippet">
-    <div class="lbl">Direct-to-S3 client upload delegation</div>
-    <pre><code>import boto3
-s3 = boto3.client('s3')
-url = s3.generate_presigned_url(
-    ClientMethod='put_object',
-    Params={'Bucket': 'company-assets', 'Key': 'uploads/doc.pdf'},
-    ExpiresIn=3600
-) # Client uploads directly to URL without hitting app server!</code></pre>
+    <pre><code>Provider: security OF the cloud (facilities, hardware, virtualisation).
+You:      security IN the cloud (data, access, and on a VM the guest OS).</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-cloud-storage-hierarchy-s3-ebs-efs.html">Lesson 04 — Cloud Storage Hierarchy: Object, Block, and File Storage</a>.</p>
+  <p class="see">See <a href="../lessons/0001-mental-model-cloud-shared-responsibility.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Terraform Multi-AZ VPC Subnet (HCL)</h2>
+  <h2 id="sec-2"><span class="n">2</span>Public or private subnet</h2>
   <div class="snippet">
-    <div class="lbl">Declarative network subnet definition</div>
-    <pre><code>resource "aws_subnet" "private_app_a" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.2.0/24"
-  availability_zone = "us-east-1a"
-  tags = { Name = "private-app-us-east-1a" }
-}</code></pre>
+    <pre><code>public  = direct route to an internet gateway
+private = no such route; outbound via a NAT gateway
+matching routes: the longest prefix wins</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-virtual-private-clouds-subnets-routing.html">Lesson 02 — Virtual Private Clouds (VPC): Subnets, Gateways, and Route Tables</a>.</p>
+  <p class="see">See <a href="../lessons/0002-virtual-private-clouds-subnets-routing.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>AWS Service Control Policy (SCP)</h2>
+  <h2 id="sec-3"><span class="n">3</span>Choose compute</h2>
   <div class="snippet">
-    <div class="lbl">Restricting allowed geographic cloud regions</div>
-    <pre><code>{
-  "Effect": "Deny",
-  "NotAction": ["iam:*", "organizations:*", "route53:*", "cloudfront:*"],
-  "Resource": "*",
-  "Condition": { "StringNotEquals": { "aws:RequestedRegion": ["us-east-1"] } }
-}</code></pre>
+    <pre><code>function   short, event driven, provider limits apply
+VM         full control, you patch it
+Kubernetes declare desired state, you look after the platform</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-enterprise-iam-identity-federation.html">Lesson 05 — IAM and Identity Federation at Enterprise Scale</a>.</p>
+  <p class="see">See <a href="../lessons/0003-compute-paradigms-vms-serverless-k8s.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>RDS PostgreSQL Multi-AZ Terraform</h2>
+  <h2 id="sec-4"><span class="n">4</span>Choose storage</h2>
   <div class="snippet">
-    <div class="lbl">Synchronous cross-AZ database replication</div>
-    <pre><code>resource "aws_db_instance" "database" {
-  allocated_storage = 50
-  engine            = "postgres"
-  instance_class    = "db.m6g.large"
-  multi_az          = true # Automated synchronous cross-AZ failover!
-  skip_final_snapshot = false
-}</code></pre>
+    <pre><code>object  whole items, many readers
+block   a disk for one machine (same zone)
+file    shared folder over the network
+durability is not backup</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0008-architecting-highly-available-cloud.html">Lesson 08 — Architecting a Highly Available, Fault-Tolerant Cloud Infrastructure</a>.</p>
+  <p class="see">See <a href="../lessons/0004-cloud-storage-hierarchy-s3-ebs-efs.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Access decisions</h2>
+  <div class="snippet">
+    <pre><code>start: deny
+allow statement: may permit
+explicit deny: always wins
+SCP: ceiling only, grants nothing</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-enterprise-iam-identity-federation.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Traffic</h2>
+  <div class="snippet">
+    <pre><code>DNS picks an address, CDN serves cached copies, balancer picks a healthy server.
+Cache-Control: max-age=60      (s-maxage for shared caches)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-global-traffic-management-cdn-dns-alb.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Recovery targets</h2>
+  <div class="snippet">
+    <pre><code>RTO = how long down is acceptable
+RPO = how much recent data may be lost
+backup/restore &lt; pilot light &lt; warm standby &lt; active/active  (cost)
+replication is not backup</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-disaster-recovery-rpo-rto-multi-region.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Availability</h2>
+  <div class="snippet">
+    <pre><code>chain:     A = a1 * a2 * a3
+redundant: A = 1 - (1 - a) ** copies   (only if failures are independent)</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-architecting-highly-available-cloud.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

@@ -33,56 +33,74 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Argon2 Secure Password Hashing</a>
-    <a href="#sec-2">STRIDE Threat Modeling Mapping</a>
-    <a href="#sec-3">AES-256-GCM Symmetric Encryption</a>
-    <a href="#sec-4">Database Private Subnet Security Rule</a>
+    <a href="#sec-1">Attack surface and the CIA triad</a>
+    <a href="#sec-2">STRIDE</a>
+    <a href="#sec-3">Permission checks</a>
+    <a href="#sec-4">Which cryptography</a>
+    <a href="#sec-5">Network</a>
+    <a href="#sec-6">Layers and audit</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Argon2 Secure Password Hashing</h2>
+  <h2 id="sec-1"><span class="n">1</span>Attack surface and the CIA triad</h2>
   <div class="snippet">
-    <div class="lbl">Modern memory-hard password storage</div>
-    <pre><code>from argon2 import PasswordHasher
-ph = PasswordHasher()
-hash_str = ph.hash("correct_horse_battery_staple")
-# Verify password:
-ph.verify(hash_str, "correct_horse_battery_staple") # True</code></pre>
-  </div>
-  <p class="see">See <a href="../lessons/0005-cryptography-primitives-hashing-encryption.html">Lesson 05 — Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption</a>.</p>
+    <pre><code>For each way in, ask: who can reach it, what can it touch?
+Public and valuable first. Remove what is unused.
 
-  <h2 id="sec-2"><span class="n">2</span>STRIDE Threat Modeling Mapping</h2>
-  <div class="snippet">
-    <div class="lbl">Six core threat categories</div>
-    <pre><code># S: Spoofing        -&gt; Mitigate with MFA & Signed JWTs
-# T: Tampering       -&gt; Mitigate with TLS 1.3 & SHA-256 Checksums
-# R: Repudiation     -&gt; Mitigate with Immutable Append-Only Audit Logs
-# I: Info Disclosure -&gt; Mitigate with AES-256 Encryption at Rest
-# D: Denial of Svc   -&gt; Mitigate with Redis Token Bucket Rate Limits
-# E: Elev. Privilege -&gt; Mitigate with Strict RBAC & Least Privilege</code></pre>
+Confidentiality  who may see it
+Integrity        no improper change or destruction
+Availability     usable when needed</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-threat-modeling-stride-attack-trees.html">Lesson 03 — Threat Modeling with STRIDE and Attack Trees</a>.</p>
+  <p class="see">See <a href="../lessons/0001-thinking-like-an-attacker.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>AES-256-GCM Symmetric Encryption</h2>
+  <h2 id="sec-2"><span class="n">2</span>STRIDE</h2>
   <div class="snippet">
-    <div class="lbl">Authenticated data encryption at rest</div>
-    <pre><code>from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-key = AESGCM.generate_key(bit_length=256)
-aesgcm = AESGCM(key)
-nonce = os.urandom(12)
-encrypted_data = aesgcm.encrypt(nonce, b"sensitive_financial_record", None)</code></pre>
+    <pre><code>Spoofing                sign-in checks
+Tampering               permission checks, integrity tags
+Repudiation             logs of who did what
+Information disclosure  access rules, encryption
+Denial of service       limits
+Elevation of privilege  server-side rights checks</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-cryptography-primitives-hashing-encryption.html">Lesson 05 — Cryptography Primitives: Hashing, Symmetric & Asymmetric Encryption</a>.</p>
+  <p class="see">See <a href="../lessons/0003-threat-modeling-stride-attack-trees.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Database Private Subnet Security Rule</h2>
+  <h2 id="sec-3"><span class="n">3</span>Permission checks</h2>
   <div class="snippet">
-    <div class="lbl">Network isolation invariant</div>
-    <pre><code># Ingress Security Group for Database:
-# - Port: 5432
-# - Protocol: TCP
-# - Source: 10.0.1.0/24 (Private Application Subnet CIDR ONLY!)
-# - Public IP: NONE (Zero public route table access!)</code></pre>
+    <pre><code>def can_read(user, record):
+    if user["role"] == "pupil":
+        return record["pupil"] == user["name"]
+    if user["role"] == "teacher":
+        return record["subject"] == user["subject"]
+    return False   # deny by default, on every request</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-network-security-firewalls-tls-zero-trust.html">Lesson 06 — Network Security Fundamentals: Firewalls, TLS, and Zero Trust</a>.</p>
+  <p class="see">See <a href="../lessons/0004-authentication-vs-authorization-rbac-abac.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-4"><span class="n">4</span>Which cryptography</h2>
+  <div class="snippet">
+    <pre><code>Passwords            Argon2id (salted, slow)
+Read back later      AES-GCM, never reuse a nonce
+Prove the publisher  signature, e.g. Ed25519
+Detect changes       HMAC, compare with hmac.compare_digest
+Keys and tokens      secrets module or library generator</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-cryptography-primitives-hashing-encryption.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Network</h2>
+  <div class="snippet">
+    <pre><code>Firewall    deny by default, allow by rule
+TLS         keep certificate and host name checks on
+Zero trust  inside the network earns no trust</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-network-security-firewalls-tls-zero-trust.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Layers and audit</h2>
+  <div class="snippet">
+    <pre><code>Prevent, limit, detect, recover: different controls
+Audit: agree scope and permission first
+Examine, test, interview
+Finding: seen, steps, harm, severity, fix, owner, date
+Retest after fixing</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-conducting-comprehensive-security-audit.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

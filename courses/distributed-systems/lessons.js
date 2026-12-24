@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "fallacies-cap", title: "Fallacies & CAP",
     terms: [
-      { term: "Partial Failure", def: "A condition in distributed computing where components fail independently while the system continues in an uncertain state.", lesson: 1, tags: ["distributed","failures"] },
-      { term: "CAP Theorem", def: "The mathematical proof that distributed stores must choose between Consistency and Availability during network Partitions.", lesson: 2, tags: ["theory","cap"] },
-      { term: "PACELC Theorem", def: "An extension of CAP modeling the trade-off between Latency and Consistency during normal non-partitioned operation.", lesson: 2, tags: ["theory","pacelc"] }
+      { term: "Partial Failure", def: "Some parts of a system fail or go silent while others keep working, so the survivors must act without knowing what happened.", lesson: 1, tags: ["distributed","failures"] },
+      { term: "CAP Theorem", def: "During a network partition a replicated store cannot stay both consistent and available.", lesson: 2, tags: ["theory","cap"] },
+      { term: "PACELC Theorem", def: "If there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency (Abadi).", lesson: 2, tags: ["theory","pacelc"] }
     ]
   },
   {
     id: "consensus-partition", title: "Consensus & Hashing",
     terms: [
-      { term: "Raft Consensus", def: "A distributed consensus algorithm decomposing agreement into Leader Election, Log Replication, and Safety.", lesson: 3, tags: ["consensus","raft"] },
-      { term: "Split-Brain", def: "A failure state where two competing nodes both declare themselves leader, accepting conflicting mutations.", lesson: 3, tags: ["failures","splitbrain"] },
-      { term: "Consistent Hashing", def: "Mapping nodes and keys onto a circular ring to ensure adding/removing nodes relocates only K/N keys.", lesson: 4, tags: ["scaling","hashing"] }
+      { term: "Raft Consensus", def: "A consensus algorithm in which a majority elects a leader per term and the leader replicates a log to followers.", lesson: 3, tags: ["consensus","raft"] },
+      { term: "Split-Brain", def: "Two nodes each believe they are in charge and both accept writes.", lesson: 3, tags: ["failures","splitbrain"] },
+      { term: "Consistent Hashing", def: "Hashing servers and keys onto a ring, each key going to the next server clockwise, so adding or removing a server moves only nearby keys.", lesson: 4, tags: ["scaling","hashing"] }
     ]
   },
   {
     id: "replication-tx", title: "Replication & Sagas",
     terms: [
-      { term: "Quorum (W + R > N)", def: "The condition where read and write replica subsets overlap, guaranteeing reads observe the latest write.", lesson: 5, tags: ["replication","quorum"] },
-      { term: "Saga Pattern", def: "A sequence of local microservice transactions coordinated by events, using compensating transactions to undo failures.", lesson: 6, tags: ["transactions","sagas"] },
-      { term: "Compensating Transaction", def: "An explicit undo operation (like a refund) executed to reverse the business effects of an earlier step.", lesson: 6, tags: ["transactions","rollback"] }
+      { term: "Quorum (W + R > N)", def: "With N replicas, W write acknowledgements and R read answers, R + W > N makes the two sets share a replica.", lesson: 5, tags: ["replication","quorum"] },
+      { term: "Saga Pattern", def: "A long transaction split into local transactions that commit one by one; if a step fails, completed steps are compensated.", lesson: 6, tags: ["transactions","sagas"] },
+      { term: "Compensating Transaction", def: "A new transaction that counteracts a committed step in meaning, such as a refund; it does not necessarily restore the old state.", lesson: 6, tags: ["transactions","rollback"] }
     ]
   },
   {
     id: "causality", title: "Causality & CRDTs",
     terms: [
-      { term: "Clock Skew", def: "The physical time drift between server quartz clocks that makes wall-clock timestamps unreliable for ordering.", lesson: 7, tags: ["time","clocks"] },
-      { term: "Vector Clock", def: "An array of logical clocks tracking causality across distributed nodes to determine 'happened-before' relationships.", lesson: 7, tags: ["time","causality"] },
-      { term: "CRDT", def: "Conflict-Free Replicated Data Type — data structures with commutative merge operations that converge deterministically.", lesson: 7, tags: ["crdt","concurrency"] }
+      { term: "Clock Skew", def: "The difference between the clocks of different machines, which makes wall-clock timestamps unsafe for ordering.", lesson: 7, tags: ["time","clocks"] },
+      { term: "Vector Clock", def: "One counter per node, used to tell whether one version descends from another or the two are concurrent.", lesson: 7, tags: ["time","causality"] },
+      { term: "CRDT", def: "Conflict-free replicated data type: replicas accept updates independently and reach the same state once they have the same updates.", lesson: 7, tags: ["crdt","concurrency"] }
     ]
   }
 ];

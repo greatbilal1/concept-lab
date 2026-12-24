@@ -26,68 +26,60 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Compute Paradigms</span>
 
   <h1 class="lesson-title">Compute Paradigms: Virtual Machines, Serverless, and Kubernetes</h1>
-  <p class="lesson-lede">
-    The compute spectrum: Infrastructure as a Service (EC2), Function as a Service (AWS Lambda), and Container Orchestration (Kubernetes/EKS).
-  </p>
+  <p class="lesson-lede">Every uploaded race photo needs a thumbnail. Photographers upload 2,000 pictures in an hour, then nothing for six days. Should a server sit waiting for them all week?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to evaluate and choose between Virtual Machines, Serverless functions, and Kubernetes.</span>
-    <span><b>Mission link</b> Mastering compute paradigms: virtual machines, serverless, and kubernetes across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Choose between a virtual machine, a function and a container platform for a given job</span>
+    <span><b>Mission link</b> Compute choice decides what you operate</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Compute Paradigms: Virtual Machines, Serverless, and Kubernetes</h2>
-  <p>Cloud compute is not a single product; it is a <strong>spectrum of abstraction</strong>. Choosing the wrong compute paradigm results in either massive operational overhead (managing operating systems) or crippling architectural limitations (serverless timeouts and cold starts).</p>
+  <h2><span class="n">1</span>Three ways to run code</h2>
+<p>A <b>virtual machine</b> (VM) is a whole computer in software. You choose its size, install what you need and keep it patched. It runs until you stop it, and you can do almost anything on it.</p>
+<p>A <b>serverless function</b> is code the provider runs when an event arrives, such as a new file or a web request. You do not manage a server. The provider starts as many copies as the events need, up to its limits, and runs none when there is nothing to do.</p>
+<p><b>Containers</b> package a program with what it needs to run. <b>Kubernetes</b> is an open source platform that manages containers across machines: you declare the desired state, such as three copies of the web app, and it works to make reality match, including restarting containers that fail. Its documentation is just as clear about what it does not do: it does not build your application and does not provide databases or message queues for you.</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The compute spectrum: Infrastructure as a Service (EC2), Function as a Service (AWS Lambda), and Container Orchestration (Kubernetes/EKS).
-  </div>
+  <h2><span class="n">2</span>Limits shape the choice</h2>
+<p>Functions trade freedom for convenience. AWS Lambda, as of 24 December 2026, allows 128 MB to 10,240 MB of memory and a function timeout of up to 1,800 seconds (30 minutes) for ordinary functions, according to its <a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">quotas page</a>. It also limits how many copies run at once. These numbers change, so look them up before designing around one.</p>
+<p>One thumbnail takes a few seconds, far inside the limit. A job that renders a season's highlight video for two hours is not. Break it into pieces, or run it on a VM or container.</p>
+  <div id="predict2"></div>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Cloud Compute Spectrum</h2>
-  <p>The Three Primary Cloud Compute Paradigms:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Scale-to-Zero vs Persistent Provisioning</h2>
-  <ul><li><strong>1. Virtual Machines (IaaS — AWS EC2):</strong> Maximum control. You manage the OS, kernel tuning, custom GPU drivers, and local NVMe storage. <em>Trade-off:</em> High operational overhead: you must patch the OS, configure autoscaling groups, and pay 24/7 even when traffic is low. Ideal for heavy ML model training and dedicated GPU serving clusters.</li><li><strong>2. Serverless / FaaS (AWS Lambda, Google Cloud Functions):</strong> Zero server management. Upload code; the cloud executes it in response to events (HTTP request, S3 file upload). <strong>Scales to zero when idle (zero cost!)</strong> and scales to 1,000 instances in seconds. <em>Trade-off:</em> Execution time capped at 15 minutes; suffers from 'cold starts'; unsuitable for persistent GPU weights.</li><li><strong>3. Container Orchestration (CaaS — Kubernetes / AWS EKS):</strong> The enterprise sweet spot. Packages microservices into standardized containers with automated scheduling, self-healing restarts, service discovery, and declarative scaling.</li></ul><pre><code># The Compute Decision Matrix:
-# Workload Type                  | Optimal Paradigm       | Why?
-# ----------------------------------------------------------------------------------
-# High-traffic Web API / Svc     | Kubernetes (EKS / ECS) | Predictable cost, fast scaling, rich networking
-# Webhook processor / Cron job   | Serverless (Lambda)    | Scales to zero, zero idle cost, event-driven
-# Heavy LLM Fine-Tuning / vLLM   | Dedicated VM (EC2 GPU) | Direct hardware access, persistent GPU memory</code></pre><div class="callout"><p><strong>The Cold Start Reality:</strong> A Serverless function takes 200ms to 2s to initialize a new runtime on cold invocation. Never use serverless for latency-critical sub-100ms APIs unless provisioned concurrency is enabled.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the compute paradigms sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Follow the thumbnail queue</h2>
+<p>Now the bursty hour. Say the provider lets 100 copies run at once (an invented cap for this sum) and each photo takes 3 seconds. The script works out how long 2,000 photos take, compared with one server doing one photo at a time.</p>
+  <pre><code data-lang="python">photos, seconds_each = 2000, 3
+for workers in (1, 100):
+    batches = -(-photos // workers)  # round up
+    print(workers, "at once:", batches * seconds_each, "seconds")</code></pre>
+  <pre><code data-lang="text">1 at once: 6000 seconds
+100 at once: 60 seconds</code></pre>
+<p>A single worker needs 100 minutes. A hundred finish in one minute and then disappear. Real runs are less tidy: a function that has not run recently takes time to start, and copies fail now and then. So give every photo its own event, and write thumbnails under a name derived from the original, so that running the same job twice does no harm.</p>
+<p>Kubernetes earns its place when you run many services that must be deployed, scaled and healed the same way, and you have people to look after the platform. For RunShots, one web app and one thumbnail job, it would probably be more to operate than the problem needs. That is a judgement, not a rule: the honest test is to write down who will patch, upgrade and debug each option at two in the morning.</p>
+<p>You can mix models. The web application can run on two small VMs or containers, because visitors come all day, while thumbnails run as functions, because work arrives in bursts. Mixing is normal. The mistake is choosing one model first and forcing every job into it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to evaluate and choose between Virtual Machines, Serverless functions, and Kubernetes.</p>
+    <p>You can match a job's shape to a compute model and name what each one asks you to look after.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where compute paradigms: virtual machines, serverless, and kubernetes applies.</li>
-    <li>Author a unit test or verification script exercising compute paradigms: virtual machines, serverless, and kubernetes.</li>
-    <li>Document team architectural conventions regarding compute paradigms: virtual machines, serverless, and kubernetes.</li>
+    <li>Pick a job you know and write its longest runtime, memory and how often it arrives.</li>
+    <li>Go on to <a href="0004-cloud-storage-hierarchy-s3-ebs-efs.html">Lesson 04</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Compute Paradigms: Virtual Machines, Serverless, and Kubernetes.
+    <a href="https://kubernetes.io/docs/concepts/overview/">Kubernetes: Overview</a>, for what the platform does and does not do. Function limits are from <a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">AWS Lambda quotas</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is a cold start?", "When is a VM still the right answer?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,130 +96,80 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "When should an engineering team choose Serverless Functions (AWS Lambda) over persistent Kubernetes clusters?",
-    a: ["For event-driven, sporadic, or bursty workloads that need instant auto-scaling to zero when idle with zero infrastructure maintenance overhead","For hosting heavy 70B parameter models requiring 24/7 GPU memory","For running legacy operating systems","Serverless should always be used for everything"],
-    c: 0,
-    why: "Serverless excels at sporadic, event-driven tasks that benefit from scaling to zero with zero server maintenance."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Virtual machine",
+      "body": "Full control. You patch, size and replace it."
+    },
+    {
+      "title": "Function",
+      "body": "Runs per event. Least to operate, firm limits."
+    },
+    {
+      "title": "Containers on Kubernetes",
+      "body": "Portable and declarative. The platform itself needs care."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Virtual Machines (EC2)",
-            "lines": [
-                  "Control: Full OS & Kernel access",
-                  "Scaling: Auto-Scaling Groups (Minutes)",
-                  "Cost: Billed 24/7 per second (No scale-to-zero)",
-                  "Best for: GPU model training & custom kernels"
-            ]
-      },
-      {
-            "title": "Containers (EKS / ECS)",
-            "lines": [
-                  "Control: Container runtime & environment",
-                  "Scaling: Horizontal Pod Autoscaler (Seconds)",
-                  "Cost: Billed for cluster node capacity",
-                  "Best for: Microservices & distributed web backends"
-            ]
-      },
-      {
-            "title": "Serverless (Lambda)",
-            "lines": [
-                  "Control: Pure application code only",
-                  "Scaling: Instant concurrent invocations",
-                  "Cost: $0.00 when idle (Scales to zero!)",
-                  "Best for: Webhooks, event triggers, cron jobs"
-            ]
-      }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Compute Paradigms: Virtual Machines, Serverless, and Kubernetes",
-      "def execute_flow():",
-      "    # The compute spectrum: Infrastructure as a Service ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Compute Paradigms: Virtual Machines, Serverless, and Kubernetes"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Sporadic Traffic (10 calls/hr)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The compute spectrum balances control against management overhead, ranging from full-control Virtual Machines to containerized Kubernetes and event-driven {1} functions that scale to {2} when idle."
-],
-    blanks: [
-      {
-            "a": [
-                  "serverless"
-            ],
-            "why": "Function-as-a-Service cloud compute"
-      },
-      {
-            "a": [
-                  "zero"
-            ],
-            "why": "No active instances or cost when traffic ceases"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "RunShots wants one job that stitches video for 2 hours without stopping. Which fits best?",
+  "a": [
+    "A single function call",
+    "A virtual machine or a container job",
+    "A bigger route table"
+  ],
+  "c": 1,
+  "why": "Two hours is far beyond the function timeout. A VM or container has no such per-call limit."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is a 'Cold Start' in Serverless computing (AWS Lambda)?",
-      a: ["The initial latency delay required for the cloud provider to allocate an execution sandbox, download code, and initialize the runtime on the first request","Starting a computer in winter","A reboot of the data center","A cold beverage in the office"],
-      c: 0,
-      why: "Cold starts represent the container provisioning and initialization delay on first invocation."
-    },
-    {
-      q: "Why is deploying a large 70-billion parameter language model to AWS Lambda generally impractical?",
-      a: ["Lambda has strict memory limits (max 10GB RAM), execution timeouts (max 15 mins), and lacks dedicated persistent multi-GPU hardware attachments","Lambda only supports HTML","Lambda is illegal for AI","Lambda runs in black and white"],
-      c: 0,
-      why: "Heavy LLMs require persistent GPU VRAM (40GB-80GB+) and long-lived model serving memory."
-    },
-    {
-      q: "What is the primary operational advantage of Kubernetes (EKS) over managing individual EC2 virtual machines?",
-      a: ["Kubernetes automates container scheduling, automated self-healing restarts of failed pods, rolling updates, and cluster packing","Kubernetes makes servers free","Kubernetes eliminates the need for software engineering","Kubernetes runs without an operating system"],
-      c: 0,
-      why: "Kubernetes abstracts infrastructure into a self-healing, declarative container orchestration platform."
-    },
-    {
-      q: "How does 'Fargate' simplify container management in AWS ECS and EKS?",
-      a: ["It is a serverless compute engine for containers where AWS manages the underlying EC2 instances, eliminating host OS patching and cluster scaling","It writes Dockerfiles automatically","It deletes old code","It turns off the internet"],
-      c: 0,
-      why: "AWS Fargate runs containers serverlessly without requiring developers to manage underlying EC2 worker nodes."
-    }
-  ]);
+  {
+    "q": "Which job suits a serverless function best?",
+    "a": [
+      "A two hour video render",
+      "Resizing each uploaded photo",
+      "A database that must hold connections open all day",
+      "A tool needing a custom kernel"
+    ],
+    "c": 1,
+    "why": "Short, event driven and independent. The others need long runtimes, lasting state or control of the machine."
+  },
+  {
+    "q": "What do you give Kubernetes?",
+    "a": [
+      "A desired state",
+      "A list of shell commands to type by hand on each machine",
+      "Your source code to compile",
+      "A database schema"
+    ],
+    "c": 0,
+    "why": "You declare what should run and it works to match. Its docs say it does not build your application."
+  },
+  {
+    "q": "Why name each thumbnail after its original photo?",
+    "a": [
+      "It makes images smaller",
+      "It speeds up cold starts",
+      "A repeated job overwrites instead of duplicating",
+      "Functions require it"
+    ],
+    "c": 2,
+    "why": "Jobs can be retried, so the result of running twice should equal running once. The name does not affect speed."
+  },
+  {
+    "q": "What is the main cost of running your own Kubernetes for a tiny site?",
+    "a": [
+      "It cannot run web apps",
+      "It only works on one provider's hardware",
+      "No restarts",
+      "A platform to operate"
+    ],
+    "c": 3,
+    "why": "It is portable and does restart failed containers. The burden is looking after it."
+  }
+]);
 </script>
 </body>
 </html>

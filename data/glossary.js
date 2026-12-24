@@ -14787,7 +14787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decoupled Architecture",
-    "def": "Separating slow model inference from web request threads using asynchronous queues and streaming proxies.",
+    "def": "Splitting slow work from request handling, usually with a queue and workers, so one does not block the other.",
     "course": "production-ai-architecture",
     "section": "platform-queues",
     "tags": [
@@ -14797,7 +14797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Async Job Queue",
-    "def": "A distributed background worker pool (Celery, BullMQ) executing long-running tasks beyond HTTP timeouts.",
+    "def": "A queue of jobs that workers take and run in the background, outside the request that created them.",
     "course": "production-ai-architecture",
     "section": "platform-queues",
     "tags": [
@@ -14807,7 +14807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HTTP 202 Accepted",
-    "def": "The standard HTTP status returned when a task has been successfully enqueued for background execution.",
+    "def": "The status meaning a request was accepted for processing that has not finished and may still fail.",
     "course": "production-ai-architecture",
     "section": "platform-queues",
     "tags": [
@@ -14817,7 +14817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ghost Stream",
-    "def": "An orphaned server generation loop that continues wasting tokens after a client closes their browser tab.",
+    "def": "Generation that keeps running after the person reading it has disconnected, spending tokens for nobody.",
     "course": "production-ai-architecture",
     "section": "streaming-sessions",
     "tags": [
@@ -14827,7 +14827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stateless Session Hydration",
-    "def": "Fetching recent conversation turns from Redis at the start of a request so any pod can serve any turn.",
+    "def": "Loading a conversation from a shared store at the start of a request, so any server can continue it.",
     "course": "production-ai-architecture",
     "section": "streaming-sessions",
     "tags": [
@@ -14837,7 +14837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Context Pruning",
-    "def": "Summarizing older conversation turns into compact paragraphs to bound prompt token volume.",
+    "def": "Leaving out or summarising older turns so the history sent to the model fits a budget.",
     "course": "production-ai-architecture",
     "section": "streaming-sessions",
     "tags": [
@@ -14847,7 +14847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tokens-Per-Minute",
-    "def": "A rate-limiting metric tracking cumulative input and output token consumption per tenant.",
+    "def": "A rate limit on how many tokens may be used in a minute; providers may count input and output separately.",
     "course": "production-ai-architecture",
     "section": "limits-isolation",
     "tags": [
@@ -14857,7 +14857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Noisy Neighbor Problem",
-    "def": "When an unconstrained tenant monopolizes shared GPU compute or databases, degrading performance for others.",
+    "def": "One busy tenant using so much of a shared resource that others are slowed or refused.",
     "course": "production-ai-architecture",
     "section": "limits-isolation",
     "tags": [
@@ -14867,7 +14867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Row-Level Security",
-    "def": "A PostgreSQL engine feature evaluating security policies per query to restrict row access by tenant.",
+    "def": "PostgreSQL table policies that limit which rows a role can read or change; superusers bypass them.",
     "course": "production-ai-architecture",
     "section": "limits-isolation",
     "tags": [
@@ -14877,7 +14877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AWS PrivateLink",
-    "def": "Private cloud connectivity routing API traffic across cloud backbones without public internet exposure.",
+    "def": "An AWS feature for reaching a service from a VPC without an internet gateway or public IP address.",
     "course": "production-ai-architecture",
     "section": "topologies",
     "tags": [
@@ -14887,7 +14887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "WebGPU",
-    "def": "A modern web standard enabling direct browser execution of machine learning models on client GPU hardware.",
+    "def": "A browser API for using the device's GPU, including for machine learning; not supported in every browser.",
     "course": "production-ai-architecture",
     "section": "topologies",
     "tags": [
@@ -14897,7 +14897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bring Your Own Key",
-    "def": "An enterprise security model where customers control the master cryptographic keys in their own KMS.",
+    "def": "An arrangement where the customer supplies or controls the encryption keys protecting their data.",
     "course": "production-ai-architecture",
     "section": "topologies",
     "tags": [
@@ -14907,7 +14907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Reliability",
-    "def": "The discipline of engineering systems that remain dependable, safe, and available despite probabilistic non-determinism and outages.",
+    "def": "Keeping a system that uses AI giving usable, correct enough answers when parts fail, inputs change and outputs vary.",
     "course": "reliable-ai-systems",
     "section": "reliability-foundations",
     "tags": [
@@ -14917,7 +14917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Silent Semantic Failure",
-    "def": "A failure where a system returns HTTP 200 without code errors, but the generated answer is factually false or harmful.",
+    "def": "A request that succeeds, for example with HTTP 200, but whose content is wrong.",
     "course": "reliable-ai-systems",
     "section": "reliability-foundations",
     "tags": [
@@ -14927,7 +14927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Idempotent Action",
-    "def": "An operation that produces the exact same state mutation when executed once or multiple times with the same key.",
+    "def": "An action that leaves the same result whether it is done once or several times.",
     "course": "reliable-ai-systems",
     "section": "reliability-foundations",
     "tags": [
@@ -14937,7 +14937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Graceful Degradation",
-    "def": "Maintaining core user functionality using cached answers or rule-based search during upstream AI outages.",
+    "def": "Doing less on purpose, such as serving a saved answer, instead of failing completely.",
     "course": "reliable-ai-systems",
     "section": "resilience-degradation",
     "tags": [
@@ -14947,7 +14947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Degradation Pyramid",
-    "def": "A multi-tier resilience hierarchy: Frontier LLM -> Backup LLM -> Semantic Cache -> Deterministic Search.",
+    "def": "This course's name for ordered fallback tiers: main model, second model, saved answer, plain unavailable message.",
     "course": "reliable-ai-systems",
     "section": "resilience-degradation",
     "tags": [
@@ -14957,7 +14957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Exponential Backoff with Full Jitter",
-    "def": "A retry algorithm combining exponential wait times with randomized time spread to prevent thundering herds.",
+    "def": "Waiting a random time between zero and a capped ceiling that doubles with each attempt.",
     "course": "reliable-ai-systems",
     "section": "resilience-degradation",
     "tags": [
@@ -14967,7 +14967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Data Drift",
-    "def": "A shift in the distribution of incoming user prompts (new slang, languages, speech-to-text typos) over time.",
+    "def": "A change over time in the inputs a system receives.",
     "course": "reliable-ai-systems",
     "section": "drift-release",
     "tags": [
@@ -14977,7 +14977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Concept Drift",
-    "def": "A shift in real-world ground-truth rules where previously correct answers become factually obsolete.",
+    "def": "A change over time in the relationship being modelled, so that an input now has a different right answer.",
     "course": "reliable-ai-systems",
     "section": "drift-release",
     "tags": [
@@ -14987,7 +14987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Shadow Deployment",
-    "def": "Duplicating live user traffic to test a new candidate model in the background with zero user exposure.",
+    "def": "Copying live requests to a candidate whose replies are logged or discarded, never shown to users.",
     "course": "reliable-ai-systems",
     "section": "drift-release",
     "tags": [
@@ -14997,7 +14997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Canary Rollout",
-    "def": "Incrementally routing a tiny percentage of live user traffic (1% -> 5% -> 100%) to a new model candidate.",
+    "def": "A partial, time-limited release to some users, compared with the rest before going further.",
     "course": "reliable-ai-systems",
     "section": "chaos-fivenines",
     "tags": [
@@ -15007,7 +15007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Chaos Engineering",
-    "def": "Proactively injecting synthetic rate limits, latency delays, and corrupted payloads into staging to verify defenses.",
+    "def": "Experiments that inject faults such as timeouts or bad replies to test a hypothesis about steady behaviour.",
     "course": "reliable-ai-systems",
     "section": "chaos-fivenines",
     "tags": [
@@ -15017,7 +15017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Five-Nines Availability",
-    "def": "99.999% operational uptime, allowing no more than 5.26 minutes of total unplanned downtime per year.",
+    "def": "99.999% availability, about 5.26 minutes of downtime a year.",
     "course": "reliable-ai-systems",
     "section": "chaos-fivenines",
     "tags": [
@@ -15027,7 +15027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Attack Surface",
-    "def": "The total sum of all reachable entry points, network interfaces, and API parameters accessible to untrusted users.",
+    "def": "All the paths for data and commands into and out of a system, the code protecting them, and the valuable data inside.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15037,7 +15037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CIA Triad",
-    "def": "The foundational security model balancing Confidentiality (privacy), Integrity (accuracy), and Availability (uptime).",
+    "def": "Three properties to protect: confidentiality, integrity and availability.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15047,7 +15047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confidentiality",
-    "def": "Protecting sensitive information from unauthorized observation and disclosure using encryption and access controls.",
+    "def": "Keeping authorised restrictions on who can access or disclose information.",
     "course": "cybersecurity-fundamentals",
     "section": "fundamentals",
     "tags": [
@@ -15057,7 +15057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "STRIDE",
-    "def": "Microsoft's threat modeling methodology: Spoofing, Tampering, Repudiation, Information Disclosure, DoS, and Elevation of Privilege.",
+    "def": "Threat prompts from Microsoft: spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15067,7 +15067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Authentication",
-    "def": "The verification of claimed identity using credentials, passwords, MFA, or cryptographic tokens (AuthN).",
+    "def": "Verifying who someone is.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15077,7 +15077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Authorization",
-    "def": "The process of determining whether an authenticated identity has permission to perform a specific action (AuthZ).",
+    "def": "Verifying that a requested action is approved for that identity.",
     "course": "cybersecurity-fundamentals",
     "section": "threat-models",
     "tags": [
@@ -15087,7 +15087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Argon2id",
-    "def": "The modern memory-hard cryptographic hash algorithm recommended as the gold standard for password storage.",
+    "def": "A slow, memory-hard password hashing function, OWASP's first choice for storing passwords.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15097,7 +15097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Symmetric Encryption",
-    "def": "A fast cipher family (AES-256-GCM) where the same secret key is used for both encryption and decryption.",
+    "def": "Encryption where one secret key both encrypts and decrypts, such as AES.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15107,7 +15107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Asymmetric Cryptography",
-    "def": "Public-key cryptography (RSA, ECC, Ed25519) using mathematically linked public and private keypairs.",
+    "def": "Cryptography with a public and private key pair, used for signatures and for encrypting to a recipient.",
     "course": "cybersecurity-fundamentals",
     "section": "crypto",
     "tags": [
@@ -15117,7 +15117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Zero Trust",
-    "def": "A security model operating on 'never trust, always verify', enforcing authentication and encryption for every interaction.",
+    "def": "Granting no trust based only on network location or ownership; authenticate and authorise before access.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [
@@ -15127,7 +15127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutual TLS (mTLS)",
-    "def": "A protocol where both client and server present X.509 certificates to authenticate each other and encrypt traffic.",
+    "def": "TLS where the client presents a certificate as well as the server.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [
@@ -15137,7 +15137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Defense in Depth",
-    "def": "Layering independent security controls across network, host, app, and data layers so single failures are contained.",
+    "def": "Varied barriers across several layers, so one failure is not the whole story.",
     "course": "cybersecurity-fundamentals",
     "section": "network-defense",
     "tags": [
@@ -15147,7 +15147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OWASP Top 10",
-    "def": "The industry standard consensus ranking of the ten most critical web application security risks.",
+    "def": "OWASP's awareness list of the most critical web application security risks; the current edition is 2025.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15157,7 +15157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SQL Injection",
-    "def": "An attack where untrusted user input alters database query syntax, allowing data extraction or bypass.",
+    "def": "Untrusted text becoming part of a SQL command, so that it changes what the query does.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15167,7 +15167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Parameterized Query",
-    "def": "A database query where structure is compiled first and data values are bound separately, preventing SQLi.",
+    "def": "A query written with placeholders, with the values passed separately so they stay values.",
     "course": "web-security",
     "section": "owasp-injection",
     "tags": [
@@ -15177,7 +15177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Site Scripting",
-    "def": "A vulnerability allowing attackers to execute arbitrary JavaScript in victims' browsers (XSS).",
+    "def": "An attacker's script running in another person's browser as part of your site (XSS).",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15187,7 +15187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "DOMPurify",
-    "def": "A heavily audited open-source JavaScript library that sanitizes HTML strings to prevent XSS.",
+    "def": "A JavaScript HTML sanitizer, recommended by OWASP, that removes dangerous markup from user-written HTML.",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15197,7 +15197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cross-Site Request Forgery",
-    "def": "An attack tricking an authenticated browser into sending unauthorized requests with cookies attached (CSRF).",
+    "def": "Another site making a logged-in browser send a request the user never meant, with cookies attached (CSRF).",
     "course": "web-security",
     "section": "client-attacks",
     "tags": [
@@ -15207,7 +15207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Insecure Direct Object Reference",
-    "def": "A broken access control flaw where endpoints expose database IDs without verifying user ownership (IDOR).",
+    "def": "Serving an object named by the request without checking that the user may access it (IDOR).",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15217,7 +15217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Content Security Policy",
-    "def": "An HTTP header restricting which domains a browser is permitted to load scripts, styles, and assets from (CSP).",
+    "def": "A response header listing what a page may load and run, as a second layer against XSS (CSP).",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15227,7 +15227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "HSTS",
-    "def": "HTTP Strict Transport Security header instructing browsers to strictly refuse unencrypted HTTP connections.",
+    "def": "HTTP Strict Transport Security: a header telling the browser to use only HTTPS for a host.",
     "course": "web-security",
     "section": "access-headers",
     "tags": [
@@ -15237,7 +15237,7 @@ window.GLOSSARY = [
   },
   {
     "term": "SameSite Cookie",
-    "def": "A cookie attribute (Lax/Strict) instructing browsers not to attach cookies on cross-origin requests.",
+    "def": "A cookie attribute (Strict, Lax or None) controlling whether the cookie goes with cross-site requests.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [
@@ -15247,7 +15247,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OWASP ZAP",
-    "def": "Zed Attack Proxy — a leading open-source dynamic web application security testing (DAST) scanner.",
+    "def": "Zed Attack Proxy, a web application scanner with passive and active scanning.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [
@@ -15257,7 +15257,7 @@ window.GLOSSARY = [
   },
   {
     "term": "DAST",
-    "def": "Dynamic Application Security Testing — probing a running application from the outside to find vulnerabilities.",
+    "def": "Dynamic Application Security Testing: testing a running application from the outside.",
     "course": "web-security",
     "section": "testing-apis",
     "tags": [
@@ -15266,8 +15266,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Secret Crisis",
-    "def": "The widespread security epidemic of committing plaintext API keys and credentials to version control repositories.",
+    "term": "Hardcoded Secret",
+    "def": "A password, key or token written into source code, so it is copied wherever the code goes.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15277,7 +15277,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Secret Manager",
-    "def": "A centralized, encrypted service (HashiCorp Vault, AWS Secrets Manager) for storing and rotating credentials.",
+    "def": "A service that stores secrets, controls who may read each one and records the reads.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15286,8 +15286,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "In-Memory Injection",
-    "def": "Mounting secrets into ephemeral RAM buffers at runtime, ensuring no credentials touch persistent server disks.",
+    "term": "Environment Variable",
+    "def": "A named value given to a process at start. Child processes inherit it by default.",
     "course": "secrets-identity",
     "section": "secrets-leaks",
     "tags": [
@@ -15297,7 +15297,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Ephemeral Credentials",
-    "def": "Temporary access tokens with automated short-term expiration (e.g. 1 hour) that bound risk windows.",
+    "def": "Credentials with an end time, after which the accepting system refuses them.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15307,7 +15307,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Least Privilege",
-    "def": "The security principle dictating that identities must be granted only the minimum permissions necessary for their tasks.",
+    "def": "Granting an identity only the permissions its task needs.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15317,7 +15317,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AWS STS",
-    "def": "Security Token Service: an AWS service that generates temporary, scoped security credentials for assumed roles.",
+    "def": "AWS Security Token Service, which issues temporary credentials, for example when a role is assumed.",
     "course": "secrets-identity",
     "section": "ephemeral-access",
     "tags": [
@@ -15327,7 +15327,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mutual TLS (mTLS)",
-    "def": "Bidirectional cryptographic authentication using X.509 certificates to secure machine-to-machine traffic.",
+    "def": "TLS in which the client also presents a certificate and proves it holds the private key.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15337,7 +15337,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OAuth2 Client Credentials",
-    "def": "An automated M2M authentication grant type where services authenticate directly with identity providers.",
+    "def": "A grant in which a confidential client gets an access token using only its own credentials.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15347,7 +15347,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Workload Identity Federation",
-    "def": "A keyless mechanism allowing workloads to exchange OIDC identity tokens for temporary cloud credentials.",
+    "def": "Swapping a platform-signed identity token for temporary cloud credentials, with no stored key.",
     "course": "secrets-identity",
     "section": "service-federation",
     "tags": [
@@ -15357,7 +15357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "TruffleHog",
-    "def": "An open-source secret scanner that analyzes deep git history and verifies discovered keys against live provider APIs.",
+    "def": "A secret scanner that can check whether a found credential works by calling its provider.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15367,7 +15367,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Gitleaks",
-    "def": "A fast, lightweight tool designed to scan git repositories and staged diffs in local pre-commit hooks.",
+    "def": "A rule-based scanner for Git history, files and input, also usable as a pre-commit hook.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15377,7 +15377,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Zero-Trust Secret Architecture",
-    "def": "A security paradigm eliminating static keys in favor of keyless OIDC federation, vaults, and least privilege.",
+    "def": "A design where network location earns no trust and each access is checked, limited and recorded.",
     "course": "secrets-identity",
     "section": "scanning",
     "tags": [
@@ -15387,7 +15387,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Injection",
-    "def": "An attack where untrusted user input alters an LLM's instructions, taking control of model execution.",
+    "def": "Input that changes a model's behaviour or output in unintended ways. It can be typed by the user or arrive inside content the app reads.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15397,7 +15397,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Indirect Prompt Injection",
-    "def": "Embedding adversarial instructions inside third-party data (web pages, PDFs, emails) that an AI reads.",
+    "def": "Injection carried by outside content, such as a web page, file or email, that the app feeds to the model.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15407,7 +15407,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Markdown Image Exfiltration",
-    "def": "Trick a model into rendering image tags that transmit private data in URL query strings to an attacker's server.",
+    "def": "Leaking data by getting the model to write an image address containing it, which the browser then requests when it draws the reply.",
     "course": "prompt-injection",
     "section": "injection-types",
     "tags": [
@@ -15417,7 +15417,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prompt Leaking",
-    "def": "Coaxing an AI into verbatim regurgitating its confidential system prompt and proprietary instructions.",
+    "def": "Getting a model to reveal the instructions it was given. Treat a system prompt as readable.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15427,7 +15427,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Nonce Delimiters",
-    "def": "Dynamic, unguessable random boundary tags () that make tag-breakout prompt injection impossible.",
+    "def": "Boundary tags with a fresh random part, so a sender cannot write the matching close in advance. The model may still follow text inside them.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15437,7 +15437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tag Breakout",
-    "def": "An attack where the user submits a closing tag () to escape data boundaries and inject system commands.",
+    "def": "Untrusted text writes a closing boundary so that what follows appears to be outside it.",
     "course": "prompt-injection",
     "section": "extraction-delimiters",
     "tags": [
@@ -15447,7 +15447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dual-LLM Architecture",
-    "def": "Decoupling execution into an unprivileged toolless Reader for untrusted data, and a privileged Controller with tools.",
+    "def": "A split design: a quarantined model without tools reads untrusted text, a privileged model that never sees it calls tools, and ordinary code passes data between them.",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15457,7 +15457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pre-Prompt Classifier",
-    "def": "A fast specialized model (DeBERTa, Llama Guard) screening inputs at the perimeter for adversarial syntax.",
+    "def": "A detector that screens text before it reaches the model. It can miss attacks and can block honest messages.",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15467,7 +15467,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GCG Attack",
-    "def": "Greedy Coordinate Gradient — an adversarial algorithm optimizing token suffixes to bypass model safety alignment.",
+    "def": "Greedy Coordinate Gradient: an automated search for text suffixes that make aligned models drop their refusals (Zou et al., 2023).",
     "course": "prompt-injection",
     "section": "classifiers-architecture",
     "tags": [
@@ -15477,7 +15477,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AI Red Teaming",
-    "def": "Systematically simulating adversarial attacks and jailbreaks to discover AI application vulnerabilities.",
+    "def": "Attacking your own system, with permission, to find weaknesses and fix them.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15487,7 +15487,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PyRIT",
-    "def": "Python Risk Identification Tool — Microsoft's open-source framework for automating AI security red teaming.",
+    "def": "Python Risk Identification Tool: Microsoft's open-source toolkit for finding risks in generative AI systems.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15497,7 +15497,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Garak",
-    "def": "An open-source vulnerability scanner specifically probing LLMs for prompt injection, leakage, and jailbreaks.",
+    "def": "NVIDIA's open-source scanner that probes language models for failures such as prompt injection and data leakage.",
     "course": "prompt-injection",
     "section": "redteaming",
     "tags": [
@@ -15507,7 +15507,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Autonomous Blast Radius",
-    "def": "The maximum potential real-world harm, data loss, or financial cost that can occur if an agent malfunctions.",
+    "def": "Everything that could happen if every tool an agent holds were used in the worst way.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15517,7 +15517,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tool Sandboxing",
-    "def": "Isolating tool and code execution inside disposable, unprivileged containers with read-only filesystems.",
+    "def": "Running a tool inside a boundary the operating system enforces, limiting files, network, privileges and resources.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15527,7 +15527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "gVisor",
-    "def": "Google's open-source application kernel virtualizing Linux system calls in user space for container isolation.",
+    "def": "An open-source application kernel that serves a sandboxed program's system calls, adding a layer between it and the host kernel.",
     "course": "ai-agent-security",
     "section": "blast-radius",
     "tags": [
@@ -15537,7 +15537,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Read-Only Database Role",
-    "def": "A database account restricted strictly to SELECT operations, preventing write or delete mutations.",
+    "def": "A database account granted only read access, so the database itself refuses writes.",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15547,7 +15547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Server-Side Request Forgery",
-    "def": "An attack tricking an agent's web tool into fetching internal private IP addresses or cloud metadata (SSRF).",
+    "def": "Getting a server to send a request to a place the requester could not reach directly (SSRF).",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15557,7 +15557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cloud Metadata IP",
-    "def": "The link-local address 169.254.169.254 used by cloud instances to retrieve temporary IAM credentials.",
+    "def": "The link-local address 169.254.169.254, where some cloud servers expose details about themselves, including temporary credentials.",
     "course": "ai-agent-security",
     "section": "permissions-egress",
     "tags": [
@@ -15567,7 +15567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Confirmation Gate",
-    "def": "A security checkpoint pausing autonomous agent execution on high-risk actions until approved by a human.",
+    "def": "A pause before a high-impact action until a person approves that exact call.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15577,7 +15577,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Approval Fatigue",
-    "def": "The phenomenon where excessive low-value confirmation prompts cause users to approve requests mindlessly.",
+    "def": "Approving without reading because too many prompts ask about harmless actions.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15587,7 +15587,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trajectory Hijacking",
-    "def": "Corrupting an agent's ReAct loop via malicious instructions embedded in tool observations.",
+    "def": "Text read during a task, such as a web page, steering the agent's later tool calls.",
     "course": "ai-agent-security",
     "section": "gates-hijacking",
     "tags": [
@@ -15597,7 +15597,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Goal Invariance Anchor",
-    "def": "Re-injecting the immutable root user objective at the top of every turn prompt to resist hijacking.",
+    "def": "Repeating the original task in the prompt. It may help the model stay on task but enforces nothing; code must restrict the tools.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15607,7 +15607,7 @@ window.GLOSSARY = [
   },
   {
     "term": "WORM Storage",
-    "def": "Write Once, Read Many storage ensuring audit logs cannot be altered, overwritten, or deleted.",
+    "def": "Write once, read many: storage where saved records cannot be changed.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15617,7 +15617,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Secure Agent Environment",
-    "def": "A multi-layered architecture unifying sandboxes, read-only tools, egress proxies, and human gates.",
+    "def": "A setup where every tool call passes one gate, with sandbox, permissions, approval and logging around it.",
     "course": "ai-agent-security",
     "section": "auditing",
     "tags": [
@@ -15627,7 +15627,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Docker Container",
-    "def": "A lightweight, standalone, executable package of software including code, runtime, system tools, and libraries.",
+    "def": "An ordinary process that runs in isolation, with its own filesystem and view of the system, sharing the host's kernel.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15637,7 +15637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Linux Namespaces",
-    "def": "Kernel features providing isolated workspace environments (process, network, mounts) for containers.",
+    "def": "Kernel feature that limits what a container's processes can see, such as other processes and network stacks.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15647,7 +15647,7 @@ window.GLOSSARY = [
   },
   {
     "term": "OverlayFS",
-    "def": "A Union File System that merges multiple read-only image layers with an active writable container layer.",
+    "def": "A union filesystem that presents stacked read-only layers and one writable layer as a single filesystem.",
     "course": "docker-containers",
     "section": "containers-basics",
     "tags": [
@@ -15657,7 +15657,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-Stage Build",
-    "def": "A Dockerfile pattern separating build-time compilers from the final lean runtime image to shrink size and CVEs.",
+    "def": "A Dockerfile with several FROM lines, where the final stage copies only what it needs from earlier ones.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15667,7 +15667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Root Execution",
-    "def": "Running container processes under an unprivileged user (UID 1000) rather than root to limit exploit blast radius.",
+    "def": "Running the container's process as an ordinary user, set with USER or --user, instead of root.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15677,7 +15677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Distroless",
-    "def": "Minimal container images containing only the application and runtime, with zero shells, package managers, or OS tools.",
+    "def": "Images holding only an application and its runtime dependencies, with no shell or package manager.",
     "course": "docker-containers",
     "section": "dockerfiles",
     "tags": [
@@ -15687,7 +15687,7 @@ window.GLOSSARY = [
   },
   {
     "term": "User-Defined Bridge",
-    "def": "A private internal virtual network providing automatic container DNS resolution by service name.",
+    "def": "A network you create on one host where containers find each other by name, apart from other containers.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15697,7 +15697,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Named Volume",
-    "def": "A Docker-managed persistent storage pool decoupled from container lifecycles, ideal for production databases.",
+    "def": "Docker-managed storage with a name, which is kept when a container that uses it is removed.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15707,7 +15707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bind Mount",
-    "def": "Mounting a specific host computer directory directly into a container, ideal for local code hot-reloading.",
+    "def": "A host directory or file mapped into a container; writable unless marked read-only.",
     "course": "docker-containers",
     "section": "networking-storage",
     "tags": [
@@ -15717,7 +15717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Docker Compose",
-    "def": "A declarative tool for defining and orchestrating multi-container application stacks via compose.yaml.",
+    "def": "A tool that creates the services, networks and volumes described in a compose.yaml file.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15727,7 +15727,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trivy",
-    "def": "A leading open-source security scanner detecting vulnerabilities (CVEs) and misconfigurations in container images.",
+    "def": "An open source scanner; for container images it looks for vulnerabilities and secrets by default.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15737,7 +15737,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Immutable Git SHA Tag",
-    "def": "Tagging container images with the exact commit hash (e.g. :a849f2) to guarantee deterministic rollbacks.",
+    "def": "A tag named after the source commit that a team agrees never to reuse. Only a digest is fixed by content.",
     "course": "docker-containers",
     "section": "compose-scanning",
     "tags": [
@@ -15747,7 +15747,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Continuous Delivery",
-    "def": "A software engineering discipline where code changes are automatically prepared and safely released to production.",
+    "def": "Building software so that it can be released to production at any time.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15757,7 +15757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Trunk-Based Development",
-    "def": "A branching practice where developers merge short-lived branches into main daily to prevent merge conflicts.",
+    "def": "Each developer works in small batches and merges into the main branch at least once a day.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15767,7 +15767,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GitHub Actions",
-    "def": "A cloud-native CI/CD automation platform orchestrating workflows, jobs, and steps triggered by repository events.",
+    "def": "GitHub's automation: a workflow runs jobs, made of steps, when an event happens.",
     "course": "ci-cd",
     "section": "cd-foundations",
     "tags": [
@@ -15777,7 +15777,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quality Gate",
-    "def": "A mandatory automated check (lint, type, test, scan) that must pass before code can be merged or deployed.",
+    "def": "An automated check whose non-zero exit code stops the pipeline.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15787,7 +15787,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Branch Protection Rule",
-    "def": "Repository configuration blocking pull request merges until designated status checks pass and approvals are granted.",
+    "def": "Repository settings that can require passing status checks or reviews before a branch changes.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15797,7 +15797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Matrix Build",
-    "def": "A strategy duplicating a job across combinations of language versions and operating systems in parallel.",
+    "def": "One job definition run once for each combination of listed values, such as system and version.",
     "course": "ci-cd",
     "section": "gates-testing",
     "tags": [
@@ -15807,7 +15807,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dependency Caching",
-    "def": "Reusing downloaded package caches based on lockfile hashes to slash pipeline duration from minutes to seconds.",
+    "def": "Keeping downloaded packages between runs, found by a key, to save time.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15817,7 +15817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Blue-Green Deployment",
-    "def": "Running two identical environments (Blue and Green) and switching router traffic instantly for zero-downtime rollouts.",
+    "def": "Two alike production environments; a router switches traffic from the live one to the updated one.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15827,7 +15827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Canary Release",
-    "def": "Incrementally routing a tiny percentage of live traffic to a new version to bound the blast radius of unexpected defects.",
+    "def": "Sending a new version to a small share of users first, then widening while you watch.",
     "course": "ci-cd",
     "section": "optimization-deploy",
     "tags": [
@@ -15837,7 +15837,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Infrastructure as Code",
-    "def": "Provisioning and managing cloud infrastructure using declarative, version-controlled code files (Terraform).",
+    "def": "Describing infrastructure in version-controlled files that a tool applies.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15847,7 +15847,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GitOps",
-    "def": "A methodology using Git as the single source of truth for infrastructure, with operators (ArgoCD) enforcing state.",
+    "def": "Desired state is declared and versioned in Git, pulled by agents and continuously reconciled.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15857,7 +15857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Configuration Drift",
-    "def": "When live cloud infrastructure diverges from the declarative code definitions in version control.",
+    "def": "A gap between the real system and the files that describe it.",
     "course": "ci-cd",
     "section": "iac-gitops",
     "tags": [
@@ -15867,7 +15867,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Shared Responsibility Model",
-    "def": "A security model where the cloud provider secures the infrastructure, while the customer secures data and access.",
+    "def": "The split in which the provider secures the cloud itself and the customer secures what they put in it, such as data and access.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15877,7 +15877,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Virtual Private Cloud",
-    "def": "A logically isolated virtual network dedicated to a cloud account (VPC) with custom IP addressing.",
+    "def": "An isolated virtual network for your account, with an address range you choose.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15887,7 +15887,7 @@ window.GLOSSARY = [
   },
   {
     "term": "NAT Gateway",
-    "def": "A managed service allowing private subnet instances to make outbound internet connections while blocking inbound access.",
+    "def": "A managed service that lets private resources start outbound connections while outside services cannot start connections to them.",
     "course": "cloud-architecture",
     "section": "cloud-foundations",
     "tags": [
@@ -15897,7 +15897,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Serverless Computing",
-    "def": "A cloud execution model where the provider manages server infrastructure, scaling code dynamically from zero.",
+    "def": "Running code in response to events while the provider manages the servers and scaling, within its limits.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15907,7 +15907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Amazon S3",
-    "def": "An infinitely scalable, HTTP-accessible object storage service offering 11 nines of data durability.",
+    "def": "An object storage service: data and metadata kept in buckets, each object found by its key.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15917,7 +15917,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Amazon EBS",
-    "def": "High-performance block storage volumes attached directly to single virtual machines for databases.",
+    "def": "Block storage volumes attached to virtual machines; by default each lives in one availability zone.",
     "course": "cloud-architecture",
     "section": "compute-storage",
     "tags": [
@@ -15927,7 +15927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Service Control Policy",
-    "def": "An organizational guardrail (SCP) in AWS restricting maximum permissions across member accounts.",
+    "def": "An AWS Organizations guardrail that sets the maximum permissions in member accounts and grants nothing itself.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15937,7 +15937,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Content Delivery Network",
-    "def": "A globally distributed network of edge proxy servers caching content close to users (CDN).",
+    "def": "Edge locations that keep copies of content near visitors and fetch from the origin on a miss.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15947,7 +15947,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Application Load Balancer",
-    "def": "A Layer 7 load balancer (ALB) inspecting HTTP/HTTPS headers and URLs to route requests to healthy compute pods.",
+    "def": "A load balancer working at the HTTP level that routes requests to targets and checks their health.",
     "course": "cloud-architecture",
     "section": "iam-traffic",
     "tags": [
@@ -15957,7 +15957,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RPO",
-    "def": "Recovery Point Objective: the maximum acceptable backward time delta of lost data during an outage.",
+    "def": "Recovery Point Objective: the maximum acceptable time since the last data recovery point.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
@@ -15967,7 +15967,7 @@ window.GLOSSARY = [
   },
   {
     "term": "RTO",
-    "def": "Recovery Time Objective: the maximum acceptable duration of service downtime before restoration.",
+    "def": "Recovery Time Objective: the maximum acceptable delay between interruption of service and its restoration.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
@@ -15977,7 +15977,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Multi-AZ Deployment",
-    "def": "Architecting systems redundantly across multiple physical Availability Zones for automated disaster survival.",
+    "def": "Running redundant parts in more than one availability zone of a region, so one zone failing does not stop the system.",
     "course": "cloud-architecture",
     "section": "dr-resilience",
     "tags": [
@@ -15987,7 +15987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Partial Failure",
-    "def": "A condition in distributed computing where components fail independently while the system continues in an uncertain state.",
+    "def": "Some parts of a system fail or go silent while others keep working, so the survivors must act without knowing what happened.",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -15997,7 +15997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CAP Theorem",
-    "def": "The mathematical proof that distributed stores must choose between Consistency and Availability during network Partitions.",
+    "def": "During a network partition a replicated store cannot stay both consistent and available.",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -16007,7 +16007,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PACELC Theorem",
-    "def": "An extension of CAP modeling the trade-off between Latency and Consistency during normal non-partitioned operation.",
+    "def": "If there is a Partition, trade Availability against Consistency; Else, trade Latency against Consistency (Abadi).",
     "course": "distributed-systems",
     "section": "fallacies-cap",
     "tags": [
@@ -16017,7 +16017,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Raft Consensus",
-    "def": "A distributed consensus algorithm decomposing agreement into Leader Election, Log Replication, and Safety.",
+    "def": "A consensus algorithm in which a majority elects a leader per term and the leader replicates a log to followers.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16027,7 +16027,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Split-Brain",
-    "def": "A failure state where two competing nodes both declare themselves leader, accepting conflicting mutations.",
+    "def": "Two nodes each believe they are in charge and both accept writes.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16037,7 +16037,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Consistent Hashing",
-    "def": "Mapping nodes and keys onto a circular ring to ensure adding/removing nodes relocates only K/N keys.",
+    "def": "Hashing servers and keys onto a ring, each key going to the next server clockwise, so adding or removing a server moves only nearby keys.",
     "course": "distributed-systems",
     "section": "consensus-partition",
     "tags": [
@@ -16047,7 +16047,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Quorum (W + R > N)",
-    "def": "The condition where read and write replica subsets overlap, guaranteeing reads observe the latest write.",
+    "def": "With N replicas, W write acknowledgements and R read answers, R + W > N makes the two sets share a replica.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16057,7 +16057,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Saga Pattern",
-    "def": "A sequence of local microservice transactions coordinated by events, using compensating transactions to undo failures.",
+    "def": "A long transaction split into local transactions that commit one by one; if a step fails, completed steps are compensated.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16067,7 +16067,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Compensating Transaction",
-    "def": "An explicit undo operation (like a refund) executed to reverse the business effects of an earlier step.",
+    "def": "A new transaction that counteracts a committed step in meaning, such as a refund; it does not necessarily restore the old state.",
     "course": "distributed-systems",
     "section": "replication-tx",
     "tags": [
@@ -16077,7 +16077,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Clock Skew",
-    "def": "The physical time drift between server quartz clocks that makes wall-clock timestamps unreliable for ordering.",
+    "def": "The difference between the clocks of different machines, which makes wall-clock timestamps unsafe for ordering.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16087,7 +16087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Vector Clock",
-    "def": "An array of logical clocks tracking causality across distributed nodes to determine 'happened-before' relationships.",
+    "def": "One counter per node, used to tell whether one version descends from another or the two are concurrent.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16097,7 +16097,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CRDT",
-    "def": "Conflict-Free Replicated Data Type — data structures with commutative merge operations that converge deterministically.",
+    "def": "Conflict-free replicated data type: replicas accept updates independently and reach the same state once they have the same updates.",
     "course": "distributed-systems",
     "section": "causality",
     "tags": [
@@ -16107,7 +16107,7 @@ window.GLOSSARY = [
   },
   {
     "term": "System Design",
-    "def": "The process of defining architecture, components, modules, interfaces, and data for a system to satisfy specified requirements.",
+    "def": "Deciding, from stated requirements and limits, what parts a system has and how they work together.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16117,7 +16117,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Back-of-the-Envelope Math",
-    "def": "Rapid mathematical estimations of QPS, storage capacity, and bandwidth using foundational constants.",
+    "def": "A rough estimate from written assumptions, good enough to compare design choices.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16127,7 +16127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Non-Functional Requirements",
-    "def": "System operational qualities such as latency, availability, fault tolerance, consistency, and security.",
+    "def": "How well the system must do its job, such as latency or availability, stated so it can be measured.",
     "course": "system-design",
     "section": "framework-scale",
     "tags": [
@@ -16137,7 +16137,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stateless Architecture",
-    "def": "Designing application servers to hold zero session state in local memory, enabling horizontal scale-out.",
+    "def": "App servers keep nothing between requests that another copy would need, so any copy can answer.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16147,7 +16147,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Database Sharding",
-    "def": "Partitioning a database horizontally across multiple physical servers using a high-cardinality shard key.",
+    "def": "Splitting rows across several database machines, chosen by a shard key.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16157,7 +16157,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hot Shard",
-    "def": "A single database partition overwhelmed by traffic due to an unevenly distributed shard key.",
+    "def": "One partition receiving a disproportionate share of the load.",
     "course": "system-design",
     "section": "infrastructure-storage",
     "tags": [
@@ -16167,7 +16167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Cache-Aside",
-    "def": "A caching pattern querying cache first, lazily loading data from the database on miss, and evicting on write.",
+    "def": "Read the cache, on a miss load the database and store a copy; on update write the database, then delete the copy.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16177,7 +16177,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Apache Kafka",
-    "def": "A distributed, partitioned, append-only commit log platform optimized for high-throughput event streaming.",
+    "def": "An event platform where events are appended to partitioned topics and kept for a set time after being read.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16187,7 +16187,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bulkhead Pattern",
-    "def": "Isolating thread and connection pools into discrete compartments so failure in one cannot sink the system.",
+    "def": "Separate resource pools, so one failing dependency cannot use up what the others need.",
     "course": "system-design",
     "section": "caching-messaging",
     "tags": [
@@ -16197,7 +16197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Service Level Objective",
-    "def": "A target reliability goal (e.g. 99.9% uptime) agreed upon by engineering and product teams (SLO).",
+    "def": "A target for a measured indicator, such as 99.9% of redirects succeeding over 30 days.",
     "course": "system-design",
     "section": "sre-synthesis",
     "tags": [
@@ -16207,7 +16207,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Error Budget",
-    "def": "The allowable margin of failure (100% - SLO) used to balance rapid feature deployment against stability.",
+    "def": "The failures the objective allows: 100% minus the target.",
     "course": "system-design",
     "section": "sre-synthesis",
     "tags": [

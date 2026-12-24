@@ -26,73 +26,83 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Service Identity</span>
 
   <h1 class="lesson-title">Service-to-Service Authentication (mTLS, OAuth2 Client Credentials)</h1>
-  <p class="lesson-lede">
-    Machine-to-machine trust: mutual TLS (mTLS), SPIFFE/SPIRE identity standards, OAuth2 Client Credentials grant, and service meshes.
-  </p>
+  <p class="lesson-lede">The report job calls the billing service. No person is there to type a password or tap a phone. How does billing know the caller is the job?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to authenticate microservices securely using mTLS, SPIFFE, and OAuth2 Client Credentials.</span>
-    <span><b>Mission link</b> Mastering service-to-service authentication (mtls, oauth2 client credentials) across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Describe an OAuth 2.0 client credentials request and say what certificates add to it</span>
+    <span><b>Mission link</b> Programs need identities that other programs can check</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Service-to-Service Authentication (mTLS, OAuth2 Client Credentials)</h2>
-  <p>Human users authenticate with passwords and MFA. But how does <strong>Microservice A</strong> authenticate when calling <strong>Microservice B</strong> inside your cloud cluster? Hardcoding a shared API secret key in both services is fragile: if the secret leaks, all service-to-service trust collapses.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Machine-to-machine trust: mutual TLS (mTLS), SPIFFE/SPIRE identity standards, OAuth2 Client Credentials grant, and service meshes.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>mTLS vs OAuth2 Client Credentials</h2>
-  <p>The Two Standard Machine-to-Machine (M2M) Authentication Models:</p>
-
+  <h2><span class="n">1</span>Trade one secret for a smaller one</h2>
+<p>The simple design gives the job a long-lived key and has it send that key to billing on every call. Every service it talks to then sees a value that works everywhere and for ever. <b>OAuth 2.0</b> adds a middle party, the <b>authorization server</b>, whose job is to check identities and issue short-lived <b>access tokens</b>.</p>
+<p>For a program acting as itself, RFC 6749 defines the <b>client credentials grant</b>. The job authenticates to the server's token endpoint and sends a form with <code>grant_type=client_credentials</code>, optionally naming a <b>scope</b>, which is the list of things it wants to do. The server replies with a token and how long it lasts. The job sends that token to billing, not its client secret. The RFC allows this grant only for <b>confidential clients</b>, meaning programs able to keep their own credential private, so it is not for a browser page or a phone app that anyone can unpack.</p>
   <div id="diagram1"></div>
+<p>Here is what the request looks like. The script builds it and prints it, without sending anything. The secret is obviously fake.</p>
+  <pre><code data-lang="python">from base64 import b64encode
+from urllib.parse import urlencode
 
-  <h2><span class="n">3</span>Service Mesh Automation</h2>
-  <ul><li><strong>1. Mutual TLS (mTLS) & Service Meshes (Istio / Linkerd):</strong> Every microservice pod is issued an ephemeral X.509 certificate. When Service A connects to Service B over TCP, both present certificates signed by an internal Certificate Authority (CA). The connection is <strong>bidirectionally authenticated and encrypted</strong> at the network layer!</li><li><strong>2. SPIFFE / SPIRE:</strong> An open standard providing cryptographically verifiable identity documents (SVIDs) to workloads in dynamic container environments.</li><li><strong>3. OAuth2 Client Credentials Grant:</strong> For HTTP API microservices: Service A authenticates against an internal Identity Provider (Keycloak / Auth0) using client credentials, receives a short-lived signed JWT, and includes it as `Authorization: Bearer <token>`. Service B verifies the signature!</li></ul><pre><code># OAuth2 Client Credentials Flow (Service-to-Service):
-# 1. Billing Service requests token from Auth Server:
-POST https://auth.company.com/oauth/token
-Payload: { "grant_type": "client_credentials", "client_id": "billing_svc", "client_secret": "..." }
+client_id, client_secret = "report-job", "fake-secret-for-lesson"
+basic = b64encode(f"{client_id}:{client_secret}".encode()).decode()
 
-# 2. Auth Server returns signed, short-lived JWT valid for 15 minutes:
-Response: { "access_token": "eyJhbGci...", "expires_in": 900, "scope": "invoices:read" }
+print("POST /token")
+print("Authorization: Basic", basic[:12] + "...")
+print(urlencode({"grant_type": "client_credentials",
+                 "scope": "invoices:write"}))</code></pre>
+  <pre><code data-lang="text">POST /token
+Authorization: Basic cmVwb3J0LWpv...
+grant_type=client_credentials&amp;scope=invoices%3Awrite</code></pre>
+<p>Basic authentication only encodes the secret, and anyone can decode it, so this must travel over TLS, the encryption behind HTTPS.</p>
+<p>Each service should have its own client id. If the report job and the web shop share one, billing cannot tell them apart, you cannot give them different scopes, and replacing a leaked secret means changing both at once.</p>
 
-# 3. Billing Service calls Invoice Service with verifiable token:
-GET https://invoices.company.com/api/v1/invoices
-Headers: { "Authorization": "Bearer eyJhbGci..." }</code></pre><div class="callout"><p><strong>The Zero Shared Secret Principle:</strong> Never use a static shared password between microservices. Use mTLS certificates or short-lived signed OAuth2 JWT tokens.</p></div>
+  <h2><span class="n">2</span>What billing must check</h2>
+<p>A token is a claim to be verified, not a password to be believed. Billing must confirm that it came from the authorization server it trusts, that it has not expired, that it was meant for billing, and that its scope covers this call. How it checks depends on the token's form: a signed token can be verified with the server's public key, and an opaque one can be looked up with the server.</p>
+  <div id="predict2"></div>
+<p>Keep tokens out of logs while you are at it. A bearer token in a log line is a working credential until it expires, readable by everyone who can read the log. Log the client id, the scope and the outcome, which is what you need to investigate, and leave the token out.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">3</span>Certificates and mutual TLS</h2>
+<p>In ordinary TLS the client checks the server's certificate. In <b>mutual TLS</b>, or mTLS, the server also asks the client for a certificate, and the client proves it holds the matching private key during the handshake. The private key is never sent. RFC 8705 uses this in two ways. The job can authenticate to the authorization server with its certificate instead of a client secret. And the server can <b>bind</b> the token to that certificate by putting the certificate's SHA-256 hash inside it, in a field called <code>x5t#S256</code>.</p>
+<p>Billing then compares that hash with the certificate used on the current connection and refuses a mismatch. An ordinary <b>bearer token</b> works for whoever presents it. A bound token stolen from a log is useless without the private key.</p>
+  <pre><code data-lang="python">from hashlib import sha256
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the service identity sentence</p>
+job_cert, thief_cert = b"job certificate", b"thief certificate"
+token = {"sub": "report-job", "cnf": sha256(job_cert).hexdigest()}
 
-  <div id="fill1"></div>
+def billing_accepts(token, connection_cert):
+    return token["cnf"] == sha256(connection_cert).hexdigest()
+
+print("job:", billing_accepts(token, job_cert))
+print("thief:", billing_accepts(token, thief_cert))</code></pre>
+  <pre><code data-lang="text">job: True
+thief: False</code></pre>
+<p>The model uses made-up bytes and a hex hash; the real field is base64url encoded. The price of mTLS is running certificates: something has to issue them, renew them before they expire, and remove trust in lost ones.</p>
+
+  <h2><span class="n">4</span>Practice: build the request</h2>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to authenticate microservices securely using mTLS, SPIFFE, and OAuth2 Client Credentials.</p>
+    <p>You can follow a token from request to check and explain why mTLS can tie it to one holder.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where service-to-service authentication (mtls, oauth2 client credentials) applies.</li>
-    <li>Author a unit test or verification script exercising service-to-service authentication (mtls, oauth2 client credentials).</li>
-    <li>Document team architectural conventions regarding service-to-service authentication (mtls, oauth2 client credentials).</li>
+    <li>Read the request and response examples in section 4.4 of RFC 6749.</li>
+    <li>Go on to <a href="0006-workload-identity-federation-irsa.html">Lesson 06</a>, which removes the stored client secret altogether.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Service-to-Service Authentication (mTLS, OAuth2 Client Credentials).
+    <a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.4">RFC 6749, section 4.4</a>, the client credentials grant. Certificate authentication and bound tokens are in <a href="https://www.rfc-editor.org/rfc/rfc8705">RFC 8705</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a JWT the same thing as an access token?", "when is mTLS worth the certificate work?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,119 +119,125 @@ Headers: { "Authorization": "Bearer eyJhbGci..." }</code></pre><div class="callo
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Mutual TLS' (mTLS) and how does it authenticate machine-to-machine service communication?",
-    a: ["Both communicating services present cryptographic X.509 certificates to each other, establishing mutual identity verification and an encrypted tunnel","Two computers sharing one password","A technique for speeding up network cables","A protocol for sending emails between servers"],
-    c: 0,
-    why: "mTLS provides bidirectional cryptographic authentication and encryption between communicating microservices."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Mutual TLS (mTLS / SPIFFE)",
-            "lines": [
-                  "Network transport layer authentication",
-                  "Bidirectional X.509 certificates",
-                  "Transparently managed by Service Mesh (Istio)"
-            ]
-      },
-      {
-            "title": "OAuth2 Client Credentials",
-            "lines": [
-                  "Application HTTP layer authentication",
-                  "Issues short-lived scoped JWT access tokens",
-                  "Granular API permission scopes (invoices:write)"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Ask",
+      "lines": [
+        "job proves itself",
+        "to auth server"
+      ]
+    },
+    {
+      "title": "2. Receive",
+      "lines": [
+        "short-lived",
+        "access token"
+      ]
+    },
+    {
+      "title": "3. Call",
+      "lines": [
+        "token goes to",
+        "billing"
+      ]
+    },
+    {
+      "title": "4. Check",
+      "lines": [
+        "billing verifies",
+        "scope and time"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Service-to-Service Authentication (mTLS, OAuth2 Client Credentials)",
-      "def execute_flow():",
-      "    # Machine-to-machine trust: mutual TLS (mTLS), SPIFF...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Service-to-Service Authentication (mTLS, OAuth2 Client Credentials)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Service A Pod (Envoy Sidecar)"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A token is genuine and unexpired, with scope invoices:read. The job uses it to create an invoice. What should billing do?",
+  "a": [
+    "Accept it, the token is genuine",
+    "Refuse it, the scope does not cover writing",
+    "Accept it and ask for a new scope later"
+  ],
+  "c": 1,
+  "why": "Authentication says who is calling. Authorisation says what they may do, and this token does not include writing."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Machine-to-machine authentication uses mutual {1} for transport encryption and OAuth2 Client {2} grants for scoped application API access."
-],
-    blanks: [
-      {
-            "a": [
-                  "TLS"
-            ],
-            "why": "Transport Layer Security with client certificates"
-      },
-      {
-            "a": [
-                  "Credentials"
-            ],
-            "why": "M2M OAuth2 grant type"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Fill in the token request",
+  "lines": [
+    "grant_type=<0>",
+    "The scope the job needs to create invoices: invoices:<1>",
+    "Sent to billing on each call: the access <2>"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "client_credentials"
+      ],
+      "why": "This names the grant where the program acts as itself."
+    },
+    {
+      "a": [
+        "write"
+      ],
+      "why": "Creating is writing; asking for more would break least privilege."
+    },
+    {
+      "a": [
+        "token"
+      ],
+      "why": "The client secret stays between the job and the authorization server."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary role of a Service Mesh (like Istio or Linkerd) in microservice security?",
-      a: ["It automatically injects sidecar proxies that handle mTLS encryption, certificate rotation, and service authentication transparently","It writes application code","It replaces the database","It speeds up developer laptops"],
-      c: 0,
-      why: "Service meshes automate mTLS and certificate management without requiring custom application code."
-    },
-    {
-      q: "What is 'SPIFFE' in cloud-native identity standards?",
-      a: ["Secure Production Identity Framework for Everyone: an open standard defining cryptographic identity documents for containerized workloads","A new computer programming language","A brand of computer hardware","A database query optimizer"],
-      c: 0,
-      why: "SPIFFE provides a universal specification for workload identity in dynamic heterogeneous environments."
-    },
-    {
-      q: "Why is the OAuth2 Client Credentials grant suitable for machine-to-machine communication?",
-      a: ["It allows a service to authenticate using its own credentials directly with an identity server without requiring human user interaction","It requires entering a CAPTCHA","It makes API calls free","It runs without a network"],
-      c: 0,
-      why: "Client Credentials is the dedicated OAuth2 flow designed for backend services acting on their own behalf."
-    },
-    {
-      q: "How does scoping an OAuth2 token (e.g. 'scope: read_invoices') protect downstream services?",
-      a: ["Even if the calling service is compromised, its token cannot be used to execute write, update, or delete operations on the API","It encrypts the hard drive","It reduces GPU temperature","It deletes the database"],
-      c: 0,
-      why: "Token scopes enforce least privilege, restricting the caller to explicitly approved API actions."
-    }
-  ]);
+  {
+    "q": "In the client credentials grant, what does the job send to billing?",
+    "a": [
+      "Its client secret",
+      "An access token",
+      "The private key of its certificate",
+      "A person's password"
+    ],
+    "c": 1,
+    "why": "The secret is shown only to the authorization server. A private key is never sent at all."
+  },
+  {
+    "q": "Who may use the client credentials grant?",
+    "a": [
+      "Any web page",
+      "Any user with a phone",
+      "Programs that can keep a credential private",
+      "Only programs run by the authorization server"
+    ],
+    "c": 2,
+    "why": "RFC 6749 limits it to confidential clients. Code shipped to users cannot keep a secret."
+  },
+  {
+    "q": "What does binding a token to a certificate prevent?",
+    "a": [
+      "Use of a stolen token without the matching private key",
+      "The token ever expiring",
+      "The job asking for a scope",
+      "Billing from reading the token"
+    ],
+    "c": 0,
+    "why": "The holder must prove possession of the key. Binding does not change expiry or scope."
+  },
+  {
+    "q": "A request arrives with a valid token over HTTPS. What is still to be checked?",
+    "a": [
+      "Nothing else at all",
+      "Whether the caller typed the password fast",
+      "Which editor wrote the calling program",
+      "Audience, expiry and scope"
+    ],
+    "c": 3,
+    "why": "A genuine token may be meant for another service, be out of date, or not cover this action."
+  }
+]);
 </script>
 </body>
 </html>

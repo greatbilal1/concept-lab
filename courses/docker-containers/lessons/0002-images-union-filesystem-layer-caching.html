@@ -26,74 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Layer Caching</span>
 
   <h1 class="lesson-title">Images and the Union File System: Layer Caching</h1>
-  <p class="lesson-lede">
-    Inside Docker images: Union File Systems (OverlayFS), immutable image layers, Docker build cache mechanics, and cache busting.
-  </p>
+  <p class="lesson-lede">You fix one typo in shelf and rebuild the image. The build sits there installing every package again. A teammate's rebuild of a similar project is nearly instant. The difference is the order of a few lines.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how the Union File System works and how to design Dockerfiles for lightning-fast layer caching.</span>
-    <span><b>Mission link</b> Mastering images and the union file system: layer caching across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Predict which build steps are reused, and order a Dockerfile so a code edit stays cheap</span>
+    <span><b>Mission link</b> Fast builds come from understanding layers</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Images and the Union File System: Layer Caching</h2>
-  <p>A Docker image is not a single giant zip file. It is a stack of <strong>read-only immutable layers</strong> merged together using a <strong>Union File System (OverlayFS)</strong>. When you launch a container, Docker simply adds a thin, writable layer on top!</p>
+  <h2><span class="n">1</span>An image is a stack of layers</h2>
+<p>You describe an image in a <b>Dockerfile</b>, a list of instructions. Instructions that change the filesystem each add a <b>layer</b> holding those changes; instructions that only record settings, such as <code>LABEL</code> or <code>CMD</code>, add none. The layers are read-only and stacked, and a container sees the stack as one filesystem. Where two layers hold a file at the same path, the upper one wins.</p>
+<p>When a container starts, Docker adds one thin <b>writable layer</b> on top. Every new file, change and deletion goes there. Ten containers from the same image share the read-only layers and each gets its own writable layer. Changing a file from a lower layer first copies it up into the writable one, which is called copy-on-write. Delete the container and the writable layer goes with it.</p>
+<p>One consequence catches people out. Deleting a file in a later layer does not make the image smaller, because the earlier layer still contains it. A temporary download must be removed in the same instruction that created it.</p>
+  <pre><code data-lang="python">def view(layers):
+    files = {}
+    for layer in layers:                  # bottom first
+        for path, content in layer.items():
+            if content is None:           # a deletion marker
+                files.pop(path, None)
+            else:
+                files[path] = content
+    return files
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Inside Docker images: Union File Systems (OverlayFS), immutable image layers, Docker build cache mechanics, and cache busting.
-  </div>
+layers = [{"/tmp/big.zip": "x" * 500}, {"/app/shelf.py": "v1"}, {"/tmp/big.zip": None}]
+print("container sees:", sorted(view(layers)))
+print("bytes stored:  ", sum(len(c) for layer in layers for c in layer.values() if c))</code></pre>
+  <pre><code data-lang="text">container sees: ['/app/shelf.py']
+bytes stored:   502</code></pre>
+<p>You can picture the stack for shelf from the bottom up. The lowest layers come from the base image and hold Linux files and the Python interpreter. Above them sits a layer with the installed packages, and above that a layer with your source. When you release a new version with only code changes, a machine that already has the lower layers needs only the new top one. That saves time on upload and download as well as on building.</p>
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Docker Layer Invalidation Cascade</h2>
-  <p>How Docker Layer Caching Works:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>OverlayFS Layer Stacking</h2>
-  <ul><li><strong>1. Instruction = Layer:</strong> Each command in your Dockerfile (`FROM`, `RUN`, `COPY`) creates a cached filesystem diff layer.</li><li><strong>2. Downward Cache Invalidation:</strong> When Docker builds an image, it checks if the instruction and its input files have changed. If a layer changes, <strong>that layer and ALL subsequent layers are invalidated and must be rebuilt!</strong></li><li><strong>3. The Anti-Pattern:</strong> Copying your entire source code directory before running `pip install`! Every time you edit 1 line of Python, Docker is forced to re-download all 50 dependencies for 3 minutes!</li><li><strong>4. The Cache-Optimized Pattern:</strong> Copy only `requirements.txt` first, run `pip install`, and <em>only then</em> copy your application source code! Dependency installation is cached in <strong>0.1 seconds</strong>!</li></ul><pre><code># CACHE-OPTIMIZED DOCKERFILE:
-FROM python:3.12-slim
+  <h2><span class="n">2</span>The build cache</h2>
+<p>Docker tries to reuse layers from earlier builds. It works down the Dockerfile and checks each instruction. For <code>RUN</code>, it compares the command text alone: it does not look at what the command would download today. For <code>COPY</code> and <code>ADD</code>, it computes a checksum from the metadata of the files involved; a change in modification time by itself does not count. Once one step misses the cache, <b>every later step runs again</b>.</p>
+<p>So put what rarely changes first. shelf's dependency list changes monthly; its code changes many times a day. Copy the list, install, and only then copy the code:</p>
+  <pre><code data-lang="dockerfile">FROM python:3.12-slim
 WORKDIR /app
-
-# 1. Copy dependencies FIRST (rarely changes -> 100% CACHE HIT!):
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# 2. Copy source code LAST (frequently changes -> Fast layer rebuild!):
+RUN pip install -r requirements.txt
 COPY . .
-
-CMD ["python", "main.py"]</code></pre><div class="callout"><p><strong>The Build Optimization Rule:</strong> Order Dockerfile instructions from least-frequently changing (base OS, system tools, dependencies) to most-frequently changing (app code). Builds drop from 4 minutes to 3 seconds.</p></div>
-
+CMD ["python", "shelf.py"]</code></pre>
+<p>If you write <code>COPY . .</code> before the install, any edit to any file changes that step's checksum, and the install below it runs again. A <code>.dockerignore</code> file also helps: it keeps irrelevant files out of the build, so they cannot disturb the cache.</p>
+<p>Reading a build log with this in mind is easy. Look for the first step that was not taken from the cache. Everything below it ran again, so that line is the one to explain. Ask what changed: the text of the instruction, or the files it copies. If neither should have changed, check for files you did not mean to send, such as logs or a local virtual environment sitting in the project folder.</p>
+<p>The cache has a second side. Because a step is reused when its text is unchanged, an instruction that downloads something can keep serving an old result for months. When you want fresh packages on purpose, rebuild with <code>--no-cache</code>, or change something earlier in the file.</p>
   <div id="trace1"></div>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the layer caching sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: model the cache</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how the Union File System works and how to design Dockerfiles for lightning-fast layer caching.</p>
+    <p>You can read a Dockerfile and say which steps will run again after a change.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where images and the union file system: layer caching applies.</li>
-    <li>Author a unit test or verification script exercising images and the union file system: layer caching.</li>
-    <li>Document team architectural conventions regarding images and the union file system: layer caching.</li>
+    <li>Take a Dockerfile you have and mark each line as rarely or often changing.</li>
+    <li>Go on to <a href="0003-production-dockerfiles-multistage-nonroot.html">Lesson 03</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Images and the Union File System: Layer Caching.
+    <a href="https://docs.docker.com/build/cache/invalidation/">Docker Docs: Build cache invalidation</a>, for how each instruction is checked. Layers and copy-on-write are in <a href="https://docs.docker.com/engine/storage/drivers/">Storage drivers</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what belongs in .dockerignore?", "how do I force a step to run again?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,136 +112,151 @@ CMD ["python", "main.py"]</code></pre><div class="callout"><p><strong>The Build 
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why is ordering instructions properly in a Dockerfile critical for build performance?",
-    a: ["Docker caches each build instruction as an image layer; ordering frequently changing files (like source code) after stable files (like dependencies) enables fast cache hits","Wrong order causes the hard drive to crash","Docker requires alphabetical order","Order changes the color of the image"],
-    c: 0,
-    why: "Docker invalidates cache layers from the point of change downward; putting dependencies before code preserves cache hits."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Unoptimized (Slow: 3 mins)",
-            "lines": [
-                  "COPY . . (Code changes every commit)",
-                  "RUN pip install (Cache broken! Re-downloads all 50 packages every time)"
-            ]
-      },
-      {
-            "title": "Optimized (Fast: 2 secs)",
-            "lines": [
-                  "COPY requirements.txt .",
-                  "RUN pip install (Cached in 0.1s!)",
-                  "COPY . . (Only fast app code layer rebuilt!)"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Images and the Union File System: Layer Caching",
-      "def execute_flow():",
-      "    # Inside Docker images: Union File Systems (OverlayF...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Images and the Union File System: Layer Caching"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Top: Writable Container Layer"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Layer 3: Application Code"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Layer 2: Python Dependencies"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "step": "Layer 1: Base Linux OS"
-            }
+  "label": "Follow a rebuild after editing shelf.py",
+  "code": [
+    "steps = [\"FROM\", \"COPY req\", \"RUN pip\", \"COPY code\"]",
+    "changed = {\"COPY code\"}",
+    "hit = True",
+    "for step in steps:",
+    "    if step in changed:",
+    "        hit = False",
+    "    result = \"cached\" if hit else \"run\""
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "hit": "True"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "step": "'FROM'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "result": "'cached'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "step": "'COPY req'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "step": "'RUN pip'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "step": "'COPY code'"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "hit": "False"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "result": "'run'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Docker images use Union File Systems where each instruction creates a cached layer, requiring developers to place stable {1} before frequently edited {2} to maximize cache hits."
-],
-    blanks: [
-      {
-            "a": [
-                  "dependencies"
-            ],
-            "why": "External packages and libraries"
-      },
-      {
-            "a": [
-                  "code"
-            ],
-            "why": "Application source files"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "The Dockerfile has RUN apt-get update on its own line, and it was built last month. You rebuild with no changes. What happens?",
+  "a": [
+    "The old cached layer is reused",
+    "The build fails as stale",
+    "It fetches fresh package lists"
+  ],
+  "c": 0,
+  "why": "A RUN step is matched on its command text. That is why update and install belong in one RUN, so a change to the package list refreshes both."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This model reuses any step whose own files are unchanged, even after an earlier miss. Fix plan so that after the first miss, every later step runs.",
+  "starter": "def plan(steps, changed):\n    out = []\n    for step in steps:\n        out.append(\"run\" if step in changed else \"cached\")\n    return out\n\nprint(plan([\"base\", \"deps\", \"code\"], {\"deps\"}))\n",
+  "solution": "def plan(steps, changed):\n    out = []\n    hit = True\n    for step in steps:\n        if step in changed:\n            hit = False\n        out.append(\"cached\" if hit else \"run\")\n    return out\n\nprint(plan([\"base\", \"deps\", \"code\"], {\"deps\"}))\n",
+  "tests": [
+    {
+      "code": "assert plan([\"base\", \"deps\", \"code\"], {\"deps\"}) == [\"cached\", \"run\", \"run\"]",
+      "message": "Steps after a miss run too"
+    },
+    {
+      "code": "assert plan([\"base\", \"deps\", \"code\"], {\"code\"}) == [\"cached\", \"cached\", \"run\"]",
+      "message": "Steps before the change stay cached"
+    },
+    {
+      "code": "assert plan([\"base\", \"deps\"], set()) == [\"cached\", \"cached\"]",
+      "message": "No change means all cached"
+    }
+  ],
+  "hints": [
+    "Keep one variable that remembers whether the cache still holds.",
+    "Set it to False at the first changed step and never set it back."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens to Docker's build cache if an instruction on Line 4 of a Dockerfile changes?",
-      a: ["Line 4 and every subsequent instruction below it are invalidated and must be completely re-executed from scratch","Only Line 4 is rebuilt; lines below remain cached","The build fails with a syntax error","Docker restarts the computer"],
-      c: 0,
-      why: "Docker layer caching is sequential; any change invalidates all downstream dependent layers."
-    },
-    {
-      q: "Why is adding '--no-cache-dir' recommended when running 'pip install' inside a Dockerfile?",
-      a: ["It prevents pip from caching wheel files inside the image layer, shrinking final Docker image size significantly","It makes pip install run 10x faster","Pip cannot cache files on Linux","It is required by Python syntax"],
-      c: 0,
-      why: "Disabling pip's local wheel cache avoids baking redundant installer tarballs into the image layer."
-    },
-    {
-      q: "What is 'OverlayFS' in Linux container runtimes?",
-      a: ["A Union File System that stacks multiple read-only directory trees into a single merged unified filesystem view","A network file transfer protocol","A hard drive formatting utility","A video overlay software"],
-      c: 0,
-      why: "OverlayFS merges underlying read-only image layers with an active writable container layer."
-    },
-    {
-      q: "How does using a '.dockerignore' file accelerate Docker build times?",
-      a: ["It prevents large, unnecessary local files (.git, node_modules, __pycache__, temp files) from being transferred into the Docker build context","It ignores all syntax errors","It deletes unnecessary code","It speeds up internet Wi-Fi"],
-      c: 0,
-      why: "Excluding local caches and .git repositories minimizes the build context sent to the Docker daemon."
-    }
-  ]);
+  {
+    "q": "A step misses the cache. What happens to the steps after it?",
+    "a": [
+      "They stay cached",
+      "They are skipped",
+      "They all run again",
+      "Only those that mention the same file run again"
+    ],
+    "c": 2,
+    "why": "Each layer builds on the one before, so Docker reuses nothing after a miss."
+  },
+  {
+    "q": "You delete a large file in a later RUN step. What happens to the image size?",
+    "a": [
+      "The earlier layer is rewritten without the file",
+      "It becomes zero",
+      "It drops by the file's size",
+      "It stays about the same or grows"
+    ],
+    "c": 3,
+    "why": "Earlier layers are unchanged. Create and delete the file in the same instruction."
+  },
+  {
+    "q": "Where does a running container write a new file, if no volume is mounted?",
+    "a": [
+      "Into the Dockerfile",
+      "Into the top image layer",
+      "Onto the host's home folder",
+      "Into its own writable layer"
+    ],
+    "c": 3,
+    "why": "Image layers are read-only. The writable layer disappears with the container."
+  },
+  {
+    "q": "Why copy requirements.txt before the rest of the code?",
+    "a": [
+      "It makes the file smaller",
+      "It hides the file",
+      "Code edits then leave the install cached",
+      "Python needs it first"
+    ],
+    "c": 2,
+    "why": "The install step depends only on the list, so editing code does not disturb it. Python itself does not care about copy order."
+  }
+]);
 </script>
 </body>
 </html>

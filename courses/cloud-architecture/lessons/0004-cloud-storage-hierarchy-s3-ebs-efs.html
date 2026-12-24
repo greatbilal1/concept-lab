@@ -26,69 +26,69 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Storage Hierarchy</span>
 
   <h1 class="lesson-title">Cloud Storage Hierarchy: Object, Block, and File Storage</h1>
-  <p class="lesson-lede">
-    Data persistence in the cloud: Object Storage (S3), Block Storage (EBS), Shared File Systems (EFS), and lifecycle tiering.
-  </p>
+  <p class="lesson-lede">A second web server is added for Sunday. Half the visitors now see broken images. The photos were saved on the first server's disk, and the second one has never seen them.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect cloud storage across Block (EBS), Object (S3), and File (EFS) tiers.</span>
-    <span><b>Mission link</b> Mastering cloud storage hierarchy: object, block, and file storage across modern software engineering</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Put each kind of data on object, block or file storage and give a reason</span>
+    <span><b>Mission link</b> State decides what can be replaced</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Cloud Storage Hierarchy: Object, Block, and File Storage</h2>
-  <p>Storing data in the cloud is not one-size-fits-all. Storing video uploads on a virtual machine's block disk will rapidly run out of space and cost 10x more than necessary. Conversely, trying to run a high-performance transactional database on S3 will fail due to lack of random write support.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Data persistence in the cloud: Object Storage (S3), Block Storage (EBS), Shared File Systems (EFS), and lifecycle tiering.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Three Storage Paradigms</h2>
-  <p>The Three Cloud Storage Tiers:</p>
-
+  <h2><span class="n">1</span>Three shapes of storage</h2>
+<p><b>Object storage</b> keeps whole objects, data plus descriptive metadata, in a <b>bucket</b>. Each object has a unique <b>key</b>, such as <code>race-12/0042.jpg</code>. You read and write it through a web API. Amazon S3 is a well-known example, and most providers offer the same idea.</p>
+<p><b>Block storage</b> looks like a raw disk. You attach a volume to a virtual machine and format it with a file system. Amazon EBS volumes are described as durable block-level devices; by default a volume sits in one availability zone, and the machine using it must be in the same zone.</p>
+<p><b>File storage</b> is a shared folder over the network. Amazon EFS speaks NFS, the long-standing network file system protocol, so several machines can mount the same directory. Its Regional type stores data across several zones, while its One Zone type keeps it in one.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>S3 Automated Lifecycle Tiering</h2>
-  <ul><li><strong>1. Block Storage (Amazon EBS):</strong> Acts as a raw physical SSD/HDD attached directly to a single EC2 instance over high-speed PCI/network bus. Formatted with filesystems (`ext4`, `xfs`). Low latency (sub-millisecond), high IOPS. <em>Limitation:</em> Tied to a single Availability Zone; cannot be shared across multiple instances simultaneously. Ideal for <strong>database data files</strong>.</li><li><strong>2. Object Storage (Amazon S3):</strong> Unstructured key-value store accessed via HTTP REST APIs (`GET /bucket/key`). Infinitely scalable, 99.999999999% (11 nines) durability, replicated across multiple AZs automatically. Extremely cheap ($0.023/GB). <em>Limitation:</em> You cannot modify part of an object (must overwrite entire object). Ideal for <strong>media assets, backups, datasets, and static files</strong>.</li><li><strong>3. Shared File Storage (Amazon EFS / NFS):</strong> A POSIX-compliant shared network filesystem that can be mounted simultaneously by hundreds of EC2 instances and Kubernetes pods!</li></ul><pre><code># The Storage Selection Matrix:
-# Workload                               | Optimal Storage Tier | Why?
-# ------------------------------------------------------------------------------------
-# PostgreSQL Database Engine files       | EBS (gp3 / io2)      | Low latency, sub-ms random reads/writes, high IOPS
-# User Profile Pictures & PDF uploads    | S3 Standard          | Infinitely scalable, HTTP accessible, cheap, durable
-# Shared ML training dataset on 10 pods  | EFS / FSx for Lustre | Mounted across multiple concurrent instances
-# Old compliance audit logs (7-year keep)| S3 Glacier           | Deep archival tier, 90% cheaper ($0.004/GB)</code></pre><div class="callout"><p><strong>The Lifecycle Optimization Rule:</strong> Configure S3 Lifecycle Rules to transition files automatically: S3 Standard $\rightarrow$ Infrequent Access (after 30 days) $\rightarrow$ Glacier Deep Archive (after 90 days). Slashes storage bills by 80%.</p></div>
+  <h2><span class="n">2</span>Sort RunShots' data</h2>
+<p>Ask two questions of each piece of data. Who needs to read it? How is it changed? A photo is written once, read many times by many servers, and replaced whole. That is object storage. A database changes small parts of its files constantly and expects a disk, so block storage. An old script that insists on reading and writing a shared directory suits file storage.</p>
+  <pre><code data-lang="python">def pick(readers, change):
+    if change == "small in-place edits" and readers == "one":
+        return "block"
+    if change == "whole item":
+        return "object"
+    return "file"
 
-  <div id="trace1"></div>
+data = [("race photos", "many", "whole item"),
+        ("database files", "one", "small in-place edits"),
+        ("legacy shared folder", "many", "small in-place edits")]
+for name, readers, change in data:
+    print(f"{name}: {pick(readers, change)}")</code></pre>
+  <pre><code data-lang="text">race photos: object
+database files: block
+legacy shared folder: file</code></pre>
+<p>The function is a study aid, not a law. It leaves out cost, speed and access rules, which you still have to check. The point is that the answer follows from how data is used, not from which service you learned first.</p>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the storage hierarchy sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Durability is not backup</h2>
+<p><b>Durability</b> is the chance that stored data is not lost. <b>Availability</b> is the chance you can reach it right now. AWS states that S3 Standard is designed for 99.999999999% durability and 99.99% availability of objects (<a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html">S3 data protection</a>, checked 24 December 2026). The two numbers answer different questions.</p>
+<p>Neither saves you from your own code. If a cleanup script deletes the race folder, a very durable store faithfully records that they are deleted. You need versioning or separate copies. Lesson 7 returns to this.</p>
+<p>Object storage is private by default in S3, and public access is blocked by default. If runners must view photos, grant exactly that access, or serve them through a content delivery network as in Lesson 6. Do not open the whole bucket to make one image load. S3 also gives strong read-after-write consistency for writes and deletes, so after an upload succeeds, the next read sees it.</p>
+<p>Price matters too. Providers offer cheaper storage classes for data read rarely, with trade-offs in access. Read the current pricing page before moving last year's photos.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect cloud storage across Block (EBS), Object (S3), and File (EFS) tiers.</p>
+    <p>You can sort an application's data by how it is read and written, and pick a storage type for each.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where cloud storage hierarchy: object, block, and file storage applies.</li>
-    <li>Author a unit test or verification script exercising cloud storage hierarchy: object, block, and file storage.</li>
-    <li>Document team architectural conventions regarding cloud storage hierarchy: object, block, and file storage.</li>
+    <li>List the data in an app you use and name a storage type for each.</li>
+    <li>Go on to <a href="0005-enterprise-iam-identity-federation.html">Lesson 05</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Cloud Storage Hierarchy: Object, Block, and File Storage.
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html">Amazon S3: What is S3</a>, for objects, keys, defaults and consistency. Also <a href="https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html">EBS volumes</a> and <a href="https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html">What is EFS</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is object versioning?", "Can a database use object storage?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -105,139 +105,89 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the fundamental architectural difference between Object Storage (Amazon S3) and Block Storage (Amazon EBS)?",
-    a: ["Object storage is accessed via HTTP APIs and is infinitely scalable for static files; Block storage acts as a raw physical hard drive attached directly to a single compute instance","Object storage is for text; block storage is for numbers","They are identical storage services","Block storage is free of charge"],
-    c: 0,
-    why: "S3 is an HTTP-accessed, infinitely scalable key-value object store; EBS is a high-speed raw block device attached to a VM."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Block Storage (EBS)",
-            "lines": [
-                  "Direct-attached virtual hard drive",
-                  "Sub-millisecond latency, high IOPS",
-                  "Mounted to single EC2 instance (Databases)"
-            ]
-      },
-      {
-            "title": "Object Storage (S3)",
-            "lines": [
-                  "HTTP REST API accessible key-value store",
-                  "Infinite scale, 11 nines durability, ultra-cheap",
-                  "Best for: Images, backups, documents, datasets"
-            ]
-      },
-      {
-            "title": "Shared File Storage (EFS)",
-            "lines": [
-                  "POSIX network file system (NFS)",
-                  "Mounted concurrently by 100+ servers",
-                  "Best for: Shared content directories & CMS"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Object",
+      "lines": [
+        "key and data",
+        "web API"
+      ]
+    },
+    {
+      "title": "Block",
+      "lines": [
+        "a disk for",
+        "one machine"
+      ]
+    },
+    {
+      "title": "File",
+      "lines": [
+        "shared folder",
+        "many machines"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Cloud Storage Hierarchy: Object, Block, and File Storage",
-      "def execute_flow():",
-      "    # Data persistence in the cloud: Object Storage (S3)...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Cloud Storage Hierarchy: Object, Block, and File Storage"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Day 1-30: S3 Standard"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Day 31-90: S3 Infrequent Access"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Day 90+: Glacier Deep Archive"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "High-performance databases require low-latency {1} storage like EBS, while infinitely scalable static media and backups belong in {2} storage like Amazon S3."
-],
-    blanks: [
-      {
-            "a": [
-                  "block"
-            ],
-            "why": "Direct-attached virtual disk storage"
-      },
-      {
-            "a": [
-                  "object"
-            ],
-            "why": "HTTP-accessible key-value storage"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Web servers come and go all week. Where should uploaded photos live?",
+  "a": [
+    "On each server's local disk",
+    "In object storage",
+    "In the route table"
+  ],
+  "c": 1,
+  "why": "Every server can reach the bucket, and deleting a server loses nothing. Local disks tie data to one machine."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What durability guarantee does Amazon S3 offer for stored objects across multiple Availability Zones?",
-      a: ["99.999999999% (11 nines) durability","50% durability","90% durability","Durability is not guaranteed"],
-      c: 0,
-      why: "S3 redundantly stores objects across multiple geographically separated AZs to achieve 11 nines durability."
-    },
-    {
-      q: "Can multiple EC2 virtual machines in different Availability Zones mount the same standard Amazon EBS volume simultaneously?",
-      a: ["No; standard EBS volumes are bound to a single Availability Zone and can only be attached to one EC2 instance at a time","Yes; EBS can be mounted by 1,000 instances","Only on Windows","Only on weekends"],
-      c: 0,
-      why: "Standard EBS block devices operate as local drives attached to a single virtual instance in one AZ."
-    },
-    {
-      q: "What is the primary operational trade-off of storing files in Amazon S3 Glacier Deep Archive?",
-      a: ["It is 95% cheaper than S3 Standard, but retrieving an object takes 3 to 12 hours rather than milliseconds","It deletes files after 1 week","Files cannot be downloaded","It requires sending physical tapes"],
-      c: 0,
-      why: "Glacier Deep Archive offers rock-bottom storage pricing in exchange for asynchronous multi-hour retrieval times."
-    },
-    {
-      q: "How does an S3 Pre-Signed URL allow a browser client to upload a video directly to S3 without passing through your application server?",
-      a: ["The application server generates a cryptographically signed temporary URL granting direct upload permissions, freeing server bandwidth","It makes the video public","It converts the video to MP3","It bypasses S3 security"],
-      c: 0,
-      why: "Pre-signed URLs delegate secure direct uploads to S3, bypassing application server memory and network bottlenecks."
-    }
-  ]);
+  {
+    "q": "Where do race photos belong?",
+    "a": [
+      "Block volume",
+      "Object storage",
+      "Server memory",
+      "A shared folder mounted on one single web server only"
+    ],
+    "c": 1,
+    "why": "Written once, read by many, replaced whole. A block volume or memory ties them to one machine."
+  },
+  {
+    "q": "What limits an EBS volume by default?",
+    "a": [
+      "It cannot hold a file system",
+      "It is read only",
+      "It lives in one zone",
+      "It speaks only web requests"
+    ],
+    "c": 2,
+    "why": "Volume and instance must share a zone. It is a normal disk otherwise, so you can format it and write to it."
+  },
+  {
+    "q": "A script deletes photos by mistake. What protects you?",
+    "a": [
+      "Versioning or a separate copy",
+      "High durability on its own, since nothing is ever lost there",
+      "Higher availability",
+      "More web servers"
+    ],
+    "c": 0,
+    "why": "Durability keeps what you asked it to keep, including the deletion."
+  },
+  {
+    "q": "Which type lets several machines mount one directory?",
+    "a": [
+      "Object",
+      "Block",
+      "Local disk",
+      "File"
+    ],
+    "c": 3,
+    "why": "A file system such as EFS is shared over NFS. A block volume is normally attached to one machine."
+  }
+]);
 </script>
 </body>
 </html>

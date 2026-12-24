@@ -26,78 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 07</span> · Eventual Consistency</span>
 
   <h1 class="lesson-title">Eventual Consistency, Vector Clocks, and CRDTs</h1>
-  <p class="lesson-lede">
-    Embracing concurrency: Eventual Consistency, logical time vs physical clocks, Vector Clocks, and Conflict-Free Replicated Data Types (CRDTs).
-  </p>
+  <p class="lesson-lede">Ana adds a ticket to her cart on her phone and a parking pass on her laptop while the two regions cannot talk. When they reconnect, "keep the newest" throws one of her items away.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to reason about distributed causality using Vector Clocks and implement conflict-free merging with CRDTs.</span>
-    <span><b>Mission link</b> Mastering eventual consistency, vector clocks, and crdts across modern software engineering</span>
+    <span><b>Time</b> ~16 min</span>
+    <span><b>Win</b> Tell concurrent updates apart from older ones, and merge a counter without losing updates</span>
+    <span><b>Mission link</b> Available systems must join what they accepted apart</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Eventual Consistency, Vector Clocks, and CRDTs</h2>
-  <p>Physical computer clocks drift: using system time (`datetime.now()`) to order events across distributed nodes is guaranteed to corrupt data due to <strong>clock skew</strong>. To reason about causality, distributed systems use <strong>Logical Clocks and CRDTs</strong>.</p>
+  <h2><span class="n">1</span>Which happened first?</h2>
+<p>In the AP design from Lesson 02, both sides accept writes, then must combine them. <b>Eventual consistency</b> promises that replicas come to agree once updates stop and messages get through. It does not say what they agree on.</p>
+<p>Timestamps are tempting: keep the later one. But each machine reads its own clock, and clocks drift, so the "later" write can be the earlier one. Leslie Lamport's 1978 paper uses a different notion. Event a <b>happened before</b> b if a could have influenced b: same process earlier, or a message carried it there. If neither could affect the other, they are <b>concurrent</b>, whatever the wall clocks say.</p>
+<p>A <b>vector clock</b> records this. It is a counter per node. A node increments its own entry on each write and keeps the larger value of every entry it learns about. If one clock is less than or equal to another in every entry, it is an ancestor and can be forgotten. If each is bigger somewhere, the writes are concurrent. Dynamo uses them this way.</p>
+  <pre><code data-lang="python">def compare(a, b):
+    nodes = a.keys() | b.keys()
+    a_le_b = all(a.get(n, 0) &lt;= b.get(n, 0) for n in nodes)
+    b_le_a = all(b.get(n, 0) &lt;= a.get(n, 0) for n in nodes)
+    if a_le_b and b_le_a:
+        return "same"
+    if a_le_b:
+        return "first is older"
+    if b_le_a:
+        return "second is older"
+    return "concurrent"
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Embracing concurrency: Eventual Consistency, logical time vs physical clocks, Vector Clocks, and Conflict-Free Replicated Data Types (CRDTs).
-  </div>
-
+base = {"paris": 1}
+phone = {"paris": 2}
+laptop = {"paris": 1, "tokyo": 1}
+print(compare(base, phone))
+print(compare(phone, laptop))</code></pre>
+  <pre><code data-lang="text">first is older
+concurrent</code></pre>
+<p>The base cart is older than the phone's version. The phone and laptop versions are concurrent: neither saw the other. The clock cannot choose between them, and it should not. It reports that both must be kept and merged.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>Physical Clocks vs Vector Clocks</h2>
-  <p>The Mechanics of Distributed Causality:</p>
+  <h2><span class="n">2</span>Data that merges itself</h2>
+<p>Dynamo returns conflicting versions to the application, which merges shopping carts by combining them. An added item is never lost, but the paper notes that deleted items can resurface.</p>
+<p>A <b>CRDT</b>, conflict-free replicated data type, builds the merge into the type: any replica accepts updates without asking others, and replicas that have received the same updates reach the same state. A grow-only counter, or <b>G-Counter</b>, counts tickets scanned at several gates. Each gate increments only its own slot. Merging takes the larger value per slot, and the total is the sum.</p>
+  <div id="trace2"></div>
+<p>The second merge changed nothing. That matters, because messages can arrive twice. Taking the maximum gives the same result in any order, in any grouping and when repeated. Adding the two lists together would not: each resent message would inflate the count.</p>
+<p>This only works for what the type can express. A G-Counter cannot go down, and no merge rule can stop two gates from admitting the same seat while apart. Limits such as "at most one buyer" need coordination, as in Lesson 03.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>CRDT Mathematical Invariants</h2>
-  <ul><li><strong>1. Eventual Consistency:</strong> If no new updates are made, all replicas will eventually converge to identical values. Replicas accept temporary divergence to provide blazing local write speeds.</li><li><strong>2. Lamport & Vector Clocks:</strong> Instead of physical seconds, time is measured in <strong>logical ticks</strong>. A <strong>Vector Clock</strong> is an array of counters tracking the causal history across all nodes ($[V_A, V_B, V_C]$). It mathematically proves whether Event 1 <em>happened before</em> Event 2, or if they occurred <em>concurrently</em>!</li><li><strong>3. CRDTs (Conflict-Free Replicated Data Types):</strong> Mathematical data structures where the merge operation is <strong>Commutative, Associative, and Idempotent</strong>: $A \cup B = B \cup A$. Edits can arrive in any order, be duplicated, and yet <strong>every node converges to the exact same state automatically!</strong></li><li><strong>4. Real-World CRDTs:</strong> Powers Google Docs collaborative editing, Figma multiplayer canvas, and Apple Notes synchronization!</li></ul><pre><code># The G-Counter (Grow-Only Counter) CRDT in Python:
-class GCounter:
-    def __init__(self, node_id, num_nodes=3):
-        self.node_id = node_id
-        self.counts = [0] * num_nodes
-
-    def increment(self):
-        self.counts[self.node_id] += 1
-
-    def value(self):
-        return sum(self.counts)
-
-    def merge(self, other_counter):
-        # Mathematical union: take pairwise maximum of all counters!
-        # Commutative, Associative, & Idempotent! Zero merge conflicts!
-        self.counts = [max(a, b) for a, b in zip(self.counts, other_counter.counts)]</code></pre><div class="callout"><p><strong>The Multiplayer Miracle:</strong> CRDTs eliminate the need for centralized lock coordinators. Every client edits locally in offline mode, and merges cleanly when reconnected.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the eventual consistency sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Write the merge</h2>
+<p>Each gate's slot only ever grows, so the larger value is always the more recent knowledge about that gate. Here each replica is a dictionary from gate name to count, and a gate that a replica has never heard of counts as zero.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to reason about distributed causality using Vector Clocks and implement conflict-free merging with CRDTs.</p>
+    <p>Vector clocks detect concurrency; CRDT merges make replicas converge.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where eventual consistency, vector clocks, and crdts applies.</li>
-    <li>Author a unit test or verification script exercising eventual consistency, vector clocks, and crdts.</li>
-    <li>Document team architectural conventions regarding eventual consistency, vector clocks, and crdts.</li>
+    <li>Build a counter that can go down from two G-Counters, one for ups and one for downs.</li>
+    <li>Go on to <a href="0008-engineering-resilient-distributed-systems.html">Lesson 08</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Eventual Consistency, Vector Clocks, and CRDTs.
+    <a href="https://arxiv.org/abs/1805.06358">Conflict-free Replicated Data Types</a> (Preguiça, Baquero and Shapiro, 2018). Vector clocks and the cart are from the <a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">Dynamo paper</a>; happened-before is from <a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport's 1978 paper</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do you delete from a replicated set?", "do vector clocks grow forever?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -115,128 +111,145 @@ class GCounter:
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is a 'Conflict-Free Replicated Data Type' (CRDT) in collaborative distributed systems?",
-    a: ["A mathematical data structure that can be replicated and modified concurrently across multiple nodes and merged deterministically without conflict","A database that has no data","A tool for resolving employee disputes","An encrypted computer file"],
-    c: 0,
-    why: "CRDTs provide mathematically provable, conflict-free merging of concurrent edits across distributed nodes."
-  });
+  "q": "Compare {paris: 2, tokyo: 1} with {paris: 2, tokyo: 3}. What is the result?",
+  "a": [
+    "Concurrent, since they differ",
+    "The second is older",
+    "The first is older"
+  ],
+  "c": 2,
+  "why": "Every entry of the first is less than or equal to the second's, so the second has seen everything the first has."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Physical Clock (Clock Skew Hazard)",
-            "lines": [
-                  "Server A clock is 50ms ahead of Server B",
-                  "Last-Write-Wins overwrites newer data!"
-            ]
-      },
-      {
-            "title": "Vector Clocks (Causality Array)",
-            "lines": [
-                  "[1, 0, 0] -> [1, 1, 0] -> [1, 2, 0]",
-                  "Proves mathematical 'happens-before' causality"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Two gates, one merge",
+  "code": [
+    "north = [0, 0]",
+    "south = [0, 0]",
+    "north[0] += 1",
+    "north[0] += 1",
+    "south[1] += 1",
+    "north = [max(a, b) for a, b in zip(north, south)]",
+    "north = [max(a, b) for a, b in zip(north, south)]",
+    "total = sum(north)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "north": "[0, 0]"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "south": "[0, 0]"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "north": "[1, 0]"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "north": "[2, 0]"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "south": "[0, 1]"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "north": "[2, 1]"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "total": "3"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Eventual Consistency, Vector Clocks, and CRDTs",
-      "def execute_flow():",
-      "    # Embracing concurrency: Eventual Consistency, logic...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Eventual Consistency, Vector Clocks, and CRDTs"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Commutative (Order Independent)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Associative (Grouping Independent)"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "step": "Idempotent (Duplicate Safe)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Conflict-Free Replicated Data Types (CRDTs) enable seamless multi-user collaboration by using {1} merge operations that guarantee deterministic state {2} without locks."
-],
-    blanks: [
-      {
-            "a": [
-                  "commutative"
-            ],
-            "why": "Order-independent mathematical property"
-      },
-      {
-            "a": [
-                  "convergence"
-            ],
-            "why": "Replicas reaching identical values"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "merge(a, b) must combine two counters without losing or double counting scans.",
+  "starter": "def merge(a, b):\n    result = dict(a)\n    for gate, count in b.items():\n        result[gate] = result.get(gate, 0) + count\n    return result\n\nnorth = {\"north\": 2, \"south\": 1}\nsouth = {\"south\": 3}\nprint(merge(north, south))\n",
+  "solution": "def merge(a, b):\n    result = dict(a)\n    for gate, count in b.items():\n        result[gate] = max(result.get(gate, 0), count)\n    return result\n\nnorth = {\"north\": 2, \"south\": 1}\nsouth = {\"south\": 3}\nprint(merge(north, south))\n",
+  "tests": [
+    {
+      "code": "assert merge({\"n\": 2, \"s\": 1}, {\"s\": 3}) == {\"n\": 2, \"s\": 3}",
+      "message": "Take what each side knows about every gate"
+    },
+    {
+      "code": "x = {\"n\": 2}\nassert merge(x, x) == x",
+      "message": "Merging twice changes nothing"
+    },
+    {
+      "code": "assert merge({\"n\": 1}, {\"s\": 4}) == merge({\"s\": 4}, {\"n\": 1})",
+      "message": "Order does not matter"
+    }
+  ],
+  "hints": [
+    "The + counts scans both sides already know about.",
+    "Use max."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is 'Clock Skew' and why does it make physical timestamps unreliable for ordering distributed events?",
-      a: ["Physical quartz crystal clocks in servers drift by milliseconds due to heat and manufacturing variations, making timestamps between machines inconsistent","Clocks run backwards at night","Digital clocks cannot display milliseconds","NTP protocols are illegal"],
-      c: 0,
-      why: "Physical clock drift makes comparing wall-clock timestamps across independent servers dangerous."
-    },
-    {
-      q: "What mathematical properties must a CRDT merge function satisfy to guarantee convergence?",
-      a: ["Commutative (order doesn't matter), Associative (grouping doesn't matter), and Idempotent (duplicates don't change state)","Addition, Subtraction, and Multiplication","Linear, Quadratic, and Exponential","Public, Private, and Protected"],
-      c: 0,
-      why: "These algebraic properties ensure that data merges identically regardless of network arrival order or duplicate deliveries."
-    },
-    {
-      q: "What real-world collaborative applications rely heavily on CRDTs for real-time multiplayer editing?",
-      a: ["Figma (collaborative design), Apple Notes, and collaborative rich-text editors","Static PDF readers","Single-player offline games","Command-line calculators"],
-      c: 0,
-      why: "CRDTs power modern multiplayer editing where multiple users edit local state concurrently."
-    },
-    {
-      q: "What does a Vector Clock prove about two distributed events?",
-      a: ["Whether Event A causally happened before Event B, or whether they occurred concurrently without causal knowledge of each other","The exact second the event happened","How fast the network cable was","The identity of the user"],
-      c: 0,
-      why: "Vector clocks determine causal relationships (happened-before vs concurrent) without relying on physical clocks."
-    }
-  ]);
+  {
+    "q": "Two vector clocks are concurrent. What does that mean?",
+    "a": [
+      "They were written at the same instant",
+      "Neither write had seen the other",
+      "One of them is corrupt",
+      "The later timestamp wins"
+    ],
+    "c": 1,
+    "why": "Concurrency is about who could know what, not about wall-clock time."
+  },
+  {
+    "q": "Why can \"latest timestamp wins\" lose data?",
+    "a": [
+      "Timestamps take too much space in every record",
+      "Clocks only count seconds",
+      "It discards one of two concurrent writes",
+      "It needs a majority of nodes"
+    ],
+    "c": 2,
+    "why": "One write is thrown away even though neither replaced the other, and drifting clocks may pick the wrong one."
+  },
+  {
+    "q": "Why does a G-Counter merge with max?",
+    "a": [
+      "Resent or reordered merges stay correct",
+      "It always gives the biggest possible total count",
+      "It lets counts decrease",
+      "It elects a leader"
+    ],
+    "c": 0,
+    "why": "max can be repeated and reordered freely. It is not about making numbers large: each slot has one writer."
+  },
+  {
+    "q": "Which rule can a CRDT counter not enforce alone?",
+    "a": [
+      "Counting every scan once the gates reconnect",
+      "Converging after reconnecting",
+      "Accepting updates offline",
+      "Admitting at most 100 people in total"
+    ],
+    "c": 3,
+    "why": "A global limit needs replicas to coordinate before accepting. The other three are what CRDTs provide."
+  }
+]);
 </script>
 </body>
 </html>

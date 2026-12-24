@@ -26,72 +26,64 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Resilient Communication</span>
 
   <h1 class="lesson-title">Resilient Communication: Circuit Breakers, Bulkheads, and Backpressure</h1>
-  <p class="lesson-lede">
-    Cascading failure defense: Circuit Breakers, the Bulkhead pattern (thread pool isolation), rate limiting, and Backpressure flow control.
-  </p>
+  <p class="lesson-lede">snip checks each new address with a safety service. That service does not fail. It just starts taking 30 seconds. Soon every snip server is waiting on it, and redirects, which never call it, stop too.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to protect distributed architectures using Circuit Breakers, Bulkheads, and Backpressure.</span>
-    <span><b>Mission link</b> Mastering resilient communication: circuit breakers, bulkheads, and backpressure across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Give every call a timeout, retry with care, and stop calling what keeps failing</span>
+    <span><b>Mission link</b> A design is judged by what happens when one box misbehaves</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Resilient Communication: Circuit Breakers, Bulkheads, and Backpressure</h2>
-  <p>In a ship, watertight bulkheads divide the hull into isolated compartments. If water punctures Compartment 1, only that compartment floods; the rest of the ship stays afloat. In distributed software, <strong>The Bulkhead Pattern prevents a slow dependency from sinking your entire backend</strong>.</p>
+  <h2><span class="n">1</span>Slow is worse than down</h2>
+<p>A refused connection fails quickly. A slow dependency holds on to your connections, memory and request slots while you wait. So every network call needs a <b>timeout</b>: a limit after which you give up. Set it from how long the call normally takes, long enough for healthy requests to finish.</p>
+<p>Then decide what giving up means, which is a product question. If the safety check times out, snip could refuse the new link, or accept it and check later through the queue from Lesson 05. Refusing is safer; accepting is friendlier. Redirects should not be affected either way.</p>
+<p><b>Retries</b> are tempting and risky. Amazon's Builders' Library calls them selfish: a retry spends more of the server's time to improve your own chance, and against an overloaded service that adds load. Use few attempts, wait longer between each (<b>exponential backoff</b>), and add random <b>jitter</b> so clients do not all return together. Only retry what is safe to repeat, because a timeout does not tell you the action did not happen.</p>
+  <pre><code data-lang="python">def calls_hitting_the_bottom(layers, attempts):
+    return attempts ** layers
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Cascading failure defense: Circuit Breakers, the Bulkhead pattern (thread pool isolation), rate limiting, and Backpressure flow control.
-  </div>
-
+for layers in [1, 2, 3]:
+    print(layers, "layers,", calls_hitting_the_bottom(layers, 3), "calls")</code></pre>
+  <pre><code data-lang="text">1 layers, 3 calls
+2 layers, 9 calls
+3 layers, 27 calls</code></pre>
+<p>If three layers each try three times, one click can become 27 calls to a struggling service. Retry in one place.</p>
   <div id="predict1"></div>
+<p>Timeouts also need to add up. If the caller of snip gives up after two seconds, waiting five seconds for the safety check does work that nobody will receive. Give each inner call less time than the request that contains it, and remember that every retry and every pause between retries spends the same budget.</p>
 
-  <h2><span class="n">2</span>Shared Resource Pool vs Bulkhead Isolation</h2>
-  <p>Three Pillars of <strong>Resilient Inter-Service Communication</strong>:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Backpressure Mechanics</h2>
-  <ul><li><strong>1. The Bulkhead Pattern (Resource Pool Isolation):</strong> Don't share a single HTTP connection pool across all microservices! If the `RecommendationService` slows down to 10 seconds, it will consume all 100 threads in a shared pool, starving the critical `PaymentService`! Allocate dedicated, isolated thread pools per dependency: <code>payments: 50 threads; recommendations: 10 threads</code>.</li><li><strong>2. Circuit Breakers:</strong> Monitor dependency failure rates. If recommendations fail 5 times consecutively, trip the circuit breaker to OPEN! Return an empty list fallback in 1ms rather than waiting for 10-second timeouts.</li><li><strong>3. Backpressure Flow Control:</strong> When a consumer is overwhelmed by incoming messages, it signals the producer to slow down (rate throttle or TCP window reduction), preventing memory buffer overflows.</li></ul><pre><code># The Bulkhead & Circuit Breaker Architecture:
-# Shared Pool (Vulnerable - Sinks the Ship):
-# [Incoming Requests] ──> [Shared 100 Thread Pool]
-#                             ├── 95 Threads stuck waiting for slow Recommendation API!
-#                             └── 5 Threads left for Payment API -> PAYMENTS FAIL! TOTAL OUTAGE!
-#
-# Bulkhead Isolation (Resilient - Compartmentalized):
-# [Incoming Requests] ──>
-#   ├── Dedicated Payment Pool (50 Threads) ──> [Payment API] (100% HEALTHY!)
-#   └── Dedicated Recommendation Pool (10 Threads + Circuit Breaker) (Isolated failure!)</code></pre><div class="callout"><p><strong>The Isolation Mandate:</strong> Never allow non-critical features (recommendations, analytics) to share thread pools or database connections with core transactional paths (checkout, authentication).</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the resilient communication sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">2</span>Circuit breakers and bulkheads</h2>
+<p>A <b>circuit breaker</b> remembers recent failures. While <b>closed</b>, calls go through. After too many failures it <b>opens</b>, and calls fail immediately without touching the service. After a wait it becomes <b>half-open</b> and lets a few trial calls through: success closes it, failure opens it again.</p>
+  <div id="diagram2"></div>
+<p>A <b>bulkhead</b> splits resources into separate pools. Give the safety check at most ten connections, and however slow it gets, it cannot take the ones redirects need. Related ideas protect the front door: <b>rate limiting</b> caps how much one caller may send, and <b>backpressure</b> means saying "slow down" when you are full instead of accepting work you cannot finish.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
+<p>This lab leaves out the half-open state, so it would stay open for ever. A real breaker needs the timer and the trial calls; use a maintained library for it.</p>
+<p>Draw these protections per dependency, not as one box marked "resilience". snip has four to think about: the database, the cache, the broker and the safety check. For each, write how long to wait, whether to retry and what the user gets instead. If the cache times out, read the database, but only as fast as the database can bear. If the broker is unreachable, drop the click event. If the database is down, cached links can still redirect while creating links fails with a clear message.</p>
+<p>Then test it. Make a fake dependency that answers slowly, not one that only refuses connections, and watch whether redirects stay quick. A protection that has never been triggered is only a hope.</p>
+<p>Log every timeout, retry and rejected call, so you can tell afterwards which protection acted and why.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to protect distributed architectures using Circuit Breakers, Bulkheads, and Backpressure.</p>
+    <p>You can name the protection each dependency needs and what the user sees when it trips.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">3</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">4</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where resilient communication: circuit breakers, bulkheads, and backpressure applies.</li>
-    <li>Author a unit test or verification script exercising resilient communication: circuit breakers, bulkheads, and backpressure.</li>
-    <li>Document team architectural conventions regarding resilient communication: circuit breakers, bulkheads, and backpressure.</li>
+    <li>List every network call in snip with its timeout and fallback.</li>
+    <li>Go on to <a href="0007-monitoring-slos-incident-response.html">Lesson 07</a>: find out when these protections are firing.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Resilient Communication: Circuit Breakers, Bulkheads, and Backpressure.
+    <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Amazon Builders' Library: Timeouts, retries, and backoff with jitter</a> (Marc Brooker). Breaker states are from Microsoft's <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker">Circuit Breaker pattern</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I pick a timeout value?", "should the breaker be shared between servers?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -109,124 +101,171 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the 'Bulkhead Pattern' in distributed systems architecture?",
-    a: ["Isolating resources (like thread pools and connection pools) into discrete compartments so that the failure or exhaustion of one dependency cannot sink the entire ship","A metal wall in a submarine","A computer monitor stand","A firewall rule"],
-    c: 0,
-    why: "The Bulkhead pattern isolates resource pools so exhaustion in one dependency does not starve other services."
-  });
+  "q": "A request to create a payment times out. What do you know?",
+  "a": [
+    "It did not happen",
+    "It happened",
+    "Nothing: it may or may not have happened"
+  ],
+  "c": 2,
+  "why": "The reply can be lost after the work is done. That is why repeatable operations need an idempotency key."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Shared Thread Pool (Fragile)",
-            "lines": [
-                  "One slow dependency consumes all 100 threads",
-                  "Starves critical payment & login services",
-                  "Cascading failure crashes whole company"
-            ]
-      },
-      {
-            "title": "Bulkhead Isolation (Resilient)",
-            "lines": [
-                  "Dedicated thread pool per service",
-                  "Slow recommendation service exhausts only its 10 threads",
-                  "Payments and auth remain 100% operational!"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "Closed",
+      "lines": [
+        "calls pass",
+        "count failures"
+      ]
+    },
+    {
+      "title": "Open",
+      "lines": [
+        "fail at once",
+        "timer runs"
+      ]
+    },
+    {
+      "title": "Half-open",
+      "lines": [
+        "a few trials",
+        "close or reopen"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Resilient Communication: Circuit Breakers, Bulkheads, and Backpressure",
-      "def execute_flow():",
-      "    # Cascading failure defense: Circuit Breakers, the B...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Resilient Communication: Circuit Breakers, Bulkheads, and Backpressure"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unbounded Ingestion (Crash)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Backpressure (Protected)"
-            }
+  TeachWidgets.trace("#trace3", {
+  "label": "Failures open the breaker",
+  "code": [
+    "failures = 0",
+    "state = \"closed\"",
+    "for ok in [True, False, False, False]:",
+    "    failures = 0 if ok else failures + 1",
+    "    if failures >= 3:",
+    "        state = \"open\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "failures": "0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "state": "'closed'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "ok": "False"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "failures": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "failures": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "failures": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "state": "'open'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Bulkhead pattern prevents cascading system crashes by isolating thread and connection pools into discrete {1}, while circuit breakers trip to stop {2} timeouts."
-],
-    blanks: [
-      {
-            "a": [
-                  "compartments"
-            ],
-            "why": "Isolated resource pools"
-      },
-      {
-            "a": [
-                  "cascading"
-            ],
-            "why": "Spreading failure across dependencies"
-      }
-]
-  });
+  TeachWidgets.lab("#lab4", {
+  "label": "Open the circuit",
+  "task": "After 3 failures in a row, call should return \"rejected\" without calling the service. Fix it.",
+  "starter": "failures = 0\n\ndef call(service):\n    global failures\n    try:\n        service()\n        return \"ok\"\n    except TimeoutError:\n        failures += 1\n        return \"failed\"\n",
+  "solution": "failures = 0\n\ndef call(service):\n    global failures\n    if failures >= 3:\n        return \"rejected\"\n    try:\n        service()\n        failures = 0\n        return \"ok\"\n    except TimeoutError:\n        failures += 1\n        return \"failed\"\n",
+  "tests": [
+    {
+      "code": "def bad():\n    raise TimeoutError\nfailures = 0\nassert [call(bad) for _ in range(4)] == [\"failed\", \"failed\", \"failed\", \"rejected\"]",
+      "message": "The fourth call is rejected"
+    },
+    {
+      "code": "def bad():\n    raise TimeoutError\nfailures = 0\ncall(bad); call(bad); call(lambda: None)\nassert failures == 0",
+      "message": "A success resets the count"
+    }
+  ],
+  "hints": [
+    "Check the count before trying the service.",
+    "Set failures to 0 after a success."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What failure scenario occurs when microservices share a single unconstrained HTTP thread pool?",
-      a: ["A single degraded downstream service consumes all available worker threads, starving healthy critical services and causing a complete application outage","The computer processor speeds up","Threads convert to processes","The database deletes data"],
-      c: 0,
-      why: "Shared thread pools allow a single slow dependency to exhaust resources for the entire application."
-    },
-    {
-      q: "How does the Bulkhead pattern protect mission-critical operations like payments?",
-      a: ["By allocating a dedicated, reserved thread and connection pool for payments that cannot be consumed by secondary non-critical services","By encrypting payments","By making payments free","By turning off the internet"],
-      c: 0,
-      why: "Isolated resource pools guarantee that critical workflows retain dedicated capacity regardless of secondary service degradation."
-    },
-    {
-      q: "What is 'Backpressure' in distributed stream processing?",
-      a: ["A mechanism where an overloaded consumer signals upstream producers to slow down their transmission rate, preventing memory buffer overflows","Water pressure in cooling pipes","Air pressure in a server room","A network cable defect"],
-      c: 0,
-      why: "Backpressure prevents fast producers from overwhelming slow consumers with unbounded memory buffering."
-    },
-    {
-      q: "What is an acceptable fallback response when a circuit breaker trips on a product recommendation service?",
-      a: ["Return a pre-computed list of top-selling products or an empty list, allowing the main product page to render without delay","Crash the user's browser","Display an HTTP 500 error screen","Log out the user"],
-      c: 0,
-      why: "Degrading to static fallbacks keeps the primary user experience intact without waiting for timeouts."
-    }
-  ]);
+  {
+    "q": "What does an open circuit breaker do?",
+    "a": [
+      "Retries faster",
+      "Fails calls immediately without calling the service",
+      "Holds every call in a queue until the service comes back",
+      "Sends all traffic to the service"
+    ],
+    "c": 1,
+    "why": "It protects your own resources and gives the service room to recover."
+  },
+  {
+    "q": "What is jitter for?",
+    "a": [
+      "To make each individual request finish noticeably faster",
+      "To encrypt retries",
+      "To stop clients retrying at the same moment",
+      "To skip the timeout"
+    ],
+    "c": 2,
+    "why": "Randomness spreads retries out. It does not make a single request faster."
+  },
+  {
+    "q": "What does a bulkhead protect against?",
+    "a": [
+      "One slow dependency using up shared resources",
+      "Duplicate messages",
+      "Stale cache entries",
+      "Wrong passwords"
+    ],
+    "c": 0,
+    "why": "Separate pools keep the damage inside one compartment."
+  },
+  {
+    "q": "When is retrying safe?",
+    "a": [
+      "Whenever a call has ended in a timeout with no reply at all",
+      "When the server is overloaded",
+      "When the call is slow",
+      "When doing the operation twice does no harm"
+    ],
+    "c": 3,
+    "why": "A timeout leaves the outcome unknown, and overload gets worse with extra calls."
+  }
+]);
 </script>
 </body>
 </html>

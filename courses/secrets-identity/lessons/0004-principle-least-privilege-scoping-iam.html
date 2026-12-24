@@ -26,79 +26,89 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Least Privilege</span>
 
   <h1 class="lesson-title">The Principle of Least Privilege: Scoping IAM Roles</h1>
-  <p class="lesson-lede">
-    Access governance: the Principle of Least Privilege (PoLP), AWS IAM policy design, resource-level scoping, and eliminating wildcard ('*') permissions.
-  </p>
+  <p class="lesson-lede">The report job only writes invoices. Its permission says it may do anything to any storage in the account. The night its token leaks, which of those matters?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design least-privilege IAM policies and eliminate dangerous wildcard permissions.</span>
-    <span><b>Mission link</b> Mastering the principle of least privilege: scoping iam roles across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a policy that allows exactly what a job does, and predict whether a request is allowed</span>
+    <span><b>Mission link</b> What a stolen credential can do is decided before it is stolen</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Principle of Least Privilege: Scoping IAM Roles</h2>
-  <p>When setting up AWS IAM or cloud permissions, junior developers often attach <code>AdministratorAccess</code> or use wildcards: <code>Action: "s3:*", Resource: "*"</code> because 'it makes everything work without permission errors'. This is the security equivalent of giving the office janitor the nuclear launch codes.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Access governance: the Principle of Least Privilege (PoLP), AWS IAM policy design, resource-level scoping, and eliminating wildcard ('*') permissions.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Wildcard Disaster vs Least-Privilege Policy</h2>
-  <p>If a microservice with wildcard permissions is compromised via a dependency exploit, the attacker has <strong>complete control over your entire cloud infrastructure</strong>.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Limiting Blast Radius</h2>
-  <p>Engineering <strong>Least-Privilege IAM Policies</strong>:</p><ul><li><strong>1. Explicit Allowed Actions:</strong> Never use `s3:*` or `dynamodb:*`. Specify the exact required API operations: `["s3:GetObject", "s3:PutObject"]`. Deny `s3:DeleteBucket` and `s3:PutBucketPolicy`!</li><li><strong>2. Resource-Level Scoping:</strong> Never use `Resource: "*"`. Scope permissions to the exact target ARN: <code>Resource: "arn:aws:s3:::company-invoices-prod/*"</code>.</li><li><strong>3. Separation of Read and Write Roles:</strong> A data extraction service needs `s3:GetObject`, not write access. A logging service needs `s3:PutObject`, not read access.</li><li><strong>4. Condition Keys:</strong> Restrict actions by source IP, mandatory MFA, or secure transport: <code>Condition: {"Bool": {"aws:SecureTransport": "true"}}</code>.</li></ul><pre><code># SECURE Least-Privilege IAM Policy (JSON):
-{
+  <h2><span class="n">1</span>A policy says who may do what to which thing</h2>
+<p><b>Least privilege</b> means granting only the permissions needed for the task. In AWS the grant is written in a <b>policy</b>, a JSON document of statements. Each statement has an <b>effect</b> (Allow or Deny), one or more <b>actions</b> such as <code>s3:PutObject</code>, which writes a file, and a <b>resource</b> naming what it applies to. A statement may add a <b>condition</b>, for example that the request must be encrypted in transit.</p>
+  <pre><code data-lang="json">{
   "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "AllowInvoiceReadingOnly",
-      "Effect": "Allow",
-      "Action": [
-        "s3:GetObject"
-      ],
-      "Resource": "arn:aws:s3:::company-invoices-prod/inbound/*",
-      "Condition": {
-        "Bool": {"aws:SecureTransport": "true"}
-      }
-    }
-  ]
-}</code></pre><div class="callout"><p><strong>The Wildcard Ban:</strong> In production IAM policies, treat <code>"*"</code> as a critical security smell. Always scope actions and resource ARNs explicitly.</p></div>
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "s3:PutObject",
+    "Resource": "arn:aws:s3:::example-shop-invoices/reports/*"
+  }]
+}</code></pre>
+<p>This says the job may write files under <code>reports/</code> in one storage bucket. It may not read them back, delete them, or touch another bucket. Compare that with <code>"Action": "s3:*"</code> on <code>"Resource": "*"</code>, where a star means anything. Both let tonight's report succeed, so testing alone will never tell you the second one is wrong.</p>
+<p>Read a policy as the list of things a thief could do. With the narrow one, someone holding the job's token could add or overwrite files under that one folder. That is still harm, and versioning or backups may be needed against it, but it is far smaller than reading every customer file or deleting the lot.</p>
 
-  <div id="trace1"></div>
+  <h2><span class="n">2</span>How a request is decided</h2>
+<p>AWS documents three rules that carry most of the logic. Every request starts out denied, apart from the account's all-powerful root user. An applicable Allow can permit it. An applicable <b>explicit Deny</b> overrides any Allow. Real accounts add further layers, such as organisation-wide policies and permissions boundaries, which can only narrow things further or, for some resource policies, grant in their own way. The model below covers one identity's policy.</p>
+  <pre><code data-lang="python">from fnmatch import fnmatchcase
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the least privilege sentence</p>
+policy = [
+    ("Allow", "s3:*", "invoices/*"),
+    ("Deny", "s3:DeleteObject", "*"),
+]
 
-  <div id="fill1"></div>
+def decide(action, resource):
+    result = "implicit deny"
+    for effect, a, r in policy:
+        if fnmatchcase(action, a) and fnmatchcase(resource, r):
+            if effect == "Deny":
+                return "explicit deny"
+            result = "allow"
+    return result
+
+for request in [("s3:PutObject", "invoices/1.pdf"),
+                ("s3:DeleteObject", "invoices/1.pdf"),
+                ("s3:PutObject", "payroll/1.csv")]:
+    print(request, "-&gt;", decide(*request))</code></pre>
+  <pre><code data-lang="text">('s3:PutObject', 'invoices/1.pdf') -&gt; allow
+('s3:DeleteObject', 'invoices/1.pdf') -&gt; explicit deny
+('s3:PutObject', 'payroll/1.csv') -&gt; implicit deny</code></pre>
+<p>The three lines of output are the three possible answers. This is a teaching model: the real service compares full resource names and more.</p>
+  <div id="predict1"></div>
+<p>When a request is refused, resist the urge to add a star until the error goes away. Read which action and resource were denied, ask whether the job really needs them, and add exactly that. A denied request is information: it is either a missing grant or a sign that the program is doing something you did not expect.</p>
+
+  <h2><span class="n">3</span>Getting from broad to narrow</h2>
+<p>Nobody writes the perfect policy first. AWS's best practices say you may start broad while exploring and then reduce. Two tools help. IAM Access Analyzer can generate a policy from the activity recorded in CloudTrail, AWS's log of API calls. <b>Last accessed information</b> shows which permissions have not been used, so you can remove them. Test a generated policy before relying on it: an action the job performs once a year may not appear in the recorded window.</p>
+<p>Also narrow by identity. Give the report job its own role, not one shared with the web shop. A shared role has to hold the union of both needs, and a leak from either program then exposes both.</p>
+  <div id="diagram2"></div>
+<p>The forbidden call in step 3 is the part people leave out. A passing report proves the policy is not too small. Only a refused request shows it is not too big.</p>
+<p>Permissions also drift. A feature is removed from the job, but the grant that served it stays, because removing it feels risky and nobody is rewarded for it. Put a date in the calendar to read the policy again, and compare it with what the job does now. If you cannot say why a line is there, find out before the line is used by someone else.</p>
+
+  <h2><span class="n">4</span>Practice: shrink the policy</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design least-privilege IAM policies and eliminate dangerous wildcard permissions.</p>
+    <p>You can apply default deny, allow and explicit deny to a request and narrow a policy.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the principle of least privilege: scoping iam roles applies.</li>
-    <li>Author a unit test or verification script exercising the principle of least privilege: scoping iam roles.</li>
-    <li>Document team architectural conventions regarding the principle of least privilege: scoping iam roles.</li>
+    <li>Take a policy you use and replace one star with the exact actions. Then try one call it should now refuse.</li>
+    <li>Go on to <a href="0005-service-to-service-auth-mtls-oauth2.html">Lesson 05</a>, on how one service proves itself to another.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Principle of Least Privilege: Scoping IAM Roles.
+    <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">AWS IAM: How enforcement logic evaluates requests</a>, on default deny and explicit deny. Narrowing advice is from <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html">IAM best practices</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is the difference between a role and a user?", "how do I find out which actions my program calls?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -116,118 +126,128 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What does the 'Principle of Least Privilege' (PoLP) dictate in cloud and infrastructure security?",
-    a: ["Every user, application, and service must be granted only the minimum necessary permissions required to perform its specific task, and nothing more","Every developer should have full AdministratorAccess","Nobody should have access to anything","Permissions should be granted randomly"],
-    c: 0,
-    why: "Least privilege restricts access to the bare minimum required, minimizing the blast radius of any compromised identity."
-  });
+  "q": "One statement allows s3:* on invoices/*. Another denies s3:DeleteObject on everything. The order in the file is Deny first. What happens to a delete?",
+  "a": [
+    "Allowed, the last statement wins",
+    "Denied, a deny wins in any order",
+    "Allowed, the more specific rule wins"
+  ],
+  "c": 1,
+  "why": "Order does not matter in this logic. One applicable explicit deny ends the question."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Wildcard Policy (Dangerous)",
-            "lines": [
-                  "Action: '*', Resource: '*'",
-                  "Compromised service gives attacker full cloud control",
-                  "Can delete databases, create keys, steal everything"
-            ]
-      },
-      {
-            "title": "Least-Privilege Policy (Secure)",
-            "lines": [
-                  "Action: ['s3:GetObject']",
-                  "Resource: 'arn:aws:s3:::bucket/folder/*'",
-                  "Compromised service confined to single folder!"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "1. Observe",
+      "lines": [
+        "what the job",
+        "actually calls"
+      ]
+    },
+    {
+      "title": "2. Narrow",
+      "lines": [
+        "name actions and",
+        "resources"
+      ]
+    },
+    {
+      "title": "3. Test",
+      "lines": [
+        "run the job and",
+        "a forbidden call"
+      ]
+    },
+    {
+      "title": "4. Review",
+      "lines": [
+        "remove unused",
+        "permissions"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Principle of Least Privilege: Scoping IAM Roles",
-      "def execute_flow():",
-      "    # Access governance: the Principle of Least Privileg...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Principle of Least Privilege: Scoping IAM Roles"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Service Compromised"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The principle of least privilege limits the blast radius of compromise by replacing dangerous wildcard permissions with explicit {1} scoped to specific resource {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "actions"
-            ],
-            "why": "Allowed API operations like s3:GetObject"
-      },
-      {
-            "a": [
-                  "ARNs"
-            ],
-            "why": "Amazon Resource Names"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "Change POLICY so the job can write reports and read orders, and nothing else. Reports live under reports/, orders under orders/.",
+  "starter": "from fnmatch import fnmatchcase\n\nPOLICY = [\n    (\"Allow\", \"s3:*\", \"*\"),\n]\n\ndef allowed(action, resource):\n    hits = [e for e, a, r in POLICY\n            if fnmatchcase(action, a) and fnmatchcase(resource, r)]\n    return \"Allow\" in hits and \"Deny\" not in hits\n\nprint(allowed(\"s3:DeleteObject\", \"payroll/1.csv\"))\n",
+  "solution": "from fnmatch import fnmatchcase\n\nPOLICY = [\n    (\"Allow\", \"s3:PutObject\", \"reports/*\"),\n    (\"Allow\", \"s3:GetObject\", \"orders/*\"),\n]\n\ndef allowed(action, resource):\n    hits = [e for e, a, r in POLICY\n            if fnmatchcase(action, a) and fnmatchcase(resource, r)]\n    return \"Allow\" in hits and \"Deny\" not in hits\n\nprint(allowed(\"s3:DeleteObject\", \"payroll/1.csv\"))\n",
+  "tests": [
+    {
+      "code": "assert allowed(\"s3:PutObject\", \"reports/today.pdf\")",
+      "message": "The job can write a report"
+    },
+    {
+      "code": "assert allowed(\"s3:GetObject\", \"orders/17.json\")",
+      "message": "The job can read an order"
+    },
+    {
+      "code": "assert not allowed(\"s3:PutObject\", \"orders/17.json\")",
+      "message": "It cannot overwrite an order"
+    },
+    {
+      "code": "assert not allowed(\"s3:GetObject\", \"payroll/1.csv\")",
+      "message": "It cannot read payroll"
+    },
+    {
+      "code": "assert not allowed(\"s3:DeleteObject\", \"reports/today.pdf\")",
+      "message": "It cannot delete a report"
+    }
+  ],
+  "hints": [
+    "Use two Allow statements, one for each thing the job does.",
+    "Writing is s3:PutObject and reading is s3:GetObject."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is granting 'Action: *' and 'Resource: *' in an IAM policy dangerous?",
-      a: ["If the service or its API keys are compromised, the attacker inherits full administrative power across the entire cloud account","It makes cloud bills higher automatically","It makes servers run in debug mode","Wildcards are not supported in AWS"],
-      c: 0,
-      why: "Wildcard permissions grant unbounded administrative authority, maximizing the blast radius of any breach."
-    },
-    {
-      q: "What is an 'ARN' in Amazon Web Services IAM policy design?",
-      a: ["Amazon Resource Name: a globally unique identifier that specifies an exact individual resource (bucket, table, role)","A type of network cable","An AI algorithm","A programming language"],
-      c: 0,
-      why: "ARNs uniquely identify specific cloud resources to enable granular permission scoping."
-    },
-    {
-      q: "How does scoping a service to 's3:GetObject' protect against data destruction attacks like ransomware?",
-      a: ["The service lacks 's3:DeleteObject' and 's3:PutObject' permissions, making it mathematically impossible for an attacker to delete or overwrite files","It encrypts the hard drive","It turns off the internet","It deletes the bucket"],
-      c: 0,
-      why: "Without write or delete permissions, compromised credentials cannot destroy or encrypt data."
-    },
-    {
-      q: "What does an IAM 'Condition' block enforce in an access policy?",
-      a: ["Contextual constraints that must be satisfied for the policy to apply, such as requiring TLS transport or restricting source IP addresses","The weather outside the data center","The speed of the network router","The font of the JSON file"],
-      c: 0,
-      why: "Condition blocks evaluate environmental and contextual attributes before granting access."
-    }
-  ]);
+  {
+    "q": "A request matches no statement at all. What is the result?",
+    "a": [
+      "Allowed, since nothing forbids it",
+      "Denied by default",
+      "Held until someone approves it",
+      "Allowed if the job ran before"
+    ],
+    "c": 1,
+    "why": "Permission has to be granted. Silence means no."
+  },
+  {
+    "q": "Why test that a forbidden call fails?",
+    "a": [
+      "It makes the report run faster",
+      "It rotates the token",
+      "A successful job cannot show the policy is too broad",
+      "AWS requires it before a policy is saved"
+    ],
+    "c": 2,
+    "why": "A policy with a star also lets the job succeed. Only refusal shows a limit exists."
+  },
+  {
+    "q": "Why give the report job its own role?",
+    "a": [
+      "So a leak exposes only what that job needs",
+      "Roles are cheaper than users",
+      "It removes the need for a policy",
+      "Shared roles cannot read storage"
+    ],
+    "c": 0,
+    "why": "A shared role carries everyone's permissions. A separate one still needs a policy."
+  },
+  {
+    "q": "What can unused-permission data help you do?",
+    "a": [
+      "Guess a forgotten password",
+      "Recover deleted files",
+      "Encrypt the policy document at rest",
+      "Remove grants that nothing uses"
+    ],
+    "c": 3,
+    "why": "It shows what was not used in a period. Check rare tasks before removing anything."
+  }
+]);
 </script>
 </body>
 </html>

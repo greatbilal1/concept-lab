@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "containers-basics", title: "Containers & Layers",
     terms: [
-      { term: "Docker Container", def: "A lightweight, standalone, executable package of software including code, runtime, system tools, and libraries.", lesson: 1, tags: ["containers","docker"] },
-      { term: "Linux Namespaces", def: "Kernel features providing isolated workspace environments (process, network, mounts) for containers.", lesson: 1, tags: ["kernel","isolation"] },
-      { term: "OverlayFS", def: "A Union File System that merges multiple read-only image layers with an active writable container layer.", lesson: 2, tags: ["filesystem","layers"] }
+      { term: "Docker Container", def: "An ordinary process that runs in isolation, with its own filesystem and view of the system, sharing the host's kernel.", lesson: 1, tags: ["containers","docker"] },
+      { term: "Linux Namespaces", def: "Kernel feature that limits what a container's processes can see, such as other processes and network stacks.", lesson: 1, tags: ["kernel","isolation"] },
+      { term: "OverlayFS", def: "A union filesystem that presents stacked read-only layers and one writable layer as a single filesystem.", lesson: 2, tags: ["filesystem","layers"] }
     ]
   },
   {
     id: "dockerfiles", title: "Dockerfiles & Hardening",
     terms: [
-      { term: "Multi-Stage Build", def: "A Dockerfile pattern separating build-time compilers from the final lean runtime image to shrink size and CVEs.", lesson: 3, tags: ["dockerfile","builds"] },
-      { term: "Non-Root Execution", def: "Running container processes under an unprivileged user (UID 1000) rather than root to limit exploit blast radius.", lesson: 3, tags: ["security","hardening"] },
-      { term: "Distroless", def: "Minimal container images containing only the application and runtime, with zero shells, package managers, or OS tools.", lesson: 7, tags: ["security","distroless"] }
+      { term: "Multi-Stage Build", def: "A Dockerfile with several FROM lines, where the final stage copies only what it needs from earlier ones.", lesson: 3, tags: ["dockerfile","builds"] },
+      { term: "Non-Root Execution", def: "Running the container's process as an ordinary user, set with USER or --user, instead of root.", lesson: 3, tags: ["security","hardening"] },
+      { term: "Distroless", def: "Images holding only an application and its runtime dependencies, with no shell or package manager.", lesson: 7, tags: ["security","distroless"] }
     ]
   },
   {
     id: "networking-storage", title: "Networking & Storage",
     terms: [
-      { term: "User-Defined Bridge", def: "A private internal virtual network providing automatic container DNS resolution by service name.", lesson: 4, tags: ["networking","dns"] },
-      { term: "Named Volume", def: "A Docker-managed persistent storage pool decoupled from container lifecycles, ideal for production databases.", lesson: 5, tags: ["storage","volumes"] },
-      { term: "Bind Mount", def: "Mounting a specific host computer directory directly into a container, ideal for local code hot-reloading.", lesson: 5, tags: ["storage","mounts"] }
+      { term: "User-Defined Bridge", def: "A network you create on one host where containers find each other by name, apart from other containers.", lesson: 4, tags: ["networking","dns"] },
+      { term: "Named Volume", def: "Docker-managed storage with a name, which is kept when a container that uses it is removed.", lesson: 5, tags: ["storage","volumes"] },
+      { term: "Bind Mount", def: "A host directory or file mapped into a container; writable unless marked read-only.", lesson: 5, tags: ["storage","mounts"] }
     ]
   },
   {
     id: "compose-scanning", title: "Compose & Scanning",
     terms: [
-      { term: "Docker Compose", def: "A declarative tool for defining and orchestrating multi-container application stacks via compose.yaml.", lesson: 6, tags: ["orchestration","compose"] },
-      { term: "Trivy", def: "A leading open-source security scanner detecting vulnerabilities (CVEs) and misconfigurations in container images.", lesson: 7, tags: ["security","trivy"] },
-      { term: "Immutable Git SHA Tag", def: "Tagging container images with the exact commit hash (e.g. :a849f2) to guarantee deterministic rollbacks.", lesson: 8, tags: ["devops","deploy"] }
+      { term: "Docker Compose", def: "A tool that creates the services, networks and volumes described in a compose.yaml file.", lesson: 6, tags: ["orchestration","compose"] },
+      { term: "Trivy", def: "An open source scanner; for container images it looks for vulnerabilities and secrets by default.", lesson: 7, tags: ["security","trivy"] },
+      { term: "Immutable Git SHA Tag", def: "A tag named after the source commit that a team agrees never to reuse. Only a digest is fixed by content.", lesson: 8, tags: ["devops","deploy"] }
     ]
   }
 ];

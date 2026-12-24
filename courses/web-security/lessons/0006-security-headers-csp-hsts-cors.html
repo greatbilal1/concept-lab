@@ -26,71 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 06</span> · Security Headers</span>
 
   <h1 class="lesson-title">Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses</h1>
-  <p class="lesson-lede">
-    Browser defense in depth: Content Security Policy (CSP), HTTP Strict Transport Security (HSTS), and Cross-Origin Resource Sharing (CORS).
-  </p>
+  <p class="lesson-lede">You escaped every note, and one day a new page forgets. Could the browser still refuse to run the injected script? It can, if your server asked it to beforehand.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to configure CSP, HSTS, CORS, and modern browser security headers.</span>
-    <span><b>Mission link</b> Mastering security headers (csp, hsts, cors) and modern browser defenses across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write CSP and HSTS headers for the notes app and say what CORS does and does not do</span>
+    <span><b>Mission link</b> Use the browser as a second line of defence</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses</h2>
-  <p>Modern web browsers are sophisticated security operating systems with powerful built-in defense sandboxes. However, the browser will only activate these defenses if your server explicitly instructs it to do so using <strong>HTTP Security Headers</strong>.</p>
+  <h2><span class="n">1</span>Content Security Policy</h2>
+<p>Security headers are lines in the server's response that tell the browser to be stricter. A <b>Content Security Policy</b> (CSP) lists what a page is allowed to load and run. MDN describes it as defence in depth: it can protect the site even if sanitizing fails, and it is no alternative to sanitizing.</p>
+<p>A strict policy uses a <b>nonce</b>, a random value the server generates afresh for every response. Only script tags carrying that value run. Injected markup cannot know it in advance, and inline event handlers such as <code>onerror</code> are blocked.</p>
+  <pre><code data-lang="python">import secrets
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Browser defense in depth: Content Security Policy (CSP), HTTP Strict Transport Security (HSTS), and Cross-Origin Resource Sharing (CORS).
-  </div>
+def headers(nonce):
+    return {
+        "Content-Security-Policy":
+            f"default-src 'self'; script-src 'nonce-{nonce}'; object-src 'none'; base-uri 'none'",
+    }
 
+nonce = secrets.token_urlsafe(16)          # new for each response
+policy = headers("EXAMPLE123")["Content-Security-Policy"]
+print(policy.replace("; ", ";\n"))</code></pre>
+  <pre><code data-lang="text">default-src 'self';
+script-src 'nonce-EXAMPLE123';
+object-src 'none';
+base-uri 'none'</code></pre>
+<p><code>default-src</code> is the fallback for resource types you do not list. <code>'self'</code> means the page's own origin. Your template then writes the same nonce on its own script tags. Adding <code>'unsafe-inline'</code> to make errors go away gives up much of the protection. To try a policy without breaking a live site, send it as <code>Content-Security-Policy-Report-Only</code> first and read the reports.</p>
   <div id="predict1"></div>
 
-  <h2><span class="n">2</span>The Core Security Headers Suite</h2>
-  <p>The Four Essential Browser Security Headers:</p>
+  <h2><span class="n">2</span>HSTS: always HTTPS</h2>
+<p><b>HTTP Strict Transport Security</b> tells the browser to use only HTTPS for your host. After seeing it, the browser upgrades later <code>http://</code> addresses itself, for as long as <code>max-age</code> says, in seconds.</p>
+  <pre><code data-lang="http">Strict-Transport-Security: max-age=31536000; includeSubDomains</code></pre>
+<p>That is one year. The browser ignores this header if it arrives over plain HTTP, since someone in the middle could have changed it. So the very first visit is only protected if the host is on a preload list built into the browser, which has its own requirements. Think before adding <code>includeSubDomains</code>: every subdomain must then work over HTTPS. A long <code>max-age</code> is hard to take back, so start short while testing.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>CORS vs Same-Origin Policy</h2>
-  <ul><li><strong>1. Content Security Policy (CSP):</strong> Restricts trusted sources of executable code: <code>Content-Security-Policy: default-src 'self'; script-src 'self' https://trusted-cdn.com</code>. Blocks injected inline scripts and rogue third-party tracking scripts!</li><li><strong>2. HTTP Strict Transport Security (HSTS):</strong> Instructs the browser <strong>never to use unencrypted HTTP</strong> for this domain for the next year: <code>Strict-Transport-Security: max-age=31536000; includeSubDomains; preload</code>. Prevents SSL-stripping attacks.</li><li><strong>3. Cross-Origin Resource Sharing (CORS):</strong> Governs which external origins are allowed to read API responses in JavaScript. <em>Never use `Access-Control-Allow-Origin: *` with credentials!</em></li><li><strong>4. X-Content-Type-Options:</strong> <code>X-Content-Type-Options: nosniff</code>. Prevents browsers from guessing (MIME-sniffing) file types and executing uploaded images as JavaScript!</li></ul><pre><code># Complete Security Headers Middleware in Python (FastAPI):
-@app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'"
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY" # Blocks Clickjacking iframe attacks!
-    return response</code></pre><div class="callout"><p><strong>The HSTS Preload List:</strong> Submitting your domain to the official Chromium HSTS Preload list hardcodes HTTPS into all major browsers, ensuring connections are encrypted from the very first visit.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the security headers sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>CORS loosens, it does not guard</h2>
+<p>Roll headers out in steps. Start the policy in report-only mode, list what your pages really load, then tighten and enforce. Old inline scripts and <code>onclick</code> attributes are the usual obstacles; move them into script files or add the nonce to script tags. Write one test that requests a page and asserts that each expected header is present, so a change to the proxy or framework cannot silently remove them.</p>
+<p>Remember what headers cannot do. They do not check ownership, bind SQL parameters or validate a token. A site with perfect headers and a missing owner check still hands Bob's note to Alice. Treat them as a safety net under the code from the earlier lessons.</p>
+<p>By default the <b>same-origin policy</b> stops a script on one origin (scheme, host and port) from reading responses from another. <b>Cross-Origin Resource Sharing</b> (CORS) is how a server relaxes that rule, by naming who may read.</p>
+  <pre><code data-lang="http">Access-Control-Allow-Origin: https://club.example
+Access-Control-Allow-Credentials: true</code></pre>
+<p>With credentials such as cookies, the server must name an exact origin; <code>*</code> is not accepted. Do not get around this by copying whatever <code>Origin</code> arrived back into the header, because that trusts every site. Compare it with a fixed list.</p>
+<p>CORS is enforced by browsers. It does not stop a script or command-line tool from calling your server, so it is not authentication. Nor does it replace CSRF protection: some requests, like those a plain HTML form can send, go to the server without a preflight check first.</p>
+  <div id="diagram2"></div>
+<p>Send these from one place, such as a proxy or a middleware, so that no route is left out, and check the live response in your browser's network panel. A header that is configured but never sent protects nobody.</p>
+  <div id="fill3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to configure CSP, HSTS, CORS, and modern browser security headers.</p>
+    <p>You can read and write the main security headers</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where security headers (csp, hsts, cors) and modern browser defenses applies.</li>
-    <li>Author a unit test or verification script exercising security headers (csp, hsts, cors) and modern browser defenses.</li>
-    <li>Document team architectural conventions regarding security headers (csp, hsts, cors) and modern browser defenses.</li>
+    <li>Open any site's network panel and read its response headers.</li>
+    <li>Go on to <a href="0007-secure-api-design-rate-limiting-jwt.html">Lesson 07, Secure API Design</a>: limits, validation and tokens.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses.
+    MDN: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP">Content Security Policy</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security">Strict-Transport-Security</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS">CORS</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I roll out CSP on an old site?", "what triggers a preflight?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -108,136 +112,103 @@ async def add_security_headers(request: Request, call_next):
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What does a 'Content Security Policy' (CSP) header enforce in modern web browsers?",
-    a: ["It restricts which external domains and sources a browser is permitted to load scripts, styles, images, and fonts from, neutralizing XSS attacks","It copyright protects web content","It changes the font style of the website","It accelerates internet speed"],
-    c: 0,
-    why: "CSP tells browsers which sources are trusted for scripts and assets, preventing unauthorized code execution."
-  });
+  "q": "The page has the policy above. An attacker injects an img tag with an onerror handler. What happens to the handler?",
+  "a": [
+    "It runs, because images are same-origin content",
+    "The browser blocks it",
+    "It runs once"
+  ],
+  "c": 1,
+  "why": "script-src allows only nonced scripts. An inline event handler has no nonce, so it is refused."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Content-Security-Policy (CSP)",
-            "lines": [
-                  "Blocks unauthorized scripts & frames",
-                  "Neutralizes injected XSS payloads"
-            ]
-      },
-      {
-            "title": "Strict-Transport-Security (HSTS)",
-            "lines": [
-                  "Enforces 100% HTTPS connections",
-                  "Prevents SSL-stripping & man-in-the-middle"
-            ]
-      },
-      {
-            "title": "X-Frame-Options: DENY",
-            "lines": [
-                  "Prevents embedding in malicious iframes",
-                  "Neutralizes Clickjacking attacks"
-            ]
-      },
-      {
-            "title": "X-Content-Type-Options: nosniff",
-            "lines": [
-                  "Prevents MIME-type confusion attacks",
-                  "Blocks executing images as scripts"
-            ]
-      }
-]
-  });
+  TeachWidgets.diagram("#diagram2", {
+  "boxes": [
+    {
+      "title": "CSP",
+      "lines": [
+        "what this page",
+        "may run"
+      ]
+    },
+    {
+      "title": "HSTS",
+      "lines": [
+        "only HTTPS",
+        "for this host"
+      ]
+    },
+    {
+      "title": "CORS",
+      "lines": [
+        "who else may",
+        "read replies"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses",
-      "def execute_flow():",
-      "    # Browser defense in depth: Content Security Policy ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Security Headers (CSP, HSTS, CORS) and Modern Browser Defenses"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Default Browser SOP"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Broken CORS: Access-Control-Allow-Origin: *"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Content Security Policy neutralizes XSS by restricting allowed script sources, while {1} enforces permanent HTTPS and {2} blocks clickjacking iframe embedding."
-],
-    blanks: [
-      {
-            "a": [
-                  "HSTS"
-            ],
-            "why": "HTTP Strict Transport Security header"
-      },
-      {
-            "a": [
-                  "X-Frame-Options"
-            ],
-            "why": "Header preventing iframe embedding"
-      }
-]
-  });
+  TeachWidgets.fill("#fill3", {
+  "label": "Complete the header name",
+  "lines": [
+    "<0>: max-age=31536000"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "Strict-Transport-Security"
+      ],
+      "why": "This is the HSTS header. It only takes effect when delivered over HTTPS."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if an attacker injects an XSS script into a website protected by a strict 'Content-Security-Policy: default-src 'self'' header?",
-      a: ["The browser refuses to execute the inline script or load external attacker code, reporting a CSP violation in the developer console","The browser crashes","The website deletes its code","The script executes anyway"],
-      c: 0,
-      why: "CSP policies instruct browsers to refuse execution of unauthorized scripts, neutralizing XSS."
-    },
-    {
-      q: "What is an 'SSL-Stripping' attack that HSTS prevents?",
-      a: ["An attacker intercepting initial plaintext HTTP requests on public Wi-Fi to downgrade connections before encryption establishes","A computer virus that deletes SSL files","A hardware defect in network cards","A technique for speeding up Wi-Fi"],
-      c: 0,
-      why: "HSTS instructs browsers to refuse unencrypted HTTP, preventing protocol downgrade attacks."
-    },
-    {
-      q: "What is 'Clickjacking' and how does 'X-Frame-Options: DENY' stop it?",
-      a: ["Embedding a target website inside a transparent iframe so clicks hit hidden buttons; DENY tells browsers never to render the site inside an iframe","Stealing a user's mouse","Clicking too fast on a website","A broken hyperlink"],
-      c: 0,
-      why: "X-Frame-Options: DENY prevents third-party sites from framing your UI to trick users into clicking buttons."
-    },
-    {
-      q: "Why is setting 'Access-Control-Allow-Origin: *' on authenticated private API endpoints dangerous?",
-      a: ["It permits any external website on the internet to read sensitive private API responses in client-side JavaScript","It causes hard drives to fill up","It is illegal in Python","It slows down internet speed"],
-      c: 0,
-      why: "Wildcard CORS headers disable the browser's Same-Origin protection, exposing private data to any site."
-    }
-  ]);
+  {
+    "q": "What is a CSP nonce?",
+    "a": [
+      "A long password that protects the admin page of the site",
+      "A random value per response that allowed scripts carry",
+      "A list of blocked domains",
+      "A cookie flag"
+    ],
+    "c": 1,
+    "why": "It marks your own scripts. If it were reused, an attacker could copy it, so generate a new one each time."
+  },
+  {
+    "q": "Why is CSP not a replacement for escaping?",
+    "a": [
+      "It is a second layer for when escaping fails",
+      "Browsers ignore the policy once a page has loaded its scripts",
+      "It only protects images",
+      "It needs a paid certificate"
+    ],
+    "c": 0,
+    "why": "A policy limits damage; it can be too loose or missing on a page. The bug is still the unescaped output."
+  },
+  {
+    "q": "Where must an HSTS header be sent to count?",
+    "a": [
+      "Over HTTP, so that the browser learns to switch to HTTPS",
+      "In a meta tag",
+      "Over HTTPS",
+      "In a cookie"
+    ],
+    "c": 2,
+    "why": "Browsers ignore it over plain HTTP. Redirect HTTP to HTTPS and send the header there."
+  },
+  {
+    "q": "What does CORS control?",
+    "a": [
+      "Who can reach your server at all",
+      "Whether users are logged in",
+      "Which SQL runs",
+      "Which other origins' scripts may read responses"
+    ],
+    "c": 3,
+    "why": "It relaxes a browser rule. Tools outside a browser are not bound by it."
+  }
+]);
 </script>
 </body>
 </html>

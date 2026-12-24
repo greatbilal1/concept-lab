@@ -26,77 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Caching Strategies</span>
 
   <h1 class="lesson-title">Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation</h1>
-  <p class="lesson-lede">
-    High-speed data layers: Cache-Aside, Read-Through, Write-Through, Write-Behind (Write-Back), and the two hard problems: cache invalidation.
-  </p>
+  <p class="lesson-lede">A link on snip pointed to a page with a mistake. The owner fixed the target, the database shows the new address, and visitors still land on the old one. The cache never heard about the change.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design caching architectures using Cache-Aside, Write-Through, Write-Behind, and eviction policies.</span>
-    <span><b>Mission link</b> Mastering caching strategies: read-through, write-behind, and cache invalidation across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a cache-aside read and update, and say how stale an answer can be</span>
+    <span><b>Mission link</b> A cache carries the read load from Lesson 01, at the price of old answers</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation</h2>
-  <p><em>'There are only two hard things in Computer Science: cache invalidation and naming things.'</em> — Phil Karlton. A cache placed in front of a database can increase read throughput by <strong>50x</strong> and drop latency from 30ms to <strong>0.8ms</strong>. But if your caching strategy is flawed, users will read stale data or corrupt records.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    High-speed data layers: Cache-Aside, Read-Through, Write-Through, Write-Behind (Write-Back), and the two hard problems: cache invalidation.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Four Caching Patterns</h2>
-  <p>The Four Foundational Caching Patterns:</p>
-
+  <h2><span class="n">1</span>Decide what the cache is for</h2>
+<p>snip reads far more than it writes, and some links are much more popular than others. That is the shape a cache likes: the same answer is asked for again and again. A <b>cache</b> is a fast store holding copies. The database stays the owner of the truth, and anything in the cache may be thrown away at any moment.</p>
+<p>The common pattern is <b>cache-aside</b>. On a read, ask the cache. If it has the answer, that is a <b>hit</b>. If not, a <b>miss</b>, read the database and put a copy in the cache for next time. Only data that somebody asked for gets cached. Two related names describe other arrangements: with <b>read-through</b> the cache itself loads missing items, and with <b>write-behind</b> writes go to the cache first and reach the database later, which is fast and can lose writes if the cache fails before saving them. snip promised not to lose links, so write-behind is out.</p>
   <div id="diagram1"></div>
+<p>Choose the key and the value with care. For snip the key is the short code and the value is the long address, which is small, read often and rarely changed. That is a good candidate. A page that differs for every visitor, or a number that changes on every request, would be a poor one: the copy would be wrong or unused by the time anyone asked again.</p>
 
-  <h2><span class="n">3</span>Cache Eviction on Mutation</h2>
-  <ul><li><strong>1. Cache-Aside (Lazy Loading — Industry Standard):</strong> Application reads from Redis. On Miss: Reads from DB $\rightarrow$ Writes to Redis with TTL $\rightarrow$ Returns data. <em>Advantage:</em> Only requested data is cached.</li><li><strong>2. Read-Through / Write-Through:</strong> The application treats the cache as the main data store. When a write occurs, the cache updates the database <strong>synchronously</strong> before confirming. <em>Advantage:</em> Data in cache is never stale! <em>Trade-off:</em> Higher write latency.</li><li><strong>3. Write-Behind (Write-Back):</strong> Writes go directly to the fast in-memory cache, and the cache writes asynchronously to the database in batches. <em>Advantage:</em> Blazingly fast writes! <em>Hazard:</em> If the cache crashes before flushing, <strong>data is lost permanently</strong>!</li><li><strong>4. Cache Invalidation Strategies:</strong> Time-to-Live (TTL expiration), Explicit Cache Eviction on write (`cache.delete(user_id)`), and Cache Purge webhooks.</li></ul><pre><code># The Cache-Aside Pattern in Python:
-async def get_user_profile(user_id: int) -> dict:
-    cache_key = f"user:{user_id}:profile"
-    
-    # 1. Check Redis Cache first (Sub-millisecond access!)
-    cached = await redis.get(cache_key)
-    if cached:
-        return json.loads(cached) # 0.8ms CACHE HIT!
-        
-    # 2. CACHE MISS -> Fetch from PostgreSQL Database (25ms)
-    profile_data = await db.fetch_user(user_id)
-    
-    # 3. Save to Redis with 1-hour TTL & return to user
-    await redis.set(cache_key, json.dumps(profile_data), ex=3600)
-    return profile_data</code></pre><div class="callout"><p><strong>The Mutation Rule:</strong> Whenever an entity is updated in the database, explicitly <strong>evict (delete)</strong> its cache key immediately. Deleting the key forces the next read to fetch fresh data, preventing stale reads.</p></div>
+  <h2><span class="n">2</span>Watch the stale answer happen</h2>
+<p>Here the update changes the database and forgets the cache. Then the fixed version deletes the cached copy.</p>
+  <pre><code data-lang="python">database = {"q7Zp": "old-page"}
+cache = {}
 
-  <div id="trace1"></div>
+def follow(code):
+    if code not in cache:
+        cache[code] = database[code]
+        return f"{cache[code]} (miss)"
+    return f"{cache[code]} (hit)"
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the caching sentence</p>
+print(follow("q7Zp"))
+print(follow("q7Zp"))
+database["q7Zp"] = "new-page"          # update, cache forgotten
+print(follow("q7Zp"))
+cache.pop("q7Zp", None)                # invalidate
+print(follow("q7Zp"))</code></pre>
+  <pre><code data-lang="text">old-page (miss)
+old-page (hit)
+old-page (hit)
+new-page (miss)</code></pre>
+<p>The order matters. Microsoft's description of the pattern is to write the change to the data store and then invalidate the cached item. Delete first, and a reader can slip in, load the old row and cache it again just before you write.</p>
+  <div id="predict2"></div>
+<p>Where the cache lives also matters. A cache inside each app server is very quick, but deleting a key on one server leaves the old copy on the others. A shared cache gives every server the same copy and one place to delete it, at the price of a network call and one more component. For a corrected link, the shared cache is much easier to reason about.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Plan for the copy being wrong</h2>
+<p>Even in the right order, cache-aside does not guarantee that cache and database agree. A delete can fail, or another program can change the database without telling anyone. So give every entry an <b>expiry time</b>. It bounds how long a mistake can live. Pick it from the product: how long may a corrected link still go to the old page? Too short, and you keep going back to the database. Too long, and errors linger.</p>
+<p>A cache also has limited room, so it <b>evicts</b> entries, often the least recently used ones. Think about an empty cache too. After a restart every request is a miss, and the database receives the full read rate at once. If it cannot survive that, the cache has quietly become something your service cannot live without, and your design should say so.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
+<p>Measure the <b>hit rate</b>, the share of reads answered by the cache. It tells you whether the cache is earning its place and how much the database would face without it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design caching architectures using Cache-Aside, Write-Through, Write-Behind, and eviction policies.</p>
+    <p>You can choose what to cache, invalidate on write and set an expiry as a backstop.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where caching strategies: read-through, write-behind, and cache invalidation applies.</li>
-    <li>Author a unit test or verification script exercising caching strategies: read-through, write-behind, and cache invalidation.</li>
-    <li>Document team architectural conventions regarding caching strategies: read-through, write-behind, and cache invalidation.</li>
+    <li>Choose an expiry for snip and write one sentence defending it.</li>
+    <li>Go on to <a href="0005-asynchronous-messaging-queues-kafka.html">Lesson 05</a>: move slow work out of the redirect.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation.
+    <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside">Microsoft, Azure Architecture Center: Cache-Aside pattern</a>, on the update order, expiry, eviction and consistency.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what if a thousand misses arrive together?", "should a missing code be cached?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,124 +111,160 @@ async def get_user_profile(user_id: int) -> dict:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the 'Cache-Aside' (Lazy Loading) pattern in system architecture?",
-    a: ["The application checks the cache first; on a cache miss, it reads from the database, writes the result to the cache, and returns it to the user","The cache is placed on the side of the server rack","Data is cached in a browser cookie","The cache deletes all data"],
-    c: 0,
-    why: "Cache-Aside queries the cache first, lazily loading data from the database only on cache misses."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Cache-Aside (Lazy)",
-            "lines": [
-                  "App reads cache -> Miss -> Reads DB -> Saves cache",
-                  "Caches only actively queried data, resilient"
-            ]
-      },
-      {
-            "title": "2. Write-Through",
-            "lines": [
-                  "Writes update Cache & DB synchronously",
-                  "Zero stale data, higher write latency"
-            ]
-      },
-      {
-            "title": "3. Write-Behind (Write-Back)",
-            "lines": [
-                  "Writes hit Cache only -> Async batch write to DB",
-                  "Ultra-fast writes, risk of data loss on crash!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Ask cache",
+      "lines": [
+        "by short code"
+      ]
+    },
+    {
+      "title": "2. Miss",
+      "lines": [
+        "read database"
+      ]
+    },
+    {
+      "title": "3. Fill cache",
+      "lines": [
+        "with expiry"
+      ]
+    },
+    {
+      "title": "4. On update",
+      "lines": [
+        "write database",
+        "delete cache key"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation",
-      "def execute_flow():",
-      "    # High-speed data layers: Cache-Aside, Read-Through,...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Caching Strategies: Read-Through, Write-Behind, and Cache Invalidation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "User Updates Email"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "You delete the cache key first, then update the database. A read arrives in between. What happens?",
+  "a": [
+    "It gets the new address",
+    "It caches the old address again, which then stays",
+    "The update fails"
+  ],
+  "c": 1,
+  "why": "The key is empty, so the read loads the database, which still holds the old value, and caches it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The Cache-Aside pattern queries the cache first and lazily loads from the database on a miss, while explicit cache {1} on write updates prevents users from reading {2} data."
-],
-    blanks: [
-      {
-            "a": [
-                  "eviction"
-            ],
-            "why": "Deleting the cached key"
-      },
-      {
-            "a": [
-                  "stale"
-            ],
-            "why": "Outdated or obsolete"
+  TeachWidgets.trace("#trace3", {
+  "label": "An entry expires",
+  "code": [
+    "ttl = 60",
+    "saved_at = 100",
+    "for now in [110, 150, 170]:",
+    "    fresh = now - saved_at < ttl"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "now": "110"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "fresh": "True"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "now": "150"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "now": "170"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "fresh": "False"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Fix the update",
+  "task": "update changes the database but leaves the old copy in the cache. Fix it.",
+  "starter": "database = {\"a\": 1}\ncache = {}\n\ndef read(key):\n    if key not in cache:\n        cache[key] = database[key]\n    return cache[key]\n\ndef update(key, value):\n    database[key] = value\n",
+  "solution": "database = {\"a\": 1}\ncache = {}\n\ndef read(key):\n    if key not in cache:\n        cache[key] = database[key]\n    return cache[key]\n\ndef update(key, value):\n    database[key] = value\n    cache.pop(key, None)\n",
+  "tests": [
+    {
+      "code": "read(\"a\"); update(\"a\", 2); assert read(\"a\") == 2",
+      "message": "A read after an update returns the new value"
+    },
+    {
+      "code": "update(\"a\", 3); assert database[\"a\"] == 3",
+      "message": "The database is updated"
+    },
+    {
+      "code": "cache.clear(); update(\"a\", 4)",
+      "message": "Updating a key that is not cached does not crash"
+    }
+  ],
+  "hints": [
+    "Remove the key from the cache after writing.",
+    "cache.pop(key, None) does not fail when the key is missing."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What risk arises if a system uses the 'Write-Behind' (Write-Back) caching pattern and the cache node crashes before flushing to the database?",
-      a: ["Permanent data loss: writes stored only in volatile cache RAM that were not yet flushed to the persistent database are lost","The database is deleted","The server catches fire","The network speed drops"],
-      c: 0,
-      why: "Write-behind holds uncommitted mutations in volatile memory; crashes before disk sync lose data."
-    },
-    {
-      q: "Why is setting a Time-to-Live (TTL) on every cached key considered a mandatory defensive practice?",
-      a: ["It acts as a safety backstop ensuring stale data is eventually evicted even if an application bug misses an explicit cache eviction event","It makes the cache faster","It compresses the cache size","TTLs are required by Redis syntax"],
-      c: 0,
-      why: "TTLs guarantee eventual freshness, preventing orphaned or un-evicted keys from persisting forever."
-    },
-    {
-      q: "What is 'Cache Penetration' and how is it prevented?",
-      a: ["When queries for non-existent keys bypass the cache and hit the database repeatedly; prevented by caching null values or using Bloom filters","A physical break-in at a server room","A memory corruption bug","A slow network router"],
-      c: 0,
-      why: "Cache penetration occurs when requests for missing keys hit the database; caching nulls prevents repeated lookups."
-    },
-    {
-      q: "What is a 'Bloom Filter' in high-throughput caching systems?",
-      a: ["A space-efficient probabilistic data structure that tests whether an element is definitely NOT in a dataset before querying disk","A graphics rendering filter","A type of plant in an office","An audio filter"],
-      c: 0,
-      why: "Bloom filters quickly identify if a key does not exist, preventing unnecessary database lookups."
-    }
-  ]);
+  {
+    "q": "In cache-aside, what happens on a miss?",
+    "a": [
+      "The request fails",
+      "The cache loads the value by itself without the application",
+      "The write is delayed",
+      "The app reads the database and stores a copy"
+    ],
+    "c": 3,
+    "why": "The application does the loading. A cache that loads by itself is read-through."
+  },
+  {
+    "q": "In which order should an update happen?",
+    "a": [
+      "Write the database, then delete the cached copy",
+      "Delete the cached copy first, and only afterwards write the database",
+      "Only write the cache",
+      "Wait for the copy to expire"
+    ],
+    "c": 0,
+    "why": "Deleting first lets a reader put the old value back. Waiting alone leaves it stale until expiry."
+  },
+  {
+    "q": "Why set an expiry even though updates invalidate?",
+    "a": [
+      "It makes hits faster",
+      "It limits how long a missed change survives",
+      "It stops all staleness",
+      "It adds room"
+    ],
+    "c": 1,
+    "why": "It is a backstop for failed deletes and outside changes. It bounds staleness without preventing it."
+  },
+  {
+    "q": "Why does write-behind not fit snip?",
+    "a": [
+      "Writes take too long to be accepted by the cache first",
+      "It cannot cache reads",
+      "Writes can be lost before reaching the database",
+      "It needs more shards"
+    ],
+    "c": 2,
+    "why": "snip promised that created links are never lost. Write-behind is usually fast, which is its appeal."
+  }
+]);
 </script>
 </body>
 </html>

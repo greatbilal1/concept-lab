@@ -26,75 +26,76 @@
   <span class="lesson-kicker"><span class="n">Lesson 04</span> · Session Storage</span>
 
   <h1 class="lesson-title">Distributed Context and Session Storage (Redis, PostgreSQL)</h1>
-  <p class="lesson-lede">
-    Managing multi-turn state: stateless app servers, fast sliding session windows in Redis, persistent archival in PostgreSQL, and context pruning.
-  </p>
+  <p class="lesson-lede">A Globex user asks DeskBot about their laptop, then says "order one". The second request lands on a different server, which replies: "Order what?" Where should a conversation live?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to architect distributed context and session memory across Redis and PostgreSQL.</span>
-    <span><b>Mission link</b> Mastering distributed context and session storage (redis, postgresql) across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Store history in a shared place, let it expire, and send only what fits</span>
+    <span><b>Mission link</b> Any server must be able to continue any conversation</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Distributed Context and Session Storage (Redis, PostgreSQL)</h2>
-  <p>In a production Kubernetes cluster with 20 backend pods, User Turn 1 might hit Pod A, while User Turn 2 hits Pod B. If you store conversation messages in a local Python list (`session_history = []`), <strong>Pod B has zero memory of Turn 1</strong>! Modern AI backends must be completely <strong>stateless</strong>.</p>
+  <h2><span class="n">1</span>Memory in the process is a trap</h2>
+<p>A model has no memory between calls. Your program sends the earlier turns again each time. The first version of a bot usually keeps them in a dictionary inside the server process. It works with one server. With two, the next request may go to the other one, which has an empty dictionary. A restart or deploy empties it too.</p>
+  <pre><code data-lang="python">servers = [{}, {}]
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Managing multi-turn state: stateless app servers, fast sliding session windows in Redis, persistent archival in PostgreSQL, and context pruning.
-  </div>
+def handle(server, session, text):
+    history = servers[server].setdefault(session, [])
+    history.append(text)
+    return history
 
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Two-Tier Session Architecture</h2>
-  <p>The <strong>Two-Tier Distributed Context Architecture</strong>:</p>
-
+print(handle(0, "g1", "My laptop is broken"))
+print(handle(1, "g1", "Order one"))</code></pre>
+  <pre><code data-lang="text">['My laptop is broken']
+['Order one']</code></pre>
+<p>The second server saw only half the conversation. The twelve-factor app guide says processes should be stateless and share nothing, and that sticky sessions, which pin a user to one server, should never be relied upon. It suggests a datastore with expiry, such as Redis, for session data.</p>
+<p>So each request starts by loading the history from the shared store and ends by saving the new turns. Call this hydration. Redis is a common choice for the hot, short-lived copy. A database such as PostgreSQL holds the permanent record you may need for audit or for showing old chats.</p>
   <div id="diagram1"></div>
 
-  <h2><span class="n">3</span>Sliding Window Context Pruning</h2>
-  <ul><li><strong>1. Tier 1: Fast Ephemeral Session Cache (Redis):</strong> Stores the active sliding window of the last 10-20 turns in Redis Lists or JSON. Retrievable in <strong>under 2 milliseconds</strong>. Configured with a 7-day TTL.</li><li><strong>2. Tier 2: Persistent Relational History (PostgreSQL):</strong> Stores complete immutable conversation transcripts, user metadata, token counts, and feedback scores for long-term audits and analytics.</li><li><strong>3. Context Pruning & Summarization:</strong> When a conversation exceeds the model's optimal window (e.g. $> 8,000$ tokens), a background worker summarizes older turns into a compact paragraph: <code>[Summary of Turns 1-15] + [Verbatim Turns 16-20]</code>.</li></ul><pre><code># The Stateless Session Hydration Pattern:
-async def chat_endpoint(session_id: str, new_user_message: str):
-    # 1. Hydrate active session window from Redis in 1.5ms
-    active_history = await redis.lrange(f"session:{session_id}:window", 0, -1)
-    
-    # 2. Append new message & call LLM
-    response = await llm_generate(active_history + [new_user_message])
-    
-    # 3. Asynchronously update Redis window & persist to PostgreSQL
-    await redis.rpush(f"session:{session_id}:window", new_user_message, response.text)
-    asyncio.create_task(db.save_message_pair(session_id, new_user_message, response.text))
-    
-    return {"answer": response.text}</code></pre><div class="callout"><p><strong>The Stateless Rule:</strong> Application pods must be cattle, not pets. Any pod should be able to crash or restart without losing a single token of user conversation state.</p></div>
+  <h2><span class="n">2</span>Keys and expiry</h2>
+<p>Put the tenant in the key, such as <code>chat:globex:g1</code>. Two tenants can then use the same session ID without meeting, and you can find everything belonging to one of them. Take the tenant from the signed-in user, never from a field the browser sends.</p>
+<p>Idle chats should disappear. Redis's <code>EXPIRE</code> command gives a key a time to live, after which it is deleted. A detail from its documentation bites people: <code>SET</code> overwrites the value and clears the timeout, while commands that change a value in place, such as pushing to a list with <code>LPUSH</code>, leave the timeout alone. So a chat stored as a list does not extend its life just because someone is typing. Call <code>EXPIRE</code> again after each turn.</p>
+  <pre><code data-lang="python"># Needs: pip install redis, and a running Redis server
+import redis
 
-  <div id="trace1"></div>
+r = redis.Redis()
+key = "chat:globex:g1"
+r.rpush(key, "My laptop is broken")
+r.expire(key, 1800)   # 30 minutes from the latest turn</code></pre>
+  <div id="predict2"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the session storage sentence</p>
+  <h2><span class="n">3</span>Send only what fits</h2>
+<p>History grows with every turn, and you pay for every token you resend. At some point you must choose what to leave out. The simplest rule is to keep the newest turns that fit a budget. A richer rule summarises the older ones into a short note. Summaries can lose details, so keep the full text in the database even when you send less of it.</p>
+<p>The trace counts words as a rough stand-in for tokens. Real counts come from your provider's tokenizer or usage reply.</p>
+  <div id="trace3"></div>
+  <div id="lab4"></div>
 
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Forgetting on purpose</h2>
+<p>Expiry is for the working copy. It is not a full deletion policy. If the permanent record lives in a database, those rows stay until your own code removes them, so decide how long to keep them and who may read them. A user or a customer company may ask for their chats to be deleted, and you will need to find every copy: the Redis key, the database rows, any saved summaries and whatever reached your logs.</p>
+<p>Test the handover too. Send one turn to one server process and the next turn to another, or restart the process between them. If the second answer still knows what the first turn said, your state really lives outside the process. If it does not, something is still being kept in memory.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to architect distributed context and session memory across Redis and PostgreSQL.</p>
+    <p>You can load a session by tenant and ID, expire idle ones, and trim history to a budget</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where distributed context and session storage (redis, postgresql) applies.</li>
-    <li>Author a unit test or verification script exercising distributed context and session storage (redis, postgresql).</li>
-    <li>Document team architectural conventions regarding distributed context and session storage (redis, postgresql).</li>
+    <li>Decide how long an idle chat in your app should live, and why.</li>
+    <li>Go on to <a href="0005-rate-limiting-throttling-fair-share.html">Lesson 05</a> to stop one tenant taking all the capacity.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Distributed Context and Session Storage (Redis, PostgreSQL).
+    <a href="https://redis.io/docs/latest/commands/expire/">Redis documentation: EXPIRE</a>, on what clears or keeps a timeout. Stateless processes are covered in <a href="https://12factor.net/processes">The Twelve-Factor App: Processes</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "should history go in Redis or only in a database?", "how do I delete one user's chats?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -111,125 +112,193 @@ async def chat_endpoint(session_id: str, new_user_message: str):
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Why must AI conversation history be stored in an external distributed data store rather than server local memory?",
-    a: ["In distributed cloud architectures, user requests hit different server instances; external stores ensure conversation state is available on any node","Server memory cannot store text","Local memory is illegal under GDPR","External stores make models smarter"],
-    c: 0,
-    why: "Stateless application nodes rely on centralized stores (Redis/Postgres) so any node can serve any turn of a conversation."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Tier 1: Redis In-Memory Cache (1ms)",
-            "lines": [
-                  "Active sliding window of last 10 turns",
-                  "Hydrates prompt context instantly on any pod",
-                  "Configured with 7-day rolling TTL"
-            ]
-      },
-      {
-            "title": "Tier 2: PostgreSQL Persistent Store",
-            "lines": [
-                  "Complete immutable conversation audit trail",
-                  "Stores token spend, feedback, & timestamps",
-                  "Used for analytics & long-term history"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Request",
+      "lines": [
+        "tenant + session",
+        "ID"
+      ]
+    },
+    {
+      "title": "2. Load",
+      "lines": [
+        "recent turns",
+        "from Redis"
+      ]
+    },
+    {
+      "title": "3. Model",
+      "lines": [
+        "history plus",
+        "new question"
+      ]
+    },
+    {
+      "title": "4. Save",
+      "lines": [
+        "append turns,",
+        "reset expiry"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Distributed Context and Session Storage (Redis, PostgreSQL)",
-      "def execute_flow():",
-      "    # Managing multi-turn state: stateless app servers, ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Distributed Context and Session Storage (Redis, PostgreSQL)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Summary of Older Turns"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Verbatim Recent Turns"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "A key has 60 seconds left. You overwrite it with a plain SET. What is its lifetime now?",
+  "a": [
+    "60 seconds",
+    "A fresh 60 seconds",
+    "No expiry at all"
+  ],
+  "c": 2,
+  "why": "SET replaces the value and clears the timeout, so the key stays until something removes it."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Stateless AI platforms store active sliding conversation windows in {1} for sub-2ms retrieval while archiving complete transcripts in {2} for persistence."
-],
-    blanks: [
-      {
-            "a": [
-                  "Redis"
-            ],
-            "why": "In-memory key-value store"
-      },
-      {
-            "a": [
-                  "PostgreSQL"
-            ],
-            "why": "Relational database system"
+  TeachWidgets.trace("#trace3", {
+  "label": "Keep the newest turns",
+  "code": [
+    "turns = [\"laptop broken yesterday\", \"which model\", \"the 14 inch\", \"order one\"]",
+    "kept = []",
+    "used = 0",
+    "for turn in reversed(turns):",
+    "    size = len(turn.split())",
+    "    if used + size > 6:",
+    "        break",
+    "    kept.insert(0, turn)",
+    "    used += size",
+    "print(kept)"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "kept": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "used": "0"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "'order one'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "kept": "['order one']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "used": "2"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "'the 14 inch'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "kept": "['the 14 inch', 'order one']"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "used": "5"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "turn": "'which model'"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Trim by budget",
+  "task": "Write trim so it returns the newest turns whose total word count is at most budget, oldest first. It must not skip a turn and take an older one.",
+  "starter": "def trim(turns, budget):\n    return turns[:budget]\n\nprint(trim([\"a b c\", \"d e\", \"f\"], 3))\n",
+  "solution": "def trim(turns, budget):\n    kept, used = [], 0\n    for turn in reversed(turns):\n        size = len(turn.split())\n        if used + size > budget:\n            break\n        kept.insert(0, turn)\n        used += size\n    return kept\n\nprint(trim([\"a b c\", \"d e\", \"f\"], 3))\n",
+  "tests": [
+    {
+      "code": "assert trim([\"a b c\", \"d e\", \"f\"], 3) == [\"d e\", \"f\"]",
+      "message": "The newest turns are kept, oldest first"
+    },
+    {
+      "code": "assert trim([\"a\", \"b c d\", \"e\"], 2) == [\"e\"]",
+      "message": "Stops at the first turn that does not fit"
+    },
+    {
+      "code": "assert trim([\"a b\"], 1) == []",
+      "message": "A turn over the budget is left out"
+    }
+  ],
+  "hints": [
+    "Walk the list from the end with reversed().",
+    "Break as soon as adding a turn would pass the budget."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is keeping application backend pods completely stateless essential for autoscaling?",
-      a: ["Pods can scale from 2 to 50 instances dynamically during traffic surges without worrying about which specific pod holds a user's session","Stateless pods use no electricity","Stateful pods cannot run Python","It is required by copyright law"],
-      c: 0,
-      why: "Statelessness allows load balancers to distribute traffic freely across any available container instance."
-    },
-    {
-      q: "What is the purpose of sliding window context pruning in long chat sessions?",
-      a: ["It prevents the prompt from growing indefinitely into tens of thousands of tokens, controlling costs and avoiding context window overflow","It deletes old customer accounts","It changes the font size","It translates text to Spanish"],
-      c: 0,
-      why: "Sliding windows bound token consumption and keep prompt sizes predictable."
-    },
-    {
-      q: "How does using an asynchronous background task (e.g. asyncio.create_task) to write to PostgreSQL optimize user response times?",
-      a: ["The response is returned to the user immediately after writing to fast Redis, without waiting for the slower disk database write to complete","It makes the database free","It turns off logging","It encrypts the hard drive"],
-      c: 0,
-      why: "Decoupling persistent database writes from the critical path minimizes user latency."
-    },
-    {
-      q: "What Redis data structure is commonly used to maintain a rolling sliding window of messages?",
-      a: ["Redis Lists (using RPUSH and LTRIM commands)","Redis Bitmaps","Redis HyperLogLog","Redis Streams only"],
-      c: 0,
-      why: "RPUSH combined with LTRIM maintains a fixed-capacity list of recent messages with O(1) performance."
-    }
-  ]);
+  {
+    "q": "Why did the second server not understand \"Order one\"?",
+    "a": [
+      "It was slower",
+      "Its own memory did not hold the first turn",
+      "The model forgot the user",
+      "The session ID changed between the two requests"
+    ],
+    "c": 1,
+    "why": "History was kept inside one process. The session ID was the same, and the model never remembers between calls."
+  },
+  {
+    "q": "Where should the tenant in a session key come from?",
+    "a": [
+      "The signed-in identity on the server",
+      "A hidden form field sent by the browser",
+      "The question text",
+      "The model's answer"
+    ],
+    "c": 0,
+    "why": "Anything the browser sends can be edited, which would let one tenant read another's chat."
+  },
+  {
+    "q": "You RPUSH a new turn to a list that has a timeout. What happens to the timeout?",
+    "a": [
+      "It resets to the full value",
+      "It is removed",
+      "It is left as it was",
+      "The list is deleted"
+    ],
+    "c": 2,
+    "why": "Changing a value in place keeps the timeout, so call EXPIRE again if you want to extend it."
+  },
+  {
+    "q": "What is the cost of summarising old turns?",
+    "a": [
+      "Redis stops expiring keys",
+      "Keys must be renamed",
+      "Servers need sticky sessions",
+      "Details can be lost"
+    ],
+    "c": 3,
+    "why": "A summary is shorter because it drops things. Keep the full text elsewhere."
+  }
+]);
 </script>
 </body>
 </html>

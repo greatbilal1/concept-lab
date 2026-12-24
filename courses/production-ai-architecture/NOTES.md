@@ -1,3 +1,3 @@
 # Notes — Production AI Architecture
 
-Never run long-running model inference inside synchronous web request threads. Decouple fast streaming from background jobs, enforce multi-tenant vector filtering, and keep application nodes stateless.
+One running example: DeskBot, a help-desk assistant with two tenants, Acme and Globex. Timings, quotas and word budgets in the lessons are invented for practice. Samples needing a server or package (Celery, Redis, PostgreSQL) are shown, not run.

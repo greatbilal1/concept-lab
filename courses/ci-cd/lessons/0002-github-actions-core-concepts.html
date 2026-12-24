@@ -26,87 +26,80 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · GitHub Actions</span>
 
   <h1 class="lesson-title">GitHub Actions Core Concepts: Workflows, Jobs, and Steps</h1>
-  <p class="lesson-lede">
-    Inside GitHub Actions: YAML workflow schemas (`.github/workflows/`), triggers (`on: push, pull_request`), runners, jobs, and steps.
-  </p>
+  <p class="lesson-lede">You have a test for the coupon bug. It catches nothing on the day you forget to run it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to author and configure GitHub Actions workflows, jobs, steps, and triggers.</span>
-    <span><b>Mission link</b> Mastering github actions core concepts: workflows, jobs, and steps across modern software engineering</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Read a workflow file and say what runs, when, where and in which order</span>
+    <span><b>Mission link</b> The workflow is where every later gate and deploy step lives</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of GitHub Actions Core Concepts: Workflows, Jobs, and Steps</h2>
-  <p>GitHub Actions is the premier cloud-native CI/CD automation engine. It allows developers to define automated workflows that trigger on any GitHub event (pull request, push, issue creation, release tag). Workflows are defined declaratively in YAML files placed under <code>.github/workflows/</code>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Inside GitHub Actions: YAML workflow schemas (`.github/workflows/`), triggers (`on: push, pull_request`), runners, jobs, and steps.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>GitHub Actions Execution Hierarchy</h2>
-  <p>The Anatomy of a GitHub Actions Workflow:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Job Dependency Chaining</h2>
-  <ul><li><strong>1. Workflows:</strong> The top-level automated process defined in a `.yml` file. Governed by <strong>Triggers</strong>: <code>on: [push, pull_request]</code>.</li><li><strong>2. Jobs:</strong> Independent units of work running on separate virtual machines (Runners, e.g. `runs-on: ubuntu-latest`). By default, <strong>Jobs run in parallel!</strong> Use `needs: [job_a]` to define sequential dependencies.</li><li><strong>3. Steps:</strong> Sequential tasks executed inside a single Job's runner. Steps can run shell scripts (`run: pytest`) or invoke pre-built community actions (`uses: actions/checkout@v4`).</li><li><strong>4. Environment & Secrets:</strong> Securely inject API keys and cloud credentials using repository secrets: <code>${{ secrets.PROD_API_KEY }}</code>.</li></ul><pre><code># Complete Production CI Workflow (.github/workflows/ci.yml):
-name: Continuous Integration
-on:
-  pull_request:
-    branches: [main]
-
+  <h2><span class="n">1</span>A check that runs itself</h2>
+<p><b>GitHub Actions</b> runs your commands when something happens in a repository. The instructions are a YAML file in <code>.github/workflows</code>. This one tests the shop's <code>total</code> function on every pull request.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository. Save as .github/workflows/ci.yml
+name: CI
+on: [pull_request]
 jobs:
-  test-and-lint:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository code
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+      - run: python -m unittest</code></pre>
+<p>Read it from the top. The <b>event</b> under <code>on</code> says when to run. Each entry under <code>jobs</code> is a <b>job</b>. <code>runs-on</code> picks its <b>runner</b>, the machine that does the work. The <b>steps</b> run in order. A step with <code>run</code> is a shell command. A step with <code>uses</code> calls an <b>action</b>, a reusable piece someone has already written.</p>
+  <div id="diagram1"></div>
+<p>The first step matters more than it looks. A GitHub-hosted runner starts as a fresh virtual machine, so your code is not there until <code>actions/checkout</code> fetches it. The same freshness is why a test that passes only because of a file on your laptop fails here.</p>
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+  <h2><span class="n">2</span>Jobs run side by side</h2>
+<p>Steps within one job share a runner, so one step can build a file and the next can use it. Jobs are different. Each gets its own runner, and by default jobs have no dependencies and run in parallel. Writing a job lower in the file does not make it run later.</p>
+<p>To order them, give a job <code>needs</code>. It then waits for the named job to succeed. If that job fails or is skipped, the dependent job is skipped as well, unless you add a condition that says otherwise.</p>
+  <pre><code data-lang="yaml"># Needs: a GitHub repository
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "test"
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "deploy"</code></pre>
+  <div id="predict2"></div>
+<p>When a run fails, read it in the same order you read the file. Which event started it? Which job is red? Which step inside that job stopped first? The log is grouped by job and step, so these three questions usually take you to the line that matters without scrolling through everything else.</p>
+<p>Keep the first workflow this small. It checks out the code, sets up Python and runs the tests, and nothing more. Add a second job only when you can say what it waits for and why. A workflow you can explain line by line is much easier to repair than one copied whole from somewhere else.</p>
 
-      - name: Execute automated test suite
-        run: pytest --maxfail=1 -v</code></pre><div class="callout"><p><strong>The Parallel Job Secret:</strong> Because Jobs run in parallel on separate runners, split your linting, unit tests, and security scans into distinct jobs to execute them concurrently!</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the GitHub Actions sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>The order, worked out</h2>
+<p>You can work out the order from <code>needs</code> alone. In each round, every job whose needs are already done can start. The model below is not GitHub's code, only the same rule in a few lines of Python.</p>
+  <div id="trace3"></div>
+<p>Lint and test start together. Deploy waits for both. This shape saves time, because the slower of the two checks sets the wait rather than their sum.</p>
+  <div id="fill4"></div>
+<p>One habit is worth starting now. An action is someone else's code running with access to your job. A tag such as <code>v7</code> can be moved by its owner, so GitHub's security guide recommends pinning third-party actions to a full commit SHA. The examples here use tags to stay readable.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to author and configure GitHub Actions workflows, jobs, steps, and triggers.</p>
+    <p>You can name the event, jobs, runners and steps in a workflow, and order jobs with needs.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where github actions core concepts: workflows, jobs, and steps applies.</li>
-    <li>Author a unit test or verification script exercising github actions core concepts: workflows, jobs, and steps.</li>
-    <li>Document team architectural conventions regarding github actions core concepts: workflows, jobs, and steps.</li>
+    <li>Add the workflow above to a repository with one unittest file, open a pull request, and read the log of each step.</li>
+    <li>Go on to <a href="0003-automated-testing-linting-gates.html">Lesson 03</a>, where a failing check stops the merge.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for GitHub Actions Core Concepts: Workflows, Jobs, and Steps.
+    <a href="https://docs.github.com/en/actions/get-started/understand-github-actions">GitHub Docs: Understanding GitHub Actions</a>, on workflows, events, jobs, steps, actions and runners.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "what is the difference between run and uses?", "can two jobs share files?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -123,132 +116,168 @@ jobs:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the hierarchy of execution units in a GitHub Actions workflow?",
-    a: ["A Workflow contains one or more parallel Jobs; each Job runs on an isolated Runner and executes a sequence of sequential Steps","Steps contain Jobs, which contain Workflows","Workflows run on the user's laptop","Jobs only run on Saturdays"],
-    c: 0,
-    why: "Workflows orchestrate Jobs (running on distinct virtual runners), which in turn execute sequential Steps."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. Workflow (.yml)",
-            "lines": [
-                  "Triggered on: push to main / pull_request",
-                  "Orchestrates top-level pipeline"
-            ]
-      },
-      {
-            "title": "2. Parallel Jobs (ubuntu-latest)",
-            "lines": [
-                  "Job A: Lint & Formatting (Ruff)",
-                  "Job B: Unit Tests (pytest)",
-                  "Run concurrently on separate VMs!"
-            ]
-      },
-      {
-            "title": "3. Sequential Steps",
-            "lines": [
-                  "Step 1: actions/checkout@v4",
-                  "Step 2: setup-python@v5",
-                  "Step 3: run: pytest"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Event",
+      "lines": [
+        "a pull request",
+        "is opened"
+      ]
+    },
+    {
+      "title": "2. Workflow",
+      "lines": [
+        "ci.yml is read"
+      ]
+    },
+    {
+      "title": "3. Job",
+      "lines": [
+        "gets a fresh",
+        "runner"
+      ]
+    },
+    {
+      "title": "4. Steps",
+      "lines": [
+        "checkout, setup,",
+        "run tests"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing GitHub Actions Core Concepts: Workflows, Jobs, and Steps",
-      "def execute_flow():",
-      "    # Inside GitHub Actions: YAML workflow schemas (`.gi...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "GitHub Actions Core Concepts: Workflows, Jobs, and Steps"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Job 1: Test & Lint"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Job 2: Deploy to Staging"
-            }
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Remove the line needs: test. The test job then fails after one minute. What happens to deploy?",
+  "a": [
+    "It is skipped",
+    "It runs anyway",
+    "It waits for a fix"
+  ],
+  "c": 1,
+  "why": "Without needs, the two jobs are unrelated and run side by side. Position in the file gives no ordering."
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "GitHub Actions workflows run on event triggers, executing parallel {1} across isolated virtual machines that execute sequential {2} of code and actions."
-],
-    blanks: [
-      {
-            "a": [
-                  "jobs"
-            ],
-            "why": "Independent computational units running on VMs"
-      },
-      {
-            "a": [
-                  "steps"
-            ],
-            "why": "Sequential commands or actions inside a job"
+  TeachWidgets.trace("#trace3", {
+  "label": "Which jobs start in each round",
+  "code": [
+    "needs = {\"lint\": [], \"test\": [], \"deploy\": [\"lint\", \"test\"]}",
+    "done = []",
+    "while len(done) < len(needs):",
+    "    ready = [j for j in needs if j not in done and all(n in done for n in needs[j])]",
+    "    print(ready)",
+    "    done += ready"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "done": "[]"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "ready": "['lint', 'test']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "done": "['lint', 'test']"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "ready": "['deploy']"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "done": "['lint', 'test', 'deploy']"
+      }
+    }
+  ]
+});
+
+  TeachWidgets.fill("#fill4", {
+  "label": "Complete the workflow lines",
+  "lines": [
+    "The file lives in .github/<0>",
+    "A job waits for another with <1>: test",
+    "A step that calls an action starts with <2>:"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "workflows"
+      ],
+      "why": "GitHub looks for workflow files in .github/workflows."
+    },
+    {
+      "a": [
+        "needs"
+      ],
+      "why": "needs names the jobs that must succeed first."
+    },
+    {
+      "a": [
+        "uses"
+      ],
+      "why": "uses calls an action; run executes a shell command."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What directory must GitHub Actions workflow YAML files be stored in within a Git repository?",
-      a: [".github/workflows/",".git/actions/","/etc/github/","/workflows/"],
-      c: 0,
-      why: "GitHub specifically parses workflow configuration files located in the .github/workflows directory."
-    },
-    {
-      q: "By default, do multiple jobs defined inside the same GitHub Actions workflow run sequentially or in parallel?",
-      a: ["In parallel on separate virtual runner instances, unless explicit dependencies are defined using the 'needs' keyword","Sequentially one after another","Only one job can ever run","In alphabetical order"],
-      c: 0,
-      why: "GitHub Actions executes jobs concurrently by default to minimize total pipeline duration."
-    },
-    {
-      q: "What does the action 'actions/checkout@v4' do inside a workflow step?",
-      a: ["It clones the repository code into the runner's workspace so subsequent steps can access and test the project files","It checks out a library book","It logs out of GitHub","It pays for GitHub servers"],
-      c: 0,
-      why: "actions/checkout clones the current Git repository into the runner environment."
-    },
-    {
-      q: "How can you securely pass a third-party API key to a GitHub Actions step without hardcoding it in YAML?",
-      a: ["Store the credential in GitHub Repository Secrets and reference it via '${{ secrets.MY_SECRET_KEY }}'","Type the secret into a public commit message","Save it in a public text file in the repo","Email the secret to GitHub support"],
-      c: 0,
-      why: "Repository secrets encrypt sensitive credentials and inject them securely into ephemeral runner environments."
-    }
-  ]);
+  {
+    "q": "What decides when a workflow runs?",
+    "a": [
+      "The runs-on line",
+      "The events listed under on",
+      "The name of the file",
+      "The first step"
+    ],
+    "c": 1,
+    "why": "on lists the events. runs-on only picks the machine."
+  },
+  {
+    "q": "Two jobs have no needs. How do they run?",
+    "a": [
+      "Top one first",
+      "In parallel, each on its own runner",
+      "In parallel on one shared runner, so they see each other's files",
+      "Only the first one"
+    ],
+    "c": 1,
+    "why": "Separate jobs get separate runners, so files do not carry over by themselves."
+  },
+  {
+    "q": "A job's tests cannot find your source files. What is the likely cause?",
+    "a": [
+      "The checkout step is missing from the job",
+      "needs is missing",
+      "The runner is too small",
+      "on is wrong"
+    ],
+    "c": 0,
+    "why": "A fresh runner has none of your code until a step fetches it."
+  },
+  {
+    "q": "When is a full commit SHA better than a tag for an action?",
+    "a": [
+      "It is shorter",
+      "It updates itself whenever the author publishes a fix, with no work from you",
+      "It cannot be moved to different code",
+      "It runs faster"
+    ],
+    "c": 2,
+    "why": "A SHA names one exact commit. That is also why you must update it on purpose."
+  }
+]);
 </script>
 </body>
 </html>

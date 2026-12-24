@@ -25,33 +25,33 @@ window.TeachGlossary = [
   {
     id: "blast-radius", title: "Blast Radius & Sandboxing",
     terms: [
-      { term: "Autonomous Blast Radius", def: "The maximum potential real-world harm, data loss, or financial cost that can occur if an agent malfunctions.", lesson: 1, tags: ["agents","risk"] },
-      { term: "Tool Sandboxing", def: "Isolating tool and code execution inside disposable, unprivileged containers with read-only filesystems.", lesson: 2, tags: ["sandboxing","docker"] },
-      { term: "gVisor", def: "Google's open-source application kernel virtualizing Linux system calls in user space for container isolation.", lesson: 2, tags: ["tools","sandboxing"] }
+      { term: "Autonomous Blast Radius", def: "Everything that could happen if every tool an agent holds were used in the worst way.", lesson: 1, tags: ["agents","risk"] },
+      { term: "Tool Sandboxing", def: "Running a tool inside a boundary the operating system enforces, limiting files, network, privileges and resources.", lesson: 2, tags: ["sandboxing","docker"] },
+      { term: "gVisor", def: "An open-source application kernel that serves a sandboxed program's system calls, adding a layer between it and the host kernel.", lesson: 2, tags: ["tools","sandboxing"] }
     ]
   },
   {
     id: "permissions-egress", title: "Permissions & Egress",
     terms: [
-      { term: "Read-Only Database Role", def: "A database account restricted strictly to SELECT operations, preventing write or delete mutations.", lesson: 3, tags: ["databases","permissions"] },
-      { term: "Server-Side Request Forgery", def: "An attack tricking an agent's web tool into fetching internal private IP addresses or cloud metadata (SSRF).", lesson: 4, tags: ["network","ssrf"] },
-      { term: "Cloud Metadata IP", def: "The link-local address 169.254.169.254 used by cloud instances to retrieve temporary IAM credentials.", lesson: 4, tags: ["cloud","metadata"] }
+      { term: "Read-Only Database Role", def: "A database account granted only read access, so the database itself refuses writes.", lesson: 3, tags: ["databases","permissions"] },
+      { term: "Server-Side Request Forgery", def: "Getting a server to send a request to a place the requester could not reach directly (SSRF).", lesson: 4, tags: ["network","ssrf"] },
+      { term: "Cloud Metadata IP", def: "The link-local address 169.254.169.254, where some cloud servers expose details about themselves, including temporary credentials.", lesson: 4, tags: ["cloud","metadata"] }
     ]
   },
   {
     id: "gates-hijacking", title: "Human Gates & Loops",
     terms: [
-      { term: "Confirmation Gate", def: "A security checkpoint pausing autonomous agent execution on high-risk actions until approved by a human.", lesson: 5, tags: ["governance","human"] },
-      { term: "Approval Fatigue", def: "The phenomenon where excessive low-value confirmation prompts cause users to approve requests mindlessly.", lesson: 5, tags: ["ux","security"] },
-      { term: "Trajectory Hijacking", def: "Corrupting an agent's ReAct loop via malicious instructions embedded in tool observations.", lesson: 6, tags: ["attacks","trajectories"] }
+      { term: "Confirmation Gate", def: "A pause before a high-impact action until a person approves that exact call.", lesson: 5, tags: ["governance","human"] },
+      { term: "Approval Fatigue", def: "Approving without reading because too many prompts ask about harmless actions.", lesson: 5, tags: ["ux","security"] },
+      { term: "Trajectory Hijacking", def: "Text read during a task, such as a web page, steering the agent's later tool calls.", lesson: 6, tags: ["attacks","trajectories"] }
     ]
   },
   {
     id: "auditing", title: "Auditing & Architecture",
     terms: [
-      { term: "Goal Invariance Anchor", def: "Re-injecting the immutable root user objective at the top of every turn prompt to resist hijacking.", lesson: 6, tags: ["defense","prompts"] },
-      { term: "WORM Storage", def: "Write Once, Read Many storage ensuring audit logs cannot be altered, overwritten, or deleted.", lesson: 7, tags: ["compliance","storage"] },
-      { term: "Secure Agent Environment", def: "A multi-layered architecture unifying sandboxes, read-only tools, egress proxies, and human gates.", lesson: 8, tags: ["architecture","systems"] }
+      { term: "Goal Invariance Anchor", def: "Repeating the original task in the prompt. It may help the model stay on task but enforces nothing; code must restrict the tools.", lesson: 6, tags: ["defense","prompts"] },
+      { term: "WORM Storage", def: "Write once, read many: storage where saved records cannot be changed.", lesson: 7, tags: ["compliance","storage"] },
+      { term: "Secure Agent Environment", def: "A setup where every tool call passes one gate, with sandbox, permissions, approval and logging around it.", lesson: 8, tags: ["architecture","systems"] }
     ]
   }
 ];

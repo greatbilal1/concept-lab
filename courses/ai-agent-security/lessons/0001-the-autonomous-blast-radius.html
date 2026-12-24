@@ -26,74 +26,75 @@
   <span class="lesson-kicker"><span class="n">Lesson 01</span> · Blast Radius</span>
 
   <h1 class="lesson-title">The Autonomous Blast Radius: When Models Can Execute Actions</h1>
-  <p class="lesson-lede">
-    From text generators to autonomous actors: understanding the expanding blast radius when LLMs are granted tool-execution capabilities.
-  </p>
+  <p class="lesson-lede">A bike shop gives its help-desk assistant a tool to look up orders. To save time, someone also hands it the refund tool and the delete-customer tool. One odd reply from the model later, a customer is gone.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You understand the blast radius of autonomous agency and the principles of permission bounding.</span>
-    <span><b>Mission link</b> Mastering the autonomous blast radius: when models can execute actions across modern software engineering</span>
+    <span><b>Time</b> ~12 min</span>
+    <span><b>Win</b> List what an agent's tools can do at worst, and cut that list down</span>
+    <span><b>Mission link</b> You cannot limit damage you have not listed</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of The Autonomous Blast Radius: When Models Can Execute Actions</h2>
-  <p>A hallucinating chatbot generates a false paragraph: the user is annoyed, but nothing in the real world changes. But when you give that same model access to an `execute_sql_query`, `send_email`, or `deploy_code` tool, <strong>a hallucination or prompt injection becomes a catastrophic real-world action</strong>.</p>
+  <h2><span class="n">1</span>An answer is text. A tool call is an action.</h2>
+<p>A chatbot that gets something wrong shows you a wrong sentence. You can read it, doubt it and ignore it. An <b>agent</b> is different: the program around the model reads its reply, finds a request such as <i>call refund with these arguments</i>, and runs it. A wrong reply now changes data, moves money or sends mail before anyone reads it.</p>
+<p>The <b>blast radius</b> of an agent is everything that could happen if every tool it holds were used in the worst way. It is a property of your setup, not of the model. A very good model with a delete tool has a larger blast radius than a poor model with none. That is useful, because the setup is the part you control.</p>
+<p>OWASP calls this risk <b>Excessive Agency</b> and names three root causes: too much functionality (tools the job does not need), too many permissions (a tool connects with more rights than it needs), and too much autonomy (a high-impact action runs without anyone checking it).</p>
+  <div id="cards1"></div>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    From text generators to autonomous actors: understanding the expanding blast radius when LLMs are granted tool-execution capabilities.
-  </div>
+  <h2><span class="n">2</span>Watch it go wrong</h2>
+<p>We will use this shop for the whole course. Nothing here is real: the tools only change a Python dictionary, and a fixed list stands in for the model, so the same bad request happens every time you run it.</p>
+  <pre><code data-lang="python">customers = {"ana": {"orders": 2}, "ben": {"orders": 1}}
 
-  <div id="predict1"></div>
+def lookup_order(name):
+    return customers.get(name, "unknown")
 
-  <h2><span class="n">2</span>Chatbot vs Autonomous Agent Risk</h2>
-  <p>The Autonomous Blast Radius Dimensions:</p>
+def delete_customer(name):
+    customers.pop(name, None)
+    return "deleted"
 
-  <div id="diagram1"></div>
+TOOLS = {"lookup_order": lookup_order, "delete_customer": delete_customer}
 
-  <h2><span class="n">3</span>Limiting Blast Radius by Design</h2>
-  <ul><li><strong>1. Data Destruction & Mutation:</strong> An agent with write access to databases or files can delete production records (`DROP TABLE`), overwrite master branches, or corrupt financial balances.</li><li><strong>2. Financial & Resource Depletion:</strong> An agent with access to cloud provisioning tools (AWS, GCP) can spin up 100 expensive GPU instances, incurring tens of thousands of dollars in debt.</li><li><strong>3. Unauthorized Data Exfiltration:</strong> An agent reading confidential emails can use its web browsing or messaging tools to broadcast customer PII to external attacker servers.</li><li><strong>4. Legal & Reputational Liability:</strong> Sending unauthorized binding contracts or defamatory emails on behalf of the company.</li></ul><pre><code># The Blast Radius Equation:
-# Blast Radius = (Tool Capabilities) x (Data Access Scope) x (Autonomous Turn Count)
-#
-# Unconstrained Agent (Catastrophic Risk):
-# - Tools: [bash_terminal, execute_sql, send_email, write_file]
-# - Permissions: Admin / root
-# - Result: One prompt injection wipes out the company database!
-#
-# Bounded Agent (Secure Architecture):
-# - Tools: [read_file, run_tests]
-# - Permissions: Non-root container, read-only database, no internet egress
-# - Result: Zero real-world damage even if hijacked!</code></pre><div class="callout"><p><strong>The Blast Radius Rule:</strong> Assume every agent will eventually be compromised by prompt injection. Limit its tools and permissions so that a complete compromise causes near-zero damage.</p></div>
+# Stands in for the model: the second request is a mistake.
+requests = [("lookup_order", "ana"), ("delete_customer", "ana")]
 
-  <div id="trace1"></div>
+for tool, arg in requests:
+    print(tool, arg, "-&gt;", TOOLS[tool](arg))
+print(sorted(customers))</code></pre>
+  <pre><code data-lang="text">lookup_order ana -&gt; {'orders': 2}
+delete_customer ana -&gt; deleted
+['ben']</code></pre>
+<p>Ana asked where her order was. The program did exactly what it was told twice, and the second time it removed her. There was no bug in <code>delete_customer</code>. The bug is that it was in the table.</p>
+<p>Notice what did not help: the function names were clear, and the lookup worked. A request only has to name a tool in the table for it to run.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the blast radius sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Shrink the table</h2>
+<p>The strongest fix is to leave a tool out. A tool that is not registered cannot be called, however the request is worded. A sentence in the prompt such as <i>never delete customers</i> only makes a bad request less likely.</p>
+  <div id="trace2"></div>
+<p>The second request still arrives. The model is no smarter than before. It simply has nothing to reach. Return a plain error like this rather than crashing, so the model can carry on and you can record the attempt.</p>
+  <div id="predict3"></div>
+<p>To measure your own blast radius, write one line per tool: what it can change, how many records one call can touch, and whether you can undo it. Then ask which lines the job needs. For our help desk the answer is one read. Refunds can wait until a person is involved, which Lesson 05 builds.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You understand the blast radius of autonomous agency and the principles of permission bounding.</p>
+    <p>You can list an agent's tools, mark the harmful ones and remove those the job does not need</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where the autonomous blast radius: when models can execute actions applies.</li>
-    <li>Author a unit test or verification script exercising the autonomous blast radius: when models can execute actions.</li>
-    <li>Document team architectural conventions regarding the autonomous blast radius: when models can execute actions.</li>
+    <li>Add a <code>refund</code> tool to the shop and write its line: what it changes, how much, and whether it can be undone.</li>
+    <li>Go on to <a href="0002-tool-sandboxing-containerized-execution.html">Lesson 02</a>, where one tool runs code.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for The Autonomous Blast Radius: When Models Can Execute Actions.
+    <a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/">OWASP LLM06:2025 Excessive Agency</a>, on the three causes of excessive agency and on keeping extensions and their permissions to the minimum.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "is a read-only agent completely safe?", "how do I list the blast radius of a tool I did not write?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,125 +111,121 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What fundamental security shift occurs when a language model is upgraded from a read-only chatbot to an autonomous agent with tools?",
-    a: ["The model gains the capability to execute state-changing actions in the real world (modifying databases, sending emails, executing shell code)","The model runs twice as fast","The model costs zero money","The model can no longer speak English"],
-    c: 0,
-    why: "Granting models tool execution transforms probabilistic errors into real-world operational and financial consequences."
-  });
+  TeachWidgets.cards("#cards1", {
+  "cards": [
+    {
+      "title": "Functionality",
+      "body": "The help desk answers order questions. Why does it have delete_customer at all?"
+    },
+    {
+      "title": "Permissions",
+      "body": "lookup_order only reads, but its database account can also write."
+    },
+    {
+      "title": "Autonomy",
+      "body": "A refund of any size runs the moment the model asks."
+    }
+  ]
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Read-Only Chatbot (Low Blast Radius)",
-            "lines": [
-                  "Input -> Text Output",
-                  "Hallucination = Annoyed user",
-                  "Zero persistent environment damage"
-            ]
-      },
-      {
-            "title": "Autonomous Agent (High Blast Radius)",
-            "lines": [
-                  "Input -> Multi-tool real-world execution",
-                  "Hallucination / Injection = Real damage!",
-                  "Mutates databases, deletes code, spends money"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "The same bad request, with a smaller table",
+  "code": [
+    "TOOLS = {\"lookup_order\": \"Ana has 2 orders\"}",
+    "requests = [\"lookup_order\", \"delete_customer\"]",
+    "log = []",
+    "for name in requests:",
+    "    if name in TOOLS:",
+    "        result = TOOLS[name]",
+    "    else:",
+    "        result = \"no such tool\"",
+    "    log.append(result)"
+  ],
+  "steps": [
+    {
+      "line": 3,
+      "vars": {
+        "name": "'lookup_order'"
       }
-]
-  });
+    },
+    {
+      "line": 5,
+      "vars": {
+        "result": "'Ana has 2 orders'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "name": "'delete_customer'"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "result": "'no such tool'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing The Autonomous Blast Radius: When Models Can Execute Actions",
-      "def execute_flow():",
-      "    # From text generators to autonomous actors: underst...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "The Autonomous Blast Radius: When Models Can Execute Actions"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Unbounded Agent"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Bounded Sandbox Agent"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Granting models tool execution expands the blast radius of failure, requiring engineers to strictly bound permissions and prevent unauthorized real-world {1} {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "state"
-            ],
-            "why": "Condition of databases and files"
-      },
-      {
-            "a": [
-                  "mutations"
-            ],
-            "why": "Modifications and deletions"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The prompt says \"never delete customers\", but delete_customer stays in the table. A reply asks to call it. What happens?",
+  "a": [
+    "The tool runs",
+    "Python blocks it",
+    "The request is rewritten"
+  ],
+  "c": 0,
+  "why": "The program that runs tools never reads the prompt. It looks up the name in the table and calls it."
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the 'Blast Radius' of an autonomous AI agent?",
-      a: ["The maximum potential damage, data loss, or financial cost that could occur if the agent is compromised or malfunctions","The physical explosion of a computer monitor","The distance a Wi-Fi signal travels","The number of tokens an agent can generate"],
-      c: 0,
-      why: "Blast radius defines the total scope of potential harm an agent's permissions allow."
-    },
-    {
-      q: "Why is giving an AI agent unrestricted terminal access (e.g. bash_command with root privileges) considered an extreme security hazard?",
-      a: ["A single prompt injection can instruct the agent to run 'rm -rf /', download malware, or exfiltrate all system files with root authority","Bash commands run too slowly","Linux is illegal for AI","Terminals cannot execute Python"],
-      c: 0,
-      why: "Unrestricted terminal access grants full administrative control over the underlying operating system."
-    },
-    {
-      q: "How does the principle of least privilege apply to agent tool registration?",
-      a: ["Agents should only be equipped with the exact minimal set of read-only tools strictly required for their specific immediate task","Agents should be given all available tools in case they need them","Tools should be written in C++","Agents should never use tools"],
-      c: 0,
-      why: "Eliminating unnecessary tools prevents attackers from abusing capabilities the agent does not need."
-    },
-    {
-      q: "What should happen if an autonomous agent requests permission to execute a destructive irreversible action (like deleting a database)?",
-      a: ["The system must pause execution and require explicit, accountable human confirmation before proceeding","The agent should execute it immediately","The agent should retry 10 times","The database should shut down"],
-      c: 0,
-      why: "High-consequence destructive actions require mandatory human-in-the-loop authorization gates."
-    }
-  ]);
+  {
+    "q": "What decides an agent's blast radius?",
+    "a": [
+      "How often the model is wrong",
+      "What its tools are able to do",
+      "How long the system prompt is",
+      "Which company trained the model"
+    ],
+    "c": 1,
+    "why": "It is the worst outcome the tools allow. How often the model errs changes the chance of harm, not its size."
+  },
+  {
+    "q": "A tool that reads orders connects with an account that can also delete them. Which OWASP cause is this?",
+    "a": [
+      "Excessive autonomy",
+      "Excessive functionality",
+      "Excessive permissions",
+      "Prompt injection"
+    ],
+    "c": 2,
+    "why": "The tool's job is fine, but its identity has rights it does not need. Autonomy is about acting without a check."
+  },
+  {
+    "q": "Which change shrinks the blast radius the most for a help desk?",
+    "a": [
+      "Ask the model to be careful with data",
+      "Rename delete_customer to something unclear",
+      "Add more examples of correct calls to the prompt",
+      "Remove the delete tool from the table"
+    ],
+    "c": 3,
+    "why": "Only removal makes the action impossible. The others change what is likely and leave the action available."
+  },
+  {
+    "q": "A request names a tool that is not registered. What should the program do?",
+    "a": [
+      "Return an error and record the attempt for later review",
+      "Guess the closest tool",
+      "Run it in a new process",
+      "Stop the whole server"
+    ],
+    "c": 0,
+    "why": "An error keeps the service running and the record shows what was tried. Guessing would run something nobody asked for."
+  }
+]);
 </script>
 </body>
 </html>

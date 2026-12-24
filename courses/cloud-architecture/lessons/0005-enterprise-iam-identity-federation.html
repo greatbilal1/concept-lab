@@ -26,81 +26,55 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Enterprise IAM</span>
 
   <h1 class="lesson-title">IAM and Identity Federation at Enterprise Scale</h1>
-  <p class="lesson-lede">
-    Enterprise access governance: AWS IAM architecture, Service Control Policies (SCPs), Permission Boundaries, and Single Sign-On (SSO).
-  </p>
+  <p class="lesson-lede">A volunteer leaves the club. Her access key is still in a script on an old laptop, and it can delete every photo. Nobody remembers creating it.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to govern enterprise cloud identity using multi-account organizations, SCPs, and SSO.</span>
-    <span><b>Mission link</b> Mastering iam and identity federation at enterprise scale across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Decide whether a request is allowed when several policies apply</span>
+    <span><b>Mission link</b> Identity is the wall that networks cannot give</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of IAM and Identity Federation at Enterprise Scale</h2>
-  <p>In a startup with 3 engineers, managing one AWS account with individual IAM users works. But in an enterprise with 500 engineers, 50 microservices, and 20 AWS accounts (Production, Staging, Security, Data), creating individual IAM users is an unmanageable security disaster.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Enterprise access governance: AWS IAM architecture, Service Control Policies (SCPs), Permission Boundaries, and Single Sign-On (SSO).
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>Multi-Account Organization Hierarchy</h2>
-  <p><strong>Enterprise IAM Architecture</strong> is governed by centralized federation:</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Human Access via SSO</h2>
-  <ul><li><strong>1. Multi-Account Strategy (AWS Organizations):</strong> Separate workloads into isolated AWS accounts (e.g. `Account-Prod`, `Account-Dev`, `Account-Audit`). Blast radius is strictly isolated!</li><li><strong>2. Single Sign-On (AWS IAM Identity Center / Okta):</strong> <strong>Zero IAM users in production accounts!</strong> Human engineers authenticate through corporate Single Sign-On (Okta / Google Workspace with MFA) and assume temporary roles dynamically.</li><li><strong>3. Service Control Policies (SCPs):</strong> Guardrails enforced from the parent organization: <code>Deny: ec2:StopLogging</code> or <code>Deny: * IF aws:RequestedRegion NOT IN [us-east-1, eu-west-1]</code>. Even a root account admin cannot bypass an SCP!</li><li><strong>4. Permission Boundaries:</strong> Advanced IAM guardrails that cap the maximum permissions a delegated developer can grant when creating new IAM roles.</li></ul><pre><code># Service Control Policy (SCP) Enforcing Geographic Region Guardrail:
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "DenyAllOutsideApprovedRegions",
-      "Effect": "Deny",
-      "NotAction": [
-        "iam:*", "organizations:*", "route53:*", "cloudfront:*"
-      ],
-      "Resource": "*",
-      "Condition": {
-        "StringNotEquals": {
-          "aws:RequestedRegion": ["us-east-1", "us-west-2"]
-        }
-      }
-    }
-  ]
-}</code></pre><div class="callout"><p><strong>The Enterprise Identity Standard:</strong> Individual IAM users with static console passwords and long-lived access keys must be completely banned in production. Use centralized SSO and IAM Roles exclusively.</p></div>
-
+  <h2><span class="n">1</span>Who is asking, and may they?</h2>
+<p><b>Identity and access management</b> (IAM) answers two questions for every request: who is making it, and is this action on this resource allowed. A <b>policy</b> is a written list of allowed or denied actions. A <b>role</b> is a set of permissions that a person or program takes on for a while.</p>
+<p>In AWS, every request starts out denied. That is the <b>implicit deny</b>. An allow statement can change it. An <b>explicit deny</b> beats any allow: if the evaluation finds one that applies, the answer is no, whatever else says yes. So a mistake that forgets to grant something fails safely, and a guard written as a deny cannot be undone by a generous grant elsewhere.</p>
   <div id="trace1"></div>
+<p>The action names are made up and much simpler than real ones. Notice that the decision briefly becomes Allow and is then overturned. Order in the list must not matter, so real evaluation looks for a deny across all the policies.</p>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the enterprise IAM sentence</p>
+  <h2><span class="n">2</span>Guardrails across accounts</h2>
+<p>Larger organisations split work into several accounts, for example production and testing, so a mistake in one stays there. AWS Organizations offers <b>service control policies</b> (SCPs), which set the maximum permissions available in member accounts. They grant nothing by themselves: a user still needs an allow from an ordinary policy, and the result is the overlap of the two. AWS notes that SCPs do not affect the management account, so keep daily work out of it.</p>
+<p>RunShots' rule might be: no one in any member account may turn off activity logging. Written once as a guardrail, it applies even to an account administrator.</p>
+  <div id="predict2"></div>
+<p>Guardrails also need testing. Try one on a testing account before attaching it widely, because a deny that is too broad stops real work and nobody can override it from inside the account. Read a refusal as information: find which statement refused, decide whether the request was legitimate, and only then change something. For RunShots, a volunteer who cannot delete the race folder may be seeing the design working exactly as planned.</p>
 
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Stop handing out keys</h2>
+<p><b>Federation</b> lets people sign in with an identity they already have, such as a company directory, and receive temporary credentials. AWS recommends that human users use federation with an identity provider to get temporary credentials instead of long-term access keys, and its identity providers speak the standard protocols OpenID Connect or SAML 2.0.</p>
+<p>For the departed volunteer this changes everything. Remove her from the directory and she can no longer sign in. Temporary credentials she already holds expire. There is no forgotten key on a laptop. The same idea applies to programs: give a server or function a role, so no secret needs to be written into code.</p>
+<p>Give each role only what its job needs. The thumbnail function reads originals and writes thumbnails; it needs no permission to delete. When something is refused, add the one missing action rather than a wildcard.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to govern enterprise cloud identity using multi-account organizations, SCPs, and SSO.</p>
+    <p>You can apply the deny-first rule, and explain why temporary sign-in beats long-lived keys.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where iam and identity federation at enterprise scale applies.</li>
-    <li>Author a unit test or verification script exercising iam and identity federation at enterprise scale.</li>
-    <li>Document team architectural conventions regarding iam and identity federation at enterprise scale.</li>
+    <li>List every long-lived key in a project you know and what each can delete.</li>
+    <li>Go on to <a href="0006-global-traffic-management-cdn-dns-alb.html">Lesson 06</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for IAM and Identity Federation at Enterprise Scale.
+    <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">AWS IAM: How requests are allowed or denied</a>. Also <a href="https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html">SCPs</a> and <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html">identity providers and federation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "What is a permissions boundary?", "How do temporary credentials expire?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -117,129 +91,145 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is the function of a 'Service Control Policy' (SCP) in AWS Organizations?",
-    a: ["A guardrail policy applied at the organization level that defines the maximum allowable permissions across member accounts, superseding local account admins","A policy that controls employee work hours","A firewall that blocks internet connections","A billing receipt"],
-    c: 0,
-    why: "SCPs act as organizational guardrails, restricting what member account administrators can do."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "AWS Organizations Root",
-            "lines": [
-                  "Service Control Policies (SCPs) enforced globally",
-                  "Blocks forbidden regions & security tampering"
-            ]
-      },
-      {
-            "title": "Production OU (Account A)",
-            "lines": [
-                  "Strict least privilege, read-only audit logging"
-            ]
-      },
-      {
-            "title": "Development OU (Account B)",
-            "lines": [
-                  "Sandbox account for experimentation",
-                  "Zero access to production customer data!"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing IAM and Identity Federation at Enterprise Scale",
-      "def execute_flow():",
-      "    # Enterprise access governance: AWS IAM architecture...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "IAM and Identity Federation at Enterprise Scale"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Corporate Okta / Google SSO"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "IAM Identity Center"
-            }
+  "label": "Evaluate a delete request",
+  "code": [
+    "statements = [(\"Allow\", \"photos:*\"), (\"Deny\", \"photos:Delete\")]",
+    "request = \"photos:Delete\"",
+    "decision = \"Deny (implicit)\"",
+    "for effect, pattern in statements:",
+    "    hit = pattern in (request, request.split(\":\")[0] + \":*\")",
+    "    if hit and effect == \"Deny\":",
+    "        decision = \"Deny (explicit)\"",
+    "        break",
+    "    if hit:",
+    "        decision = \"Allow\"",
+    "print(decision)"
+  ],
+  "steps": [
+    {
+      "line": 2,
+      "vars": {
+        "decision": "'Deny (implicit)'"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "effect": "'Allow'",
+        "pattern": "'photos:*'"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "hit": "True"
+      }
+    },
+    {
+      "line": 9,
+      "vars": {
+        "decision": "'Allow'"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "effect": "'Deny'",
+        "pattern": "'photos:Delete'"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "decision": "'Deny (explicit)'"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Enterprise identity governance bans individual IAM users in favor of centralized {1} integration, enforcing organization-wide guardrails using Service {2} Policies."
-],
-    blanks: [
-      {
-            "a": [
-                  "SSO"
-            ],
-            "why": "Single Sign-On authentication"
-      },
-      {
-            "a": [
-                  "Control"
-            ],
-            "why": "Service Control Policies (SCPs)"
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "An SCP allows storage actions. A new user has no policy of their own. Can they upload?",
+  "a": [
+    "Yes, the SCP grants it",
+    "No, nothing grants it",
+    "Only on Sundays"
+  ],
+  "c": 1,
+  "why": "An SCP limits what can be allowed and grants nothing. The user still has only the implicit deny."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "This evaluator returns on the first matching statement, so an early Allow hides a later Deny. Make any matching Deny win, with no match meaning Deny.",
+  "starter": "def decide(statements, action):\n    for effect, pattern in statements:\n        if pattern == action:\n            return effect\n    return \"Deny\"\n\nprint(decide([(\"Allow\", \"delete\"), (\"Deny\", \"delete\")], \"delete\"))\n",
+  "solution": "def decide(statements, action):\n    effects = [e for e, p in statements if p == action]\n    if \"Deny\" in effects or \"Allow\" not in effects:\n        return \"Deny\"\n    return \"Allow\"\n\nprint(decide([(\"Allow\", \"delete\"), (\"Deny\", \"delete\")], \"delete\"))\n",
+  "tests": [
+    {
+      "code": "assert decide([(\"Allow\",\"d\"),(\"Deny\",\"d\")], \"d\") == \"Deny\"",
+      "message": "A later Deny still wins"
+    },
+    {
+      "code": "assert decide([], \"d\") == \"Deny\"",
+      "message": "Nothing granted means Deny"
+    },
+    {
+      "code": "assert decide([(\"Allow\",\"d\"),(\"Deny\",\"x\")], \"d\") == \"Allow\"",
+      "message": "A Deny for another action does not block"
+    }
+  ],
+  "hints": [
+    "Gather all matching effects first.",
+    "Check for Deny before Allow."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What happens if a local administrator in a member AWS account attempts to delete CloudTrail audit logs, but a parent SCP denies 'cloudtrail:DeleteTrail'?",
-      a: ["The action is rejected with an explicit Access Denied error; Service Control Policies override all local account permissions","The logs are deleted anyway","The AWS account is deleted","The computer restarts"],
-      c: 0,
-      why: "SCPs act as hard guardrails that cannot be overridden by local account administrators or root users."
-    },
-    {
-      q: "Why is separating production and development into distinct AWS accounts better than separating them using IAM tags in one account?",
-      a: ["Account boundaries provide absolute physical, network, billing, and IAM isolation, guaranteeing a bug or breach in Dev cannot touch Prod","Multiple accounts are free of charge","Single accounts have a 10-user limit","It is required by Python syntax"],
-      c: 0,
-      why: "Account-level separation eliminates shared IAM and network risks, confining failures to isolated boundaries."
-    },
-    {
-      q: "What is an IAM 'Permission Boundary'?",
-      a: ["An advanced control that sets the maximum allowable permissions an IAM entity can have, preventing delegated developers from escalating their own privileges","A physical fence outside a data center","A type of network router","A database firewall"],
-      c: 0,
-      why: "Permission boundaries prevent developers from creating administrator roles for themselves."
-    },
-    {
-      q: "How does centralized Single Sign-On (SSO) improve security when an employee leaves a company?",
-      a: ["Deactivating the employee's corporate identity in Okta/Google instantly revokes their access across all 50 AWS accounts in one click","The employee keeps access for 30 days","An administrator must manually log into every account","The servers must be rebooted"],
-      c: 0,
-      why: "Centralized SSO ensures immediate, comprehensive offboarding across all cloud infrastructure."
-    }
-  ]);
+  {
+    "q": "A user has an allow and a matching explicit deny. Result?",
+    "a": [
+      "Allow, the allow is more specific",
+      "Denied",
+      "Whichever was written most recently",
+      "Asked again"
+    ],
+    "c": 1,
+    "why": "An explicit deny that applies ends the evaluation. Order and age do not matter."
+  },
+  {
+    "q": "What does an SCP do?",
+    "a": [
+      "Grants permissions to every user",
+      "Encrypts stored files",
+      "Sets the maximum permissions in member accounts",
+      "Creates users"
+    ],
+    "c": 2,
+    "why": "It is a ceiling. Grants still come from other policies."
+  },
+  {
+    "q": "Why prefer federation for people?",
+    "a": [
+      "Temporary credentials and one place to remove access",
+      "It removes the need for any permissions at all",
+      "It is faster to run",
+      "It opens the network"
+    ],
+    "c": 0,
+    "why": "Permissions are still needed. The gain is no lasting keys and central offboarding."
+  },
+  {
+    "q": "How should the thumbnail function get access?",
+    "a": [
+      "A key in its code",
+      "An administrator account",
+      "A public bucket",
+      "A narrow role"
+    ],
+    "c": 3,
+    "why": "A role supplies credentials without a stored secret, and it should allow only reading originals and writing thumbnails."
+  }
+]);
 </script>
 </body>
 </html>

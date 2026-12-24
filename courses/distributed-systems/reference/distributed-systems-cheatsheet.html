@@ -33,59 +33,83 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">G-Counter CRDT Implementation</a>
-    <a href="#sec-2">Consistent Hashing Ring Lookup</a>
-    <a href="#sec-3">Leaderless Quorum Assertion</a>
-    <a href="#sec-4">Raft Cluster Quorum Majority Rule</a>
+    <a href="#sec-1">Retry safely</a>
+    <a href="#sec-2">CAP and PACELC</a>
+    <a href="#sec-3">Raft majority</a>
+    <a href="#sec-4">Hash ring lookup</a>
+    <a href="#sec-5">Quorum overlap</a>
+    <a href="#sec-6">Saga</a>
+    <a href="#sec-7">Merge concurrent writes</a>
+    <a href="#sec-8">Under load</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>G-Counter CRDT Implementation</h2>
+  <h2 id="sec-1"><span class="n">1</span>Retry safely</h2>
   <div class="snippet">
-    <div class="lbl">Conflict-free distributed counter merge</div>
-    <pre><code>class GCounter:
-    def __init__(self, node_id, n=3):
-        self.node_id = node_id
-        self.counts = [0] * n
-    def inc(self): self.counts[self.node_id] += 1
-    def value(self): return sum(self.counts)
-    def merge(self, other):
-        # Commutative, associative, idempotent maximum:
-        self.counts = [max(a, b) for a, b in zip(self.counts, other.counts)]</code></pre>
+    <pre><code># A timeout means unknown. Send one key per purchase.
+if key not in seen:
+    charges.append(euros)
+    seen[key] = "ok"      # save together with the charge</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-eventual-consistency-vector-clocks-crdts.html">Lesson 07 — Eventual Consistency, Vector Clocks, and CRDTs</a>.</p>
+  <p class="see">See <a href="../lessons/0001-reality-distributed-systems-fallacies.html">Lesson 01</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Consistent Hashing Ring Lookup</h2>
+  <h2 id="sec-2"><span class="n">2</span>CAP and PACELC</h2>
   <div class="snippet">
-    <div class="lbl">Clockwise binary search on ring</div>
-    <pre><code>import bisect, hashlib
-def get_node(key, ring_keys, ring_map):
-    h = int(hashlib.sha256(key.encode()).hexdigest(), 16)
-    idx = bisect.bisect_right(ring_keys, h)
-    if idx == len(ring_keys): idx = 0 # Wrap around ring!
-    return ring_map[ring_keys[idx]]</code></pre>
+    <pre><code>Partition?  choose Availability or Consistency
+Else        choose Latency or Consistency</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-data-partitioning-consistent-hashing.html">Lesson 04 — Data Partitioning and Consistent Hashing</a>.</p>
+  <p class="see">See <a href="../lessons/0002-cap-theorem-and-pacelc.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Leaderless Quorum Assertion</h2>
+  <h2 id="sec-3"><span class="n">3</span>Raft majority</h2>
   <div class="snippet">
-    <div class="lbl">Dynamo-style strong consistency condition</div>
-    <pre><code># To guarantee linearizable reads in Dynamo/Cassandra:
-N = 3 # Total replica nodes
-W = 2 # Write acknowledged by 2 nodes
-R = 2 # Read queries 2 nodes
-assert (W + R) &gt; N, 'Quorum condition violated! Stale reads possible!'</code></pre>
+    <pre><code>quorum = n // 2 + 1        # 3 of 5
+2f + 1 nodes tolerate f crashed nodes
+vote: once per term, only for a log at least as up to date
+commit: the leader's current-term entry is on a majority</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-replication-single-multi-leaderless.html">Lesson 05 — Replication Strategies: Single-Leader, Multi-Leader, and Leaderless</a>.</p>
+  <p class="see">See <a href="../lessons/0003-consensus-algorithms-raft-paxos.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Raft Cluster Quorum Majority Rule</h2>
+  <h2 id="sec-4"><span class="n">4</span>Hash ring lookup</h2>
   <div class="snippet">
-    <div class="lbl">Fault tolerance formula</div>
-    <pre><code># N nodes requires (N // 2 + 1) for quorum:
-# Survives F = (N - 1) // 2 node failures:
-# 3 nodes -&gt; Quorum: 2 -&gt; Survives 1 failure
-# 5 nodes -&gt; Quorum: 3 -&gt; Survives 2 failures</code></pre>
+    <pre><code># spots: sorted positions, many per server
+i = bisect.bisect(spots, h(key)) % len(spots)
+server = ring[i][1]</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-consensus-algorithms-raft-paxos.html">Lesson 03 — Consensus Algorithms: Paxos, Raft, and Distributed State Machines</a>.</p>
+  <p class="see">See <a href="../lessons/0004-data-partitioning-consistent-hashing.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Quorum overlap</h2>
+  <div class="snippet">
+    <pre><code>R + W &gt; N   read and write sets share a replica
+# overlap alone does not order concurrent writes
+# sloppy quorums weaken it</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-replication-single-multi-leaderless.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Saga</h2>
+  <div class="snippet">
+    <pre><code>for step in steps:
+    try: run(step); done.append(step)
+    except Exception:
+        for s in reversed(done): compensate(s)
+        break</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-distributed-transactions-2pc-saga-pattern.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Merge concurrent writes</h2>
+  <div class="snippet">
+    <pre><code># vector clocks: &lt;= in every entry means older, otherwise concurrent
+# G-Counter: max per slot, value = sum of slots
+slot[g] = max(a.get(g, 0), b.get(g, 0))</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-eventual-consistency-vector-clocks-crdts.html">Lesson 07</a>.</p>
+
+  <h2 id="sec-8"><span class="n">8</span>Under load</h2>
+  <div class="snippet">
+    <pre><code>deadline: pass the remaining time down
+retry:    one layer, capped attempts, budget
+wait:     random.uniform(0, min(cap, base * 2 ** attempt))
+overload: shed early (HTTP 503), degrade</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0008-engineering-resilient-distributed-systems.html">Lesson 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">

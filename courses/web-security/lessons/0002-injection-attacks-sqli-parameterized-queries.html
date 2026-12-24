@@ -26,74 +26,93 @@
   <span class="lesson-kicker"><span class="n">Lesson 02</span> · Injection Attacks</span>
 
   <h1 class="lesson-title">Injection Attacks: SQLi, Command Injection, and Parameterized Queries</h1>
-  <p class="lesson-lede">
-    The classic fatal vulnerability: SQL Injection (SQLi), OS command injection, why string concatenation fails, and parameterized queries.
-  </p>
+  <p class="lesson-lede">The notes app lets you search your own notes. Someone types a quote mark and a few extra words into the box, and the search returns everybody's notes. The database did exactly what it was told. Who told it?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to prevent SQL and command injection attacks using parameterized queries and array execution.</span>
-    <span><b>Mission link</b> Mastering injection attacks: sqli, command injection, and parameterized queries across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Turn a string-built query into a parameterized one and show the difference</span>
+    <span><b>Mission link</b> Keep data from becoming commands</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Injection Attacks: SQLi, Command Injection, and Parameterized Queries</h2>
-  <p>SQL Injection (SQLi) has caused some of the largest data breaches in human history. It stems from a single fundamental mistake: <strong>confusing data with code</strong>. When you concatenate user input into an SQL query string, the database interpreter cannot tell where your query ends and the attacker's commands begin.</p>
+  <h2><span class="n">1</span>When text becomes code</h2>
+<p><b>Injection</b> happens when a program builds a command by gluing text together, and part of that text came from someone else. The receiver, a database or a shell, cannot tell which characters you wrote and which the visitor wrote. It parses the whole string.</p>
+<p>Here is the notes app with an in-memory SQLite database. The search should show only the logged-in owner's notes. The query is built with an f-string:</p>
+  <pre><code data-lang="python">import sqlite3
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    The classic fatal vulnerability: SQL Injection (SQLi), OS command injection, why string concatenation fails, and parameterized queries.
-  </div>
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE notes (owner TEXT, body TEXT)")
+db.executemany("INSERT INTO notes VALUES (?, ?)",
+               [("alice", "Buy cups"), ("bob", "Locker code 4417")])
 
-  <div id="predict1"></div>
+def search(owner, word):
+    sql = f"SELECT body FROM notes WHERE owner = '{owner}' AND body LIKE '%{word}%'"
+    return [row[0] for row in db.execute(sql)]
 
-  <h2><span class="n">2</span>String Concatenation vs Parameterized Queries</h2>
-  <p>The Classic SQL Injection Vulnerability:</p>
+print(search("alice", "cups"))
+print(search("alice", "x%' OR '1'='1' --"))</code></pre>
+  <pre><code data-lang="text">['Buy cups']
+['Buy cups', 'Locker code 4417']</code></pre>
+<p>The second call returns both notes. The quote in the input closed the string that the programmer had opened. <code>OR '1'='1'</code> added a condition that is always true, and <code>--</code> turned the rest of the line into a comment. The owner check is still in the text, but the <code>OR</code> goes around it. This sample runs entirely in memory, which is the only kind of place to experiment. Never try such input against a system you do not own or have written permission to test.</p>
 
+  <h2><span class="n">2</span>Send the values separately</h2>
+<p>The fix is a <b>parameterized query</b>. You write the SQL with <code>?</code> placeholders and pass the values as a second argument. The structure of the command is fixed by your code; the values are only ever values. Python's <code>sqlite3</code> documentation says to always use placeholders instead of string formatting to avoid SQL injection.</p>
+  <pre><code data-lang="python">import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE notes (owner TEXT, body TEXT)")
+db.executemany("INSERT INTO notes VALUES (?, ?)",
+               [("alice", "Buy cups"), ("bob", "Locker code 4417")])
+
+def search(owner, word):
+    sql = "SELECT body FROM notes WHERE owner = ? AND body LIKE ?"
+    return [row[0] for row in db.execute(sql, (owner, f"%{word}%"))]
+
+print(search("alice", "cups"))
+print(search("alice", "x%' OR '1'='1' --"))</code></pre>
+  <pre><code data-lang="text">['Buy cups']
+[]</code></pre>
+<p>The hostile text is now searched for literally, and no note contains it, so the result is empty. Notice the f-string that remains: it adds the <code>%</code> wildcards to the <i>value</i>, not to the SQL. That is safe. A visitor can still type <code>%</code> to match anything within their own notes, which changes how broad a search is but cannot change the query.</p>
+<p>Removing quotes from input is not a substitute. OWASP's cheat sheet strongly discourages relying on manual escaping because it is error-prone. It also rejects real names such as O'Brien.</p>
   <div id="diagram1"></div>
+<p>Placeholders stand for values only. A table name, a column name or a sort direction cannot be bound this way. For those, map the visitor's choice to a fixed list that your code owns, for example letting <code>"newest"</code> select the text <code>created DESC</code>, and rejecting anything else.</p>
+<p>Parameters also do not decide who may see what. Binding <code>owner</code> safely is useless if the owner value itself comes from the request. Take it from the logged-in session.</p>
 
-  <h2><span class="n">3</span>OS Command Injection Danger</h2>
-  <pre><code># VULNERABLE CODE (String Concatenation): 
-user_input = "admin' OR '1'='1"
-query = "SELECT * FROM users WHERE email = '" + user_input + "' AND password = 'secret'"
-# Resulting Executed SQL:
-# SELECT * FROM users WHERE email = 'admin' OR '1'='1' AND password = 'secret'
-# Because '1'='1' is always TRUE, the attacker logs in as ADMIN without a password!</code></pre><p>The Absolute Defense: <strong>Parameterized Queries (Prepared Statements)</strong>:</p><ul><li><strong>Separation of Code and Data:</strong> The SQL query structure is sent to the database engine first: <code>SELECT * FROM users WHERE email = $1</code>. The database compiles the execution plan.</li><li><strong>Data Passed as Bound Values:</strong> The user input is transmitted separately across the wire as a literal value parameter. Even if the user types <code>' OR 1=1; DROP TABLE users;--</code>, the database treats it strictly as a harmless, literal string!</li></ul><pre><code># SECURE CODE (Parameterized Query in Python/asyncpg):
-# The database driver handles parameter binding safely:
-user_input = "admin' OR '1'='1"
-row = await db.fetchrow(
-    "SELECT * FROM users WHERE email = $1 AND password_hash = $2",
-    user_input, hashed_pw # Passed as separate parameters! 100% IMMUNE TO SQLi!
-)</code></pre><div class="callout"><p><strong>The Zero-Tolerance Law:</strong> Never, under any circumstances, use f-strings, format(), or + string concatenation to build SQL or shell commands. Always use parameterized queries.</p></div>
+  <h2><span class="n">3</span>The same idea in the shell</h2>
+<p><b>Command injection</b> is the same mistake with an operating system shell. OWASP's first defence is to avoid calling OS commands at all and use a library function instead: to create a folder, call <code>os.mkdir</code>. If a program must be run, pass the arguments as a list and leave the shell out, so that a semicolon in a file name stays part of the file name.</p>
+  <pre><code data-lang="python">import subprocess
 
-  <div id="trace1"></div>
+# Unsafe: a shell parses the whole string
+subprocess.run(f"wc -l {filename}", shell=True)
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the injection sentence</p>
-
-  <div id="fill1"></div>
+# Safer: one argument is one argument; "--" ends the options
+subprocess.run(["wc", "-l", "--", filename])</code></pre>
+<p>A list is not the whole story. Also check the value against what you expect, for instance a list of allowed commands or a strict pattern for file names.</p>
+  <div id="fill2"></div>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to prevent SQL and command injection attacks using parameterized queries and array execution.</p>
+    <p>You can separate data from commands</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where injection attacks: sqli, command injection, and parameterized queries applies.</li>
-    <li>Author a unit test or verification script exercising injection attacks: sqli, command injection, and parameterized queries.</li>
-    <li>Document team architectural conventions regarding injection attacks: sqli, command injection, and parameterized queries.</li>
+    <li>Add a sort option to search using an allow-list of two choices.</li>
+    <li>Go on to <a href="0003-cross-site-scripting-xss-stored-reflected-dom.html">Lesson 03, Cross-Site Scripting</a>: the same mistake, with the browser as the parser.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Injection Attacks: SQLi, Command Injection, and Parameterized Queries.
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html">OWASP SQL Injection Prevention Cheat Sheet</a>, with the <a href="https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html">OS Command Injection Defense Cheat Sheet</a> and Python's <a href="https://docs.python.org/3/library/sqlite3.html">sqlite3 documentation</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "does an ORM protect me automatically?", "why not just strip quotes?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -110,125 +129,125 @@ row = await db.fetchrow(
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What causes an SQL Injection (SQLi) vulnerability in a web application?",
-    a: ["Directly interpolating untrusted user strings into an SQL command string, allowing user input to be parsed and executed as database code","Using an SQL database instead of NoSQL","Having too many rows in a table","Running queries on Linux"],
-    c: 0,
-    why: "SQL injection occurs when untrusted user input alters the grammatical structure of the SQL query syntax."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "String Concatenation (Vulnerable)",
-            "lines": [
-                  "query = 'SELECT * WHERE user = ' + input",
-                  "Attacker input alters SQL syntax logic",
-                  "Allows authentication bypass & data theft"
-            ]
-      },
-      {
-            "title": "Parameterized Query (Immune)",
-            "lines": [
-                  "query = 'SELECT * WHERE user = $1', [input]",
-                  "Input is bound strictly as literal data",
-                  "100% immune to SQL injection!"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "1. Your SQL",
+      "lines": [
+        "owner = ?",
+        "fixed shape"
+      ]
+    },
+    {
+      "title": "2. Values",
+      "lines": [
+        "passed apart",
+        "from the SQL"
+      ]
+    },
+    {
+      "title": "3. Database",
+      "lines": [
+        "binds value",
+        "to placeholder"
+      ]
+    },
+    {
+      "title": "4. Result",
+      "lines": [
+        "quote is just",
+        "a character"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Injection Attacks: SQLi, Command Injection, and Parameterized Queries",
-      "def execute_flow():",
-      "    # The classic fatal vulnerability: SQL Injection (SQ...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Injection Attacks: SQLi, Command Injection, and Parameterized Queries"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Vulnerable Shell Execution"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Secure Array Execution"
-            }
-      }
-]
-  });
+  TeachWidgets.fill("#fill2", {
+  "label": "Complete the safe call",
+  "lines": [
+    "db.execute(\"SELECT body FROM notes WHERE owner = <0>\", (owner,))"
+  ],
+  "blanks": [
+    {
+      "a": [
+        "?"
+      ],
+      "why": "A bare ? is the placeholder. Putting quotes around it would make it a literal question mark."
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "SQL injection occurs when untrusted input is concatenated into queries, and is completely neutralized by using {1} queries to separate code from {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "parameterized"
-            ],
-            "why": "Prepared statements with bound variables"
-      },
-      {
-            "a": [
-                  "data"
-            ],
-            "why": "Literal values passed to database"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "Run it, then fix it",
+  "task": "find_notes builds its SQL from text. Make it use placeholders for both values.",
+  "starter": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE notes (owner TEXT, body TEXT)\")\ndb.executemany(\"INSERT INTO notes VALUES (?, ?)\",\n               [(\"alice\", \"Buy cups\"), (\"bob\", \"Locker code 4417\")])\n\ndef find_notes(owner):\n    sql = \"SELECT body FROM notes WHERE owner = '\" + owner + \"'\"\n    return [row[0] for row in db.execute(sql)]\n\nprint(find_notes(\"alice\"))\n",
+  "solution": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE notes (owner TEXT, body TEXT)\")\ndb.executemany(\"INSERT INTO notes VALUES (?, ?)\",\n               [(\"alice\", \"Buy cups\"), (\"bob\", \"Locker code 4417\")])\n\ndef find_notes(owner):\n    sql = \"SELECT body FROM notes WHERE owner = ?\"\n    return [row[0] for row in db.execute(sql, (owner,))]\n\nprint(find_notes(\"alice\"))\n",
+  "tests": [
+    {
+      "code": "assert find_notes(\"alice\") == [\"Buy cups\"]",
+      "message": "Alice still finds her note"
+    },
+    {
+      "code": "assert find_notes(\"x' OR '1'='1\") == []",
+      "message": "Hostile text matches no owner"
+    },
+    {
+      "code": "assert find_notes(\"O'Brien\") == []",
+      "message": "A name with a quote does not crash"
+    }
+  ],
+  "hints": [
+    "Replace the glued value with ? and remove the quotes around it.",
+    "Pass a one-item tuple: (owner,)"
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does a parameterized query completely prevent SQL injection attacks?",
-      a: ["The database compiles the query syntax before binding user values, ensuring input can only ever be treated as literal data, never executable syntax","It encrypts the database","It deletes quotation marks","It runs queries in C"],
-      c: 0,
-      why: "Parameterized queries separate the query structure from data values at the database protocol level."
-    },
-    {
-      q: "What is 'OS Command Injection'?",
-      a: ["When untrusted user input is passed to a shell execution function (like os.system), allowing attackers to execute arbitrary operating system commands","A computer virus on Windows","A broken motherboard","A database query syntax error"],
-      c: 0,
-      why: "Command injection occurs when unvalidated input reaches a system shell interpreter."
-    },
-    {
-      q: "How can an engineer prevent OS command injection when executing external CLI utilities in Python?",
-      a: ["Use subprocess.run(('cmd', arg1, arg2), shell=False) passing arguments as a discrete list without invoking a shell","Use os.system with quotation marks","Ask the user not to use semicolons","Use eval()"],
-      c: 0,
-      why: "Passing command arguments as an array to subprocess without shell=True bypasses shell interpreters."
-    },
-    {
-      q: "Do modern Object-Relational Mappers (ORMs like SQLAlchemy or Prisma) protect against SQL injection by default?",
-      a: ["Yes; standard ORM query builders use parameterized queries under the hood, unless developers explicitly execute raw concatenated SQL strings","No; ORMs increase SQL injection","ORMs only work on SQLite","ORMs disable databases"],
-      c: 0,
-      why: "Standard ORM query methods parameterize inputs automatically, preventing injection unless raw SQL strings are forced."
-    }
-  ]);
+  {
+    "q": "Why does a parameterized query stop SQL injection?",
+    "a": [
+      "It encrypts the input",
+      "It deletes quote characters",
+      "It hides error messages from visitors",
+      "Values are bound apart from the SQL text"
+    ],
+    "c": 3,
+    "why": "The command's structure is fixed by your code. Nothing is deleted or encrypted; a quote is simply part of a value."
+  },
+  {
+    "q": "A visitor may choose the sort column. What do you do?",
+    "a": [
+      "Bind the column name with a ? placeholder like any value",
+      "Map the choice to a fixed list in your code",
+      "Strip quotes from it",
+      "Trust it if it is short"
+    ],
+    "c": 1,
+    "why": "Placeholders bind values, not identifiers. An allow-list means only text you wrote reaches the SQL."
+  },
+  {
+    "q": "You must create a folder named by the user. What is preferred?",
+    "a": [
+      "A shell command with the name in quotes",
+      "A shell command after removing semicolons",
+      "A library call such as os.mkdir",
+      "A scheduled script"
+    ],
+    "c": 2,
+    "why": "No shell means nothing to inject into. You still need to validate the name, or it may point somewhere unwanted."
+  },
+  {
+    "q": "The query uses placeholders, but owner is read from the URL. Is it safe?",
+    "a": [
+      "No: anyone can ask for another owner",
+      "Yes, placeholders cover it",
+      "Yes, if the site uses HTTPS",
+      "Only for short names"
+    ],
+    "c": 0,
+    "why": "Injection is prevented, yet access control is still broken. The owner must come from the session."
+  }
+]);
 </script>
 </body>
 </html>

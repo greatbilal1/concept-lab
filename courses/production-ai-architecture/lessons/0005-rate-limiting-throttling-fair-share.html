@@ -26,76 +26,84 @@
   <span class="lesson-kicker"><span class="n">Lesson 05</span> · Rate Limiting</span>
 
   <h1 class="lesson-title">Rate Limiting, Throttling, and Fair-Share Scheduling</h1>
-  <p class="lesson-lede">
-    Protecting infrastructure: Token Bucket rate limiters, concurrency throttling, fair-share scheduling, and defending against noisy neighbors.
-  </p>
+  <p class="lesson-lede">On Monday morning Acme runs a script that asks DeskBot 5,000 questions. Globex, asking one, gets errors. Your model provider limits you, not your tenants. Who decides who gets what?</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to enforce multi-dimensional rate limits and fair-share scheduling across AI platforms.</span>
-    <span><b>Mission link</b> Mastering rate limiting, throttling, and fair-share scheduling across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Limit each tenant with a token bucket and tell callers when to retry</span>
+    <span><b>Mission link</b> One customer must not use up everyone's capacity</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Rate Limiting, Throttling, and Fair-Share Scheduling</h2>
-  <p>Unlike traditional web APIs where requests take 5ms of CPU, a single AI request can consume <strong>100% of a GPU for 8 seconds</strong>. If one automated script sends 100 concurrent requests, it will starve every other customer in your company, causing widespread outages (the <strong>Noisy Neighbor Problem</strong>).</p>
+  <h2><span class="n">1</span>Two things to count</h2>
+<p>A model provider limits your whole account. Anthropic's API, for example, measures requests per minute, input tokens per minute and output tokens per minute for each model class, and answers with status <code>429</code> when you go over one. That protects the provider. It does not share your allowance fairly between Acme and Globex. You need your own limit per tenant, set below the provider's.</p>
+<p>Counting only requests is not enough. One request with a huge document can cost as much as hundreds of short ones. So count tokens too, and reject or queue work based on both. When many tenants share a resource and a busy one slows the others, it is called the <b>noisy neighbor</b> problem.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Protecting infrastructure: Token Bucket rate limiters, concurrency throttling, fair-share scheduling, and defending against noisy neighbors.
-  </div>
+  <h2><span class="n">2</span>The token bucket</h2>
+<p>Picture a bucket that holds a fixed number of units. It refills steadily over time, up to the top. Each request takes some units out. If there are not enough, the request is refused. A quiet tenant can save up a short burst, and a busy one is held to the refill rate. Anthropic says its own API uses this algorithm, so capacity comes back continuously instead of resetting at fixed times.</p>
+  <pre><code data-lang="python">class Bucket:
+    def __init__(self, size, per_second):
+        self.size, self.rate = size, per_second
+        self.level, self.last = size, 0
 
+    def take(self, cost, now):
+        self.level = min(self.size, self.level + (now - self.last) * self.rate)
+        self.last = now
+        if cost &gt; self.level:
+            return False
+        self.level -= cost
+        return True
+
+acme = Bucket(size=10, per_second=1)
+for now, cost in [(0, 8), (1, 8), (7, 8)]:
+    print(now, cost, acme.take(cost, now))</code></pre>
+  <pre><code data-lang="text">0 8 True
+1 8 False
+7 8 True</code></pre>
+<p>Time is passed in as <code>now</code>, not read from the clock, which makes the class easy to test. In a real service with several servers, the level must live in a shared store and be updated in one atomic step, or two servers will both spend the same units.</p>
   <div id="predict1"></div>
+  <div id="trace2"></div>
 
-  <h2><span class="n">2</span>Multi-Dimensional AI Rate Limiting</h2>
-  <p>Production platforms enforce <strong>Three-Tier Rate Limiting & Scheduling</strong>:</p>
+  <h2><span class="n">3</span>Say no politely, and share fairly</h2>
+<p>When you refuse, return <code>429</code> with a <code>retry-after</code> header giving the number of seconds to wait. A well-behaved client waits that long and does not hammer you. The wait is the shortfall divided by the refill rate, rounded up.</p>
+<p>A limit refuses extra work, but jobs already queued still matter. If Acme puts 5,000 jobs in one first-in, first-out queue, Globex's single job sits behind them all. A simple fair-share scheme keeps one queue per tenant and takes one job from each in turn.</p>
+  <pre><code data-lang="python">queues = {"acme": ["a1", "a2", "a3"], "globex": ["g1"]}
+order = []
+while any(queues.values()):
+    for tenant, jobs in queues.items():
+        if jobs:
+            order.append(jobs.pop(0))
+print(order)</code></pre>
+  <pre><code data-lang="text">['a1', 'g1', 'a2', 'a3']</code></pre>
+<p>Globex is served second instead of last. Taking turns counts jobs, not their size, so a tenant with huge jobs still gets more time; weighting by token cost fixes that.</p>
+  <div id="lab3"></div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Fair-Share Queue Scheduling</h2>
-  <ul><li><strong>1. Requests-Per-Minute (RPM) Limits:</strong> Traditional rate limits implemented via Redis Token Bucket. Free users get 10 RPM; Enterprise users get 600 RPM.</li><li><strong>2. Tokens-Per-Minute (TPM) Limits:</strong> In AI, requests have wildly different weights. A query with 50,000 prompt tokens consumes 500x more GPU attention than a 100-token query! We track and throttle cumulative <strong>tokens consumed per minute</strong> per tenant.</li><li><strong>3. Concurrent Request Throttling:</strong> Cap the number of <em>simultaneous in-flight requests</em> per tenant (e.g. Free: max 2 in-flight; Pro: max 20 in-flight).</li><li><strong>4. Fair-Share Scheduling Queues:</strong> Round-robin work queues that prevent a single high-volume tenant from monopolizing worker pools.</li></ul><pre><code># Redis Token Bucket Rate Limiting in Python (Lua Script):
-# Evaluated atomically in Redis in 0.5ms:
-RATE_LIMIT_LUA = """
-local key = KEYS[1]
-local limit = tonumber(ARGV[1])
-local current = tonumber(redis.call('get', key) or "0")
-if current + 1 > limit then
-    return 0 -- REJECT with HTTP 429!
-else
-    redis.call("incrby", key, 1)
-    if current == 0 then redis.call("expire", key, 60) end
-    return 1 -- ALLOW request!
-end
-"""</code></pre><div class="callout"><p><strong>The Multi-Dimensional Limit:</strong> Never rate limit by request count alone. Always enforce limits on <strong>Tokens-Per-Minute (TPM)</strong> and <strong>Concurrent In-Flight Requests</strong>.</p></div>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the rate limiting sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">4</span>Choosing the numbers</h2>
+<p>Start from the limit your provider gives you, keep some of it back as a safety margin, and share the rest among tenants. Promising every tenant the whole amount means the first busy one takes it. Then watch real traffic for a while and adjust. A limit that nobody ever reaches may be too loose, and one that ordinary use hits every day is too tight.</p>
+<p>You often do not know how long an answer will be when the request arrives. One approach is to charge an estimate first, such as the input size plus the maximum output you allow, and return the unused part once the real usage is known. That keeps the bucket honest without refusing work after you have already paid for it.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to enforce multi-dimensional rate limits and fair-share scheduling across AI platforms.</p>
+    <p>You can give each tenant a bucket, charge requests by size and answer 429 with a wait time</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where rate limiting, throttling, and fair-share scheduling applies.</li>
-    <li>Author a unit test or verification script exercising rate limiting, throttling, and fair-share scheduling.</li>
-    <li>Document team architectural conventions regarding rate limiting, throttling, and fair-share scheduling.</li>
+    <li>Pick a bucket size and refill rate for a free and a paid tenant, and say what burst each allows.</li>
+    <li>Go on to <a href="0006-multi-tenant-isolation-data-partitioning.html">Lesson 06</a> to keep tenants' data apart.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Rate Limiting, Throttling, and Fair-Share Scheduling.
+    <a href="https://platform.claude.com/docs/en/api/rate-limits">Anthropic: Rate limits</a>, for the measured limits, the token bucket, 429 and retry-after (read 24 December 2026).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "where should the limit be checked?", "what happens to a long streamed answer that goes over?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -113,129 +121,171 @@ end
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the 'Token Bucket' algorithm and why is it standard for API rate limiting?",
-    a: ["An algorithm that replenishes access tokens at a fixed rate, allowing short bursts of traffic while enforcing a strict sustained rate ceiling","A bucket that holds physical computer chips","A technique for mining cryptocurrencies","A method for encrypting passwords"],
-    c: 0,
-    why: "The Token Bucket algorithm permits natural short traffic bursts while strictly capping sustained request throughput."
-  });
+  "q": "A bucket of size 10 refilling 1 per second is empty. How long until a request costing 4 is allowed?",
+  "a": [
+    "4 seconds",
+    "1 second",
+    "10 seconds"
+  ],
+  "c": 0,
+  "why": "It needs 4 units and gains 1 each second. Ten seconds is the time to fill completely."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. RPM (Requests/Min)",
-            "lines": [
-                  "Caps total query count",
-                  "Blocks simple spam attacks"
-            ]
-      },
-      {
-            "title": "2. TPM (Tokens/Min)",
-            "lines": [
-                  "Caps cumulative token volume",
-                  "Protects against massive prompt abuse"
-            ]
-      },
-      {
-            "title": "3. Concurrency Semaphore",
-            "lines": [
-                  "Caps in-flight simultaneous calls",
-                  "Prevents single tenant from monopolizing GPUs"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Refill, then spend",
+  "code": [
+    "level = 10",
+    "last = 0",
+    "for now, cost in [(0, 8), (1, 8), (7, 8)]:",
+    "    level = min(10, level + (now - last))",
+    "    last = now",
+    "    ok = cost <= level",
+    "    if ok:",
+    "        level -= cost",
+    "print(level)"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "level": "10"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "now": "0",
+        "cost": "8"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "level": "2"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "now": "1"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "level": "3"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ok": "False"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "now": "7"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "level": "9"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 7,
+      "vars": {
+        "level": "1"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Rate Limiting, Throttling, and Fair-Share Scheduling",
-      "def execute_flow():",
-      "    # Protecting infrastructure: Token Bucket rate limit...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Rate Limiting, Throttling, and Fair-Share Scheduling"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Tenant A (Spamming 500 jobs)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Tenant B (1 job)"
-            }
-      }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Production AI platforms protect GPU capacity by enforcing multi-dimensional rate limits across requests-per-minute, tokens-per-minute, and {1} in-flight {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "concurrent"
-            ],
-            "why": "Simultaneously executing requests"
-      },
-      {
-            "a": [
-                  "requests"
-            ],
-            "why": "Active running queries"
-      }
-]
-  });
+  TeachWidgets.lab("#lab3", {
+  "label": "When to retry",
+  "task": "Write retry_after(level, cost, rate): the whole seconds to wait until the bucket holds enough, or 0 if it already does.",
+  "starter": "def retry_after(level, cost, rate):\n    return 0\n\nprint(retry_after(2, 10, 3))\n",
+  "solution": "import math\n\ndef retry_after(level, cost, rate):\n    return max(0, math.ceil((cost - level) / rate))\n\nprint(retry_after(2, 10, 3))\n",
+  "tests": [
+    {
+      "code": "assert retry_after(2, 10, 3) == 3",
+      "message": "8 units short at 3 per second is 3 seconds, rounded up"
+    },
+    {
+      "code": "assert retry_after(10, 4, 1) == 0",
+      "message": "Enough already means no wait"
+    },
+    {
+      "code": "assert retry_after(0, 4, 2) == 2",
+      "message": "An exact division is not rounded further"
+    }
+  ],
+  "hints": [
+    "The shortfall is cost minus level.",
+    "Use math.ceil, and max to avoid a negative wait."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is rate limiting by Requests-Per-Minute (RPM) alone inadequate for generative AI APIs?",
-      a: ["Because a single request with 80,000 prompt tokens consumes massive GPU memory and compute, while 10 requests with 50 tokens consume almost nothing","RPM cannot be measured","RPM is illegal in Python","Models ignore RPM"],
-      c: 0,
-      why: "Token volume varies wildly per request; TPM rate limits are essential to bound physical compute consumption."
-    },
-    {
-      q: "What is the 'Noisy Neighbor' problem in multi-tenant cloud platforms?",
-      a: ["When one abusive or high-volume tenant consumes all available system capacity, degrading performance for all other tenants on the platform","A loud server fan in a data center","Someone playing music in the office","A broken network router"],
-      c: 0,
-      why: "Unconstrained tenants can monopolize shared resources, degrading service for everyone else."
-    },
-    {
-      q: "Why are rate limiting checks executed in Redis using atomic Lua scripts?",
-      a: ["Lua scripts execute atomically on the Redis server, preventing race conditions between concurrent requests without heavy database locks","Lua runs on quantum hardware","Lua deletes expired keys","Lua makes Python faster"],
-      c: 0,
-      why: "Atomic execution in Redis eliminates race conditions during rapid concurrent requests."
-    },
-    {
-      q: "What HTTP status code and header must be returned when a tenant exceeds their rate limit?",
-      a: ["HTTP 429 Too Many Requests with a 'Retry-After: <seconds>' header indicating when quota replenishes","HTTP 200 OK","HTTP 500 Internal Error","HTTP 404 Not Found"],
-      c: 0,
-      why: "HTTP 429 with Retry-After provides clear, actionable protocol guidance to client retry algorithms."
-    }
-  ]);
+  {
+    "q": "Why limit tokens as well as requests?",
+    "a": [
+      "Requests cannot be counted",
+      "Providers forbid it",
+      "One large request can use far more capacity than a small one",
+      "Tokens are cheaper"
+    ],
+    "c": 2,
+    "why": "Request counts treat a one-line question and a huge document the same."
+  },
+  {
+    "q": "What does a token bucket allow that a strict per-second cap does not?",
+    "a": [
+      "A short saved-up burst",
+      "Unlimited use of all spare capacity",
+      "Free requests",
+      "Reordering the queue"
+    ],
+    "c": 0,
+    "why": "Unused capacity accumulates up to the bucket size. It never exceeds that."
+  },
+  {
+    "q": "What should a refusal include?",
+    "a": [
+      "The other tenants' current usage figures",
+      "When to try again",
+      "A new API key",
+      "Nothing at all"
+    ],
+    "c": 1,
+    "why": "A retry time stops clients from retrying at once. Other tenants' usage is private."
+  },
+  {
+    "q": "Why keep one queue per tenant?",
+    "a": [
+      "It uses less memory",
+      "Jobs finish sooner in total",
+      "It removes any need for per-tenant limits",
+      "One tenant cannot bury another"
+    ],
+    "c": 3,
+    "why": "Taking turns changes the order, not the total amount of work."
+  }
+]);
 </script>
 </body>
 </html>

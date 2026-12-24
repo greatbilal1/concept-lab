@@ -26,83 +26,74 @@
   <span class="lesson-kicker"><span class="n">Lesson 03</span> · Resilience Patterns</span>
 
   <h1 class="lesson-title">Circuit Breakers and Graceful Degradation</h1>
-  <p class="lesson-lede">
-    Architecting graceful degradation: cascading failure protection, fallback responses, cached answers, and user-facing degradation notices.
-  </p>
+  <p class="lesson-lede">The model provider is down. Each customer waits 30 seconds for a timeout, then sees an error. A thousand more are queueing behind them, all politely asking the same dead service.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> You know how to design multi-tiered graceful degradation architectures for five-nines uptime.</span>
-    <span><b>Mission link</b> Mastering circuit breakers and graceful degradation across modern software engineering</span>
+    <span><b>Time</b> ~15 min</span>
+    <span><b>Win</b> Write a circuit breaker that stops calling a failing service and serves a fallback</span>
+    <span><b>Mission link</b> A partial answer now beats a perfect answer that never arrives</span>
   </div>
 
-  <h2><span class="n">1</span>Core principles of Circuit Breakers and Graceful Degradation</h2>
-  <p>When an upstream model provider goes down, a fragile application displays a broken red error box: <code>HTTP 500 Internal Server Error</code>. The user cannot work, and customer support is overwhelmed. A <strong>Reliable Application Degrades Gracefully</strong>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Architecting graceful degradation: cascading failure protection, fallback responses, cached answers, and user-facing degradation notices.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The Degradation Pyramid</h2>
-  <p>The Four Levels of Graceful AI Degradation:</p>
-
+  <h2><span class="n">1</span>Stop asking for a while</h2>
+<p>In our shop bot, every question goes to the model. When the provider is down, waiting for each call to time out wastes the customer's time, ties up your workers and adds load to a service that is struggling to recover. A <b>circuit breaker</b> wraps the call and watches the results. Martin Fowler describes three states. <b>Closed</b>: calls go through and failures are counted, and a success resets the count. <b>Open</b>: once failures reach a threshold, calls fail at once without reaching the provider. <b>Half-open</b>: after a reset timeout, one trial call is allowed. If it succeeds the breaker closes; if it fails, it opens again.</p>
   <div id="diagram1"></div>
+  <div id="trace2"></div>
+<p>In the trace, the last request would have succeeded, but the breaker is open and never tries it. That is the price of failing fast, and the half-open state is how you stop paying it. Fowler also notes that not every error should count. A question that is too long is the caller's fault and says nothing about the provider's health.</p>
 
-  <h2><span class="n">3</span>User Experience Under Outage</h2>
-  <ul><li><strong>Level 1 (Full AI Capability):</strong> Frontier model generates rich, real-time personalized synthesis with dynamic tool execution.</li><li><strong>Level 2 (Fallback Provider):</strong> Primary model fails; secondary model provider (Anthropic or Gemini) steps in seamlessly. User notices zero change.</li><li><strong>Level 3 (Semantic Cache / Pre-Computed Answers):</strong> Both cloud providers are degraded; system serves verified pre-computed answers from Redis semantic cache with a subtle badge: <em>'Served from knowledge base'</em>.</li><li><strong>Level 4 (Deterministic Rule Fallback):</strong> All LLM APIs offline; system reverts to classic keyword search and static FAQ links: <em>'AI synthesis is temporarily resting, but here are the exact documentation articles for your query.'</em></li></ul><pre><code># Graceful Degradation Fallback Pyramid in Python:
-async def resilient_customer_assistant(query: str) -> dict:
-    # Level 1 & 2: Multi-Provider LLM Call
+  <h2><span class="n">2</span>What to serve instead</h2>
+<p><b>Graceful degradation</b> means doing less, on purpose, instead of failing completely. The Google SRE book gives the example of searching a smaller cached subset rather than the full database, and advises keeping such a mode simple and testing it regularly, because code that rarely runs tends to rot.</p>
+<p>For the shop bot, think in tiers, from best to most basic. Try the main model. If its breaker is open, try a second model. If that fails, return a saved answer to a common question. If none matches, say plainly that the assistant is unavailable and give a phone number or a link to the policy page. Each tier should be cheaper and more predictable than the one above it.</p>
+  <pre><code data-lang="python">FAQ = {"returns": "You have 30 days to return an item."}
+
+def broken_model(question):
+    raise TimeoutError
+
+def answer(question, model):
     try:
-        return await execute_llm_with_failover(query)
-    except AllLLMsDownException:
-        logger.error("All LLMs offline! Engaging Level 3 Degradation.")
-        
-    # Level 3: Semantic Cache Lookup
-    cached = await semantic_cache.lookup(query)
-    if cached:
-        return {"text": cached.text, "source": "CACHED_KNOWLEDGE_BASE"}
-        
-    # Level 4: Deterministic ElasticSearch Keyword Links
-    articles = await keyword_search(query)
-    return {
-        "text": "Our interactive assistant is temporarily offline for maintenance. "
-                "Here are the top documentation articles matching your request:",
-        "articles": articles,
-        "source": "DETERMINISTIC_FALLBACK"
-    }</code></pre><div class="callout"><p><strong>The Resilience Standard:</strong> An AI outage should never result in a blank screen. Always provide deterministic fallback answers to keep users productive.</p></div>
+        return model(question)
+    except TimeoutError:
+        for word, saved in FAQ.items():
+            if word in question.lower():
+                return saved + " (saved answer)"
+        return "The assistant is unavailable. Please see the help page."
 
-  <div id="trace1"></div>
+print(answer("What is the returns policy?", broken_model))
+print(answer("Where is my parcel?", broken_model))</code></pre>
+  <pre><code data-lang="text">You have 30 days to return an item. (saved answer)
+The assistant is unavailable. Please see the help page.</code></pre>
+<p>Say that an answer is a saved one, and never guess an order status from a cache. Stale text is acceptable for a general policy and harmful for a parcel that moved this morning.</p>
+<p>Decide the order of the tiers before the outage, not during it. Ask of each one what it needs in order to work. A second model from the same provider may be down for the same reason as the first. A saved answer needs only your own server. The plain unavailable message needs almost nothing, which is why it sits at the bottom and must never itself call a model.</p>
+  <div id="predict3"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Complete the graceful degradation sentence</p>
-
-  <div id="fill1"></div>
+  <h2><span class="n">3</span>Practice: build the breaker</h2>
+<p>The breaker below counts failures and never opens. Time is passed in as <code>now</code>, a number of seconds, so you can test a 30 second wait without waiting. In a real program you would pass <code>time.monotonic()</code>.</p>
+<p>This version is deliberately small. A real breaker shared by many workers also needs to make sure only one of them sends the trial call, and to record each state change, because Fowler recommends logging them and letting operators see and override the state.</p>
+<p>Two numbers control it. A low threshold opens the breaker quickly but may trip on an ordinary blip. A long reset timeout gives the provider more room but keeps customers on the fallback after it has recovered. Start with modest values, watch how often the breaker opens in normal weeks, and adjust from there. The values in this lab are only examples.</p>
+  <div id="lab4"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You know how to design multi-tiered graceful degradation architectures for five-nines uptime.</p>
+    <p>You can fail fast after repeated errors, fall back to something honest, and probe for recovery.</p>
   </div>
+
+  <h2><span class="n">4</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
-    <li>Audit your project code and identify where circuit breakers and graceful degradation applies.</li>
-    <li>Author a unit test or verification script exercising circuit breakers and graceful degradation.</li>
-    <li>Document team architectural conventions regarding circuit breakers and graceful degradation.</li>
+    <li>Write the last-tier message your own product would show with no model at all.</li>
+    <li>Go on to <a href="0004-model-drift-concept-drift-monitoring.html">Lesson 04</a>, where nothing is down but the answers get worse.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Industry standards and best practices for Circuit Breakers and Graceful Degradation.
+    <a href="https://martinfowler.com/bliki/CircuitBreaker.html">CircuitBreaker</a> (Martin Fowler), on states and thresholds. Degradation: <a href="https://sre.google/sre-book/addressing-cascading-failures/">Addressing Cascading Failures</a> (Google SRE book).
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby, your eye assistant — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "how do I choose the threshold?", "should each model have its own breaker?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -119,133 +110,183 @@ async def resilient_customer_assistant(query: str) -> dict:
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What is 'Graceful Degradation' when an upstream AI service experiences an unexpected outage?",
-    a: ["The system maintains core application functionality using cached answers or simplified heuristics rather than displaying a total crash screen","The system shuts down completely","The application displays a blue screen of death","The computer deletes its operating system"],
-    c: 0,
-    why: "Graceful degradation ensures users can still accomplish core tasks even when advanced AI models are temporarily unavailable."
-  });
-
   TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Level 1: Primary Frontier LLM",
-            "lines": [
-                  "Full dynamic reasoning & tools"
-            ]
-      },
-      {
-            "title": "Level 2: Fallback Cloud LLM",
-            "lines": [
-                  "Secondary provider failover"
-            ]
-      },
-      {
-            "title": "Level 3: Semantic Cache",
-            "lines": [
-                  "Pre-computed verified answers"
-            ]
-      },
-      {
-            "title": "Level 4: Deterministic Search",
-            "lines": [
-                  "Classic keyword search & FAQ links"
-            ]
-      }
-]
-  });
+  "boxes": [
+    {
+      "title": "Closed",
+      "lines": [
+        "call the model",
+        "count failures"
+      ]
+    },
+    {
+      "title": "Open",
+      "lines": [
+        "skip the model",
+        "use fallback"
+      ]
+    },
+    {
+      "title": "Half-open",
+      "lines": [
+        "one trial call",
+        "close or reopen"
+      ]
+    }
+  ]
+});
 
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "# Tracing Circuit Breakers and Graceful Degradation",
-      "def execute_flow():",
-      "    # Architecting graceful degradation: cascading failu...",
-      "    return True"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "phase": "Initialize",
-                  "concept": "Circuit Breakers and Graceful Degradation"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "phase": "Execution",
-                  "state": "Active"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "phase": "Result",
-                  "status": "Success"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "step": "Fragile System (Broken)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "step": "Resilient System (Helpful)"
-            }
+  TeachWidgets.trace("#trace2", {
+  "label": "Three failures open it",
+  "code": [
+    "failures = 0",
+    "state = \"closed\"",
+    "for ok in [True, False, False, False, True]:",
+    "    if state == \"open\":",
+    "        print(\"fallback, no call made\")",
+    "    elif ok:",
+    "        failures = 0",
+    "    else:",
+    "        failures = failures + 1",
+    "        if failures == 3:",
+    "            state = \"open\""
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "failures": "0"
       }
-]
-  });
+    },
+    {
+      "line": 1,
+      "vars": {
+        "state": "'closed'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "ok": "True"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "ok": "False"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "failures": "1"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "failures": "2"
+      }
+    },
+    {
+      "line": 8,
+      "vars": {
+        "failures": "3"
+      }
+    },
+    {
+      "line": 10,
+      "vars": {
+        "state": "'open'"
+      }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "ok": "True"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "Graceful degradation ensures that when all model providers fail, applications maintain user productivity by serving cached answers or {1} keyword {2}."
-],
-    blanks: [
-      {
-            "a": [
-                  "deterministic"
-            ],
-            "why": "Predictable rule-based search"
-      },
-      {
-            "a": [
-                  "search"
-            ],
-            "why": "Document retrieval matching"
-      }
-]
-  });
+  TeachWidgets.predict("#predict3", {
+  "q": "The breaker has been open longer than the reset timeout. The next request arrives. What happens?",
+  "a": [
+    "It goes to the fallback for ever",
+    "All waiting requests rush to the model",
+    "It is sent to the model as a trial"
+  ],
+  "c": 2,
+  "why": "Half-open lets a trial through. One probe shows whether the provider recovered without flooding it."
+});
+
+  TeachWidgets.lab("#lab4", {
+  "label": "Run it, then fix it",
+  "task": "After 3 failures in a row, call() must return the fallback without calling fn. After 30 seconds it may try fn again.",
+  "starter": "class Breaker:\n    def __init__(self):\n        self.failures = 0\n        self.opened_at = None\n\n    def call(self, fn, now):\n        try:\n            result = fn()\n        except Exception:\n            self.failures += 1\n            return \"fallback\"\n        self.failures = 0\n        return result\n",
+  "solution": "class Breaker:\n    def __init__(self):\n        self.failures = 0\n        self.opened_at = None\n\n    def call(self, fn, now):\n        if self.opened_at is not None and now - self.opened_at < 30:\n            return \"fallback\"\n        try:\n            result = fn()\n        except Exception:\n            self.failures += 1\n            if self.failures >= 3:\n                self.opened_at = now\n            return \"fallback\"\n        self.failures = 0\n        self.opened_at = None\n        return result\n",
+  "tests": [
+    {
+      "code": "calls = []\ndef bad():\n    calls.append(1)\n    raise TimeoutError\nb = Breaker()\nfor t in range(5):\n    assert b.call(bad, t) == \"fallback\"\nassert len(calls) == 3",
+      "message": "After three failures the function is no longer called"
+    },
+    {
+      "code": "b = Breaker()\ndef bad():\n    raise TimeoutError\nfor t in range(3):\n    b.call(bad, t)\nassert b.call(lambda: \"ok\", 40) == \"ok\"\nassert b.call(lambda: \"ok\", 41) == \"ok\"",
+      "message": "After 30 seconds a successful trial closes the breaker"
+    }
+  ],
+  "hints": [
+    "At the top of call, return early while the breaker is open and less than 30 seconds old.",
+    "Set opened_at when failures reaches 3, and clear it on success."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary objective of graceful degradation in enterprise software?",
-      a: ["To preserve core user productivity and business operations even when external third-party dependencies experience catastrophic outages","To make software look simple","To eliminate the need for databases","To save electricity"],
-      c: 0,
-      why: "Graceful degradation ensures that users can complete basic tasks even during component failures."
-    },
-    {
-      q: "Why is falling back to classic keyword search an effective Level 4 degradation for a documentation bot?",
-      a: ["Keyword search relies on internal databases (Elasticsearch/Postgres) that remain online even if external AI APIs are down","Keyword search uses AI models","Keyword search runs without a computer","Keyword search is written in HTML"],
-      c: 0,
-      why: "Local search infrastructure operates independently of external cloud model availability."
-    },
-    {
-      q: "How does displaying a subtle badge like 'Served from knowledge base' maintain user trust during degraded operation?",
-      a: ["It sets honest expectations that the response is a pre-verified static answer rather than a live personalized generation","It warns users of a virus","It tells users to refresh the page","It changes the font color"],
-      c: 0,
-      why: "Transparent communication builds trust and explains slight differences in responsiveness or phrasing."
-    },
-    {
-      q: "What component monitors provider health and triggers graceful degradation automatically?",
-      a: ["The API Gateway Circuit Breaker","The user's mouse","The computer keyboard","The Wi-Fi antenna"],
-      c: 0,
-      why: "Circuit breakers monitor failure thresholds and divert traffic to degradation paths automatically."
-    }
-  ]);
+  {
+    "q": "What does an open breaker do with a new request?",
+    "a": [
+      "Fails or falls back at once, without calling",
+      "Holds it until the provider answers again",
+      "Calls twice to be sure",
+      "Deletes it"
+    ],
+    "c": 0,
+    "why": "Not calling is the point: the caller gets a fast answer and the provider gets room."
+  },
+  {
+    "q": "Why does the half-open state exist?",
+    "a": [
+      "To double the failure count",
+      "To test recovery with limited traffic",
+      "To keep the breaker open until a person resets it by hand",
+      "To skip the fallback"
+    ],
+    "c": 1,
+    "why": "Without a probe the breaker would never learn the provider is back. Manual override can exist, but is not what half-open is for."
+  },
+  {
+    "q": "Which should not count toward tripping the breaker?",
+    "a": [
+      "A connection timeout",
+      "A 503 from the provider",
+      "Bad input",
+      "Repeated refused connections"
+    ],
+    "c": 2,
+    "why": "Bad input is the caller's error. Counting it lets one bad client cut off everyone."
+  },
+  {
+    "q": "What makes a fallback honest?",
+    "a": [
+      "It is written to look exactly like a live answer from the model",
+      "It invents an order status",
+      "It retries in silence",
+      "It says what it is and avoids claims it cannot support"
+    ],
+    "c": 3,
+    "why": "Users can act sensibly when they know the answer is saved or the assistant is down."
+  }
+]);
 </script>
 </body>
 </html>

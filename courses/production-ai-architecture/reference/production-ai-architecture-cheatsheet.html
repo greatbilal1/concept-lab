@@ -33,56 +33,73 @@
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">FastAPI Async Job Submission (HTTP 202)</a>
-    <a href="#sec-2">Client Disconnect Detection in Streaming</a>
-    <a href="#sec-3">Hard Multi-Tenant Vector Search</a>
-    <a href="#sec-4">Redis Sliding Window Session Push</a>
+    <a href="#sec-1">Request path</a>
+    <a href="#sec-2">Queue a slow job</a>
+    <a href="#sec-3">Server-sent events</a>
+    <a href="#sec-4">Session history</a>
+    <a href="#sec-5">Token bucket</a>
+    <a href="#sec-6">Tenant isolation</a>
+    <a href="#sec-7">Placement</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>FastAPI Async Job Submission (HTTP 202)</h2>
+  <h2 id="sec-1"><span class="n">1</span>Request path</h2>
   <div class="snippet">
-    <div class="lbl">Decoupled task queue pattern</div>
-    <pre><code>@app.post("/api/v1/agent/run", status_code=202)
-async def submit_task(request: TaskRequest):
-    job = celery_app.send_task("agent_worker", args=[request.payload])
-    return {"job_id": job.id, "status": "ACCEPTED", "check_url": f"/tasks/{job.id}"}</code></pre>
+    <pre><code>authenticate -> size and quota -> tenant-scoped context -> stream (200) or queue (202)</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-async-job-queues-decoupled-processing.html">Lesson 02 — Async Job Queues and Decoupled Processing (Celery, BullMQ)</a>.</p>
+  <p class="see">See <a href="../lessons/0008-architecting-enterprise-ai-service.html">Lesson 08</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Client Disconnect Detection in Streaming</h2>
+  <h2 id="sec-2"><span class="n">2</span>Queue a slow job</h2>
   <div class="snippet">
-    <div class="lbl">Cancelling ghost streams to save tokens</div>
-    <pre><code>async def sse_generator(request: Request, prompt: str):
-    async for chunk in llm.stream(prompt):
-        if await request.is_disconnected():
-            logger.info('Client closed tab. Aborting generation!')
-            break
-        yield f"data: {json.dumps({'t': chunk.text})}\n\n"</code></pre>
+    <pre><code>return 202 and a job ID
+ack late = may run twice, so make it idempotent
+if job_id not in done: do_the_work()</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-real-time-stateful-streaming-sse-websockets.html">Lesson 03 — Real-Time Stateful Streaming with WebSockets and SSE</a>.</p>
+  <p class="see">See <a href="../lessons/0002-async-job-queues-decoupled-processing.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Hard Multi-Tenant Vector Search</h2>
+  <h2 id="sec-3"><span class="n">3</span>Server-sent events</h2>
   <div class="snippet">
-    <div class="lbl">Preventing cross-tenant data leakage</div>
-    <pre><code>def search_tenant_docs(query_vector, tenant_id):
-    return vector_index.query(
-        vector=query_vector,
-        top_k=5,
-        filter={"tenant_id": {"$eq": tenant_id}} # Mandatory filter!
-    )</code></pre>
+    <pre><code>Content-Type: text/event-stream
+id: 1
+data: &quot;Reset&quot;
+(blank line ends the event)
+client gone: stop asking the model for tokens</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0006-multi-tenant-isolation-data-partitioning.html">Lesson 06 — Multi-Tenant Isolation and Data Partitioning</a>.</p>
+  <p class="see">See <a href="../lessons/0003-real-time-stateful-streaming-sse-websockets.html">Lesson 03</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Redis Sliding Window Session Push</h2>
+  <h2 id="sec-4"><span class="n">4</span>Session history</h2>
   <div class="snippet">
-    <div class="lbl">Stateless chat memory maintenance</div>
-    <pre><code>async def save_turn(session_id, user_msg, ai_msg, max_turns=10):
-    key = f"session:{session_id}:window"
-    await redis.rpush(key, json.dumps({'u': user_msg, 'a': ai_msg}))
-    await redis.ltrim(key, -max_turns, -1) # Keep last N turns
-    await redis.expire(key, 86400 * 7) # 7-day TTL</code></pre>
+    <pre><code>key: chat:{tenant}:{session}
+RPUSH key turn
+EXPIRE key 1800   (again after every turn)
+send only the newest turns that fit</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0004-distributed-context-session-storage.html">Lesson 04 — Distributed Context and Session Storage (Redis, PostgreSQL)</a>.</p>
+  <p class="see">See <a href="../lessons/0004-distributed-context-session-storage.html">Lesson 04</a>.</p>
+
+  <h2 id="sec-5"><span class="n">5</span>Token bucket</h2>
+  <div class="snippet">
+    <pre><code>level = min(size, level + elapsed * rate)
+if cost &gt; level: 429, retry-after = ceil((cost - level) / rate)
+else: level -= cost</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0005-rate-limiting-throttling-fair-share.html">Lesson 05</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Tenant isolation</h2>
+  <div class="snippet">
+    <pre><code>ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE documents FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_only ON documents
+  USING (tenant = current_setting('app.tenant'));
+Also put the tenant in every cache key.</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-multi-tenant-isolation-data-partitioning.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-7"><span class="n">7</span>Placement</h2>
+  <div class="snippet">
+    <pre><code>public API: least work
+private endpoint: off the public internet, same data handling
+on device (WebGPU): needs a fallback</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0007-deployment-topology-hybrid-private-edge.html">Lesson 07</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
