@@ -33,15 +33,15 @@
   <div class="lesson-meta">
     <span><b>Time</b> ~10 min</span>
     <span><b>Win</b> Query, mutate, and index semi-structured JSONB documents inside relational tables</span>
-    <span><b>Mission link</b> Eliminates the need to maintain separate NoSQL document databases</span>
+    <span><b>Mission link</b> Can remove the need for a separate document database</span>
   </div>
 
   <h2><span class="n">1</span>JSON versus JSONB</h2>
-  <p>PostgreSQL has two JSON types: <code>json</code> (plain text copy of the string, slow to query) and <b>JSONB (binary format)</b>. JSONB parses the text into decomposed binary trees, strips whitespace, and deduplicates keys on write.</p><p>Because JSONB is stored in a structured binary format, querying nested properties (<code>data->>'email'</code>) is blazingly fast. More importantly, <b>JSONB documents can be indexed with GIN indexes</b>, allowing instant queries across arbitrary unstructured JSON attributes.</p>
+  <p>PostgreSQL has two JSON types: <code>json</code> (plain text copy of the string, slow to query) and <b>JSONB (binary format)</b>. JSONB converts the text into a decomposed binary format on write: it drops insignificant whitespace, does not keep key order, and keeps only the last of any duplicate keys.</p><p>Because JSONB is stored in a structured binary format, reading nested properties (<code>data->>'email'</code>) needs no reparsing. More importantly, <b>JSONB documents can be indexed with GIN indexes</b>, which speed up key-existence and containment (<code>@></code>) searches. A default GIN index does not speed up <code>data->>'email' = '...'</code>.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    Always use JSONB: it stores parsed binary representations that support instant indexing.
+    Prefer JSONB for most applications: it is stored parsed and supports indexing.
   </div>
 
   <div id="predict1"></div>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing a GIN-indexed JSONB query</h2>
-  <p>Trace how a GIN index evaluates a JSON containment query without scanning table heap pages.</p>
+  <p>Trace how a GIN index evaluates a JSON containment query without scanning the whole table.</p>
 
   <div id="trace1"></div>
 
@@ -63,19 +63,19 @@
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can store semi-structured payloads in JSONB columns and query them with indexed sub-millisecond performance.</p>
+    <p>You can store semi-structured payloads in JSONB columns and query them with index support.</p>
   </div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Create a table with a JSONB column and insert nested JSON objects.</li>
     <li>Extract nested properties using the -> and ->> operators.</li>
-    <li>Create a GIN index on the JSONB column and verify its usage with EXPLAIN.</li>
+    <li>Create a GIN index on the JSONB column and check with EXPLAIN whether a @> query uses it (on a tiny table the planner may prefer a sequential scan).</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *JSON Types* (postgresql.org/docs/current/datatype-json.html).
+    <a href="https://www.postgresql.org/docs/current/datatype-json.html">JSON Types</a> (PostgreSQL docs). It compares <code>json</code> with <code>jsonb</code> and explains containment and GIN indexing.
   </div>
 
   <div class="ask-teacher">
@@ -155,7 +155,7 @@
       {
             "line": 3,
             "vars": {
-                  "result": "GIN index seek locates exact matching rows in 0.08ms"
+                  "result": "the GIN index finds the matching rows, then PostgreSQL reads just those rows from the table"
             }
       }
 ]
@@ -193,7 +193,7 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "Why should you virtually always choose JSONB over plain JSON in PostgreSQL?",
-      a: ["JSONB is pre-parsed into binary format, supports GIN indexing, and is vastly faster to query","JSONB takes up less RAM memory","Plain JSON is deprecated in modern SQL standards","JSONB allows users to store video files"],
+      a: ["JSONB is pre-parsed into binary format, supports GIN indexing, and is significantly faster to process","JSONB takes up less RAM memory","Plain JSON is deprecated in modern SQL standards","JSONB allows users to store video files"],
       c: 0,
       why: "JSON stores raw text requiring re-parsing on every query; JSONB is parsed and indexable."
     },
@@ -204,10 +204,10 @@
       why: "@> is the containment operator, which can be fully accelerated by a GIN index."
     },
     {
-      q: "How can you update a single nested key inside a JSONB document without overwriting the whole object?",
-      a: ["Using the jsonb_set() function or the '||' concatenation operator","By deleting the table and recreating it","By writing a Python script","It is impossible; JSONB documents are immutable"],
+      q: "How can you update a single nested key inside a JSONB document without rebuilding the object by hand?",
+      a: ["Using the jsonb_set() function","By deleting the table and recreating it","By writing a Python script","It is impossible; JSONB documents are immutable"],
       c: 0,
-      why: "jsonb_set(data, '{address,city}', '\"Paris\"') surgically mutates a nested path."
+      why: "jsonb_set(data, '{address,city}', '\"Paris\"') returns a copy with just that path replaced. The || operator only merges top-level keys, so it would replace the whole nested object."
     },
     {
       q: "What does the 'jsonb_build_object()' function do?",

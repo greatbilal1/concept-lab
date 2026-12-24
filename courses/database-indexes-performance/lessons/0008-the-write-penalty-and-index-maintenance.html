@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The index write tax</h2>
-  <p>If a table has 10 indexes, every single <code>INSERT</code> must write to the table heap AND update all 10 physical B-tree indexes across disk. Every single <code>UPDATE</code> that touches indexed columns must modify those indexes, triggering B-tree page splits and write amplification.</p><p>Furthermore, indexes consume RAM in the buffer pool. If you have 20 gigabytes of unused indexes, they push active table pages out of memory, slowing down your entire database. <b>Unused indexes are pure overhead with zero benefit.</b></p>
+  <p>If a table has 10 indexes, every single <code>INSERT</code> must write to the table heap AND add an entry to all 10 indexes (partial indexes only if the row matches). An <code>UPDATE</code> that changes an indexed column also needs new index entries, even in indexes on unchanged columns, unless only BRIN indexes are affected. This can cause page splits and write amplification.</p><p>Furthermore, indexes consume RAM in the buffer pool. If you have 20 gigabytes of unused indexes, the ones being updated compete with active table pages for that memory. <b>An index that serves no query and enforces no constraint is pure overhead.</b></p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing online concurrent reindexing</h2>
-  <p>Trace how REINDEX CONCURRENTLY rebuilds bloated index pages without locking out production traffic.</p>
+  <p>Trace how REINDEX CONCURRENTLY rebuilds bloated index pages while reads and writes continue.</p>
 
   <div id="trace1"></div>
 
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *Monitoring Database Activity — pg_stat_user_indexes* (postgresql.org/docs/current/monitoring-stats.html).
+    <a href="https://www.postgresql.org/docs/current/sql-reindex.html">REINDEX</a> and <a href="https://www.postgresql.org/docs/current/monitoring-stats.html#MONITORING-PG-STAT-ALL-INDEXES-VIEW">pg_stat_all_indexes</a> (PostgreSQL documentation). They cover rebuild locking and what idx_scan counts.
   </div>
 
   <div class="ask-teacher">
@@ -135,8 +135,8 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Bloated index: idx_orders_date has 50% empty pages from heavy updates",
-      "# Running standard REINDEX locks table against writes! (Outage risk)",
+      "# Bloated index: idx_orders_date is half empty after heavy deletes and updates (example)",
+      "# Plain REINDEX blocks writes to the table, and reads that need this index",
       "# Safe modern command:",
       "REINDEX INDEX CONCURRENTLY idx_orders_date;",
       "# Engine builds new index in background, swaps pointers, drops old index safely!"
@@ -157,7 +157,7 @@
       {
             "line": 4,
             "vars": {
-                  "outcome": "zero downtime; read/write traffic unaffected during rebuild"
+                  "outcome": "reads and writes continue; the rebuild takes longer and waits for older transactions"
             }
       }
 ]
@@ -188,7 +188,7 @@
             "a": [
                   "CONCURRENTLY"
             ],
-            "why": "CONCURRENTLY builds indexes in the background without exclusive locks."
+            "why": "CONCURRENTLY builds indexes in the background without blocking writes."
       }
 ]
   });
@@ -196,9 +196,9 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "Why should you always use 'CREATE INDEX CONCURRENTLY' in a production database?",
-      a: ["Standard CREATE INDEX acquires an exclusive lock that blocks all INSERT, UPDATE, and DELETE operations until finished; CONCURRENTLY does not lock writes","CONCURRENTLY makes the index twice as fast forever","CONCURRENTLY is required on SSD drives","Standard CREATE INDEX deletes the table data"],
+      a: ["Standard CREATE INDEX locks the table against INSERT, UPDATE, and DELETE until finished; CONCURRENTLY does not lock out writes","CONCURRENTLY makes the index twice as fast forever","CONCURRENTLY is required on SSD drives","Standard CREATE INDEX deletes the table data"],
       c: 0,
-      why: "CONCURRENTLY prevents production downtime by building the index without acquiring an exclusive table lock."
+      why: "CONCURRENTLY prevents production downtime by building the index without blocking writes. It takes longer, and a failed build leaves an invalid index to drop."
     },
     {
       q: "What causes 'index bloat' in PostgreSQL B-trees?",
@@ -214,9 +214,9 @@
     },
     {
       q: "What should you do with an index that shows 'idx_scan = 0' after months of production traffic?",
-      a: ["Investigate if it is a foreign key or disaster recovery check, and if not, safely drop it to eliminate write overhead","Double the size of the index immediately","Rename the index to 'used'","Reboot the database server"],
+      a: ["Check that it enforces no unique or primary key and is not used on a replica; if neither, drop it","Double the size of the index immediately","Rename the index to 'used'","Reboot the database server"],
       c: 0,
-      why: "Unused indexes waste memory and disk I/O on every write; dropping them reclaims write throughput."
+      why: "idx_scan counts scans, not constraint checks, and each replica keeps its own count. A truly unused index only costs you writes and space."
     }
   ]);
 </script>

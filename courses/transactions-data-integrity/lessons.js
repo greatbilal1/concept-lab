@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "Transaction", def: "A logical unit of work comprising one or more database operations executed with ACID guarantees.", lesson: 1, tags: ["transactions"] },
       { term: "Atomicity", def: "The guarantee that all operations in a transaction either complete entirely or are completely rolled back (all-or-nothing).", lesson: 1, tags: ["acid"] },
       { term: "Consistency", def: "The guarantee that a transaction transitions the database from one valid state to another, obeying all constraints.", lesson: 1, tags: ["acid"] },
-      { term: "Durability", def: "The guarantee that committed data changes will survive permanent server crashes, power losses, and reboots.", lesson: 2, tags: ["acid"] }
+      { term: "Durability", def: "The guarantee that committed data changes survive server crashes, power losses, and reboots.", lesson: 2, tags: ["acid"] }
     ]
   },
   {
@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Isolation", def: "The guarantee that concurrently executing transactions do not interfere with each other's intermediate state.", lesson: 3, tags: ["acid"] },
       { term: "Dirty read", def: "A concurrency anomaly where a transaction reads uncommitted, temporary data written by another active transaction.", lesson: 3, tags: ["anomalies"] },
       { term: "Non-repeatable read", def: "An anomaly where reading the same row twice within a transaction yields different values because another committed an update.", lesson: 3, tags: ["anomalies"] },
-      { term: "Phantom read", def: "An anomaly where re-running a range query yields new 'phantom' rows inserted and committed by another transaction.", as: ["phantom"], lesson: 4, tags: ["anomalies"] }
+      { term: "Phantom read", def: "An anomaly where re-running a range query yields new 'phantom' rows inserted and committed by another transaction.", as: ["phantom"], lesson: 3, tags: ["anomalies"] }
     ]
   },
   {
@@ -45,15 +45,15 @@ window.TeachGlossary = [
     terms: [
       { term: "MVCC", def: "Multi-Version Concurrency Control: a technique allowing readers to not block writers, and writers to not block readers.", lesson: 4, tags: ["mvcc"] },
       { term: "Pessimistic locking", def: "A strategy that locks rows explicitly (SELECT FOR UPDATE) to prevent concurrent modifications.", lesson: 5, tags: ["locking"] },
-      { term: "Optimistic locking", def: "A strategy that detects concurrent collisions at write time using a version or timestamp column without locking.", lesson: 5, tags: ["locking"] },
-      { term: "Deadlock", def: "A circular dependency deadlock where two transactions each hold a lock the other needs, blocking each other forever.", lesson: 6, tags: ["deadlocks"] }
+      { term: "Optimistic locking", def: "A strategy that detects concurrent collisions at write time using a version or timestamp column, holding no lock between read and write.", lesson: 5, tags: ["locking"] },
+      { term: "Deadlock", def: "A circular wait where two transactions each hold a lock the other needs; neither can proceed until one is aborted.", lesson: 6, tags: ["deadlocks"] }
     ]
   },
   {
     id: "durability-wal", title: "Durability & Recovery",
     terms: [
-      { term: "WAL", def: "Write-Ahead Logging: a durability mechanism writing changes sequentially to an append-only log before modifying heap data.", lesson: 2, tags: ["durability"] },
-      { term: "fsync", def: "An operating system system call flushing volatile hard drive write cache buffers to permanent non-volatile storage.", lesson: 2, tags: ["storage"] },
+      { term: "WAL", def: "Write-Ahead Logging: a durability mechanism writing changes sequentially to an append-only log before the changed data pages are written to disk.", lesson: 2, tags: ["durability"] },
+      { term: "fsync", def: "An operating system call that asks for written data to be pushed from caches to non-volatile storage.", lesson: 2, tags: ["storage"] },
       { term: "Two-Phase Commit", def: "A distributed protocol (2PC) coordinating atomic transaction commits across multiple independent databases.", lesson: 7, tags: ["distributed"] },
       { term: "Saga pattern", def: "An architectural pattern managing distributed transactions through a sequence of local transactions and compensations.", lesson: 8, tags: ["patterns"] }
     ]

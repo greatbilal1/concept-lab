@@ -61,9 +61,9 @@ WHERE status = 'unpaid';</code></pre>
 SELECT * FROM users WHERE email = 'ada@example.com';
 
 -- Key Plan Nodes:
--- Seq Scan: Reading every page from disk (SLOW on large tables)
+-- Seq Scan: Reads every page of the table (slow on large tables)
 -- Index Scan: Traverses B-tree + fetches heap tuple (FAST)
--- Index Only Scan: All data in B-tree; zero heap fetches (FASTEST)</code></pre>
+-- Index Only Scan: All data in the index; heap skipped for all-visible pages</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-reading-query-plans-with-explain-analyze.html">Lesson 04 — Reading query plans with EXPLAIN ANALYZE</a>.</p>
 
@@ -71,23 +71,24 @@ SELECT * FROM users WHERE email = 'ada@example.com';
   <div class="snippet">
     <div class="lbl">Composite index matching</div>
     <pre><code>-- Index on: (A, B, C)
--- CAN use index:
+-- Uses the index well:
 WHERE A = 1
 WHERE A = 1 AND B = 2
 WHERE A = 1 AND B = 2 AND C = 3
 
--- CANNOT use index:
-WHERE B = 2               # skips A
-WHERE C = 3               # skips A and B</code></pre>
+-- Usually cannot (PostgreSQL 18+ may skip scan if A has few values):
+WHERE B = 2               -- skips A
+WHERE C = 3               -- skips A and B</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0005-composite-indexes-and-the-leftmost-prefix-rule.html">Lesson 05 — Composite indexes and the leftmost prefix rule</a>.</p>
 
   <h2 id="sec-4"><span class="n">4</span>Unused Index Audit</h2>
   <div class="snippet">
     <div class="lbl">Finding index write overhead</div>
-    <pre><code>SELECT indexrelname, idx_scan, idx_tup_read, idx_tup_fetch
-FROM pg_stat_user_indexes
-WHERE idx_scan = 0;  -- 0 scans = unused write penalty!</code></pre>
+    <pre><code>SELECT s.indexrelname, s.idx_scan
+FROM pg_stat_user_indexes s
+JOIN pg_index i ON i.indexrelid = s.indexrelid
+WHERE s.idx_scan = 0 AND NOT i.indisunique;  -- candidates to review</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0008-the-write-penalty-and-index-maintenance.html">Lesson 08 — The write penalty and index maintenance</a>.</p>
 

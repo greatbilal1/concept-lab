@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "normalization", title: "Normalization Forms & Anomalies",
     terms: [
-      { term: "Normalization", def: "The systematic process of organizing database schema to eliminate data redundancy and anomalies.", lesson: 5, tags: ["normalization"] },
+      { term: "Normalization", def: "The systematic process of organizing database schema to reduce data redundancy and anomalies.", lesson: 5, tags: ["normalization"] },
       { term: "First Normal Form", def: "1NF: every column contains atomic values, with no repeating groups or arrays.", lesson: 5, tags: ["normalization"] },
       { term: "Second Normal Form", def: "2NF: in 1NF and all non-key columns depend on the entire primary key, not a part of it.", lesson: 5, tags: ["normalization"] },
       { term: "Third Normal Form", def: "3NF: in 2NF and no non-key column depends on another non-key column (no transitive dependencies).", lesson: 5, tags: ["normalization"] }

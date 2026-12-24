@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">Partial indexes and covering indexes</h1>
   <p class="lesson-lede">
-    Why index 10 million inactive rows when you only query the 5,000 active ones? Master Partial Indexes to save 90% of disk space, and Covering Indexes (INCLUDE) for index-only scans.
+    Why index 10 million inactive rows when you only query the 5,000 active ones? Master Partial Indexes to save disk space, and Covering Indexes (INCLUDE) for index-only scans.
   </p>
 
   <div class="lesson-meta">
@@ -37,22 +37,22 @@
   </div>
 
   <h2><span class="n">1</span>Partial indexes: indexing only what matters</h2>
-  <p>In many systems, data is skewed: 99% of orders are 'completed' or 'archived', and only 1% are 'pending' or 'failed'. If your application only queries active orders, creating an index on the entire table wastes hundreds of megabytes of RAM on rows you never search for.</p><p>A <b>Partial Index</b> includes a <code>WHERE</code> clause: <code>CREATE INDEX idx_pending ON orders(created_at) WHERE status = 'pending';</code>. The index contains only the 1% of rows that match! It is tiny, fits entirely in CPU cache, and is updated only when pending orders change.</p>
+  <p>In many systems, data is skewed: 99% of orders are 'completed' or 'archived', and only 1% are 'pending' or 'failed'. If your application only queries active orders, creating an index on the entire table wastes disk and cache on rows you never search for.</p><p>A <b>Partial Index</b> includes a <code>WHERE</code> clause: <code>CREATE INDEX idx_pending ON orders(created_at) WHERE status = 'pending';</code>. The index contains only the 1% of rows that match! It is much smaller, and rows that are not pending add nothing to it.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    Partial indexes index only rows matching a WHERE condition, saving massive disk space and write overhead.
+    Partial indexes index only rows matching a WHERE condition, saving disk space and write overhead.
   </div>
 
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>Covering indexes with INCLUDE</h2>
-  <p>How the INCLUDE clause stores non-search payload columns in leaf nodes to unlock Index-Only Scans.</p>
+  <p>How the INCLUDE clause stores non-search payload columns in leaf nodes to allow Index-Only Scans.</p>
 
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing a partial index query</h2>
-  <p>Trace how the query planner selects a tiny partial index to answer an unread notification query.</p>
+  <p>Trace how the query planner selects a small partial index to answer an unread notification query.</p>
 
   <div id="trace1"></div>
 
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *Partial Indexes* (postgresql.org/docs/current/indexes-partial.html).
+    <a href="https://www.postgresql.org/docs/current/indexes-partial.html">11.8. Partial Indexes</a> and <a href="https://www.postgresql.org/docs/current/indexes-index-only-scans.html">11.9. Index-Only Scans and Covering Indexes</a> (PostgreSQL documentation).
   </div>
 
   <div class="ask-teacher">
@@ -101,9 +101,9 @@
 <script>
   TeachWidgets.predict("#predict1", {
     q: "What is the size benefit of a partial index on a table where 95% of rows are archived?",
-    a: ["The partial index is approximately 95% smaller than a full index on the table","The partial index takes up twice as much space","Partial indexes do not take up any space on disk","The table size is doubled"],
+    a: ["It holds entries for only about 5% of the rows, so it is far smaller than a full index","The partial index takes up twice as much space","Partial indexes do not take up any space on disk","The table size is doubled"],
     c: 0,
-    why: "A partial index only stores keys for rows meeting the predicate (5% of the table)."
+    why: "Only rows meeting the predicate get entries. In a PostgreSQL 17 test with 100,000 rows: 80 kB partial, 704 kB full."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -112,7 +112,7 @@
             "title": "Standard Index (email)",
             "lines": [
                   "B-tree search key: email",
-                  "must fetch name from heap file (2 reads)"
+                  "must also fetch name from the heap"
             ]
       },
       {
@@ -120,7 +120,7 @@
             "lines": [
                   "B-tree search key: email",
                   "payload: name stored in leaf node",
-                  "Index-Only Scan: ZERO heap reads!"
+                  "Index-Only Scan: heap skipped if page all-visible"
             ]
       }
 ]
@@ -147,7 +147,7 @@
       {
             "line": 1,
             "vars": {
-                  "plan": "Index Scan using idx_unread; finishes in 0.02ms"
+                  "plan": "Bitmap Index Scan on idx_unread, then fetch those rows"
             }
       }
 ]
@@ -187,7 +187,7 @@
       q: "What happens if a query's WHERE clause does NOT match the partial index's WHERE predicate?",
       a: ["The query planner cannot use the partial index and falls back to another index or sequential scan","The query throws a syntax error","The database automatically rebuilds the index","The query returns incorrect data"],
       c: 0,
-      why: "A partial index can only be used if the query predicate is guaranteed to be a subset of the index predicate."
+      why: "A partial index can be used only if PostgreSQL can tell that the query's WHERE condition implies the index predicate."
     },
     {
       q: "What is the primary benefit of the 'INCLUDE' clause in PostgreSQL covering indexes?",

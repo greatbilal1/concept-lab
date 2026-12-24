@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "ETL", def: "Extract, Transform, Load: a data integration process where raw data is extracted, transformed in a middle tier, and loaded into a destination repository.", lesson: 1, tags: ["etl","architecture"] },
       { term: "ELT", def: "Extract, Load, Transform: a modern pattern where raw data is loaded directly into a scalable data warehouse or lake, and transformations occur inside the warehouse using SQL.", lesson: 1, tags: ["elt","warehouse"] },
       { term: "Batch processing", def: "The execution of data jobs over high-volume blocks of accumulated historical data on a periodic schedule (e.g. hourly, nightly).", lesson: 2, tags: ["batch","processing"] },
-      { term: "Stream processing", def: "The continuous, real-time ingestion and computation of unbounded event streams with sub-second latency.", lesson: 2, tags: ["streaming","events"] }
+      { term: "Stream processing", def: "The continuous, real-time ingestion and computation of unbounded event streams with low latency.", lesson: 2, tags: ["streaming","events"] }
     ]
   },
   {
@@ -52,8 +52,8 @@ window.TeachGlossary = [
   {
     id: "streaming-and-quality", title: "Streaming & Data Observability",
     terms: [
-      { term: "Apache Kafka", def: "A distributed, partitioned, replicated commit log and event streaming platform capable of handling trillions of events per day.", lesson: 7, tags: ["kafka","streaming"] },
-      { term: "Consumer offset", def: "A sequential integer assigned to each record in a Kafka partition that tracks the consumer group's read progress.", lesson: 7, tags: ["kafka","offsets"] },
+      { term: "Apache Kafka", def: "A distributed, partitioned, replicated commit log and event streaming platform in which events are kept for a configured retention period.", lesson: 7, tags: ["kafka","streaming"] },
+      { term: "Consumer offset", def: "The sequential position of a record in a Kafka partition. A consumer group's committed offset marks the next record it will read.", lesson: 7, tags: ["kafka","offsets"] },
       { term: "Data contract", def: "An agreement between data producers and consumers specifying schema, semantics, SLAs, and quality standards for emitted data.", lesson: 8, tags: ["governance","contracts"] },
       { term: "Data observability", def: "The degree of visibility into the health of data systems, monitoring freshness, volume, distribution, schema changes, and lineage.", lesson: 8, tags: ["monitoring","observability"] }
     ]

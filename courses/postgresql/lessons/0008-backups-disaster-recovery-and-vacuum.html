@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">Backups, disaster recovery, and vacuum</h1>
   <p class="lesson-lede">
-    There are two kinds of engineers: those who have lost data, and those who will. Master logical backups with pg_dump, physical Point-In-Time Recovery (PITR), and VACUUM maintenance.
+    Sooner or later you need a restore. Master logical backups with pg_dump, physical Point-In-Time Recovery (PITR), and VACUUM maintenance.
   </p>
 
   <div class="lesson-meta">
@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Logical dumps versus Physical backups</h2>
-  <p>A database backup is only as good as your ability to restore it. PostgreSQL provides two backup mechanisms: <b>Logical Backups (pg_dump)</b> and <b>Physical Backups with WAL Archiving (Point-In-Time Recovery / PITR)</b>.</p><p><code>pg_dump</code> exports the database as SQL scripts or a compressed custom archive. It is perfect for small-to-medium databases. For large terabyte databases, continuous WAL archiving allows <b>Point-in-Time Recovery</b>: you can roll back the database to <i>any exact historical second</i> (e.g. 1 minute before a junior developer accidentally ran DROP TABLE)!</p>
+  <p>A database backup is only as good as your ability to restore it. PostgreSQL provides two backup mechanisms: <b>Logical Backups (pg_dump)</b> and <b>Physical Backups with WAL Archiving (Point-In-Time Recovery / PITR)</b>.</p><p><code>pg_dump</code> exports the database as SQL scripts or a compressed custom archive. It is perfect for small-to-medium databases. For large databases, a base backup plus continuous WAL archiving allows <b>Point-in-Time Recovery</b>: you can roll back the database to <i>a chosen moment</i> after that base backup (e.g. 1 minute before someone accidentally ran DROP TABLE). Changes made after that moment are not in the recovered database.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *Backup and Restore* (postgresql.org/docs/current/backup.html).
+    <a href="https://www.postgresql.org/docs/current/continuous-archiving.html">Continuous Archiving and Point-in-Time Recovery</a> (PostgreSQL docs). It explains base backups, WAL archiving, recovery targets, and why pg_dump cannot be used for PITR.
   </div>
 
   <div class="ask-teacher">
@@ -120,7 +120,7 @@
             "title": "WAL Archiving + Basebackup (PITR)",
             "lines": [
                   "continuous physical backup",
-                  "restore to any exact historical second!",
+                  "restore to a chosen time after a base backup",
                   "essential for mission-critical enterprise data"
             ]
       }
@@ -133,7 +133,7 @@
       "# Recovery Step 1: Restore midnight base backup",
       "# Recovery Step 2: Configure recovery_target_time = '2026-10-03 14:05:00' (22 seconds before drop!)",
       "# Recovery Step 3: Engine replays WAL logs and halts right before the DROP TABLE statement!",
-      "# Result: Database restored to perfection with zero lost data!"
+      "# Result: 'orders' is back. Changes made after 14:05:00 are not in the restored database."
 ],
     steps: [
       {
@@ -167,7 +167,7 @@
     label: "From memory — fill in the core terms",
     lines: [
       "The CLI utility to create a logical database backup is pg_<0>.",
-      "Restoring a database to a specific historical second is Point-In-Time <1>.",
+      "Restoring a database to a specific point in time is Point-In-Time <1>.",
       "The maintenance command that reclaims dead tuple storage is <2>."
 ],
     blanks: [
@@ -182,7 +182,7 @@
                   "Recovery",
                   "PITR"
             ],
-            "why": "PITR enables second-by-second rollbacks."
+            "why": "PITR replays WAL up to the moment you choose."
       },
       {
             "a": [
@@ -196,19 +196,19 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "What does Point-in-Time Recovery (PITR) allow you to do after an operational disaster?",
-      a: ["Replay WAL logs on top of a base backup to restore the database to the exact second right before the disaster occurred","Undo the physical passage of time on the server clock","Restore deleted files from the user web browser cache","Convert PostgreSQL into an Oracle database"],
+      a: ["Replay WAL logs on top of a base backup to restore the database to a moment right before the disaster occurred","Undo the physical passage of time on the server clock","Restore deleted files from the user web browser cache","Convert PostgreSQL into an Oracle database"],
       c: 0,
-      why: "PITR replays WAL transactions forward to an exact specified timestamp, avoiding data loss."
+      why: "PITR replays WAL transactions forward to a specified timestamp. Anything written after it is left out."
     },
     {
       q: "Why is the custom format (-Fc) preferred when running pg_dump?",
-      a: ["It is compressed, supports parallel multi-threaded restore with pg_restore, and allows selective table restoration","It converts all tables into PDF documents","It is the only format supported on Apple Mac computers","It deletes old backups automatically"],
+      a: ["It is compressed, supports parallel restore with pg_restore, and allows selective table restoration","It converts all tables into PDF documents","It is the only format supported on Apple Mac computers","It deletes old backups automatically"],
       c: 0,
       why: "The custom format (-Fc) is compact and enables fast parallel restores via pg_restore -j."
     },
     {
       q: "What is the difference between standard VACUUM and VACUUM FULL in PostgreSQL?",
-      a: ["VACUUM reclaims dead space for future table inserts without locking; VACUUM FULL rewrites the table to disk and requires an exclusive lock","VACUUM only works on numbers; VACUUM FULL works on text","VACUUM FULL is automatic; VACUUM must be run manually","There is no difference between them"],
+      a: ["VACUUM reclaims dead space for reuse while reads and writes continue; VACUUM FULL rewrites the table to disk and requires an exclusive lock","VACUUM only works on numbers; VACUUM FULL works on text","VACUUM FULL is automatic; VACUUM must be run manually","There is no difference between them"],
       c: 0,
       why: "VACUUM FULL rewrites the entire table file to reclaim OS disk space, but locks out all reads and writes."
     },

@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The deadly embrace</h2>
-  <p>A <b>Deadlock</b> occurs when two transactions each hold a lock the other transaction needs, and neither can proceed. Transaction 1 locks Account A and waits for Account B. Transaction 2 locks Account B and waits for Account A. Both transactions are frozen in a circular lock wait.</p><p>The database engine detects this cycle using a background <b>Deadlock Detector</b>. After a timeout (e.g. 1 second), the engine breaks the deadlock by forcibly aborting one transaction with: <code>ERROR: deadlock detected</code>.</p>
+  <p>A <b>Deadlock</b> occurs when two transactions each hold a lock the other transaction needs, and neither can proceed. Transaction 1 locks Account A and waits for Account B. Transaction 2 locks Account B and waits for Account A. Both transactions are frozen in a circular lock wait.</p><p>The database finds this with a <b>deadlock check</b>. In PostgreSQL, a transaction that has waited <code>deadlock_timeout</code> (default 1 second) for a lock checks for a cycle, and one transaction is aborted with: <code>ERROR: deadlock detected</code>.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing deterministic lock ordering</h2>
-  <p>Trace how sorting resource IDs before locking eliminates deadlocks completely.</p>
+  <p>Trace how sorting resource IDs before locking prevents deadlocks between these transfers.</p>
 
   <div id="trace1"></div>
 
@@ -63,7 +63,7 @@
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can write concurrent multi-row transaction logic that is mathematically immune to database deadlocks.</p>
+    <p>You can write concurrent multi-row transaction logic that avoids deadlocks by always locking rows in the same order.</p>
   </div>
 
   <h2><span class="n">5</span>Do this next</h2>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    PostgreSQL Documentation: *Explicit Locking — Deadlocks* (postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS).
+    <a href="https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS">Explicit Locking: deadlocks</a> and <a href="https://www.postgresql.org/docs/current/runtime-config-locks.html">deadlock_timeout</a> (PostgreSQL documentation).
   </div>
 
   <div class="ask-teacher">
@@ -100,10 +100,10 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What is the single most effective engineering rule for completely preventing deadlocks across your codebase?",
+    q: "What is the single most effective engineering rule for preventing deadlocks across your codebase?",
     a: ["Always acquire locks in the exact same deterministic order everywhere (e.g. sort resource IDs from lowest to highest)","Never use transactions in your code","Set the database timeout to zero milliseconds","Reboot the database server every hour"],
     c: 0,
-    why: "If all transactions acquire locks in strictly sorted order (Lock A before B), a circular cycle is mathematically impossible."
+    why: "If all transactions acquire locks in strictly sorted order (Lock A before B), those locks cannot form a cycle."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -136,11 +136,11 @@
   TeachWidgets.trace("#trace1", {
     code: [
       "# Goal: Transfer between Account 5 and Account 2",
-      "# Golden Rule: Always lock the smaller ID first!",
+      "# Golden Rule: inside one transaction (BEGIN), lock the smaller ID first!",
       "accounts_to_lock = sorted([5, 2]) # [2, 5]",
       "SELECT * FROM accounts WHERE id = 2 FOR UPDATE; # locks 2 first",
       "SELECT * FROM accounts WHERE id = 5 FOR UPDATE; # locks 5 second",
-      "# Because all transactions lock in order (2 then 5), circular deadlocks CANNOT occur!"
+      "# Because all transactions lock in order (2 then 5), these transfers cannot deadlock each other!"
 ],
     steps: [
       {
@@ -164,7 +164,7 @@
       {
             "line": 5,
             "vars": {
-                  "mathematical_proof": "circular dependency eliminated by monotonic ordering"
+                  "result": "circular dependency eliminated by monotonic ordering"
             }
       }
 ]
@@ -213,19 +213,19 @@
       q: "Why does sorting IDs (e.g. Lock ID 1 then ID 2) prevent deadlocks during balance transfers?",
       a: ["Both transactions attempt to acquire Lock 1 first; the second waits for Lock 1 rather than holding Lock 2, preventing a cycle","Sorting numbers makes queries run ten times faster","The database only allows primary keys in numerical order","It converts the transactions into read-only queries"],
       c: 0,
-      why: "Consistent ordering breaks the circular wait condition (one of Coffman's four deadlock conditions)."
+      why: "Consistent ordering breaks the circular wait condition."
     },
     {
       q: "What should an application do when it catches a deadlock error from the database?",
       a: ["Retry the entire transaction from the beginning with exponential backoff","Show a fatal crash screen to the user and log them out","Ignore the error and pretend the transaction succeeded","Reboot the application server container"],
       c: 0,
-      why: "Deadlocks are transient concurrency collisions; retrying the transaction will almost always succeed."
+      why: "Deadlocks are transient concurrency collisions; retrying the transaction usually succeeds."
     },
     {
       q: "What PostgreSQL setting controls how long the engine waits before searching for deadlocks?",
       a: ["deadlock_timeout (default: 1s)","lock_timeout","statement_timeout","max_connections"],
       c: 0,
-      why: "deadlock_timeout caps how long a transaction can wait on a lock before checking for cycles."
+      why: "deadlock_timeout is how long a transaction waits on a lock before PostgreSQL checks for a deadlock; it does not limit the wait."
     }
   ]);
 </script>
