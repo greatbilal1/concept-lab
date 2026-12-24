@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Scaling sessions horizontally</h2>
-  <p>If a server stores sessions in local memory (RAM), load balancing breaks: if a user logs in on Server A, their next request routed to Server B fails with 'unauthenticated'.</p><p>The solution is a <b>centralized in-memory session store</b> using <b>Redis</b>. All application instances share the Redis cluster. When any server receives a request, it performs a sub-millisecond key-value lookup (<code>GET session:a8f9c2</code>) to verify authentication.</p>
+  <p>If a server stores sessions in local memory (RAM), load balancing breaks: if a user logs in on Server A, their next request routed to Server B fails with 'unauthenticated'.</p><p>The solution is a <b>centralized in-memory session store</b> using <b>Redis</b>. All application instances share the Redis cluster. When any server receives a request, it performs a fast key-value lookup (<code>GET session:a8f9c2</code>) to verify authentication.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,8 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing a CSRF attack and SameSite defense</h2>
-  <p>Trace how SameSite=Lax prevents malicious third-party websites from exploiting session cookies.</p>
+  <p>Trace how SameSite=Lax stops a cross-site form POST from using the session cookie.</p>
+  <p>SameSite is only a second layer. Lax still sends the cookie when a user follows a link (a GET), and other subdomains of your domain count as same-site. Keep GET requests free of changes and add a CSRF token.</p>
 
   <div id="trace1"></div>
 
@@ -75,7 +76,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    OWASP: *Cross-Site Request Forgery Prevention Cheat Sheet* (cheatsheetseries.owasp.org).
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html">OWASP: CSRF Prevention Cheat Sheet</a> covers tokens and the limits of SameSite. <a href="https://redis.io/docs/latest/commands/expire/">Redis: EXPIRE</a> explains how keys such as sessions time out.
   </div>
 
   <div class="ask-teacher">
@@ -126,7 +127,7 @@
             "title": "Centralized Redis",
             "lines": [
                   "in-memory key-value store",
-                  "sub-millisecond session lookup"
+                  "fast session lookup"
             ]
       }
 ]
@@ -156,7 +157,7 @@
       {
             "line": 3,
             "vars": {
-                  "defense": "session cookie omitted from cross-origin POST"
+                  "defense": "session cookie omitted from cross-site POST"
             }
       },
       {
@@ -180,7 +181,7 @@
             "a": [
                   "Redis"
             ],
-            "why": "Redis delivers sub-millisecond in-memory session lookups."
+            "why": "Redis serves session lookups from memory."
       },
       {
             "a": [
@@ -193,7 +194,7 @@
             "a": [
                   "Site"
             ],
-            "why": "SameSite=Lax or Strict blocks cross-origin cookie transmission."
+            "why": "SameSite=Lax or Strict limits when the cookie is sent on cross-site requests."
       }
 ]
   });
@@ -201,9 +202,9 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "Why is Redis ideal for storing web application session state?",
-      a: ["It stores key-value pairs entirely in RAM, providing sub-millisecond reads with automatic TTL expiration","It converts relational tables into HTML files automatically","It is the only database approved by web browser manufacturers","It eliminates the need for computer network switches"],
+      a: ["It serves key-value reads from memory and can expire keys automatically with a TTL","It converts relational tables into HTML files automatically","It is the only database approved by web browser manufacturers","It eliminates the need for computer network switches"],
       c: 0,
-      why: "In-memory speed and native key expiration (TTL) make Redis the gold standard session store."
+      why: "In-memory speed and built-in key expiry (TTL) suit session data, which is read on every request and should time out."
     },
     {
       q: "What is Cross-Site Request Forgery (CSRF)?",
@@ -215,7 +216,7 @@
       q: "How does 'SameSite=Strict' differ from 'SameSite=Lax'?",
       a: ["Strict blocks cookies on ALL cross-site requests, even when following links from external sites; Lax allows top-level link clicks","Strict only works on Windows; Lax works on macOS","Strict encrypts the cookie; Lax sends it in plaintext","There is no difference between Strict and Lax"],
       c: 0,
-      why: "Lax permits cookies when users follow external links (GET); Strict suppresses cookies on all cross-origin requests."
+      why: "Lax permits cookies when users follow external links (GET); Strict suppresses cookies on all cross-site requests."
     },
     {
       q: "What is an anti-CSRF token?",

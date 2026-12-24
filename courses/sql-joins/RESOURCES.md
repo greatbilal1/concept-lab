@@ -6,4 +6,4 @@
 - PostgreSQL Documentation: *Queries — Table Expressions and Joins*.
 
 ## Wisdom
-- Think in sets, not loops. A JOIN is not a nested for-loop; it is a mathematical set intersection or union.
+- Think in sets, not loops. A JOIN is not a nested for-loop; it pairs rows from two tables that satisfy a condition.

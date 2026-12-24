@@ -44,7 +44,10 @@
     <div class="lbl">Salting and slow hashing</div>
     <pre><code>import bcrypt
 
-# Hash on registration (salt generated automatically)
+password = "correct horse battery staple"   # from the form; bcrypt takes at most 72 bytes
+entered_password = password
+
+# Hash on registration (gensalt makes a random salt)
 salt = bcrypt.gensalt(rounds=12)
 hashed = bcrypt.hashpw(password.encode(), salt)
 
@@ -57,12 +60,12 @@ if bcrypt.checkpw(entered_password.encode(), hashed):
   <h2 id="sec-2"><span class="n">2</span>Secure Session Cookie Setup</h2>
   <div class="snippet">
     <div class="lbl">Defense against XSS and CSRF</div>
-    <pre><code>Set-Cookie: sid=s%3A7a8f9c2e...; 
-  HttpOnly;                # Inaccessible to JavaScript (XSS defense)
-  Secure;                  # Transmitted only over HTTPS
-  SameSite=Lax;            # CSRF defense on top-level navigation
-  Path=/;
-  Max-Age=86400            # 24 hour lifetime</code></pre>
+    <pre><code>Set-Cookie: sid=7a8f9c2e...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400
+
+HttpOnly       JavaScript cannot read it (limits theft through XSS)
+Secure         Sent only over HTTPS
+SameSite=Lax   Not sent on cross-site POSTs; still add a CSRF token
+Max-Age=86400  24 hours (an example, not a standard)</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0004-stateful-sessions-and-redis-stores.html">Lesson 04 — Stateful sessions and Redis stores</a>.</p>
 
@@ -70,20 +73,21 @@ if bcrypt.checkpw(entered_password.encode(), hashed):
   <div class="snippet">
     <div class="lbl">Header, Payload, and Signature</div>
     <pre><code>// JWT Format: header.payload.signature
-const [header, payload, sig] = token.split('.');
+const crypto = require('crypto');
+const [header, payload, sig] = token.split('.');   // already Base64URL
 
-// Signature Calculation:
-HMACSHA256(
-  base64UrlEncode(header) + "." + base64UrlEncode(payload),
-  server_secret
-)</code></pre>
+// HS256 signature
+const expected = crypto.createHmac('sha256', secret)
+  .update(header + '.' + payload)
+  .digest('base64url');
+// In real code use a JWT library: it also checks alg and exp</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0005-stateless-tokens-and-jwt.html">Lesson 05 — Stateless tokens and JWT</a>.</p>
 
   <h2 id="sec-4"><span class="n">4</span>OAuth 2.0 PKCE Flow</h2>
   <div class="snippet">
     <div class="lbl">Secure third-party authentication</div>
-    <pre><code>1. Client generates code_verifier & code_challenge (SHA-256)
+    <pre><code>1. Client generates code_verifier & code_challenge = BASE64URL(SHA256(verifier))
 2. Redirects to /authorize?code_challenge=xyz&code_challenge_method=S256
 3. User logs in; Authorization Server returns code
 4. Client sends code + code_verifier to /token
