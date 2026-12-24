@@ -2,7 +2,7 @@
 
 ## Knowledge (primary sources)
 - Jake Archibald, *In the Loop* (JSConf presentation on microtasks vs macrotasks).
-- MDN Web Docs: *Concurrency model and the event loop* (developer.mozilla.org).
+- MDN Web Docs: *JavaScript execution model* (developer.mozilla.org).
 - ECMA-262: *Jobs and Job Queues*.
 
 ## Wisdom

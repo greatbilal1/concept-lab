@@ -35,7 +35,7 @@ window.TeachGlossary = [
     id: "hierarchy-and-spacing", title: "Visual Hierarchy & Spacing",
     terms: [
       { term: "Visual hierarchy", def: "The intentional arrangement of visual elements on a screen to signify their order of importance using size, weight, color, and spacing.", lesson: 2, tags: ["layout","hierarchy"] },
-      { term: "F-Pattern", def: "The natural eye-tracking pattern where web users read horizontally across the top, down the left edge, and horizontally across the middle.", lesson: 2, tags: ["reading","ux"] },
+      { term: "F-Pattern", def: "A common eye-tracking pattern on text pages: a sweep across the top, a shorter sweep lower down, then a scan down the left edge.", lesson: 2, tags: ["reading","ux"] },
       { term: "8pt Grid", def: "A design system layout standard where all element dimensions, paddings, and margins are multiples of 8 pixels (with 4px half-steps).", lesson: 3, tags: ["spacing","grid"] },
       { term: "Whitespace", def: "Negative space around and between user interface elements, used to declutter layouts, separate groups, and focus attention.", lesson: 3, tags: ["design"] }
     ]
@@ -44,8 +44,8 @@ window.TeachGlossary = [
     id: "typography-and-color", title: "Typography & Color Systems",
     terms: [
       { term: "Typographic scale", def: "A harmonious progression of font sizes derived from a mathematical ratio (e.g. Major Third 1.25) to ensure consistent text hierarchy.", lesson: 5, tags: ["typography"] },
-      { term: "Measure", def: "The length of a line of text, ideally maintained between 45 and 75 characters for comfortable horizontal reading tracking.", lesson: 5, tags: ["typography","readability"] },
-      { term: "60-30-10 Rule", def: "A classic interior and UI color distribution rule: 60% dominant neutral background, 30% secondary surface structure, and 10% accent color.", lesson: 6, tags: ["color","ui"] },
+      { term: "Measure", def: "The length of a line of text, commonly kept between 45 and 75 characters for comfortable horizontal reading tracking.", lesson: 5, tags: ["typography","readability"] },
+      { term: "60-30-10 Rule", def: "A color distribution rule of thumb: 60% dominant neutral background, 30% secondary surface structure, and 10% accent color.", lesson: 6, tags: ["color","ui"] },
       { term: "Semantic color", def: "Colors assigned explicit functional meanings in an interface (e.g. red for danger/destruction, green for success, blue for information).", lesson: 6, tags: ["color","tokens"] }
     ]
   },
@@ -54,7 +54,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Progressive disclosure", def: "A technique that defers advanced or rarely used features to secondary screens or dropdowns to prevent initial cognitive overload.", lesson: 4, tags: ["ux","patterns"] },
       { term: "Optimistic UI", def: "A frontend pattern where the UI updates immediately upon user action before the server network response arrives, rolling back if an error occurs.", lesson: 7, tags: ["frontend","feedback"] },
-      { term: "Skeleton screen", def: "A low-fidelity wireframe placeholder displayed while content loads, reducing perceived wait time compared to spinning spinners.", lesson: 7, tags: ["loading","feedback"] },
+      { term: "Skeleton screen", def: "A low-fidelity wireframe placeholder displayed while a page loads; it previews the layout and can make the wait feel shorter.", lesson: 7, tags: ["loading","feedback"] },
       { term: "Hick's Law", def: "A psychological law stating that the time it takes to make a decision increases logarithmically with the number and complexity of choices.", lesson: 8, tags: ["psychology","laws"] }
     ]
   }

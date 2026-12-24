@@ -267,7 +267,7 @@ window.TeachGlossary = [
       },
       {
         term: "Distribution",
-        def: "A built artifact — wheel or sdist — that pip installs, as opposed to the source tree you develop in.",
+        def: "A packaged archive (a built wheel or a source sdist) that pip installs, as opposed to the source tree you develop in.",
         lesson: 10,
         tags: ["together", "packaging"]
       }

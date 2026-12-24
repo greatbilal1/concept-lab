@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Data lifecycle", def: "The sequence of transformations a payload undergoes from ingress, to business logic, to storage.", as: ["follow the data","lifecycle"], lesson: 3, tags: ["data"] },
       { term: "Call hierarchy", def: "The tree structure of caller functions and their downstream callees across files.", lesson: 4, tags: ["navigation"] },
       { term: "Call site", def: "The exact line of code where a function or method invocation occurs.", lesson: 4, tags: ["code"] },
-      { term: "Seam", def: "A boundary in code where behavior can be observed or altered without modifying the calling source.", lesson: 3, tags: ["architecture"] }
+      { term: "Seam", def: "A place where you can alter a program's behavior without editing the code in that place.", lesson: 3, tags: ["architecture"] }
     ]
   },
   {

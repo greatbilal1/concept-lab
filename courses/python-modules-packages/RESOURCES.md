@@ -15,7 +15,7 @@
   pip.pypa.io/en/stable/reference/requirements-file-format/ — every specifier
   operator and its exact meaning. Used by lesson 8.
 - PEP 8, "Imports" — peps.python.org/pep-0008/#imports — the style rules,
-  including the outright ban on wildcard imports. Used by lessons 2 and 9.
+  including the advice to avoid wildcard imports. Used by lessons 5 and 9.
 - PyPA, "Packaging Python Projects" —
   packaging.python.org/en/latest/tutorials/packaging-projects/ — the canonical
   end-to-end build-and-publish walkthrough. Used by lesson 10.

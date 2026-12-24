@@ -46,7 +46,7 @@ window.TeachGlossary = [
       { term: "Form element", def: "An interactive document section (&lt;form&gt;) collecting user inputs and submitting them to a server.", as: ["form"], lesson: 5, tags: ["forms"] },
       { term: "Label association", def: "Linking an input to a &lt;label&gt; using matching for and id attributes for accessibility and touch targets.", lesson: 5, tags: ["a11y","forms"] },
       { term: "Client validation", def: "Browser-enforced constraints (required, type=email, pattern) checked before form submission.", as: ["validation"], lesson: 5, tags: ["forms"] },
-      { term: "Responsive image", def: "An image implementation (&lt;picture&gt; or srcset) serving optimized file sizes tailored to display density.", lesson: 6, tags: ["media"] }
+      { term: "Responsive image", def: "An image implementation (&lt;picture&gt; or srcset) serving image files suited to the screen size, pixel density or layout.", lesson: 6, tags: ["media"] }
     ]
   },
   {

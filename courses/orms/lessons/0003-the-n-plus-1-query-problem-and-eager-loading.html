@@ -27,17 +27,17 @@
 
   <h1 class="lesson-title">The N+1 query problem and eager loading</h1>
   <p class="lesson-lede">
-    The #1 performance killer in modern web applications. Discover why lazy loading turns a single page render into 500 individual database queries, and how to fix it with eager loading.
+    A very common ORM performance bug. Discover why lazy loading turns a single page render into 101 database queries, and how to fix it with eager loading.
   </p>
 
   <div class="lesson-meta">
     <span><b>Time</b> ~10 min</span>
     <span><b>Win</b> Diagnose and eliminate N+1 query storms using eager loading and joined loads</span>
-    <span><b>Mission link</b> The single most common database performance bug in web application development</span>
+    <span><b>Mission link</b> A common database performance bug in web applications</span>
   </div>
 
   <h2><span class="n">1</span>The accidental query storm</h2>
-  <p>Consider rendering a list of 100 blog posts with their author names. You query all posts: <code>posts = Post.all()</code> (<b>1 query</b>). Then in your template loop, you write: <code>for p in posts: print(p.author.name)</code>.</p><p>Because <code>author</code> is lazy-loaded, the ORM fires a separate query <b>for every single post</b>: <code>SELECT * FROM authors WHERE id = ?</code>. 1 initial query + 100 author queries = <b>101 queries (N+1)</b>! A page that should take 5ms now takes 2 seconds.</p>
+  <p>Consider rendering a list of 100 blog posts with their author names. You query all posts: <code>posts = Post.all()</code> (<b>1 query</b>). Then in your template loop, you write: <code>for p in posts: print(p.author.name)</code>.</p><p>Because <code>author</code> is lazy-loaded, the ORM fires a separate query <b>for every single post</b>: <code>SELECT * FROM authors WHERE id = ?</code>. 1 initial query + 100 author queries = <b>101 queries (N+1)</b>! Each one is a separate round-trip to the database.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -70,12 +70,12 @@
   <ol>
     <li>Enable SQL logging in your ORM to observe the queries emitted during a page render.</li>
     <li>Identify an N+1 query loop and fix it using eager loading (joinedload, select_related, or include).</li>
-    <li>Install an automated N+1 detection tool (like django-debug-toolbar or bullet gem).</li>
+    <li>Add a tool that exposes repeated queries (django-debug-toolbar for Django, the bullet gem for Rails).</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Martin Fowler, *Patterns of Enterprise Application Architecture*, Chapter 11: 'Lazy Load'.
+    <a href="https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html">SQLAlchemy: Relationship Loading Techniques</a> (N+1, joinedload, selectinload). Martin Fowler, <a href="https://martinfowler.com/eaaCatalog/lazyLoad.html">Lazy Load</a>.
   </div>
 
   <div class="ask-teacher">
@@ -125,7 +125,7 @@
             ]
       },
       {
-            "title": "Eager Subquery (2 Queries)",
+            "title": "Eager Select-IN (2 Queries)",
             "lines": [
                   "SELECT * FROM posts;",
                   "SELECT * FROM authors WHERE id IN (1, 2, 3...)",
@@ -141,13 +141,13 @@
       "# Fixed with Eager Loading (SQLAlchemy):",
       "query = select(Post).options(joinedload(Post.author))",
       "posts = session.scalars(query).all()",
-      "# Emits strictly 1 query: SELECT posts.*, authors.* FROM posts JOIN authors..."
+      "# Emits strictly 1 query: SELECT ... FROM posts LEFT OUTER JOIN authors AS authors_1 ON ..."
 ],
     steps: [
       {
             "line": 0,
             "vars": {
-                  "problem": "101 queries saturates connection pool"
+                  "problem": "101 round-trips for one page"
             }
       },
       {
@@ -159,7 +159,7 @@
       {
             "line": 4,
             "vars": {
-                  "executed": "single optimized JOIN query executed in 4ms"
+                  "executed": "one JOIN query returns posts and authors together"
             }
       }
 ]
@@ -169,7 +169,7 @@
     label: "From memory — fill in the core terms",
     lines: [
       "Fetching child entities on-demand inside a loop causes the N+<0> problem.",
-      "Loading related data upfront in a single query is <1> loading.",
+      "Loading related data upfront, before it is accessed, is <1> loading.",
       "Deferring data loading until property access is <2> loading."
 ],
     blanks: [
@@ -209,14 +209,14 @@
       why: "Joined eager loading fetches parents and children in a single SQL statement."
     },
     {
-      q: "What is 'subquery / prefetch loading' in ORMs (e.g. select_related vs prefetch_related)?",
+      q: "What does prefetch loading do (Django's prefetch_related, SQLAlchemy's selectinload)?",
       a: ["It executes 2 queries total: one query for parents, and one query fetching all related children using 'WHERE id IN (...)', then stitches them in memory","It runs fifty queries in parallel","It converts SQL into JSON format","It deletes duplicate records"],
       c: 0,
       why: "Prefetch loading runs 2 queries total, avoiding massive duplicate column data on 1:N joins."
     },
     {
       q: "Why can the N+1 query problem slip past developers unnoticed in local testing?",
-      a: ["Local databases run on localhost with 0ms network latency and small datasets; in production, 100 network round-trips cause massive lag","Local databases do not execute SQL queries","Local databases automatically disable lazy loading","N+1 only happens on mobile phones"],
+      a: ["Local databases run on localhost with near-zero network latency and small datasets; in production, 100 network round-trips cause massive lag","Local databases do not execute SQL queries","Local databases automatically disable lazy loading","N+1 only happens on mobile phones"],
       c: 0,
       why: "Zero latency on localhost hides hundreds of sequential round-trips until deployed across real networks."
     }

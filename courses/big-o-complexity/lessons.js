@@ -51,7 +51,7 @@ window.TeachGlossary = [
   {
     id: "notation", title: "Big O Notation",
     terms: [
-      { term: "Big O Notation", def: "A mathematical notation describing the upper bound of an algorithm's growth rate in the worst case.", lesson: 3, tags: ["complexity", "math"] },
+      { term: "Big O Notation", def: "A mathematical notation for an upper bound on how a function grows, most often applied to an algorithm's worst case.", lesson: 3, tags: ["complexity", "math"] },
       { term: "Dominant Term", def: "The highest-order mathematical term in a complexity polynomial that outgrows all other terms as N scales.", as: ["fastest-growing term"], lesson: 4, tags: ["complexity", "math"] },
       { term: "Constant Factors", def: "Multiplicative or additive constants dropped in Big O because they do not change the rate of growth.", lesson: 4, tags: ["complexity", "algorithms"] }
     ]
@@ -59,10 +59,10 @@ window.TeachGlossary = [
   {
     id: "classes", title: "Complexity Classes",
     terms: [
-      { term: "O(1) Constant Time", def: "An algorithm whose execution time remains identical regardless of input size N.", lesson: 5, tags: ["complexity", "classes"] },
+      { term: "O(1) Constant Time", def: "An algorithm whose running time does not grow with input size N.", lesson: 5, tags: ["complexity", "classes"] },
       { term: "O(log N) Logarithmic Time", def: "An algorithm whose steps scale with the logarithm of N, typically halving the search space each step.", lesson: 5, tags: ["complexity", "classes"] },
-      { term: "O(N) Linear Time", def: "An algorithm whose steps grow directly in direct proportion to input size N.", lesson: 5, tags: ["complexity", "classes"] },
-      { term: "O(N log N) Linearithmic Time", def: "The optimal comparison sorting complexity achieved by merge sort and quicksort.", lesson: 5, tags: ["complexity", "classes"] },
+      { term: "O(N) Linear Time", def: "An algorithm whose steps grow in direct proportion to input size N.", lesson: 5, tags: ["complexity", "classes"] },
+      { term: "O(N log N) Linearithmic Time", def: "The best possible worst case for comparison sorting, achieved by merge sort (quicksort reaches it on average).", lesson: 5, tags: ["complexity", "classes"] },
       { term: "O(N²) Quadratic Time", def: "An algorithm whose work grows with the square of the input size, typically caused by nested loops.", lesson: 5, tags: ["complexity", "classes"] },
       { term: "O(2^N) Exponential Time", def: "An algorithm whose operations double with each added element, common in naive recursive search.", lesson: 5, tags: ["complexity", "classes"] }
     ]
@@ -73,7 +73,7 @@ window.TeachGlossary = [
       { term: "Space Complexity", def: "The amount of working memory an algorithm allocates as a function of input size N.", lesson: 6, tags: ["complexity", "memory"] },
       { term: "Time-Space Trade-off", def: "Sacrificing memory (e.g. hash table caches) to achieve faster execution speed, or vice versa.", as: ["space","memoisation"], lesson: 6, tags: ["architecture", "complexity"] },
       { term: "Worst-Case Complexity", def: "The maximum number of steps an algorithm can take across any possible input of size N.", as: ["worst case"], lesson: 7, tags: ["complexity", "analysis"] },
-      { term: "Average-Case Complexity", def: "The expected number of steps executed by an algorithm over a random distribution of inputs.", as: ["average case"], lesson: 7, tags: ["complexity", "probability"] },
+      { term: "Average-Case Complexity", def: "The expected number of steps executed by an algorithm over an assumed distribution of inputs.", as: ["average case"], lesson: 7, tags: ["complexity", "probability"] },
     ]
   }
 ];

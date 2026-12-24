@@ -80,8 +80,8 @@ window.TeachGlossary = [
       { term: "Reference", def: "A pointer to where a value lives in memory. A variable holds a reference, not the value itself.", lesson: 6, tags: ["memory", "fundamentals"] },
       { term: "Aliasing", def: "Two names referring to the same object, so a change through one is visible through the other.", lesson: 6, tags: ["memory", "bugs"] },
       { term: "Object", def: "A distinct thing in memory with its own identity, type and value. Two equal objects can still be two objects.", lesson: 6, tags: ["memory", "fundamentals"] },
-      { term: "Stack", def: "The region of memory that holds the names and frames of the code currently running. Fast, ordered, and freed automatically.", lesson: 7, tags: ["memory", "runtime"] },
-      { term: "Heap", def: "The region of memory where objects live. Larger and less ordered than the stack, and managed by the runtime.", lesson: 7, tags: ["memory", "runtime"] },
+      { term: "Stack", def: "The part of the memory model that holds a frame for each function call in progress, freed when the call returns.", lesson: 7, tags: ["memory", "runtime"] },
+      { term: "Heap", def: "The private region of memory where Python objects live, managed by the interpreter.", lesson: 7, tags: ["memory", "runtime"] },
       { term: "Frame", def: "The block of stack memory belonging to one function call, holding its local names until the call returns.", lesson: 7, tags: ["memory", "runtime"] },
       { term: "Garbage collection", def: "The runtime reclaiming memory from objects no longer reachable by any name, so you do not free them by hand.", lesson: 8, tags: ["memory", "runtime"] },
       { term: "Reference count", def: "The number of references pointing at an object. When it drops to zero, the object can be reclaimed.", lesson: 8, tags: ["memory", "runtime"] },
@@ -92,8 +92,8 @@ window.TeachGlossary = [
     id: "together", title: "Putting it together",
     terms: [
       { term: "Shallow copy", def: "A new container holding references to the same inner objects, so nested changes still show through.", lesson: 9, tags: ["memory", "copying"] },
-      { term: "Deep copy", def: "A copy that recursively duplicates everything inside, so the result shares nothing with the original.", lesson: 9, tags: ["memory", "copying"] },
-      { term: "Pass by reference", def: "Handing a function a reference to an object, so the function can change the object the caller sees.", as: ["passed around"], lesson: 9, tags: ["memory", "functions"] },
+      { term: "Deep copy", def: "A copy that recursively copies what is inside, so changing nested containers in one does not affect the other.", lesson: 9, tags: ["memory", "copying"] },
+      { term: "Pass by reference", def: "A loose name for how Python passes arguments, which its docs call passing by assignment: the function can change a mutable object the caller sees, but cannot rebind the caller's name.", as: ["passed around"], lesson: 9, tags: ["memory", "functions"] },
       { term: "Naming convention", def: "An agreed style for names — <code>snake_case</code> for variables, <code>UPPER_CASE</code> for constants — that makes code readable.", lesson: 10, tags: ["craft", "naming"] },
       { term: "Constant", def: "A name whose value is not meant to change, written in <code>UPPER_CASE</code> to signal that intent to readers.", lesson: 10, tags: ["craft", "naming"] },
       { term: "Shadowing", def: "Reusing a name that already exists in an outer scope, hiding the original and inviting confusion.", lesson: 10, tags: ["craft", "bugs"] }

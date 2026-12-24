@@ -46,14 +46,14 @@ window.TeachGlossary = [
       { term: "Service Layer", def: "A boundary layer establishing available operations and coordinating application business logic.", lesson: 5, tags: ["services"] },
       { term: "Repository pattern", def: "An abstraction layer mediating between domain logic and data storage, mimicking an in-memory collection.", lesson: 5, tags: ["repositories"] },
       { term: "DTO", def: "Data Transfer Object: a simple object carrying data between processes or layers with zero business logic.", lesson: 6, tags: ["dto"] },
-      { term: "Domain Service", def: "A service encapsulating business logic that naturally involves multiple domain entities.", lesson: 6, tags: ["services"] }
+      { term: "Domain Service", def: "A service holding domain logic that does not naturally belong to a single entity or value object.", lesson: 6, tags: ["services"] }
     ]
   },
   {
     id: "config-observability", title: "Configuration & Observability",
     terms: [
       { term: "Structured logging", def: "Emitting log messages as machine-readable JSON key-value pairs rather than unstructured plain text lines.", lesson: 8, tags: ["observability"] },
-      { term: "Health check", def: "A dedicated endpoint (/healthz) used by load balancers and orchestrators to verify service readiness.", lesson: 8, tags: ["operations"] },
+      { term: "Health check", def: "A dedicated endpoint (often /healthz) used by load balancers and orchestrators to check that a service is alive or ready.", lesson: 8, tags: ["operations"] },
       { term: "Graceful shutdown", def: "The orderly process of stopping a server: refusing new requests, completing in-flight requests, and closing pools.", lesson: 8, tags: ["operations"] },
       { term: "Circuit breaker", def: "A stability pattern halting calls to a failing remote service to prevent cascading outages.", lesson: 7, tags: ["resilience"] }
     ]

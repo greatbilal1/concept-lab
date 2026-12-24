@@ -35,16 +35,16 @@ window.TeachGlossary = [
     id: "workloads-and-pods", title: "Pods, Workloads & Controllers",
     terms: [
       { term: "Pod", def: "The smallest deployable computing unit in Kubernetes, representing a shared context of one or more co-located containers with shared storage and IP.", lesson: 2, tags: ["workload","pods"] },
-      { term: "Deployment", def: "A higher-level controller that manages declarative creation, scaling, and zero-downtime rolling updates of stateless ReplicaSets and Pods.", lesson: 3, tags: ["controllers","deployments"] },
-      { term: "StatefulSet", def: "A workload controller that manages stateful applications requiring unique, persistent identities, stable network hostnames, and ordered storage.", lesson: 4, tags: ["controllers","stateful"] },
-      { term: "DaemonSet", def: "A controller ensuring that all (or some) nodes run an exact copy of a Pod (ideal for logging agents and monitoring daemons).", lesson: 4, tags: ["controllers"] }
+      { term: "Deployment", def: "A higher-level controller that manages declarative creation, scaling, and rolling updates of stateless ReplicaSets and Pods.", lesson: 3, tags: ["controllers","deployments"] },
+      { term: "StatefulSet", def: "A workload controller that manages stateful applications requiring unique, persistent identities, stable network hostnames, and per-Pod storage.", lesson: 4, tags: ["controllers","stateful"] },
+      { term: "DaemonSet", def: "A controller ensuring that all (or some) nodes run a copy of a Pod (ideal for logging agents and monitoring daemons).", lesson: 4, tags: ["controllers"] }
     ]
   },
   {
     id: "networking-and-services", title: "Networking, Services & Ingress",
     terms: [
       { term: "ClusterIP", def: "The default Kubernetes Service type that exposes a stable internal virtual IP address accessible only from within the cluster.", lesson: 5, tags: ["networking","services"] },
-      { term: "Kube-proxy", def: "A network proxy running on each node that maintains network routing rules (iptables or IPVS) to direct Service traffic to target Pods.", lesson: 5, tags: ["networking","proxy"] },
+      { term: "Kube-proxy", def: "A network proxy running on each node that maintains network routing rules (iptables, nftables or the deprecated IPVS) to direct Service traffic to target Pods.", lesson: 5, tags: ["networking","proxy"] },
       { term: "Ingress", def: "An API object that manages external HTTP/HTTPS routing and TLS termination into cluster Services via a reverse proxy controller.", lesson: 6, tags: ["networking","ingress"] },
       { term: "NetworkPolicy", def: "A declarative firewall specification controlling how groups of pods are permitted to communicate with each other and network endpoints.", lesson: 6, tags: ["security","networking"] }
     ]
@@ -53,9 +53,9 @@ window.TeachGlossary = [
     id: "storage-and-operations", title: "Storage, Config & Operations",
     terms: [
       { term: "ConfigMap", def: "An API object used to store non-confidential configuration data in key-value pairs, injected as environment variables or mounted files.", lesson: 7, tags: ["config"] },
-      { term: "Secret", def: "An API object intended to hold sensitive data (passwords, tokens, keys) base64-encoded and mounted securely into pods.", lesson: 7, tags: ["security","secrets"] },
-      { term: "PersistentVolumeClaim", def: "A request for storage by a user or workload that binds to an available PersistentVolume of matching capacity and access mode.", lesson: 7, tags: ["storage"] },
-      { term: "Liveness Probe", def: "A diagnostic check performed by the kubelet to determine if a container is running; if it fails, the container is restarted.", lesson: 8, tags: ["probes","reliability"] }
+      { term: "Secret", def: "An API object intended to hold sensitive data (passwords, tokens, keys) stored base64-encoded (not encrypted by default) and given to pods as files or environment variables.", lesson: 7, tags: ["security","secrets"] },
+      { term: "PersistentVolumeClaim", def: "A request for storage by a user or workload that binds to an available PersistentVolume with at least the requested capacity and a matching access mode.", lesson: 7, tags: ["storage"] },
+      { term: "Liveness Probe", def: "A diagnostic check performed by the kubelet to decide when to restart a container; if it fails, the container is restarted.", lesson: 8, tags: ["probes","reliability"] }
     ]
   }
 ];

@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Why Terraform needs state</h2>
-  <p>When you declare <code>resource "aws_instance" "web"</code>, Terraform must record that this code block corresponds to the real-world cloud ID <code>i-0a8b9c1d2e3f</code> in AWS.</p><p>This mapping is stored in the <b>Terraform State file</b> (<code>terraform.tfstate</code>). The state file also caches metadata, resource dependencies, and sensitive output values. If you lose the state file, Terraform forgets what it owns and attempts to create duplicate resources on the next apply.</p>
+  <p>When you declare <code>resource "aws_instance" "web"</code>, Terraform must record that this code block corresponds to the real-world cloud ID <code>i-0a8b9c1d2e3f</code> in AWS.</p><p>This mapping is stored in the <b>Terraform State file</b> (<code>terraform.tfstate</code>). The state file also caches metadata, resource dependencies, and sensitive output values. If you lose the state file, Terraform forgets what it owns and plans to create them all again on the next apply.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -47,7 +47,7 @@
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>Remote backends and state locking</h2>
-  <p>By default, Terraform stores state on your local laptop disk (<code>local backend</code>). In a team, this is disastrous: changes made by engineer A are unknown to engineer B.</p><p>A <b>remote backend</b> (e.g. AWS S3, Google Cloud Storage, Terraform Cloud) stores the state in a central, encrypted bucket. To prevent two engineers from running <code>terraform apply</code> at the same second (which corrupts state), backends provide <b>state locking</b> (e.g. via DynamoDB).</p>
+  <p>By default, Terraform stores state on your local laptop disk (<code>local backend</code>). In a team, this is disastrous: changes made by engineer A are unknown to engineer B.</p><p>A <b>remote backend</b> (e.g. AWS S3, Google Cloud Storage, HCP Terraform) stores the state in a central, encrypted bucket. To prevent two engineers from running <code>terraform apply</code> at the same second (which corrupts state), many backends provide <b>state locking</b>. The S3 backend does it with a lock file when you set <code>use_lockfile = true</code>; its older DynamoDB-based locking is deprecated.</p>
 
   <div id="diagram1"></div>
 
@@ -63,19 +63,19 @@
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can configure remote backends with S3 and DynamoDB locking, protect sensitive state data, and prevent state corruption.</p>
+    <p>You can configure remote backends with S3 lock-file locking, protect sensitive state data, and prevent state corruption.</p>
   </div>
 
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Configure an S3 remote backend with server-side KMS encryption and versioning.</li>
-    <li>Create a DynamoDB table with primary key LockID to enable state locking.</li>
-    <li>Inspect the contents of a state file using terraform state show <resource_name>.</li>
+    <li>Set use_lockfile = true in the S3 backend block to enable state locking.</li>
+    <li>Inspect the contents of a state file using terraform state show &lt;ADDRESS&gt;.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    HashiCorp Terraform Documentation: *Backend Type: s3* and *State Locking*.
+    <a href="https://developer.hashicorp.com/terraform/language/backend/s3">S3 backend</a> (HashiCorp Terraform documentation). It covers S3 lock files, the deprecated DynamoDB locking and bucket versioning.
   </div>
 
   <div class="ask-teacher">
@@ -112,14 +112,14 @@
             "title": "Engineer A / CI Pipeline",
             "lines": [
                   "terraform apply",
-                  "Acquires lock in DynamoDB",
+                  "Writes S3 lock file",
                   "Executes changes safely"
             ]
       },
       {
-            "title": "DynamoDB Lock Table",
+            "title": "S3 Lock File",
             "lines": [
-                  "LockID: state-prod",
+                  "terraform.tfstate.tflock",
                   "Blocks Engineer B with error:",
                   "'Error acquiring state lock'"
             ]
@@ -138,11 +138,11 @@
   TeachWidgets.trace("#trace1", {
     code: [
       "1. CI Runner 1 executes: terraform apply",
-      "2. Runner 1 writes lock entry to DynamoDB: { LockID: 'vpc/prod', Info: 'Runner-1' }",
+      "2. Runner 1 creates the lock file vpc/terraform.tfstate.tflock in S3",
       "3. Engineer runs: terraform apply locally",
-      "4. Local apply queries DynamoDB: Lock already held by Runner-1",
+      "4. Local apply tries to create the same lock file: it already exists",
       "5. Local apply immediately halts with: 'Error: Error acquiring the state lock'",
-      "6. Runner 1 finishes, releases DynamoDB lock; state remains uncorrupted"
+      "6. Runner 1 finishes, deletes the lock file; state remains uncorrupted"
 ],
     steps: [
       {

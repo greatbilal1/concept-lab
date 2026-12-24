@@ -57,7 +57,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Searching", def: "Looking through a collection for a particular item, or for the position where it belongs.", lesson: 2, tags: ["searching", "fundamentals"] },
       { term: "Linear search", def: "Check every item from the start until you find the target or run out. Works on any list, sorted or not, but takes $O(n)$ time.", lesson: 2, tags: ["searching", "algorithm"] },
-      { term: "Sentinel", def: "A value placed at the end of a list so the search loop does not need a separate bounds check on every iteration.", as: ["-1"], lesson: 2, tags: ["searching", "technique"] },
+      { term: "Sentinel", def: "A special value that marks an end or signals a result, such as <code>-1</code> for not found, or a copy of the target placed at the end of a list so the search loop can skip the bounds check.", as: ["-1"], lesson: 2, tags: ["searching", "technique"] },
       { term: "Binary search", def: "Repeatedly halve a <b>sorted</b> range by comparing the target with the middle item. Finds any item in about $\\log_2 n$ steps.", lesson: 3, tags: ["searching", "algorithm"] },
       { term: "Sorted precondition", def: "The requirement that the data is already in order. Binary search is meaningless without it — this is the most common bug in the algorithm.", lesson: 3, tags: ["searching", "correctness"] },
       { term: "Midpoint", def: "The index halfway between the low and high ends of the current range, computed as <code>low + (high - low) / 2</code> to avoid overflow.", as: ["middle"], lesson: 3, tags: ["searching", "technique"] },

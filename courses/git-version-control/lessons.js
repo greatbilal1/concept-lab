@@ -65,7 +65,7 @@ window.TeachGlossary = [
       { term: "git diff", def: "The command that compares two states; by default the working tree against the index.", lesson: 3, tags: ["commands"] },
       { term: "git log", def: "The command that prints the commit history, newest first.", lesson: 4, tags: ["commands"] },
       { term: "git show", def: "The command that expands a single commit, printing its metadata and its exact changes.", lesson: 4, tags: ["commands"] },
-      { term: "Commit id", def: "The unique hash derived from a commit's contents, used to refer to that snapshot.", lesson: 4, tags: ["model"] },
+      { term: "Commit id", def: "The unique hash derived from a commit's files and metadata, used to refer to that snapshot.", lesson: 4, tags: ["model"] },
       { term: "HEAD", def: "A name for the commit you are currently on — normally the tip of your current branch.", lesson: 4, tags: ["model"] }
     ]
   },
@@ -79,7 +79,7 @@ window.TeachGlossary = [
       { term: "Merge", def: "The act of combining the commits of one branch into another.", lesson: 6, tags: ["branching"] },
       { term: "Fast-forward", def: "A merge that only slides the branch pointer forward because the target had not moved.", lesson: 6, tags: ["branching"] },
       { term: "Merge commit", def: "A commit with two parents that joins two lines of history together.", lesson: 6, tags: ["branching"] },
-      { term: "Merge conflict", def: "The state Git enters when both branches changed the same lines and a human must choose.", lesson: 6, tags: ["branching"] }
+      { term: "Merge conflict", def: "The state Git enters when both branches changed the same part of a file differently and a human must choose.", lesson: 6, tags: ["branching"] }
     ]
   },
   {
@@ -89,7 +89,7 @@ window.TeachGlossary = [
       { term: "git restore", def: "The command that discards working-tree edits, or with <code>--staged</code> unstages a file.", lesson: 7, tags: ["commands"] },
       { term: "git revert", def: "The command that undoes an earlier commit by adding a new commit, preserving history.", lesson: 7, tags: ["commands"] },
       { term: "git reset", def: "The command that moves the branch pointer backwards, rewriting history.", lesson: 7, tags: ["commands"] },
-      { term: "Reflog", def: "Git's record of everywhere <code>HEAD</code> has been, used to recover commits you reset away.", lesson: 7, tags: ["recovery"] }
+      { term: "Reflog", def: "Git's local record of where <code>HEAD</code> has recently been, used to recover commits you reset away.", lesson: 7, tags: ["recovery"] }
     ]
   },
   {

@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Box model", def: "The foundational CSS layout geometry defining an element's content area, padding, border, and margin.", lesson: 1, tags: ["box-model"] },
       { term: "border-box", def: "A box-sizing mode where declared width and height include padding and borders, preventing expansion.", lesson: 2, tags: ["sizing"] },
-      { term: "Margin collapsing", def: "The layout behavior where adjacent vertical margins combine into a single margin equal to the largest value.", lesson: 1, tags: ["layout"] },
+      { term: "Margin collapsing", def: "The layout behavior where adjacent vertical margins combine into a single margin (equal to the largest value when both are positive).", lesson: 1, tags: ["layout"] },
       { term: "Normal flow", def: "The default browser placement algorithm laying block elements vertically and inline elements horizontally.", lesson: 3, tags: ["flow"] }
     ]
   },

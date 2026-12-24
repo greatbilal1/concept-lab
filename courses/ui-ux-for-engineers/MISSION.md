@@ -7,8 +7,8 @@ Engineers often believe that beautiful, intuitive user interfaces require myster
 ## What the learner can do at the end
 
 - Apply design thinking and Norman doors principles (affordances, signifiers, feedback) to software controls.
-- Establish clear visual hierarchy matching natural human eye scanning patterns (F-pattern and Z-pattern).
-- Construct mathematical spacing systems using the industry-standard 8pt/4pt grid.
+- Establish clear visual hierarchy matching natural human eye scanning patterns (F-pattern and layer-cake pattern).
+- Construct mathematical spacing systems using the common 8pt/4pt grid.
 - Reduce cognitive load through chunking, progressive disclosure, and Hick's Law.
 - Select and configure typographic scales, line heights, and optimal reading line lengths (45–75 characters).
 - Build cohesive color systems using the 60-30-10 rule and functional semantic palettes (primary, neutral, danger, success).

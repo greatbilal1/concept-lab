@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "Component", def: "A pure JavaScript function accepting props and returning JSX markup describing a UI tree.", lesson: 1, tags: ["components"] },
       { term: "Props", def: "Read-only input properties passed down from a parent component to configure child components.", lesson: 1, tags: ["props"] },
       { term: "Unidirectional data flow", def: "The architecture where state flows strictly downward via props, and events flow upward via callbacks.", lesson: 2, tags: ["architecture"] },
-      { term: "Pure component", def: "A component function that always returns the exact same JSX output for the same props and state.", lesson: 2, tags: ["react"] }
+      { term: "Pure component", def: "A component function that always returns the exact same JSX output for the same props, state and context.", lesson: 2, tags: ["react"] }
     ]
   },
   {
@@ -53,8 +53,8 @@ window.TeachGlossary = [
     id: "architecture-patterns", title: "Architecture & Performance",
     terms: [
       { term: "Context API", def: "A React feature providing dependency injection of data across component subtrees without prop drilling.", lesson: 7, tags: ["context"] },
-      { term: "Prop drilling", def: "The antipattern of passing props down through multiple layers of intermediate components that don't need them.", lesson: 7, tags: ["antipattern"] },
-      { term: "Error boundary", def: "A special component that catches JavaScript errors anywhere in its child tree, preventing full app crashes.", lesson: 8, tags: ["errors"] },
+      { term: "Prop drilling", def: "Passing props down through multiple layers of intermediate components that don't need them.", lesson: 7, tags: ["antipattern"] },
+      { term: "Error boundary", def: "A special component that catches errors thrown while rendering its child tree, preventing full app crashes.", lesson: 8, tags: ["errors"] },
       { term: "Code splitting", def: "Splitting application JavaScript bundles into smaller chunks loaded on demand via React.lazy and Suspense.", lesson: 8, tags: ["performance"] }
     ]
   }

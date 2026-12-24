@@ -44,7 +44,7 @@ window.TeachGlossary = [
     id: "cross-cutting", title: "Cross-Cutting Concerns & Layers",
     terms: [
       { term: "Cross-cutting concern", def: "A feature (like logging, authentication, caching) that spans across multiple modules and layers.", lesson: 5, tags: ["architecture"] },
-      { term: "Decorator pattern", def: "A structural pattern wrapping an object to add new behavior dynamically without altering the original class.", lesson: 5, tags: ["patterns"] },
+      { term: "Decorator pattern", def: "A structural pattern that wraps an object to add behavior without altering its class. Python's @decorator syntax is related but wraps a function or class at definition time.", lesson: 5, tags: ["patterns"] },
       { term: "Aspect-Oriented Programming", def: "A paradigm (AOP) separating cross-cutting concerns by applying interceptors at join points.", lesson: 6, tags: ["paradigms"] },
       { term: "Middleware pipeline", def: "A series of sequential filters processing requests before business handlers and responses afterward.", lesson: 6, tags: ["middleware"] }
     ]

@@ -45,17 +45,17 @@ window.TeachGlossary = [
     terms: [
       { term: "Promise", def: "An object representing the eventual completion or failure of an asynchronous operation.", lesson: 5, tags: ["promises"] },
       { term: "Pending state", def: "The initial state of a promise before it is either fulfilled or rejected.", lesson: 5, tags: ["promises"] },
-      { term: "Fulfilled state", def: "The resolved state of a promise indicating the asynchronous operation succeeded.", lesson: 5, tags: ["promises"] },
-      { term: "Rejected state", def: "The failure state of a promise indicating the asynchronous operation threw an error.", as: ["Rejected"], lesson: 5, tags: ["promises"] }
+      { term: "Fulfilled state", def: "The state of a promise whose asynchronous operation succeeded.", lesson: 5, tags: ["promises"] },
+      { term: "Rejected state", def: "The failure state of a promise of an asynchronous operation that did not succeed.", as: ["Rejected"], lesson: 5, tags: ["promises"] }
     ]
   },
   {
     id: "async-await", title: "Async/Await & Concurrency",
     terms: [
-      { term: "async function", def: "A function prefix enabling await syntax that automatically wraps return values in Promises.", lesson: 7, tags: ["async"] },
+      { term: "async function", def: "The keyword that declares a function which can use await and always returns a Promise.", lesson: 7, tags: ["async"] },
       { term: "await keyword", def: "An operator pausing async function execution until a Promise resolves or rejects.", lesson: 7, tags: ["async"] },
       { term: "Promise.all", def: "A combinator resolving when all input promises fulfill, or rejecting as soon as one rejects.", lesson: 6, tags: ["promises"] },
-      { term: "AbortController", def: "A standard web API controller allowing cancellation of ongoing DOM requests and fetch calls.", lesson: 8, tags: ["cancellation"] }
+      { term: "AbortController", def: "A standard web API controller allowing cancellation of fetch calls and other asynchronous work.", lesson: 8, tags: ["cancellation"] }
     ]
   }
 ];

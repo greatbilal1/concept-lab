@@ -116,7 +116,7 @@ window.TeachGlossary = [
       { term: "import", def: "The statement that loads a module and binds its name in the current file: <code>import math</code> then <code>math.sqrt(2)</code>.", lesson: 10, tags: ["modules", "syntax"] },
       { term: "from … import", def: "A form that binds selected names directly: <code>from math import sqrt</code> lets you call <code>sqrt(2)</code> without the prefix.", as: ["from math import"], lesson: 10, tags: ["modules", "syntax"] },
       { term: "Standard library", def: "The large set of modules that ships with Python — <code>math</code>, <code>random</code>, <code>json</code>, <code>pathlib</code> and hundreds more. No install needed.", lesson: 10, tags: ["modules", "tools"] },
-      { term: "Package", def: "A directory of modules with an <code>__init__.py</code>, imported with dotted names like <code>os.path</code>. Packages group related modules.", lesson: 10, tags: ["modules", "structure"] },
+      { term: "Package", def: "A directory of modules, usually with an <code>__init__.py</code>, imported with dotted names like <code>email.message</code>. Packages group related modules.", lesson: 10, tags: ["modules", "structure"] },
       { term: "Namespace", def: "The mapping from names to objects that a module provides. Importing keeps each module's names separate, which prevents collisions.", lesson: 10, tags: ["modules", "scope"] },
       { term: "__name__", def: "A module-level variable holding the module's name. It equals <code>\"__main__\"</code> only when the file is run directly, not imported.", lesson: 10, tags: ["modules", "idioms"] },
       { term: "if __name__ == \"__main__\"", def: "The idiom that guards code so it runs only when the file is executed directly, not when it is imported as a module.", lesson: 10, tags: ["modules", "idioms"] }
@@ -125,7 +125,7 @@ window.TeachGlossary = [
   {
     id: "together", title: "Putting it together",
     terms: [
-      { term: "PEP 8", def: "The official style guide for Python code: four-space indents, <code>snake_case</code> names, two blank lines between top-level definitions.", lesson: 2, tags: ["style", "conventions"] },
+      { term: "PEP 8", def: "The official style guide for Python code: four-space indents, <code>snake_case</code> names, two blank lines around top-level functions and classes.", lesson: 2, tags: ["style", "conventions"] },
       { term: "Indentation", def: "The leading whitespace that defines a block in Python. It is syntax, not decoration — inconsistent indentation is an error.", lesson: 6, tags: ["syntax", "style"] },
       { term: "Traceback", def: "The error report Python prints when a program fails: the exception type, message, and the call stack that led to it.", lesson: 1, tags: ["errors", "tools"] },
       { term: "Exception", def: "An error signalled at runtime, like <code>ValueError</code> or <code>TypeError</code>. Unhandled, it stops the program and prints a traceback.", as: ["error"], lesson: 1, tags: ["errors", "fundamentals"] },

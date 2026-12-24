@@ -73,7 +73,7 @@ window.TeachGlossary = [
       { term: "NAND gate", def: "An AND gate followed by a NOT. It is <b>functionally complete</b>: every other gate can be built from NANDs alone.", lesson: 3, tags: ["hardware", "logic"] },
       { term: "Half adder", def: "A circuit that adds two single bits and produces a <b>sum</b> bit and a <b>carry</b> bit. Built from one XOR and one AND.", lesson: 4, tags: ["hardware", "arithmetic"] },
       { term: "Full adder", def: "A half adder that also accepts a carry-in, so adders can be chained to add multi-bit numbers.", lesson: 4, tags: ["hardware", "arithmetic"] },
-      { term: "Flip-flop", def: "A circuit that remembers one bit by feeding its own output back into its input. The basis of all memory.", lesson: 5, tags: ["hardware", "memory"] },
+      { term: "Flip-flop", def: "A circuit that remembers one bit by feeding its own output back into its input. Registers and SRAM are built from such circuits.", lesson: 5, tags: ["hardware", "memory"] },
       { term: "Clock", def: "A steady electrical pulse that tells every part of the machine when to update. Its rate is the chip's clock speed, measured in hertz.", lesson: 5, tags: ["hardware", "timing"] }
     ]
   },
@@ -81,7 +81,7 @@ window.TeachGlossary = [
     id: "machine", title: "The machine",
     terms: [
       { term: "CPU", def: "The central processing unit — the part that fetches instructions, decodes them, and executes them. Also called the processor.", lesson: 6, tags: ["hardware", "cpu"] },
-      { term: "Register", def: "A tiny, extremely fast storage slot inside the CPU. A typical chip has a few dozen, each holding one machine word.", lesson: 6, tags: ["hardware", "cpu"] },
+      { term: "Register", def: "A tiny, extremely fast storage slot inside the CPU. Programs see a few dozen of them, typically, each holding one machine word.", lesson: 6, tags: ["hardware", "cpu"] },
       { term: "Program counter", def: "The register that holds the memory address of the next instruction to fetch. It is what makes a program a sequence.", lesson: 6, tags: ["hardware", "cpu"] },
       { term: "Fetch–decode–execute", def: "The three-step cycle the CPU repeats forever: read the next instruction, work out what it means, then do it.", lesson: 6, tags: ["hardware", "cpu"] },
       { term: "Instruction set", def: "The fixed vocabulary of operations a particular CPU understands — its machine language. Also called an ISA.", lesson: 7, tags: ["hardware", "cpu"] },
@@ -95,7 +95,7 @@ window.TeachGlossary = [
   {
     id: "data", title: "Data &amp; translation",
     terms: [
-      { term: "Character encoding", def: "The agreed mapping from a number to a character. ASCII covers 128 characters; UTF-8 covers every script on Earth.", lesson: 9, tags: ["data", "text"] },
+      { term: "Character encoding", def: "The agreed mapping from a number to a character. ASCII covers 128 characters; UTF-8 encodes all of Unicode, which aims to cover every script.", lesson: 9, tags: ["data", "text"] },
       { term: "ASCII", def: "A 7-bit encoding for English text. <code>65</code> is <code>A</code>, <code>97</code> is <code>a</code> — the difference of 32 is deliberate.", lesson: 9, tags: ["data", "text"] },
       { term: "UTF-8", def: "A variable-width encoding that stores ASCII in one byte and everything else in two to four, so it is backwards-compatible.", lesson: 9, tags: ["data", "text"] },
       { term: "Floating point", def: "A way of storing real numbers as a sign, an exponent and a fraction — like scientific notation in binary. It cannot represent most decimals exactly.", lesson: 10, tags: ["data", "numbers"] },
@@ -104,7 +104,7 @@ window.TeachGlossary = [
       { term: "Compiler", def: "A program that translates source code into machine code ahead of time, producing a file you can run later.", lesson: 11, tags: ["software", "tools"] },
       { term: "Interpreter", def: "A program that reads and executes source code as it goes, rather than translating the whole thing up front.", lesson: 11, tags: ["software", "tools"] },
       { term: "Bytecode", def: "An intermediate instruction format — simpler than machine code, more compact than source — that a virtual machine executes.", lesson: 11, tags: ["software", "tools"] },
-      { term: "Bottleneck", def: "The single slowest part of a system, which therefore sets the speed of the whole. Optimising anything else changes nothing.", lesson: 12, tags: ["performance", "method"] }
+      { term: "Bottleneck", def: "The single slowest part of a system, which therefore sets the speed of the whole. Optimising anything else gains little.", lesson: 12, tags: ["performance", "method"] }
     ]
   }
 ];

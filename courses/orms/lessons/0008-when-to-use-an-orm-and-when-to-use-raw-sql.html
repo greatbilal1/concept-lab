@@ -27,7 +27,7 @@
 
   <h1 class="lesson-title">When to use an ORM and when to use raw SQL</h1>
   <p class="lesson-lede">
-    ORMs are great for OLTP CRUD, but terrible for bulk analytics and complex reports. Master the pragmatic spectrum: ORMs, Query Builders, and raw parameterized SQL.
+    ORMs are great for OLTP CRUD, but awkward for bulk analytics and complex reports. Master the pragmatic spectrum: ORMs, Query Builders, and raw parameterized SQL.
   </p>
 
   <div class="lesson-meta">
@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The pragmatic spectrum</h2>
-  <p>Junior developers argue over ORM versus raw SQL as an all-or-nothing religious war. Senior engineers treat them as a spectrum of tools suited for different jobs.</p><p><b>ORMs excel at:</b> Interactive OLTP web apps, single-row CRUD, form validation, and schema migrations. <b>Raw SQL / Query Builders excel at:</b> Bulk updates (updating 100,000 rows in one query), complex analytical reporting with window functions, performance-critical hot paths, and multi-table aggregations.</p>
+  <p>Junior developers argue over ORM versus raw SQL as an all-or-nothing religious war. Senior engineers treat them as a spectrum of tools suited for different jobs.</p><p><b>ORMs excel at:</b> Interactive OLTP web apps, single-row CRUD, relationship handling, and schema migrations. <b>Raw SQL / Query Builders excel at:</b> Bulk updates (updating 100,000 rows in one query), complex analytical reporting with window functions, performance-critical hot paths, and multi-table aggregations.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -52,7 +52,7 @@
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing the memory cost of object inflation</h2>
-  <p>Trace why instantiating 100,000 ORM class instances consumes 800 MB of RAM while raw tuples use 15 MB.</p>
+  <p>Trace why loading 100,000 rows as ORM objects takes several times the memory of plain tuples.</p>
 
   <div id="trace1"></div>
 
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Martin Fowler: *OrmHate* (martinfowler.com/bliki/OrmHate.html).
+    Martin Fowler, <a href="https://martinfowler.com/bliki/OrmHate.html">OrmHate</a>. <a href="https://docs.sqlalchemy.org/en/20/orm/queryguide/dml.html">SQLAlchemy: ORM-enabled bulk UPDATE and DELETE</a>, <a href="https://kysely.dev/">Kysely</a>.
   </div>
 
   <div class="ask-teacher">
@@ -100,10 +100,10 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "You need to increase the price of 500,000 products by 5%. Which approach is vastly faster and uses 99% less memory?",
+    q: "You need to increase the price of 500,000 products by 5%. Which approach is vastly faster and uses far less application memory?",
     a: ["A single raw SQL statement: UPDATE products SET price = price * 1.05;","Loading all 500,000 Product ORM objects into Python memory, updating product.price in a loop, and calling session.commit()","Exporting the table to CSV, editing in Excel, and re-importing","Both take the exact same time"],
     c: 0,
-    why: "A single SQL update executes on disk in 100ms; instantiating 500k ORM objects exhausts gigabytes of RAM."
+    why: "One statement lets the database update the rows itself; the loop first copies all 500,000 rows into Python objects."
   });
 
   TeachWidgets.diagram("#diagram1", {
@@ -111,7 +111,7 @@
       {
             "title": "Full ORM (High Abstraction)",
             "lines": [
-                  "SQLAlchemy, Prisma, Hibernate",
+                  "SQLAlchemy ORM, Prisma, Django ORM",
                   "ideal for web app CRUD & validation",
                   "trade-off: object inflation overhead"
             ]
@@ -120,14 +120,14 @@
             "title": "Query Builder (Mid-Level)",
             "lines": [
                   "Kysely, Knex, SQLAlchemy Core",
-                  "type-safe composable SQL generation",
-                  "zero object inflation!"
+                  "composable SQL generation",
+                  "no ORM objects to track"
             ]
       },
       {
             "title": "Raw SQL (Zero Abstraction)",
             "lines": [
-                  "psycopg3, pgx, Dapper",
+                  "psycopg or another database driver",
                   "maximum performance, full SQL power",
                   "trade-off: manual schema mapping"
             ]
@@ -137,11 +137,11 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Scenario: Fetch 100,000 rows for export",
-      "# Approach A (ORM): Product.query.all()",
-      "# Engine allocates 100,000 heavy Python class objects with tracking state -> 800 MB RAM!",
-      "# Approach B (Raw SQL): cursor.execute('SELECT id, name, price FROM products')",
-      "# Engine streams raw tuples directly -> 15 MB RAM (50x less memory!)"
+      "# Scenario: fetch 100,000 rows (id, name, price) for export",
+      "# Approach A (ORM): session.scalars(select(Product)).all()",
+      "# One Python object per row, plus session tracking: about 130 MB",
+      "# Approach B (raw SQL): conn.exec_driver_sql('SELECT id, name, price FROM products').fetchall()",
+      "# Plain row tuples: about 24 MB (measured: Python 3.13, SQLAlchemy 2.1, SQLite in memory)"
 ],
     steps: [
       {
@@ -153,13 +153,13 @@
       {
             "line": 2,
             "vars": {
-                  "orm_cost": "object inflation allocates 800 MB memory"
+                  "orm_cost": "about 130 MB of Python memory"
             }
       },
       {
             "line": 4,
             "vars": {
-                  "raw_sql": "streaming tuples uses 15 MB; finishes 10x faster"
+                  "raw_sql": "about 24 MB, roughly 5x less, and faster to load"
             }
       }
 ]
@@ -202,16 +202,16 @@
       why: "Creating thousands of complex class instances with identity maps consumes massive CPU and memory."
     },
     {
-      q: "What is the primary advantage of a Query Builder (like Kysely or Knex) over a full ORM?",
+      q: "What is the primary advantage of a Query Builder (like Kysely) over a full ORM?",
       a: ["It provides programmatic, type-safe SQL query construction without the memory bloat and hidden behaviors of an ORM session","It eliminates the need for SQL syntax completely","It turns off database security firewalls","It allows databases to run without an operating system"],
       c: 0,
       why: "Query builders give you type-safety and composability while staying close to explicit SQL."
     },
     {
       q: "Why is an ORM ideal for typical web application CRUD operations?",
-      a: ["It handles validation, input mapping, relationship hydration, and database portability for individual records rapidly","It makes the web server immune to power outages","It speeds up network data transmission speeds","It eliminates the need to create database indexes"],
+      a: ["It maps rows to objects and handles relationships and saving, so routine record reads and writes take little code","It makes the web server immune to power outages","It speeds up network data transmission speeds","It eliminates the need to create database indexes"],
       c: 0,
-      why: "For single-record web transactions, ORM developer velocity and validation benefits far outweigh minor overhead."
+      why: "For single-record web transactions, ORM development speed usually outweighs the small overhead."
     },
     {
       q: "When dropping to raw SQL, how should user-supplied input values be passed to avoid SQL injection?",

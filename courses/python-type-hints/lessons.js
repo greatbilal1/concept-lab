@@ -64,7 +64,7 @@ window.TeachGlossary = [
   {
     id: "generics", title: "Generics", terms: [
       { term: "Generic", def: "A type that takes other types as parameters, such as list[int].", lesson: 5, tags: ["python", "types"] },
-      { term: "Type parameter", def: "The type argument written inside brackets, such as the int in list[int].", as: ["TypeVar"], lesson: 5, tags: ["python", "types"] },
+      { term: "Type parameter", def: "A placeholder that a generic is written over, filled by a type argument such as the int in list[int].", as: ["TypeVar"], lesson: 5, tags: ["python", "types"] },
       { term: "list / dict / set / tuple", def: "The built-in collections, each annotated with the type of what it holds.", lesson: 5, tags: ["python", "types"] },
       { term: "TypeVar", def: "A placeholder type used to express that two positions must share the same type.", lesson: 5, tags: ["python", "types"] },
       { term: "Type alias", def: "A name given to a type expression so it can be reused and read clearly.", lesson: 6, tags: ["python", "types"] },
@@ -78,14 +78,14 @@ window.TeachGlossary = [
   },
   {
     id: "checking", title: "Checking", terms: [
-      { term: "mypy", def: "The most widely used static type checker for Python.", lesson: 8, tags: ["python", "tooling"] },
+      { term: "mypy", def: "A long-established static type checker for Python.", lesson: 8, tags: ["python", "tooling"] },
       { term: "Type error", def: "A mismatch between an annotation and how a value is actually used.", lesson: 8, tags: ["python", "tooling"] },
       { term: "Strict mode", def: "A checker configuration that refuses to silently ignore unannotated code.", lesson: 8, tags: ["python", "tooling"] },
       { term: "Type stub", def: "A .pyi file that declares types for code without changing the code itself.", as: ["stub"], lesson: 8, tags: ["python", "tooling"] },
       { term: "__annotations__", def: "The dictionary holding a module or function's annotations at runtime.", lesson: 9, tags: ["python", "types"] },
       { term: "get_type_hints", def: "The helper that resolves annotations, including forward references, at runtime.", lesson: 9, tags: ["python", "types"] },
-      { term: "Forward reference", def: "An annotation written as a string because the name is not defined yet.", lesson: 9, tags: ["python", "types"] },
-      { term: "from __future__ import annotations", def: "The import that makes all annotations lazy strings, avoiding most forward-reference problems.", lesson: 9, tags: ["python", "types"] }
+      { term: "Forward reference", def: "A reference in an annotation to a name not defined yet; before Python 3.14 it had to be quoted.", lesson: 9, tags: ["python", "types"] },
+      { term: "from __future__ import annotations", def: "The import that stores all annotations as strings instead of evaluating them.", lesson: 9, tags: ["python", "types"] }
     ]
   },
   {

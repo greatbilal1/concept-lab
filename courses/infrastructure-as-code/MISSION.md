@@ -8,7 +8,7 @@ In the past, system administrators provisioned cloud infrastructure by clicking 
 
 - Contrast declarative desired-state models with imperative procedural scripts.
 - Author robust Terraform configurations using providers, resources, variables, and outputs.
-- Master the critical role of Terraform state, remote S3/GCS backends, and distributed DynamoDB state locking.
+- Master the critical role of Terraform state, remote S3/GCS backends, and state locking.
 - Build clean, reusable, parameterized infrastructure modules adhering to the DRY principle.
 - Execute the core workflow: `terraform init`, `plan`, `apply`, and `destroy`.
 - Detect and remediate configuration drift when external changes occur outside of code.

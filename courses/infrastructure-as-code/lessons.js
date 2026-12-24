@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Terraform Provider", def: "A plugin that translates Terraform resource declarations into API calls for cloud platforms, SaaS tools, and on-premise hardware.", lesson: 2, tags: ["terraform","providers"] },
       { term: "State file", def: "A JSON file (terraform.tfstate) mapping declared code resources to real-world cloud resource identifiers and tracking metadata.", lesson: 3, tags: ["terraform","state"] },
       { term: "Remote backend", def: "A shared remote storage location (like AWS S3 or Google Cloud Storage) hosting state files for collaborative team access.", lesson: 3, tags: ["backend","state"] },
-      { term: "State locking", def: "A concurrency control mechanism (using DynamoDB or GCS locks) preventing multiple engineers or CI runs from modifying state simultaneously.", lesson: 3, tags: ["locking","concurrency"] }
+      { term: "State locking", def: "A concurrency control mechanism (such as an S3 lock file or the GCS backend's locks) preventing multiple engineers or CI runs from modifying state simultaneously.", lesson: 3, tags: ["locking","concurrency"] }
     ]
   },
   {

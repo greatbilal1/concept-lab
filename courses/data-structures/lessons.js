@@ -66,21 +66,21 @@ window.TeachGlossary = [
   {
     id: "keyed", title: "Keyed lookup",
     terms: [
-      { term: "Hash table", def: "A structure that maps a <b>key</b> to a <b>value</b> by hashing the key to an array slot, giving near-instant lookup.", lesson: 5, tags: ["cs", "data-structures"] },
-      { term: "Hash function", def: "A function that turns a key into an array index. The same key always produces the same index.", lesson: 5, tags: ["cs", "data-structures"] },
+      { term: "Hash table", def: "A structure that maps a <b>key</b> to a <b>value</b> by hashing the key to an array slot, giving near-instant lookup on average.", lesson: 5, tags: ["cs", "data-structures"] },
+      { term: "Hash function", def: "A function that turns a key into an array index. The same key always produces the same index while the program runs.", lesson: 5, tags: ["cs", "data-structures"] },
       { term: "Collision", def: "When two different keys hash to the same slot. Handled by chaining (a list per slot) or probing (look for the next free slot).", lesson: 5, tags: ["cs", "data-structures"] },
       { term: "Load factor", def: "The ratio of stored items to slots. When it grows too high, the table is resized to keep lookups fast.", lesson: 5, tags: ["cs", "data-structures"] },
-      { term: "Dictionary", def: "Python's built-in hash table, written <code>{key: value}</code>. Lookup, insert and delete are all near-constant time.", as: ["dict"], lesson: 5, tags: ["cs", "python"] }
+      { term: "Dictionary", def: "Python's built-in hash table, written <code>{key: value}</code>. Lookup, insert and delete are all near-constant time on average.", as: ["dict"], lesson: 5, tags: ["cs", "python"] }
     ]
   },
   {
     id: "hierarchy", title: "Hierarchy",
     terms: [
-      { term: "Tree", def: "A structure of <b>nodes</b> connected by edges with no cycles, where each node has one parent and zero or more children.", lesson: 6, tags: ["cs", "data-structures"] },
+      { term: "Tree", def: "A structure of <b>nodes</b> connected by edges with no cycles, where each node except the root has one parent, and any node has zero or more children.", lesson: 6, tags: ["cs", "data-structures"] },
       { term: "Root", def: "The single top node of a tree — the only node with no parent.", lesson: 6, tags: ["cs", "data-structures"] },
       { term: "Leaf", def: "A node with no children.", lesson: 6, tags: ["cs", "data-structures"] },
       { term: "Binary tree", def: "A tree where every node has at most <b>two</b> children, usually called left and right.", lesson: 6, tags: ["cs", "data-structures"] },
-      { term: "Binary search tree", def: "A binary tree kept in order: everything left of a node is smaller, everything right is larger, so search can halve the space each step.", lesson: 7, tags: ["cs", "data-structures"] },
+      { term: "Binary search tree", def: "A binary tree kept in order: everything left of a node is smaller, everything right is larger, so in a balanced tree search can halve the space each step.", lesson: 7, tags: ["cs", "data-structures"] },
       { term: "Traversal", def: "Visiting every node of a tree in a defined order — depth-first (in/pre/post-order) or breadth-first.", lesson: 7, tags: ["cs", "data-structures"] }
     ]
   },
