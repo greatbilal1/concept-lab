@@ -71,7 +71,7 @@ window.TeachGlossary = [
       { term: "De Morgan's laws", def: "Two rules for pushing <code>not</code> inward: <code>not (a and b)</code> equals <code>not a or not b</code>, and <code>not (a or b)</code> equals <code>not a and not b</code>.", lesson: 3, tags: ["logic", "method"] },
       { term: "Short-circuit evaluation", def: "Python stops evaluating a logical expression as soon as the answer is certain, so the right side may never run.", lesson: 4, tags: ["logic", "evaluation"] },
       { term: "Guard clause", def: "A condition placed first specifically to prevent the rest of an expression from running — for example checking a list is non-empty before indexing it.", lesson: 4, tags: ["logic", "patterns"] },
-      { term: "Operator precedence", def: "The fixed order in which operators are applied: comparisons bind tighter than <code>not</code>, which binds tighter than <code>and</code>, which binds tighter than <code>or</code>.", lesson: 4, tags: ["logic", "operators"] }
+      { term: "Operator precedence", def: "The fixed order in which operators are applied: comparisons bind tighter than <code>not</code>, which binds tighter than <code>and</code>, which binds tighter than <code>or</code>.", as: ["precedence"], lesson: 4, tags: ["logic", "operators"] }
     ]
   },
   {
@@ -82,9 +82,9 @@ window.TeachGlossary = [
       { term: "Block", def: "A group of statements that run together, marked in Python by indentation rather than braces.", lesson: 5, tags: ["control-flow", "syntax"] },
       { term: "Indentation", def: "Leading whitespace that defines block structure in Python. It is part of the syntax, not decoration.", lesson: 5, tags: ["control-flow", "syntax"] },
       { term: "else clause", def: "The block that runs when the <code>if</code> condition is false — the fallback path.", lesson: 5, tags: ["control-flow", "branching"] },
-      { term: "elif clause", def: "An extra condition tested only when every earlier condition was false. Short for \"else if\".", lesson: 6, tags: ["control-flow", "branching"] },
+      { term: "elif clause", def: "An extra condition tested only when every earlier condition was false. Short for \"else if\".", as: ["elif"], lesson: 6, tags: ["control-flow", "branching"] },
       { term: "Branch", def: "One of the possible paths through a decision. A chain of <code>if</code>/<code>elif</code>/<code>else</code> has one branch per clause.", lesson: 6, tags: ["control-flow", "branching"] },
-      { term: "Nested condition", def: "A decision placed inside the block of another decision, used when the second question only makes sense after the first.", lesson: 6, tags: ["control-flow", "branching"] }
+      { term: "Nested condition", def: "A decision placed inside the block of another decision, used when the second question only makes sense after the first.", as: ["nesting","nested"], lesson: 6, tags: ["control-flow", "branching"] }
     ]
   },
   {

@@ -50,7 +50,7 @@ window.TeachGlossary = [
     id: "reproducibility", title: "Reproducibility & Production",
     terms: [
       { term: "Random Seed", def: "The starting number of a pseudo-random generator. The same seed gives the same sequence in the same setup.", lesson: 7, tags: ["testing","reproducibility"] },
-      { term: "System Fingerprint", def: "A field in some OpenAI responses that identifies the backend setup. If it changes, outputs may change.", lesson: 7, tags: ["infrastructure","metrics"] },
+      { term: "System Fingerprint", def: "A field in some OpenAI responses that identifies the backend setup. If it changes, outputs may change.", as: ["seed"], lesson: 7, tags: ["infrastructure","metrics"] },
       { term: "Max Tokens", def: "A limit on how many tokens a reply may have. A reply that reaches it can be cut off.", lesson: 8, tags: ["api","budget"] }
     ]
   }

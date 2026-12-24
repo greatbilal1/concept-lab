@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Same-origin policy", def: "A critical browser security model restricting scripts on one origin from accessing data from another origin.", lesson: 1, tags: ["security"] },
       { term: "Origin", def: "The combination of URI scheme (protocol), host domain, and port number (e.g. https://example.com:443).", lesson: 1, tags: ["web"] },
-      { term: "CORS preflight", def: "An automatic HTTP OPTIONS request sent by the browser to verify cross-origin permissions before the main request.", lesson: 2, tags: ["cors"] },
+      { term: "CORS preflight", def: "An automatic HTTP OPTIONS request sent by the browser to verify cross-origin permissions before the main request.", as: ["preflight","CORS"], lesson: 2, tags: ["cors"] },
       { term: "Access-Control-Allow-Origin", def: "The server response header designating which client origins are permitted to read the response.", lesson: 2, tags: ["cors"] }
     ]
   },

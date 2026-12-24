@@ -196,6 +196,10 @@ COURSES.forEach((c) => {
 
 /* ---------- glossary ---------- */
 
+if (require("./build-glossary.js").build() !== fs.readFileSync(path.join(ROOT, "data", "glossary.js"), "utf8")) {
+  fail("data/glossary.js is out of date: run node tools/build-glossary.js");
+}
+
 GLOSSARY.forEach((g, i) => {
   const where = "glossary[" + i + "] " + (g.term || "(no term)");
   ["term", "def", "course", "section"].forEach((f) => {
@@ -248,6 +252,17 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
       fail(where + ": file -> missing `courses/" + c.id + "/" + l.file + "`");
     }
   });
+
+  /* a term the lessons never use cannot be linked from them */
+  const unescape = (s) => s.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").toLowerCase();
+  const text = lessons.map((l) => path.join(ROOT, "courses", c.id, l.file || "")).filter((f) => fs.existsSync(f))
+    .map((f) => unescape(fs.readFileSync(f, "utf8").replace(/<head[\s\S]*?<\/head>/, ""))).join("\n");
+  groups.forEach((grp) => (grp.terms || []).forEach((t) => {
+    const names = [...unescape(t.term || "").split(/ \/ | \(|\)/), ...(t.as || []).map(unescape)];
+    if (!names.some((n) => n.trim().length > 1 && text.includes(n.trim()))) {
+      fail(c.id + ": glossary term `" + t.term + "` is in no lesson; use a word the lessons use, or list one in `as`");
+    }
+  }));
 
   groups.forEach((grp, gi) => {
     const gwhere = c.id + " glossary[" + gi + "] " + (grp.id || "(no id)");

@@ -26,16 +26,16 @@ window.TeachGlossary = [
     id: "framework-scale", title: "Framework & Scale",
     terms: [
       { term: "System Design", def: "Deciding, from stated requirements and limits, what parts a system has and how they work together.", lesson: 1, tags: ["design","architecture"] },
-      { term: "Back-of-the-Envelope Math", def: "A rough estimate from written assumptions, good enough to compare design choices.", lesson: 1, tags: ["estimation","math"] },
+      { term: "Back-of-the-Envelope Math", def: "A rough estimate from written assumptions, good enough to compare design choices.", as: ["estimate"], lesson: 1, tags: ["estimation","math"] },
       { term: "Non-Functional Requirements", def: "How well the system must do its job, such as latency or availability, stated so it can be measured.", lesson: 1, tags: ["requirements","sla"] }
     ]
   },
   {
     id: "infrastructure-storage", title: "Infrastructure & Storage",
     terms: [
-      { term: "Stateless Architecture", def: "App servers keep nothing between requests that another copy would need, so any copy can answer.", lesson: 2, tags: ["scaling","stateless"] },
-      { term: "Database Sharding", def: "Splitting rows across several database machines, chosen by a shard key.", lesson: 3, tags: ["databases","sharding"] },
-      { term: "Hot Shard", def: "One partition receiving a disproportionate share of the load.", lesson: 3, tags: ["databases","pitfalls"] }
+      { term: "Stateless Architecture", def: "App servers keep nothing between requests that another copy would need, so any copy can answer.", as: ["stateless"], lesson: 2, tags: ["scaling","stateless"] },
+      { term: "Database Sharding", def: "Splitting rows across several database machines, chosen by a shard key.", as: ["Sharding"], lesson: 3, tags: ["databases","sharding"] },
+      { term: "Hot Shard", def: "One partition receiving a disproportionate share of the load.", as: ["hot partition"], lesson: 3, tags: ["databases","pitfalls"] }
     ]
   },
   {
@@ -43,7 +43,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Cache-Aside", def: "Read the cache, on a miss load the database and store a copy; on update write the database, then delete the copy.", lesson: 4, tags: ["caching","patterns"] },
       { term: "Apache Kafka", def: "An event platform where events are appended to partitioned topics and kept for a set time after being read.", lesson: 5, tags: ["messaging","kafka"] },
-      { term: "Bulkhead Pattern", def: "Separate resource pools, so one failing dependency cannot use up what the others need.", lesson: 6, tags: ["resilience","patterns"] }
+      { term: "Circuit breaker", def: "A wrapper that stops calling a failing service for a while.", lesson: 6, tags: ["resilience","patterns"] }
     ]
   },
   {

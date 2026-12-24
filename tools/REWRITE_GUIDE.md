@@ -50,3 +50,5 @@ Code samples use only the Python standard library. Check anything that needs a p
 official docs and label it with `# Needs:`.
 
 Labs run in the browser, which cannot start threads or processes: no `threading`, `multiprocessing` or `subprocess` in a lab. Force an overlap with `yield` instead. The local lab check does not catch this; `tools/browser-test.js` does.
+
+Glossary terms must be words the lessons use: the first use in each lesson links to the definition. If a lesson words it differently, add `as: ["that word"]` to the term. After changing terms, run `node tools/build-glossary.js`.

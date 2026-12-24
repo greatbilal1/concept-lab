@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "telemetry-core", title: "Tracing & Spans",
     terms: [
-      { term: "LLM Observability", def: "Being able to explain what a language model application did, from recorded traces, metrics and logs.", lesson: 1, tags: ["observability","mlops"] },
+      { term: "LLM Observability", def: "Being able to explain what a language model application did, from recorded traces, metrics and logs.", as: ["observability"], lesson: 1, tags: ["observability","mlops"] },
       { term: "Trace", def: "The path of one request, made of spans that share a trace ID.", lesson: 1, tags: ["telemetry","opentelemetry"] },
       { term: "Span", def: "One unit of work in a trace, with a name, start and end times, a parent and attributes.", lesson: 1, tags: ["telemetry","spans"] }
     ]
@@ -35,13 +35,13 @@ window.TeachGlossary = [
     terms: [
       { term: "OpenInference", def: "A naming scheme from Arize for spans of AI applications, such as openinference.span.kind and llm.model_name.", lesson: 2, tags: ["standards","opentelemetry"] },
       { term: "Token Accounting", def: "Recording the token counts a provider reports and pricing them per user, feature or request.", lesson: 3, tags: ["economics","billing"] },
-      { term: "Pre-Flight Quota Gate", def: "A check, before calling the model, that the user has not already used up their budget.", lesson: 3, tags: ["saas","quotas"] }
+      { term: "Pre-Flight Quota Gate", def: "A check, before calling the model, that the user has not already used up their budget.", as: ["quota check"], lesson: 3, tags: ["saas","quotas"] }
     ]
   },
   {
     id: "latency-privacy", title: "Latency & Privacy",
     terms: [
-      { term: "Inter-Token Latency", def: "The time between one streamed token and the next. Code often measures it between chunks, which may hold more than one token.", lesson: 4, tags: ["latency","metrics"] },
+      { term: "Inter-Token Latency", def: "The time between one streamed token and the next. Code often measures it between chunks, which may hold more than one token.", as: ["generation time"], lesson: 4, tags: ["latency","metrics"] },
       { term: "PII Scrubbing", def: "Removing or masking data that points to a person before it is stored or exported.", lesson: 5, tags: ["privacy","security"] },
       { term: "Microsoft Presidio", def: "An open-source toolkit, started at Microsoft and now run by Data Privacy Stack, that finds and anonymizes PII. It does not guarantee to find all of it.", lesson: 5, tags: ["tools","privacy"] }
     ]

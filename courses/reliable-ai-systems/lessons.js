@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "reliability-foundations", title: "Pillars & Idempotency",
     terms: [
       { term: "AI Reliability", def: "Keeping a system that uses AI giving usable, correct enough answers when parts fail, inputs change and outputs vary.", lesson: 1, tags: ["reliability","systems"] },
-      { term: "Silent Semantic Failure", def: "A request that succeeds, for example with HTTP 200, but whose content is wrong.", lesson: 1, tags: ["failures","semantics"] },
+      { term: "Drift", def: "A gradual change in behaviour or quality with no error to signal it.", lesson: 1, tags: ["failures","semantics"] },
       { term: "Idempotent Action", def: "An action that leaves the same result whether it is done once or several times.", lesson: 2, tags: ["idempotency","architecture"] }
     ]
   },
@@ -34,8 +34,8 @@ window.TeachGlossary = [
     id: "resilience-degradation", title: "Resilience & Degradation",
     terms: [
       { term: "Graceful Degradation", def: "Doing less on purpose, such as serving a saved answer, instead of failing completely.", lesson: 3, tags: ["resilience","fallbacks"] },
-      { term: "Degradation Pyramid", def: "This course's name for ordered fallback tiers: main model, second model, saved answer, plain unavailable message.", lesson: 3, tags: ["architecture","pyramid"] },
-      { term: "Exponential Backoff with Full Jitter", def: "Waiting a random time between zero and a capped ceiling that doubles with each attempt.", lesson: 5, tags: ["retries","algorithms"] }
+      { term: "Degradation Pyramid", def: "This course's name for ordered fallback tiers: main model, second model, saved answer, plain unavailable message.", as: ["fallback"], lesson: 3, tags: ["architecture","pyramid"] },
+      { term: "Jitter", def: "Random delay added to retries so that clients do not retry all at once.", lesson: 5, tags: ["retries","algorithms"] }
     ]
   },
   {
@@ -49,9 +49,9 @@ window.TeachGlossary = [
   {
     id: "chaos-fivenines", title: "Chaos & Five-Nines",
     terms: [
-      { term: "Canary Rollout", def: "A partial, time-limited release to some users, compared with the rest before going further.", lesson: 6, tags: ["releases","canary"] },
-      { term: "AI Chaos Engineering", def: "Experiments that inject faults such as timeouts or bad replies to test a hypothesis about steady behaviour.", lesson: 7, tags: ["chaos","testing"] },
-      { term: "Five-Nines Availability", def: "99.999% availability, about 5.26 minutes of downtime a year.", lesson: 8, tags: ["sla","availability"] }
+      { term: "Canary release", def: "Sending a change to a small share of traffic first and watching it.", lesson: 6, tags: ["releases","canary"] },
+      { term: "Steady state", def: "The normal measured behaviour that a failure experiment tries to disturb.", lesson: 7, tags: ["chaos","testing"] },
+      { term: "Error budget", def: "The amount of failure an objective still allows in a period.", lesson: 8, tags: ["sla","availability"] }
     ]
   }
 ];

@@ -3,7 +3,7 @@
   Turns a small content file into a lesson page, so a rewrite only has to supply the words.
 
     node tools/write-lesson.js content.js      write one lesson (format: tools/REWRITE_GUIDE.md)
-    node tools/write-lesson.js --finish <course>   after all lessons: drop the draft mark, sync glossary
+    node tools/write-lesson.js --finish <course>   after all lessons: drop the draft mark, rebuild glossary
 
   It runs the Python samples and pastes their real output, records trace values, checks that each
   lab's starter fails and its solution passes, that links open, and that quiz answers are fair.
@@ -217,7 +217,7 @@ ${widgets.join("\n\n").replace(/<\//g, "<\\/")}
 `;
 }
 
-/* Remove the draft mark and copy the course's glossary definitions to the site glossary. */
+/* Remove the draft mark and rebuild the site glossary. */
 function finish(course) {
   let data = read("data/courses.js");
   const href = data.indexOf(`href: "courses/${course}/course.html"`);
@@ -229,13 +229,8 @@ function finish(course) {
   const page = `courses/${course}/course.html`;
   write(page, read(page).replace(/ *<div class="note warn">\s*<span class="note-label">Draft<\/span>[\s\S]*?<\/div>\n/, ""));
 
-  let glossary = read("data/glossary.js"), synced = 0;
-  for (const t of (lessonsOf(course).TeachGlossary || []).flatMap((s) => s.terms)) {
-    const entry = new RegExp(`("term": ${JSON.stringify(t.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},\\s*"def": )"(?:[^"\\\\]|\\\\.)*"(,\\s*"course": "${course}",)`);
-    glossary = glossary.replace(entry, (_, a, b) => (synced++, a + JSON.stringify(t.def) + b));
-  }
-  write("data/glossary.js", glossary);
-  console.log(`${course}: draft mark removed, ${synced} glossary definitions synced`);
+  write("data/glossary.js", require("./build-glossary.js").build());
+  console.log(`${course}: draft mark removed, site glossary rebuilt`);
 }
 
 async function main() {

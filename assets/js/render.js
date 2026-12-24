@@ -306,7 +306,10 @@
     var finished = COURSES.filter(function (c) { return shownStatus(c) === "live"; });
     if (ready) ready.textContent = finished.length;
     var drafts = $("#statDrafts");
-    if (drafts) drafts.textContent = COURSES.filter(function (c) { return shownStatus(c) === "draft"; }).length;
+    if (drafts) {
+      drafts.textContent = COURSES.filter(function (c) { return shownStatus(c) === "draft"; }).length;
+      drafts.parentNode.hidden = drafts.textContent === "0";
+    }
     var lessonsEl = $("#statLessons");
     if (lessonsEl) {
       var total = finished.reduce(function (sum, c) {
@@ -491,7 +494,9 @@
       var c = byId(g.course);
       var link = "#";
       if (c) {
-        link = c.glossary ? c.glossary : (hrefOf(c) + "#" + (g.section || ""));
+        link = c.glossary
+          ? c.glossary + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-"))
+          : (hrefOf(c) + "#" + (g.section || ""));
       }
       var courseTitle = c ? c.title : g.course;
       var courseSource = {

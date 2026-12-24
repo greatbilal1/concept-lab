@@ -33,25 +33,25 @@ window.TeachGlossary = [
   {
     id: "permissions-egress", title: "Permissions & Egress",
     terms: [
-      { term: "Read-Only Database Role", def: "A database account granted only read access, so the database itself refuses writes.", lesson: 3, tags: ["databases","permissions"] },
+      { term: "Read-Only Database Role", def: "A database account granted only read access, so the database itself refuses writes.", as: ["read-only"], lesson: 3, tags: ["databases","permissions"] },
       { term: "Server-Side Request Forgery", def: "Getting a server to send a request to a place the requester could not reach directly (SSRF).", lesson: 4, tags: ["network","ssrf"] },
-      { term: "Cloud Metadata IP", def: "The link-local address 169.254.169.254, where some cloud servers expose details about themselves, including temporary credentials.", lesson: 4, tags: ["cloud","metadata"] }
+      { term: "Cloud Metadata IP", def: "The link-local address 169.254.169.254, where some cloud servers expose details about themselves, including temporary credentials.", as: ["metadata"], lesson: 4, tags: ["cloud","metadata"] }
     ]
   },
   {
     id: "gates-hijacking", title: "Human Gates & Loops",
     terms: [
       { term: "Confirmation Gate", def: "A pause before a high-impact action until a person approves that exact call.", lesson: 5, tags: ["governance","human"] },
-      { term: "Approval Fatigue", def: "Approving without reading because too many prompts ask about harmless actions.", lesson: 5, tags: ["ux","security"] },
+      { term: "Approval Fatigue", def: "Approving without reading because too many prompts ask about harmless actions.", as: ["approval"], lesson: 5, tags: ["ux","security"] },
       { term: "Trajectory Hijacking", def: "Text read during a task, such as a web page, steering the agent's later tool calls.", lesson: 6, tags: ["attacks","trajectories"] }
     ]
   },
   {
     id: "auditing", title: "Auditing & Architecture",
     terms: [
-      { term: "Goal Invariance Anchor", def: "Repeating the original task in the prompt. It may help the model stay on task but enforces nothing; code must restrict the tools.", lesson: 6, tags: ["defense","prompts"] },
-      { term: "WORM Storage", def: "Write once, read many: storage where saved records cannot be changed.", lesson: 7, tags: ["compliance","storage"] },
-      { term: "Secure Agent Environment", def: "A setup where every tool call passes one gate, with sandbox, permissions, approval and logging around it.", lesson: 8, tags: ["architecture","systems"] }
+      { term: "Goal Invariance Anchor", def: "Repeating the original task in the prompt. It may help the model stay on task but enforces nothing; code must restrict the tools.", as: ["indirect prompt injection"], lesson: 6, tags: ["defense","prompts"] },
+      { term: "Hash chain", def: "Log entries that each include a hash of the previous one, so edits can be detected.", lesson: 7, tags: ["compliance","storage"] },
+      { term: "Complete mediation", def: "Every access is checked, each time, with no way around the check.", lesson: 8, tags: ["architecture","systems"] }
     ]
   }
 ];

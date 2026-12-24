@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "Separation of concerns", def: "A design principle dividing a system into distinct parts where each part addresses a separate concern.", lesson: 1, tags: ["principles"] },
       { term: "Cohesion", def: "The degree to which the elements inside a single module or class belong together and share a focused purpose.", lesson: 1, tags: ["metrics"] },
       { term: "Coupling", def: "The degree of direct interdependence between separate software modules.", lesson: 1, tags: ["metrics"] },
-      { term: "Parnas partitioning", def: "Decomposing systems into modules by hiding design decisions that are likely to change behind stable interfaces.", lesson: 1, tags: ["theory"] }
+      { term: "Parnas partitioning", def: "Decomposing systems into modules by hiding design decisions that are likely to change behind stable interfaces.", as: ["Parnas"], lesson: 1, tags: ["theory"] }
     ]
   },
   {

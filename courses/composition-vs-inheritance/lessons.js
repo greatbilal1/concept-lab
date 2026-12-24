@@ -35,9 +35,9 @@ window.TeachGlossary = [
     id: "fragile-base", title: "The Fragile Base Class Problem",
     terms: [
       { term: "Fragile base class", def: "A fundamental architectural flaw where seemingly safe modifications to a base class break subclasses unexpectedly.", lesson: 2, tags: ["antipattern"] },
-      { term: "Encapsulation breach", def: "The loss of private encapsulation occurring when subclasses depend on base class internal execution order.", lesson: 2, tags: ["oop"] },
+      { term: "Encapsulation breach", def: "The loss of private encapsulation occurring when subclasses depend on base class internal execution order.", as: ["fragile base class"], lesson: 2, tags: ["oop"] },
       { term: "Override", def: "Providing a specialized implementation of a method that is already defined in a superclass.", lesson: 3, tags: ["oop"] },
-      { term: "super keyword", def: "A keyword used inside a subclass to invoke constructor or method implementations from the parent base class.", lesson: 3, tags: ["oop"] }
+      { term: "super keyword", def: "A keyword used inside a subclass to invoke constructor or method implementations from the parent base class.", as: ["super"], lesson: 3, tags: ["oop"] }
     ]
   },
   {

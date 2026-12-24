@@ -26,9 +26,8 @@ window.TeachGlossary = [
     id: "types-jsonb", title: "Advanced Types & JSONB",
     terms: [
       { term: "JSONB", def: "PostgreSQL's binary parsed JSON format: slightly slower to write than plain JSON, but vastly faster to query and index.", lesson: 2, tags: ["jsonb"] },
-      { term: "Array type", def: "A native PostgreSQL column type (e.g. integer[] or text[]) storing ordered collections of scalar values.", lesson: 1, tags: ["types"] },
+      { term: "Array type", def: "A native PostgreSQL column type (e.g. integer[] or text[]) storing ordered collections of scalar values.", as: ["Arrays"], lesson: 1, tags: ["types"] },
       { term: "Range type", def: "A native type representing a continuous range of values (e.g. daterange or int4range) supporting overlap checks.", lesson: 1, tags: ["types"] },
-      { term: "Existence operator (?)", def: "A JSONB operator testing whether a specified top-level key exists inside a document.", lesson: 2, tags: ["operators"] }
     ]
   },
   {
@@ -55,7 +54,7 @@ window.TeachGlossary = [
       { term: "pg_dump", def: "The standard PostgreSQL command-line utility for exporting database schemas and data into backup files.", lesson: 8, tags: ["backups"] },
       { term: "PITR", def: "Point-in-Time Recovery: restoring a database to any specific historical millisecond using base backups and WAL logs.", lesson: 8, tags: ["recovery"] },
       { term: "Connection pooler", def: "An intermediary service (like PgBouncer) multiplexing thousands of client connections onto a small set of backend processes.", lesson: 7, tags: ["scaling"] },
-      { term: "Autovacuum", def: "A background daemon in PostgreSQL that automatically removes dead row versions and updates statistical tables.", lesson: 8, tags: ["maintenance"] }
+      { term: "Autovacuum", def: "A background daemon in PostgreSQL that automatically removes dead row versions and updates statistical tables.", as: ["vacuum"], lesson: 8, tags: ["maintenance"] }
     ]
   }
 ];

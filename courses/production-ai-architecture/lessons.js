@@ -25,23 +25,23 @@ window.TeachGlossary = [
   {
     id: "platform-queues", title: "Platform & Queues",
     terms: [
-      { term: "Decoupled Architecture", def: "Splitting slow work from request handling, usually with a queue and workers, so one does not block the other.", lesson: 1, tags: ["architecture","systems"] },
+      { term: "Web-Queue-Worker", def: "A web front end puts slow work on a queue that separate workers process.", lesson: 1, tags: ["architecture","systems"] },
       { term: "Async Job Queue", def: "A queue of jobs that workers take and run in the background, outside the request that created them.", lesson: 2, tags: ["queues","scaling"] },
-      { term: "HTTP 202 Accepted", def: "The status meaning a request was accepted for processing that has not finished and may still fail.", lesson: 2, tags: ["http","standards"] }
+      { term: "HTTP 202 Accepted", def: "The status meaning a request was accepted for processing that has not finished and may still fail.", as: ["202 Accepted"], lesson: 2, tags: ["http","standards"] }
     ]
   },
   {
     id: "streaming-sessions", title: "Streaming & Sessions",
     terms: [
       { term: "Ghost Stream", def: "Generation that keeps running after the person reading it has disconnected, spending tokens for nobody.", lesson: 3, tags: ["streaming","pitfalls"] },
-      { term: "Stateless Session Hydration", def: "Loading a conversation from a shared store at the start of a request, so any server can continue it.", lesson: 4, tags: ["sessions","stateless"] },
-      { term: "Context Pruning", def: "Leaving out or summarising older turns so the history sent to the model fits a budget.", lesson: 4, tags: ["context","memory"] }
+      { term: "Stateless", def: "Any server can handle any request, because the state is kept elsewhere.", lesson: 4, tags: ["sessions","stateless"] },
+      { term: "Context Pruning", def: "Leaving out or summarising older turns so the history sent to the model fits a budget.", as: ["history"], lesson: 4, tags: ["context","memory"] }
     ]
   },
   {
     id: "limits-isolation", title: "Limits & Multi-Tenancy",
     terms: [
-      { term: "Tokens-Per-Minute", def: "A rate limit on how many tokens may be used in a minute; providers may count input and output separately.", lesson: 5, tags: ["rate-limiting","quotas"] },
+      { term: "Tokens-Per-Minute", def: "A rate limit on how many tokens may be used in a minute; providers may count input and output separately.", as: ["tokens per minute"], lesson: 5, tags: ["rate-limiting","quotas"] },
       { term: "Noisy Neighbor Problem", def: "One busy tenant using so much of a shared resource that others are slowed or refused.", lesson: 5, tags: ["scaling","tenancy"] },
       { term: "Row-Level Security", def: "PostgreSQL table policies that limit which rows a role can read or change; superusers bypass them.", lesson: 6, tags: ["security","databases"] }
     ]

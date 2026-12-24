@@ -55,7 +55,6 @@ window.TeachGlossary = [
       { term: "API versioning", def: "The practice of managing non-backwards-compatible changes to an API contract across service updates.", lesson: 7, tags: ["evolution"] },
       { term: "Breaking change", def: "A modification to an API endpoint, field, or behavior that breaks existing client integrations.", lesson: 7, tags: ["design"] },
       { term: "OpenAPI", def: "A standardized, vendor-neutral specification format for describing and documenting RESTful APIs.", lesson: 8, tags: ["docs"] },
-      { term: "HATEOAS", def: "Hypermedia as the Engine of Application State: a REST constraint where clients navigate APIs via hypermedia links.", lesson: 8, tags: ["rest"] }
     ]
   }
 ];

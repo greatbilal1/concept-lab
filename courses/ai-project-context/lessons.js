@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "conventions", title: "Conventions & Drift",
     terms: [
-      { term: "Convention Guessing", def: "Filling a gap in context with a common pattern instead of the project's own choice.", lesson: 1, tags: ["ai","conventions"] },
+      { term: "Convention Guessing", def: "Filling a gap in context with a common pattern instead of the project's own choice.", as: ["convention"], lesson: 1, tags: ["ai","conventions"] },
       { term: "Instruction File", def: "A file in the repository, such as AGENTS.md or CLAUDE.md, that a coding tool adds to context automatically. It guides but does not enforce.", lesson: 2, tags: ["ai","config"] },
       { term: "Architectural Drift", def: "The gradual loss of a consistent style as odd patterns get added and then copied.", lesson: 1, tags: ["architecture","quality"] }
     ]
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Instruction Pruning", def: "Removing lines the agent could work out itself, or whose removal would change nothing.", lesson: 7, tags: ["context","maintenance"] },
       { term: "Alignment Audit", def: "Running fixed tasks and checking the agent's output against project rules, with and without a change.", lesson: 8, tags: ["ai","evals"] },
-      { term: "One-Command Verification", def: "One command that runs all checks and reports pass or fail.", lesson: 6, tags: ["ci","testing"] }
+      { term: "One-Command Verification", def: "One command that runs all checks and reports pass or fail.", as: ["one command"], lesson: 6, tags: ["ci","testing"] }
     ]
   }
 ];

@@ -42,17 +42,17 @@ window.TeachGlossary = [
   {
     id: "growth", title: "Growth & Scaling",
     terms: [
-      { term: "Time Complexity", def: "How the runtime of an algorithm scales as the size of the input N grows.", lesson: 1, tags: ["complexity", "cs"] },
-      { term: "Step Count", def: "The number of fundamental primitive operations executed by an algorithm as a function of input size.", lesson: 1, tags: ["complexity", "algorithms"] },
-      { term: "Asymptotic Analysis", def: "Evaluating algorithm performance in the limit as input size N approaches infinity.", lesson: 2, tags: ["math", "complexity"] },
-      { term: "Order of Growth", def: "The mathematical rate at which resource consumption increases as input size scales.", lesson: 2, tags: ["complexity", "math"] }
+      { term: "Time Complexity", def: "How the runtime of an algorithm scales as the size of the input N grows.", as: ["how the work grows"], lesson: 1, tags: ["complexity", "cs"] },
+      { term: "Step Count", def: "The number of fundamental primitive operations executed by an algorithm as a function of input size.", as: ["count the operations","number of operations"], lesson: 1, tags: ["complexity", "algorithms"] },
+      { term: "Asymptotic Analysis", def: "Evaluating algorithm performance in the limit as input size N approaches infinity.", as: ["input size"], lesson: 2, tags: ["math", "complexity"] },
+      { term: "Order of Growth", def: "The mathematical rate at which resource consumption increases as input size scales.", as: ["growth"], lesson: 2, tags: ["complexity", "math"] }
     ]
   },
   {
     id: "notation", title: "Big O Notation",
     terms: [
       { term: "Big O Notation", def: "A mathematical notation describing the upper bound of an algorithm's growth rate in the worst case.", lesson: 3, tags: ["complexity", "math"] },
-      { term: "Dominant Term", def: "The highest-order mathematical term in a complexity polynomial that outgrows all other terms as N scales.", lesson: 4, tags: ["complexity", "math"] },
+      { term: "Dominant Term", def: "The highest-order mathematical term in a complexity polynomial that outgrows all other terms as N scales.", as: ["fastest-growing term"], lesson: 4, tags: ["complexity", "math"] },
       { term: "Constant Factors", def: "Multiplicative or additive constants dropped in Big O because they do not change the rate of growth.", lesson: 4, tags: ["complexity", "algorithms"] }
     ]
   },
@@ -71,10 +71,9 @@ window.TeachGlossary = [
     id: "tradeoffs", title: "Space & Trade-Offs",
     terms: [
       { term: "Space Complexity", def: "The amount of working memory an algorithm allocates as a function of input size N.", lesson: 6, tags: ["complexity", "memory"] },
-      { term: "Time-Space Trade-off", def: "Sacrificing memory (e.g. hash table caches) to achieve faster execution speed, or vice versa.", lesson: 6, tags: ["architecture", "complexity"] },
-      { term: "Worst-Case Complexity", def: "The maximum number of steps an algorithm can take across any possible input of size N.", lesson: 7, tags: ["complexity", "analysis"] },
-      { term: "Average-Case Complexity", def: "The expected number of steps executed by an algorithm over a random distribution of inputs.", lesson: 7, tags: ["complexity", "probability"] },
-      { term: "Amortized Analysis", def: "Averaging the execution cost of an operation over a long sequence, accounting for rare expensive spikes.", lesson: 8, tags: ["complexity", "algorithms"] }
+      { term: "Time-Space Trade-off", def: "Sacrificing memory (e.g. hash table caches) to achieve faster execution speed, or vice versa.", as: ["space","memoisation"], lesson: 6, tags: ["architecture", "complexity"] },
+      { term: "Worst-Case Complexity", def: "The maximum number of steps an algorithm can take across any possible input of size N.", as: ["worst case"], lesson: 7, tags: ["complexity", "analysis"] },
+      { term: "Average-Case Complexity", def: "The expected number of steps executed by an algorithm over a random distribution of inputs.", as: ["average case"], lesson: 7, tags: ["complexity", "probability"] },
     ]
   }
 ];

@@ -66,7 +66,7 @@ window.TeachGlossary = [
       { term: "Partition", def: "A split of a problem into parts that do not overlap and together cover the whole problem.", lesson: 2, tags: ["decomposition"] },
       { term: "Dependency", def: "A case where one sub-problem cannot be solved until another one is finished first.", lesson: 2, tags: ["decomposition"] },
       { term: "Order of work", def: "The sequence in which sub-problems must be tackled, determined by their dependencies.", lesson: 2, tags: ["decomposition"] },
-      { term: "Granularity", def: "How finely a problem is split. Too coarse and the parts are still hard; too fine and you drown in detail.", lesson: 2, tags: ["decomposition"] }
+      { term: "Granularity", def: "How finely a problem is split. Too coarse and the parts are still hard; too fine and you drown in detail.", as: ["wrong size"], lesson: 2, tags: ["decomposition"] }
     ]
   },
   {
@@ -75,7 +75,7 @@ window.TeachGlossary = [
       { term: "Pattern recognition", def: "Noticing that two parts of a problem are the same shape, so one solution can serve both.", lesson: 3, tags: ["patterns"] },
       { term: "Repetition", def: "The same step happening more than once. Repetition is the most common pattern and the easiest to exploit.", lesson: 3, tags: ["patterns"] },
       { term: "Similarity", def: "Two things that are not identical but differ only in a detail you can supply as a value.", lesson: 3, tags: ["patterns"] },
-      { term: "Pattern generalisation", def: "Replacing several specific cases with one rule that covers all of them.", lesson: 3, tags: ["patterns"] },
+      { term: "Pattern generalisation", def: "Replacing several specific cases with one rule that covers all of them.", as: ["generalisation","generalise"], lesson: 3, tags: ["patterns"] },
       { term: "Reuse", def: "Solving a problem once and using that solution again instead of solving it a second time.", lesson: 3, tags: ["patterns"] },
       { term: "Counter-example", def: "A case that looks like it fits the pattern but does not. Finding one tells you the pattern is too broad.", lesson: 3, tags: ["patterns"] }
     ]
@@ -86,7 +86,7 @@ window.TeachGlossary = [
       { term: "Abstraction", def: "Keeping only the details that matter for the problem at hand and hiding the rest behind a simple name.", lesson: 4, tags: ["abstraction"] },
       { term: "Interface", def: "What an abstraction promises to do — its name, its inputs and its output — as seen from the outside.", lesson: 4, tags: ["abstraction"] },
       { term: "Implementation", def: "How an abstraction actually does it. The implementation can change without the interface changing.", lesson: 4, tags: ["abstraction"] },
-      { term: "Black box", def: "A part you can use without knowing how it works inside, because its interface is enough.", lesson: 4, tags: ["abstraction"] },
+      { term: "Level of detail", def: "Choosing which details the reader needs and leaving the rest out.", lesson: 4, tags: ["abstraction"] },
       { term: "Level of detail", def: "How much of the inside you choose to show. The right level depends on who is reading.", lesson: 4, tags: ["abstraction"] },
       { term: "Leaky abstraction", def: "An abstraction that forces you to know about its insides anyway — usually a sign it was drawn in the wrong place.", lesson: 4, tags: ["abstraction"] }
     ]
@@ -99,9 +99,7 @@ window.TeachGlossary = [
       { term: "Sequence", def: "Steps carried out one after another, in the order written. Changing the order changes the result.", lesson: 5, tags: ["algorithms"] },
       { term: "Selection", def: "Choosing between two paths based on a condition — the 'if' shape of an algorithm.", lesson: 5, tags: ["algorithms"] },
       { term: "Iteration", def: "Repeating a group of steps until a condition is met — the 'repeat' shape of an algorithm.", lesson: 5, tags: ["algorithms"] },
-      { term: "Termination", def: "The guarantee that an algorithm eventually stops. An algorithm that never stops is not an algorithm.", lesson: 5, tags: ["algorithms"] },
       { term: "Trace", def: "Following an algorithm by hand, step by step, writing down the state after each step to check it is correct.", lesson: 5, tags: ["algorithms"] },
-      { term: "Pseudocode", def: "Algorithm steps written in plain language with a loose structure, so they can be read before they are coded.", lesson: 5, tags: ["algorithms"] }
     ]
   },
   {
@@ -123,7 +121,6 @@ window.TeachGlossary = [
       { term: "Family", def: "The set of cases a general solution covers — every problem of the same shape as the one you solved.", lesson: 7, tags: ["generalisation"] },
       { term: "Parameter", def: "The part of a solution that varies between cases, lifted out so it can be supplied as a value.", lesson: 7, tags: ["generalisation"] },
       { term: "Boundary", def: "The point where a solution's family ends and a different solution is needed. Finding it is not a failure.", lesson: 7, tags: ["generalisation"] },
-      { term: "Over-generalisation", def: "Generalising from too few cases, so you invent a parameter that no future case actually needs.", lesson: 7, tags: ["generalisation"] },
       { term: "Reusable method", def: "The moves themselves, generalised into a procedure that works on problems nobody has shown you yet.", lesson: 7, tags: ["generalisation"] }
     ]
   },
@@ -131,11 +128,11 @@ window.TeachGlossary = [
     id: "together", title: "Putting it together",
     terms: [
       { term: "Design", def: "Deciding what the parts are, how they fit and in what order they run, before writing any of them.", lesson: 8, tags: ["together"] },
-      { term: "Test case", def: "A specific input with the output you expect, used to check that a solution actually works.", lesson: 8, tags: ["together"] },
+      { term: "Test case", def: "A specific input with the output you expect, used to check that a solution actually works.", as: ["edge case"], lesson: 8, tags: ["together"] },
       { term: "Edge case", def: "An input at the boundary of what is allowed — empty, zero, the largest value — where solutions most often break.", lesson: 8, tags: ["together"] },
       { term: "Refinement", def: "Going round the loop again with a better understanding, replacing a rough part with a sharper one.", lesson: 8, tags: ["together"] },
       { term: "Correctness", def: "The property that a solution produces the required output for every allowed input, not just the ones you tried.", lesson: 8, tags: ["together"] },
-      { term: "Decomposition in practice", def: "Using the six moves together: split, spot the pattern, hide the detail, write the steps, judge the result, then generalise it.", lesson: 8, tags: ["together"] }
+      { term: "Decomposition in practice", def: "Using the six moves together: split, spot the pattern, hide the detail, write the steps, judge the result, then generalise it.", as: ["Decomposition"], lesson: 8, tags: ["together"] }
     ]
   }
 ];

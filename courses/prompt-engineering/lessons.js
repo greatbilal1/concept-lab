@@ -26,8 +26,7 @@ window.TeachGlossary = [
     id: "prompts", title: "System Prompts & Delimiters",
     terms: [
       { term: "System Prompt", def: "The standing briefing sent with a request, apart from the message being handled: role, job, context and output rules.", lesson: 1, tags: ["prompting","roles"] },
-      { term: "Structural Delimiters", def: "Markers such as XML-style tags that show where a piece of content starts and ends. They clarify structure and are not a security boundary.", lesson: 2, tags: ["prompting","security"] },
-      { term: "Conversational Filler", def: "Greetings and chatter around the answer, which break a program expecting one exact value.", lesson: 1, tags: ["prompting","efficiency"] }
+      { term: "Delimiter", def: "A marker that shows where a part of a prompt starts and ends.", lesson: 2, tags: ["prompting","security"] },
     ]
   },
   {
@@ -35,23 +34,23 @@ window.TeachGlossary = [
     terms: [
       { term: "Few-Shot Prompting", def: "Including a few example inputs with the wanted answers in the prompt. No training happens.", lesson: 3, tags: ["prompting","few-shot"] },
       { term: "Chain of Thought", def: "Asking for intermediate reasoning steps before the final answer.", lesson: 4, tags: ["reasoning","prompting"] },
-      { term: "Persona Steering", def: "Giving the model a role to focus its behaviour and tone. A role adds no facts.", lesson: 5, tags: ["prompting","personas"] }
+      { term: "Persona Steering", def: "Giving the model a role to focus its behaviour and tone. A role adds no facts.", as: ["role"], lesson: 5, tags: ["prompting","personas"] }
     ]
   },
   {
     id: "guardrails", title: "Guardrails & Clarification",
     terms: [
       { term: "Negative Prompting", def: "Stating what the model must not do. Usually clearer when paired with what to do instead and why.", lesson: 6, tags: ["prompting","guardrails"] },
-      { term: "Clarification Protocol", def: "A rule for when to ask the user a question, when to proceed with a stated assumption and when to leave the item for a person.", lesson: 7, tags: ["agents","workflow"] },
-      { term: "Scope Restraint", def: "An instruction naming what the model may do and what is left to others. Code and permissions enforce it.", lesson: 6, tags: ["safety","agents"] }
+      { term: "Clarification Protocol", def: "A rule for when to ask the user a question, when to proceed with a stated assumption and when to leave the item for a person.", as: ["ambiguous"], lesson: 7, tags: ["agents","workflow"] },
+      { term: "Scope Restraint", def: "An instruction naming what the model may do and what is left to others. Code and permissions enforce it.", as: ["scope"], lesson: 6, tags: ["safety","agents"] }
     ]
   },
   {
     id: "evaluation", title: "Evaluation & Tooling",
     terms: [
-      { term: "Prompt Eval Pipeline", def: "A repeatable run of one prompt version over labelled test cases, with grading and comparison.", lesson: 8, tags: ["evals","ci"] },
-      { term: "LLM-as-a-Judge", def: "Using a model with a rubric to grade another model's output. Check the grader before trusting it.", lesson: 8, tags: ["evals","metrics"] },
-      { term: "Golden Eval Dataset", def: "A set of realistic inputs, including edge cases, with the expected results.", lesson: 8, tags: ["evals","testing"] }
+      { term: "Eval", def: "A repeatable test that scores a prompt's answers on a set of examples.", lesson: 8, tags: ["evals","ci"] },
+      { term: "LLM-as-a-Judge", def: "Using a model with a rubric to grade another model's output. Check the grader before trusting it.", as: ["judge"], lesson: 8, tags: ["evals","metrics"] },
+      { term: "Golden Eval Dataset", def: "A set of realistic inputs, including edge cases, with the expected results.", as: ["test set","examples"], lesson: 8, tags: ["evals","testing"] }
     ]
   }
 ];

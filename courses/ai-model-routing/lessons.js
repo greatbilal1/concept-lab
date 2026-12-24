@@ -26,8 +26,8 @@ window.TeachGlossary = [
     id: "spectrum-routing", title: "Spectrum & Routing",
     terms: [
       { term: "Multi-Model Spectrum", def: "Using more than one price tier of model and choosing a tier for each request.", lesson: 1, tags: ["routing","architecture"] },
-      { term: "Semantic Router", def: "A component that compares a message's vector with example sentences for each route and picks a route, or none.", lesson: 2, tags: ["routing","embeddings"] },
-      { term: "Route Centroid", def: "One vector summing or averaging the vectors of a route's example sentences.", lesson: 2, tags: ["embeddings","math"] }
+      { term: "Semantic Router", def: "A component that compares a message's vector with example sentences for each route and picks a route, or none.", as: ["router"], lesson: 2, tags: ["routing","embeddings"] },
+      { term: "Centroid", def: "The average of a group of vectors, standing for the whole group.", lesson: 2, tags: ["embeddings","math"] }
     ]
   },
   {
@@ -35,15 +35,15 @@ window.TeachGlossary = [
     terms: [
       { term: "Complexity Cascade", def: "Calling a cheaper model first and escalating to a stronger one when a check on the answer fails.", lesson: 3, tags: ["cascades","optimization"] },
       { term: "Circuit Breaker", def: "A pattern that stops calls to a failing service for a while, then lets a few trial calls through.", lesson: 4, tags: ["resilience","patterns"] },
-      { term: "EWMA Latency", def: "A running response time that gives recent calls more weight than old ones.", lesson: 5, tags: ["metrics","latency"] }
+      { term: "EWMA Latency", def: "A running response time that gives recent calls more weight than old ones.", as: ["exponentially weighted moving average"], lesson: 5, tags: ["metrics","latency"] }
     ]
   },
   {
     id: "business-proxies", title: "Business & Gateways",
     terms: [
       { term: "SLA Routing", def: "Removing models that would break a customer's quality or time limit, then taking the cheapest left.", lesson: 6, tags: ["business","saas"] },
-      { term: "LiteLLM Proxy", def: "An open-source gateway server with one request format, routing, fallbacks and keys for many model providers.", lesson: 7, tags: ["tools","proxies"] },
-      { term: "Virtual API Key", def: "A credential issued by a gateway, which can carry its own spending budget, used instead of the provider's key.", lesson: 7, tags: ["governance","security"] }
+      { term: "LiteLLM Proxy", def: "An open-source gateway server with one request format, routing, fallbacks and keys for many model providers.", as: ["LiteLLM"], lesson: 7, tags: ["tools","proxies"] },
+      { term: "Virtual API Key", def: "A credential issued by a gateway, which can carry its own spending budget, used instead of the provider's key.", as: ["virtual key"], lesson: 7, tags: ["governance","security"] }
     ]
   },
   {
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Pre-Flight Scoring", def: "Cheap tests on a message, before any model call, to guess whether it needs a stronger model.", lesson: 3, tags: ["heuristics","routing"] },
       { term: "Exploration Traffic", def: "A small share of requests sent to a provider that is not currently best, so its score stays up to date.", lesson: 5, tags: ["telemetry","traffic"] },
-      { term: "Intelligent Model Router", def: "A program that classifies a request, tries candidate models in order, skips unhealthy ones and logs what happened.", lesson: 8, tags: ["architecture","systems"] }
+      { term: "Intelligent Model Router", def: "A program that classifies a request, tries candidate models in order, skips unhealthy ones and logs what happened.", as: ["router"], lesson: 8, tags: ["architecture","systems"] }
     ]
   }
 ];

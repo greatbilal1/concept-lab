@@ -25,31 +25,31 @@ window.TeachGlossary = [
   {
     id: "agents", title: "Agents & Agency",
     terms: [
-      { term: "AI Coding Agent", def: "A model used in a loop with tools, such as reading files, editing and running commands, that reacts to the results.", lesson: 1, tags: ["ai","agents"] },
-      { term: "ReAct Pattern", def: "A method from a 2022 research paper in which a model alternates written reasoning with actions.", lesson: 2, tags: ["ai","patterns"] },
-      { term: "Agency", def: "How far a system chooses its own steps and tool use instead of following a fixed, coded path.", lesson: 1, tags: ["ai","theory"] }
+      { term: "Agent", def: "A model that works in a loop, using tools and reading their results until the job is done.", lesson: 1, tags: ["ai","agents"] },
+      { term: "Harness", def: "The program around the model that runs its tool calls and returns the results.", lesson: 2, tags: ["ai","patterns"] },
+      { term: "Observe", def: "The loop step where the agent reads what its action actually did.", lesson: 1, tags: ["ai","theory"] }
     ]
   },
   {
     id: "tools", title: "Tools & Execution",
     terms: [
       { term: "Tool Calling", def: "The model emits a structured request naming a tool and its arguments; the program or provider runs it and returns the result.", lesson: 4, tags: ["ai","tools"] },
-      { term: "Exact String Replacement", def: "An edit that gives old and new text, where the old text must match exactly one place.", lesson: 4, tags: ["ai","editing"] },
-      { term: "Lexical Search", def: "Searching files for exact text or a pattern, for example with grep.", lesson: 3, tags: ["ai","search"] }
+      { term: "Tool call", def: "A request from the model to run a named tool with given arguments.", lesson: 4, tags: ["ai","editing"] },
+      { term: "Semantic search", def: "Search by meaning, using embeddings, not by matching the same words.", lesson: 3, tags: ["ai","search"] }
     ]
   },
   {
     id: "memory", title: "Memory & Context",
     terms: [
       { term: "Working Memory", def: "Notes for the current task, such as a to-do list: what is done, next and decided.", lesson: 5, tags: ["ai","memory"] },
-      { term: "Persistent Memory", def: "Files such as CLAUDE.md or AGENTS.md that are loaded in new sessions. Guidance, not enforcement.", lesson: 5, tags: ["ai","memory"] },
-      { term: "Context Compaction", def: "Summarizing or clearing parts of a long conversation to free room in the context window.", lesson: 6, tags: ["ai","context"] }
+      { term: "Just-in-time", def: "Fetching information when it is needed, instead of loading it all at the start.", lesson: 5, tags: ["ai","memory"] },
+      { term: "Compaction", def: "Replacing a long conversation with a summary so the work can continue.", lesson: 6, tags: ["ai","context"] }
     ]
   },
   {
     id: "reliability", title: "Reliability & Steering",
     terms: [
-      { term: "Agent Thrashing", def: "Repeated edits that keep failing in the same ways without new information.", lesson: 7, tags: ["ai","debugging"] },
+      { term: "Thrashing", def: "Repeating similar failed attempts without making progress.", lesson: 7, tags: ["ai","debugging"] },
       { term: "Circuit Breaker", def: "A rule that stops a repair loop, for example when the same error repeats, so that something can change.", lesson: 7, tags: ["ai","safety"] },
       { term: "Human-in-the-Loop", def: "A person sets the goal and limits, approves risky actions and reviews the diff.", lesson: 8, tags: ["ai","collaboration"] }
     ]

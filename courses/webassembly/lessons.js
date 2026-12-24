@@ -28,14 +28,14 @@ window.TeachGlossary = [
       { term: "WebAssembly", def: "A compact binary instruction format for a stack-based virtual machine designed to execute at near-native speed in sandboxed environments.", lesson: 1, tags: ["wasm","bytecode"] },
       { term: "Stack machine", def: "A computing architecture where instructions push operands onto an evaluation stack and pop results, rather than operating on named hardware registers.", lesson: 2, tags: ["vm","architecture"] },
       { term: "WAT", def: "WebAssembly Text format: a human-readable S-expression representation of binary Wasm instructions, converted using wat2wasm.", lesson: 2, tags: ["wat","syntax"] },
-      { term: "JIT Compilation", def: "Just-In-Time compilation where the browser's engine translates portable Wasm bytecode into native machine instructions directly on the host CPU.", lesson: 1, tags: ["compiler"] }
+      { term: "JIT Compilation", def: "Just-In-Time compilation where the browser's engine translates portable Wasm bytecode into native machine instructions directly on the host CPU.", as: ["JIT"], lesson: 1, tags: ["compiler"] }
     ]
   },
   {
     id: "memory-and-interop", title: "Linear Memory & Interoperability",
     terms: [
       { term: "Linear Memory", def: "A contiguous, resizable array of raw bytes allocated by the browser and exposed to WebAssembly and JavaScript simultaneously.", lesson: 3, tags: ["memory","buffer"] },
-      { term: "Wasm Page", def: "The fixed atomic unit of WebAssembly memory allocation, equal to exactly 65,536 bytes (64 kilobytes).", lesson: 3, tags: ["memory","pages"] },
+      { term: "Wasm Page", def: "The fixed atomic unit of WebAssembly memory allocation, equal to exactly 65,536 bytes (64 kilobytes).", as: ["pages"], lesson: 3, tags: ["memory","pages"] },
       { term: "instantiateStreaming", def: "The primary browser API that downloads, compiles, and instantiates a WebAssembly module in a single streaming pipeline.", lesson: 4, tags: ["api","browser"] },
       { term: "TypedArray", def: "A JavaScript view (such as Uint8Array or Float32Array) providing structured read and write access to raw binary ArrayBuffers.", lesson: 3, tags: ["javascript","memory"] }
     ]

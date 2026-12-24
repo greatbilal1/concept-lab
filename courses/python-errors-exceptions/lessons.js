@@ -67,12 +67,11 @@ window.TeachGlossary = [
     id: "raising", title: "Raising",
     terms: [
       { term: "raise", def: "The statement that creates an exception and starts it propagating up the call stack.", lesson: 5, tags: ["raise", "syntax"] },
-      { term: "Fail fast", def: "Detecting a bad state at the moment it appears and raising immediately, rather than letting it corrupt later work.", lesson: 5, tags: ["design", "raising"] },
+      { term: "Fail fast", def: "Detecting a bad state at the moment it appears and raising immediately, rather than letting it corrupt later work.", as: ["bad value early"], lesson: 5, tags: ["design", "raising"] },
       { term: "Guard clause", def: "An early check at the top of a function that raises when its inputs are invalid, keeping the main body clean.", lesson: 5, tags: ["design", "raising"] },
       { term: "Built-in exception", def: "One of Python's ready-made exception types — <code>ValueError</code>, <code>TypeError</code>, <code>KeyError</code>, <code>FileNotFoundError</code> and friends.", lesson: 5, tags: ["raise", "types"] },
       { term: "Custom exception", def: "A class you define, usually subclassing <code>Exception</code>, so callers can catch your failure by name.", lesson: 6, tags: ["types", "design"] },
       { term: "Exception hierarchy", def: "The tree of exception classes rooted at <code>BaseException</code>. Catching a parent catches every descendant.", lesson: 6, tags: ["types", "design"] },
-      { term: "Exception group", def: "A single exception that wraps several others, raised together with <code>except*</code> in Python 3.11 and later.", lesson: 6, tags: ["types", "modern"] }
     ]
   },
   {
@@ -81,7 +80,7 @@ window.TeachGlossary = [
       { term: "Error message", def: "The text a human reads when something fails. A good one names the value, the expectation, and the fix.", lesson: 7, tags: ["design", "messages"] },
       { term: "Look before you leap", def: "Checking conditions before acting (<code>if key in d</code>). The alternative is asking forgiveness afterwards.", lesson: 7, tags: ["design", "style"] },
       { term: "Easier to ask forgiveness", def: "The EAFP style: just try the operation and catch the exception if it fails. Often shorter and race-free.", lesson: 7, tags: ["design", "style"] },
-      { term: "Silent failure", def: "Swallowing an exception with <code>pass</code> so the program continues with wrong data and no warning. Almost always a bug.", lesson: 7, tags: ["design", "antipattern"] },
+      { term: "Silent failure", def: "Swallowing an exception with <code>pass</code> so the program continues with wrong data and no warning. Almost always a bug.", as: ["silently"], lesson: 7, tags: ["design", "antipattern"] },
       { term: "Logging", def: "Recording what happened, including the traceback, so a failure can be diagnosed after the fact without a debugger.", lesson: 7, tags: ["design", "observability"] },
       { term: "assert", def: "A statement that raises <code>AssertionError</code> if a condition is false. For internal invariants, not user input.", lesson: 7, tags: ["design", "checks"] }
     ]

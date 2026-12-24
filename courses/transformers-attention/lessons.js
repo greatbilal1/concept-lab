@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Transformer", def: "A neural network built from attention and per-word feed-forward layers, with no recurrence.", lesson: 2, tags: ["transformers","architecture"] },
       { term: "Self-Attention", def: "Each token of a sequence scores the tokens of that same sequence and takes a weighted mix of them.", lesson: 2, tags: ["transformers","attention"] },
-      { term: "QKV Projections", def: "Query, key and value vectors, made by multiplying a token vector by three learned matrices.", lesson: 3, tags: ["transformers","qkv"] }
+      { term: "QKV Projections", def: "Query, key and value vectors, made by multiplying a token vector by three learned matrices.", as: ["query","key","value"], lesson: 3, tags: ["transformers","qkv"] }
     ]
   },
   {
@@ -41,15 +41,15 @@ window.TeachGlossary = [
   {
     id: "order-masks", title: "Order & Masking",
     terms: [
-      { term: "Permutation Invariance", def: "A result that does not change when the input order changes. Self-attention without positions is permutation equivariant: shuffled input gives the same outputs, shuffled.", lesson: 6, tags: ["theory","math"] },
+      { term: "Permutation equivariant", def: "Reordering the inputs reorders the outputs in the same way and changes nothing else.", lesson: 6, tags: ["theory","math"] },
       { term: "RoPE", def: "Rotary position embedding: rotates query and key vectors by position, so scores depend on the offset between tokens.", lesson: 6, tags: ["transformers","position"] },
-      { term: "Causal Masking", def: "Setting scores for later positions to -infinity so each token attends only to itself and earlier ones.", lesson: 7, tags: ["transformers","decoders"] }
+      { term: "Causal Masking", def: "Setting scores for later positions to -infinity so each token attends only to itself and earlier ones.", as: ["causal mask"], lesson: 7, tags: ["transformers","decoders"] }
     ]
   },
   {
     id: "block-arch", title: "Block Architecture",
     terms: [
-      { term: "Decoder-Only", def: "A Transformer that uses causal attention and predicts one token at a time, as GPT does.", lesson: 7, tags: ["architecture","llms"] },
+      { term: "Decoder-Only", def: "A Transformer that uses causal attention and predicts one token at a time, as GPT does.", as: ["decoder"], lesson: 7, tags: ["architecture","llms"] },
       { term: "Feed-Forward Network", def: "The sub-layer that transforms each token separately: expand, apply a nonlinearity, shrink back.", lesson: 8, tags: ["architecture","mlp"] },
       { term: "RMSNorm", def: "Normalization that divides by the root mean square without subtracting the mean.", lesson: 8, tags: ["normalization","efficiency"] }
     ]

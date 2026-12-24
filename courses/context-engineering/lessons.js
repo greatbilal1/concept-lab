@@ -35,13 +35,13 @@ window.TeachGlossary = [
     terms: [
       { term: "Lost in the Middle", def: "The finding by Liu et al. (2023) that tested models often used information at the start or end of a long input better than in the middle.", lesson: 2, tags: ["ai","attention"] },
       { term: "Sandwich Pattern", def: "Repeating a key rule before and after long material. Worth trying and measuring, not a guarantee.", lesson: 2, tags: ["ai","patterns"] },
-      { term: "Attention Dilution", def: "The idea that extra tokens draw down a model's limited attention, so important text may be used less well.", lesson: 1, tags: ["ai","transformers"] }
+      { term: "Context rot", def: "The drop in a model's ability to use information as the context grows longer.", lesson: 1, tags: ["ai","transformers"] }
     ]
   },
   {
     id: "reduction", title: "Reduction & Caching",
     terms: [
-      { term: "AST Pruning", def: "Using a syntax tree to keep signatures and docstrings and drop function bodies, as a reading copy for the model.", lesson: 3, tags: ["context","tooling"] },
+      { term: "Pruning", def: "Removing parts of a document that the task does not need.", lesson: 3, tags: ["context","tooling"] },
       { term: "Prompt Caching", def: "Reusing a provider's processing of an identical prompt prefix, which changes the price of those tokens but not the space they take.", lesson: 7, tags: ["ai","caching"] },
       { term: "Working Set", def: "The files a task needs right now, often the code to change, its contract and its test.", lesson: 4, tags: ["context","workflow"] }
     ]

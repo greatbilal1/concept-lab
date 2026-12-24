@@ -28,13 +28,13 @@ window.TeachGlossary = [
       { term: "Entry point", def: "The initial function or file where an operating system or server passes control to user code.", lesson: 2, tags: ["architecture"] },
       { term: "Manifest file", def: "A metadata file (like package.json or pyproject.toml) listing project dependencies, scripts, and configuration.", lesson: 2, tags: ["project"] },
       { term: "Cognitive load", def: "The amount of working memory used while trying to parse and understand complex syntax.", lesson: 1, tags: ["theory"] },
-      { term: "Top-down reading", def: "Beginning at high-level architecture before examining granular line-by-line mechanics.", lesson: 1, tags: ["technique"] }
+      { term: "Top-down reading", def: "Beginning at high-level architecture before examining granular line-by-line mechanics.", as: ["top-down","entry point"], lesson: 1, tags: ["technique"] }
     ]
   },
   {
     id: "data-flow", title: "Tracing Data & Call Paths",
     terms: [
-      { term: "Data lifecycle", def: "The sequence of transformations a payload undergoes from ingress, to business logic, to storage.", lesson: 3, tags: ["data"] },
+      { term: "Data lifecycle", def: "The sequence of transformations a payload undergoes from ingress, to business logic, to storage.", as: ["follow the data","lifecycle"], lesson: 3, tags: ["data"] },
       { term: "Call hierarchy", def: "The tree structure of caller functions and their downstream callees across files.", lesson: 4, tags: ["navigation"] },
       { term: "Call site", def: "The exact line of code where a function or method invocation occurs.", lesson: 4, tags: ["code"] },
       { term: "Seam", def: "A boundary in code where behavior can be observed or altered without modifying the calling source.", lesson: 3, tags: ["architecture"] }
@@ -54,7 +54,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Domain model", def: "The collection of classes, entities, and business rules reflecting the real-world problem being solved.", lesson: 7, tags: ["domain"] },
       { term: "Naming convention", def: "A standardized pattern for naming variables, files, and classes that communicates their purpose.", lesson: 7, tags: ["clean-code"] },
-      { term: "Spaghetti code", def: "Software with tangled, highly-coupled control flow that resists straightforward linear tracing.", lesson: 8, tags: ["anti-pattern"] },
+      { term: "Spaghetti code", def: "Software with tangled, highly-coupled control flow that resists straightforward linear tracing.", as: ["tangled"], lesson: 8, tags: ["anti-pattern"] },
       { term: "Architecture diagram", def: "A visual schematic depicting services, database connections, and primary communication flows.", lesson: 8, tags: ["documentation"] }
     ]
   }

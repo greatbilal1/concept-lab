@@ -41,7 +41,7 @@ window.TeachGlossary = [
   {
     id: "compliance", title: "Compliance & Economics",
     terms: [
-      { term: "Air-Gapping", def: "Keeping a machine with no network connection to the outside.", lesson: 4, tags: ["security","compliance"] },
+      { term: "Air-Gapping", def: "Keeping a machine with no network connection to the outside.", as: ["air-gapped"], lesson: 4, tags: ["security","compliance"] },
       { term: "Total Cost of Ownership", def: "All costs of running something: hardware, power, staff time and replacement.", lesson: 6, tags: ["economics","finance"] },
       { term: "Data Sovereignty", def: "Rules about where data is kept and processed and which country's law covers it.", lesson: 4, tags: ["legal","compliance"] }
     ]

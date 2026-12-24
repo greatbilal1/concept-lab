@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Isolation", def: "The guarantee that concurrently executing transactions do not interfere with each other's intermediate state.", lesson: 3, tags: ["acid"] },
       { term: "Dirty read", def: "A concurrency anomaly where a transaction reads uncommitted, temporary data written by another active transaction.", lesson: 3, tags: ["anomalies"] },
       { term: "Non-repeatable read", def: "An anomaly where reading the same row twice within a transaction yields different values because another committed an update.", lesson: 3, tags: ["anomalies"] },
-      { term: "Phantom read", def: "An anomaly where re-running a range query yields new 'phantom' rows inserted and committed by another transaction.", lesson: 4, tags: ["anomalies"] }
+      { term: "Phantom read", def: "An anomaly where re-running a range query yields new 'phantom' rows inserted and committed by another transaction.", as: ["phantom"], lesson: 4, tags: ["anomalies"] }
     ]
   },
   {

@@ -25,16 +25,16 @@ window.TeachGlossary = [
   {
     id: "containers-basics", title: "Containers & Layers",
     terms: [
-      { term: "Docker Container", def: "An ordinary process that runs in isolation, with its own filesystem and view of the system, sharing the host's kernel.", lesson: 1, tags: ["containers","docker"] },
-      { term: "Linux Namespaces", def: "Kernel feature that limits what a container's processes can see, such as other processes and network stacks.", lesson: 1, tags: ["kernel","isolation"] },
-      { term: "OverlayFS", def: "A union filesystem that presents stacked read-only layers and one writable layer as a single filesystem.", lesson: 2, tags: ["filesystem","layers"] }
+      { term: "Container", def: "A process run from an image, isolated from the rest of the machine.", lesson: 1, tags: ["containers","docker"] },
+      { term: "Namespaces", def: "A kernel feature that gives a process its own view of the system.", lesson: 1, tags: ["kernel","isolation"] },
+      { term: "Layer", def: "One set of file changes in an image, reused from cache when unchanged.", lesson: 2, tags: ["filesystem","layers"] }
     ]
   },
   {
     id: "dockerfiles", title: "Dockerfiles & Hardening",
     terms: [
       { term: "Multi-Stage Build", def: "A Dockerfile with several FROM lines, where the final stage copies only what it needs from earlier ones.", lesson: 3, tags: ["dockerfile","builds"] },
-      { term: "Non-Root Execution", def: "Running the container's process as an ordinary user, set with USER or --user, instead of root.", lesson: 3, tags: ["security","hardening"] },
+      { term: "Non-Root Execution", def: "Running the container's process as an ordinary user, set with USER or --user, instead of root.", as: ["root"], lesson: 3, tags: ["security","hardening"] },
       { term: "Distroless", def: "Images holding only an application and its runtime dependencies, with no shell or package manager.", lesson: 7, tags: ["security","distroless"] }
     ]
   },
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Docker Compose", def: "A tool that creates the services, networks and volumes described in a compose.yaml file.", lesson: 6, tags: ["orchestration","compose"] },
       { term: "Trivy", def: "An open source scanner; for container images it looks for vulnerabilities and secrets by default.", lesson: 7, tags: ["security","trivy"] },
-      { term: "Immutable Git SHA Tag", def: "A tag named after the source commit that a team agrees never to reuse. Only a digest is fixed by content.", lesson: 8, tags: ["devops","deploy"] }
+      { term: "Digest", def: "A hash that identifies exactly one image and never changes.", lesson: 8, tags: ["devops","deploy"] }
     ]
   }
 ];

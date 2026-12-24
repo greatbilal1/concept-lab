@@ -55,9 +55,9 @@ window.TeachGlossary = [
       { term: "Procedural programming", def: "A style that organises a program as a sequence of named steps that operate on shared data.", lesson: 1, tags: ["procedural", "design"] },
       { term: "Procedure", def: "A named block of code that performs one step. In Python it is written with <code>def</code>.", lesson: 1, tags: ["procedural", "functions"] },
       { term: "Sequence", def: "The order in which a program's steps run. In procedural code, that order is the program's structure.", lesson: 1, tags: ["procedural", "control-flow"] },
-      { term: "Top-level code", def: "Statements that sit outside any procedure and run when the file is loaded, top to bottom.", lesson: 1, tags: ["procedural", "structure"] },
-      { term: "Function definition", def: "The <code>def</code> statement that names a step and gives it a body. Defining it does not run it.", lesson: 2, tags: ["functions", "syntax"] },
-      { term: "Function call", def: "The expression that runs a procedure, written as its name followed by parentheses.", lesson: 2, tags: ["functions", "syntax"] },
+      { term: "Top-level code", def: "Statements that sit outside any procedure and run when the file is loaded, top to bottom.", as: ["top level"], lesson: 1, tags: ["procedural", "structure"] },
+      { term: "Function definition", def: "The <code>def</code> statement that names a step and gives it a body. Defining it does not run it.", as: ["defines"], lesson: 2, tags: ["functions", "syntax"] },
+      { term: "Function call", def: "The expression that runs a procedure, written as its name followed by parentheses.", as: ["call"], lesson: 2, tags: ["functions", "syntax"] },
       { term: "Body", def: "The indented block of statements that a procedure runs when it is called.", lesson: 2, tags: ["functions", "syntax"] },
       { term: "Docstring", def: "A string on the first line of a procedure that says what the step does, in one sentence.", lesson: 2, tags: ["functions", "craft"] }
     ]
@@ -78,9 +78,9 @@ window.TeachGlossary = [
   {
     id: "structure", title: "Structure",
     terms: [
-      { term: "Single responsibility", def: "The rule that a procedure should do one job, so its name can describe it completely.", lesson: 5, tags: ["design", "craft"] },
+      { term: "Single responsibility", def: "The rule that a procedure should do one job, so its name can describe it completely.", as: ["one job"], lesson: 5, tags: ["design", "craft"] },
       { term: "Refactoring", def: "Changing the structure of code without changing what it does — for example, extracting a step.", lesson: 5, tags: ["design", "craft"] },
-      { term: "Extract function", def: "The refactoring that pulls a block of statements out into a named procedure.", lesson: 5, tags: ["design", "craft"] },
+      { term: "Extract function", def: "The refactoring that pulls a block of statements out into a named procedure.", as: ["extracting"], lesson: 5, tags: ["design", "craft"] },
       { term: "Cohesion", def: "How closely the statements inside a procedure belong together. High cohesion means one clear job.", lesson: 5, tags: ["design", "craft"] },
       { term: "Global variable", def: "A name defined at the top level of a file, visible to every procedure in it.", lesson: 6, tags: ["state", "scope"] },
       { term: "Global state", def: "Data that many procedures read and write, so any of them can change it at any time.", lesson: 6, tags: ["state", "design"] },
@@ -93,12 +93,12 @@ window.TeachGlossary = [
     terms: [
       { term: "Module", def: "A single <code>.py</code> file whose procedures can be imported and reused by other files.", lesson: 7, tags: ["modules", "structure"] },
       { term: "Namespace", def: "The set of names a module owns. Importing a module keeps its names separate from yours.", lesson: 7, tags: ["modules", "scope"] },
-      { term: "import statement", def: "The statement that loads another module and makes its names available to the current file.", lesson: 7, tags: ["modules", "syntax"] },
+      { term: "import statement", def: "The statement that loads another module and makes its names available to the current file.", as: ["import"], lesson: 7, tags: ["modules", "syntax"] },
       { term: "Main guard", def: "The <code>if __name__ == \"__main__\":</code> check that runs a file's top-level code only when it is run directly.", lesson: 7, tags: ["modules", "patterns"] },
       { term: "from ... import", def: "An import form that copies specific names out of a module into the current namespace.", lesson: 8, tags: ["modules", "syntax"] },
       { term: "Alias", def: "A second name for an imported module, written with <code>as</code>, such as <code>import math as m</code>.", lesson: 8, tags: ["modules", "syntax"] },
       { term: "Circular import", def: "When two modules import each other, so neither can finish loading. Usually a sign of tangled structure.", lesson: 8, tags: ["modules", "pitfalls"] },
-      { term: "Reusability", def: "The property that a procedure or module can be used in a new program without being rewritten.", lesson: 8, tags: ["modules", "design"] }
+      { term: "Reusability", def: "The property that a procedure or module can be used in a new program without being rewritten.", as: ["reuse"], lesson: 8, tags: ["modules", "design"] }
     ]
   },
   {
@@ -106,7 +106,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Coupling", def: "How much one part of a program depends on another. Loose coupling makes change easier.", lesson: 9, tags: ["design", "craft"] },
       { term: "Data clump", def: "The same group of values passed to procedure after procedure — a sign they belong together.", lesson: 9, tags: ["design", "patterns"] },
-      { term: "Passing the same data around", def: "The smell where every procedure takes the same dictionary, because the data has no home of its own.", lesson: 9, tags: ["design", "patterns"] },
+      { term: "Passing the same data around", def: "The smell where every procedure takes the same dictionary, because the data has no home of its own.", as: ["same data"], lesson: 9, tags: ["design", "patterns"] },
       { term: "Procedural limit", def: "The point where a program's shared data outgrows the procedures that operate on it.", lesson: 9, tags: ["design", "patterns"] },
       { term: "Program shape", def: "The overall arrangement of a program's steps — its entry point, its helpers, and the order they run in.", lesson: 10, tags: ["design", "structure"] },
       { term: "Entry point", def: "The step a program starts from, usually the top-level code or the main guard.", lesson: 10, tags: ["design", "structure"] },

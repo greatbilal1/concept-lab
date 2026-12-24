@@ -25,25 +25,25 @@ window.TeachGlossary = [
   {
     id: "trust", title: "Trust & Risk",
     terms: [
-      { term: "Calibrated Trust", def: "Matching the amount of checking to how likely a change is to be wrong and how bad that would be.", lesson: 1, tags: ["governance","risk"] },
-      { term: "Blast Radius", def: "How far the damage from a failure reaches: what money, data, access or users it touches.", lesson: 1, tags: ["architecture","risk"] },
-      { term: "Plausible Hallucination", def: "Confident, well-formed output that is not backed by anything, such as an import of a package that does not exist.", lesson: 2, tags: ["ai","safety"] }
+      { term: "Likelihood", def: "How probable it is that a piece of code is wrong.", lesson: 1, tags: ["governance","risk"] },
+      { term: "Impact", def: "How much harm follows if a piece of code is wrong.", lesson: 1, tags: ["architecture","risk"] },
+      { term: "Hallucination", def: "Output that looks right and is not, such as a function that does not exist.", lesson: 2, tags: ["ai","safety"] }
     ]
   },
   {
     id: "epistemology", title: "Epistemology & Authority",
     terms: [
-      { term: "Hierarchy of Truth", def: "When a message about code and a check run on the code disagree, believe the check, and know which question it answered.", lesson: 3, tags: ["epistemology","testing"] },
-      { term: "Model Sycophancy", def: "A model leaning towards what the user seems to want to hear, so its agreement is not a check.", lesson: 3, tags: ["ai","psychology"] },
-      { term: "Constant-Time Comparison", def: "Comparing secrets so that the time taken does not depend on where they differ. In Python: hmac.compare_digest.", lesson: 5, tags: ["security","crypto"] }
+      { term: "Hierarchy of Truth", def: "When a message about code and a check run on the code disagree, believe the check, and know which question it answered.", as: ["compiler"], lesson: 3, tags: ["epistemology","testing"] },
+      { term: "Model Sycophancy", def: "A model leaning towards what the user seems to want to hear, so its agreement is not a check.", as: ["agree"], lesson: 3, tags: ["ai","psychology"] },
+      { term: "Constant-Time Comparison", def: "Comparing secrets so that the time taken does not depend on where they differ. In Python: hmac.compare_digest.", as: ["compare_digest"], lesson: 5, tags: ["security","crypto"] }
     ]
   },
   {
     id: "security-ip", title: "Security & Licensing",
     terms: [
-      { term: "Execution Sandbox", def: "A boundary, such as a container or virtual machine, that limits what a running program can reach. Its settings decide how strong it is.", lesson: 4, tags: ["security","sandboxing"] },
-      { term: "Timing Attack", def: "Learning about a secret by measuring how long operations on it take.", lesson: 5, tags: ["security","crypto"] },
-      { term: "Copyleft Taint", def: "Informal name for copyleft obligations arriving with copied code; under GPLv3 a conveyed modified work must be licensed as a whole under the GPL.", lesson: 6, tags: ["licensing","legal"] }
+      { term: "Execution Sandbox", def: "A boundary, such as a container or virtual machine, that limits what a running program can reach. Its settings decide how strong it is.", as: ["sandbox"], lesson: 4, tags: ["security","sandboxing"] },
+      { term: "Timing Attack", def: "Learning about a secret by measuring how long operations on it take.", as: ["timing"], lesson: 5, tags: ["security","crypto"] },
+      { term: "Copyleft Taint", def: "Informal name for copyleft obligations arriving with copied code; under GPLv3 a conveyed modified work must be licensed as a whole under the GPL.", as: ["copyleft"], lesson: 6, tags: ["licensing","legal"] }
     ]
   },
   {
@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Developer Intuition", def: "A sense that something in code is off, built by predicting, finding out what happened and comparing.", lesson: 7, tags: ["craft","intuition"] },
       { term: "Accountability Principle", def: "The person who submits a change reviews it and answers for it, whoever or whatever wrote the text.", lesson: 8, tags: ["ethics","craft"] },
-      { term: "Pilot in Command", def: "The picture of the developer as the one who decides what runs and what ships, while tools help.", lesson: 8, tags: ["culture","governance"] }
+      { term: "Pilot in Command", def: "The picture of the developer as the one who decides what runs and what ships, while tools help.", as: ["responsibility"], lesson: 8, tags: ["culture","governance"] }
     ]
   }
 ];

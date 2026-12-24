@@ -25,9 +25,9 @@ window.TeachGlossary = [
   {
     id: "autonomy", title: "Autonomy & Loops",
     terms: [
-      { term: "AI Agent", def: "A system in which the model chooses its own next steps and tools to reach a goal.", lesson: 1, tags: ["agents","architecture"] },
-      { term: "ReAct Loop", def: "A pattern that interleaves reasoning, an action and the observation it produces.", lesson: 2, tags: ["agents","patterns"] },
-      { term: "Agency", def: "How much of the choice of what to do next is left to the model rather than fixed in code.", lesson: 1, tags: ["theory","agents"] }
+      { term: "AI Agent", def: "A system in which the model chooses its own next steps and tools to reach a goal.", as: ["agent"], lesson: 1, tags: ["agents","architecture"] },
+      { term: "ReAct Loop", def: "A pattern that interleaves reasoning, an action and the observation it produces.", as: ["ReAct"], lesson: 2, tags: ["agents","patterns"] },
+      { term: "Agency", def: "How much of the choice of what to do next is left to the model rather than fixed in code.", as: ["decides"], lesson: 1, tags: ["theory","agents"] }
     ]
   },
   {
@@ -35,23 +35,23 @@ window.TeachGlossary = [
     terms: [
       { term: "Plan-and-Solve", def: "A prompting method that asks a model to plan the subtasks first, then carry them out.", lesson: 3, tags: ["planning","agents"] },
       { term: "Tool Registry", def: "A table mapping each allowed tool name to its function and expected arguments.", lesson: 4, tags: ["tools","architecture"] },
-      { term: "Dynamic Replanning", def: "Replacing the rest of a plan when an observation contradicts what it assumed.", lesson: 3, tags: ["planning","adaptation"] }
+      { term: "Replanning", def: "Changing the plan when a step's result shows that it no longer fits.", lesson: 3, tags: ["planning","adaptation"] }
     ]
   },
   {
     id: "state", title: "State & Recovery",
     terms: [
-      { term: "Agent State", def: "The data the next step depends on: history, facts found and actions already done.", lesson: 5, tags: ["state","langgraph"] },
-      { term: "State Checkpoint", def: "A saved copy of state that a run can resume from.", lesson: 5, tags: ["persistence","databases"] },
+      { term: "Agent State", def: "The data the next step depends on: history, facts found and actions already done.", as: ["State"], lesson: 5, tags: ["state","langgraph"] },
+      { term: "Checkpoint", def: "A saved copy of the state from which a run can continue.", lesson: 5, tags: ["persistence","databases"] },
       { term: "Circuit Breaker", def: "Code outside the model that ends a run on a turn limit, repeated call or error streak.", lesson: 6, tags: ["safety","limits"] }
     ]
   },
   {
     id: "collaboration", title: "Safety & Human Gates",
     terms: [
-      { term: "Interruptibility", def: "The ability to pause a run, save it and resume it with a decision.", lesson: 7, tags: ["governance","safety"] },
+      { term: "Interruptibility", def: "The ability to pause a run, save it and resume it with a decision.", as: ["interrupt","pause"], lesson: 7, tags: ["governance","safety"] },
       { term: "Confirmation Gate", def: "A check that holds a risky tool call until a person approves that exact call.", lesson: 7, tags: ["security","governance"] },
-      { term: "Thrashing", def: "Repeating moves that do not fix the cause of a failure.", lesson: 6, tags: ["debugging","pitfalls"] }
+      { term: "Thrashing", def: "Repeating moves that do not fix the cause of a failure.", as: ["repeats"], lesson: 6, tags: ["debugging","pitfalls"] }
     ]
   }
 ];

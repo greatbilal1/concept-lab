@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Artificial Neuron", def: "Multiplies each input by a weight, adds them and a bias, and passes the total through an activation.", lesson: 1, tags: ["neural-nets","foundations"] },
       { term: "ReLU", def: "Rectified linear unit, max(0, x). Its slope is 1 for positive inputs and 0 for negative ones.", lesson: 2, tags: ["activations","math"] },
-      { term: "Universal Approximation Theorem", def: "With enough neurons in one hidden layer and a non-linear activation, a network can approximate any continuous function. It does not say training will find the weights.", lesson: 2, tags: ["theory","math"] }
+      { term: "Sigmoid", def: "An activation function that squashes any number into the range 0 to 1.", lesson: 2, tags: ["theory","math"] }
     ]
   },
   {
@@ -43,14 +43,14 @@ window.TeachGlossary = [
     terms: [
       { term: "Backpropagation", def: "Computes the gradient of every parameter by multiplying local slopes from the loss backwards.", lesson: 5, tags: ["algorithms","math"] },
       { term: "AdamW", def: "A version of Adam that applies weight decay separately from the gradient step.", lesson: 6, tags: ["optimizers","training"] },
-      { term: "Learning Rate Warmup", def: "Starting with a small learning rate and raising it over the first part of training.", lesson: 6, tags: ["training","schedules"] }
+      { term: "Learning Rate Warmup", def: "Starting with a small learning rate and raising it over the first part of training.", as: ["warmup"], lesson: 6, tags: ["training","schedules"] }
     ]
   },
   {
     id: "stability", title: "Stability & Representations",
     terms: [
       { term: "Vanishing Gradient", def: "A gradient that shrinks as it is multiplied back through many layers, so early layers learn very slowly.", lesson: 7, tags: ["deep-learning","pitfalls"] },
-      { term: "Residual Skip Connection", def: "A block that outputs F(x) + x, giving the gradient a direct route back.", lesson: 7, tags: ["architecture","resnets"] },
+      { term: "Residual Skip Connection", def: "A block that outputs F(x) + x, giving the gradient a direct route back.", as: ["skip connection","residual"], lesson: 7, tags: ["architecture","resnets"] },
       { term: "Representation Learning", def: "Training that finds its own useful description of the input in the hidden layers.", lesson: 8, tags: ["deep-learning","representations"] }
     ]
   }

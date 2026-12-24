@@ -27,15 +27,15 @@ window.TeachGlossary = [
     terms: [
       { term: "Technical Debt", def: "Ward Cunningham's comparison for deficiencies inside a system that make it harder to change. You pay interest in extra effort and principal to remove them.", lesson: 1, tags: ["craft","architecture"] },
       { term: "Debt Quadrant", def: "Martin Fowler's sorting of technical debt into deliberate or inadvertent, and prudent or reckless.", lesson: 1, tags: ["craft","management"] },
-      { term: "Cognitive Drag", def: "The extra effort of reading and understanding unclear code before you can change it safely.", lesson: 1, tags: ["craft","readability"] }
+      { term: "Interest", def: "The extra effort that technical debt costs each time the code is changed.", lesson: 1, tags: ["craft","readability"] }
     ]
   },
   {
     id: "discipline", title: "Refactoring Discipline",
     terms: [
-      { term: "Two Hats Discipline", def: "Keeping two kinds of work apart: adding behaviour, or restructuring in behaviour-preserving steps. You wear one hat at a time.", lesson: 2, tags: ["refactoring","discipline"] },
+      { term: "Two hats", def: "Either add behaviour or restructure at any one time, never both together.", lesson: 2, tags: ["refactoring","discipline"] },
       { term: "Extract Method", def: "Also called Extract Function: move a fragment into a new function named after its job, and call it.", lesson: 4, tags: ["refactoring","techniques"] },
-      { term: "Rename Symbol", def: "Change a name so it says what the thing is, updating every place that uses it.", lesson: 4, tags: ["refactoring","naming"] }
+      { term: "Extract Function", def: "Moving a piece of code into its own function with a name that says what it does.", lesson: 4, tags: ["refactoring","naming"] }
     ]
   },
   {

@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "nature", title: "Stateless Physics & Architecture",
     terms: [
-      { term: "Stateless Model", def: "A request is answered from what it contains. By default the Claude Messages API keeps no conversation between requests.", lesson: 1, tags: ["ai","architecture"] },
+      { term: "Stateless Model", def: "A request is answered from what it contains. By default the Claude Messages API keeps no conversation between requests.", as: ["stateless"], lesson: 1, tags: ["ai","architecture"] },
       { term: "Short-Term Memory", def: "Memory of one conversation (thread), usually its messages.", lesson: 2, tags: ["memory","context"] },
       { term: "Long-Term Memory", def: "Information saved across conversations, filed under something like a user ID.", lesson: 2, tags: ["memory","storage"] }
     ]
@@ -35,23 +35,23 @@ window.TeachGlossary = [
     terms: [
       { term: "Sliding Window", def: "Sending only the newest messages that fit a budget; the oldest drop out first.", lesson: 3, tags: ["context","buffers"] },
       { term: "Rolling Summarization", def: "Folding older turns into the previous summary and sending that with the recent turns.", lesson: 4, tags: ["context","summaries"] },
-      { term: "System Prompt Pinning", def: "Always sending the system text and counting it against the budget before adding history.", lesson: 3, tags: ["prompting","safety"] }
+      { term: "Pinning", def: "Keeping chosen content in the context however much else is removed.", lesson: 3, tags: ["prompting","safety"] }
     ]
   },
   {
     id: "entities", title: "Entities & Working State",
     terms: [
-      { term: "Semantic Entity Memory", def: "Stored facts about a user or thing, as one updated profile or a collection of small memories.", lesson: 5, tags: ["memory","vectors"] },
-      { term: "Working Memory Scratchpad", def: "A short note of goal, progress and next step, kept outside the messages and added to each request.", lesson: 6, tags: ["agents","working-memory"] },
-      { term: "Memory Reconciliation", def: "Deciding whether a new fact adds to stored memory or replaces an old one.", lesson: 5, tags: ["memory","hygiene"] }
+      { term: "Profile", def: "A single up-to-date record of facts about one user.", lesson: 5, tags: ["memory","vectors"] },
+      { term: "Scratchpad", def: "Notes an agent writes outside the context and reads back later.", lesson: 6, tags: ["agents","working-memory"] },
+      { term: "Reconciliation", def: "Deciding how a new fact updates or replaces what is already stored.", lesson: 5, tags: ["memory","hygiene"] }
     ]
   },
   {
     id: "governance", title: "Governance & Privacy",
     terms: [
-      { term: "Right to be Forgotten", def: "GDPR Article 17: erasure of personal data without undue delay on listed grounds, with exceptions.", lesson: 8, tags: ["compliance","privacy"] },
-      { term: "Memory TTL", def: "An expiry time on a memory. Expired items must be filtered out and then removed.", lesson: 8, tags: ["storage","hygiene"] },
-      { term: "PII Scrubbing", def: "Removing personal or secret data before it is saved. Pattern filters can miss things.", lesson: 8, tags: ["security","privacy"] }
+      { term: "Right to be Forgotten", def: "GDPR Article 17: erasure of personal data without undue delay on listed grounds, with exceptions.", as: ["erasure","delete"], lesson: 8, tags: ["compliance","privacy"] },
+      { term: "TTL", def: "Time to live: how long a stored item is kept before it expires.", lesson: 8, tags: ["storage","hygiene"] },
+      { term: "Data minimisation", def: "Storing only the personal data that is actually needed.", lesson: 8, tags: ["security","privacy"] }
     ]
   }
 ];

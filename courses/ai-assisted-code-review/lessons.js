@@ -25,23 +25,22 @@ window.TeachGlossary = [
   {
     id: "strengths", title: "Strengths & Metrics",
     terms: [
-      { term: "Mechanical Review", def: "Checking for defects visible from the code alone, such as an unhandled None or a shared default, without knowing the business rules.", lesson: 1, tags: ["review","automation"] },
-      { term: "PR Summary", def: "A short generated or written account of what a pull request changes. It can be wrong or incomplete, so it starts a review and does not replace it.", lesson: 5, tags: ["review","pr"] },
-      { term: "Reviewer Ergonomics", def: "Shaping a change so it can be read well: one purpose, a manageable size, and a description that says why and where to look first.", lesson: 5, tags: ["workflow","ergonomics"] }
+      { term: "Claim to check", def: "A review comment treated as a statement to verify before acting on it.", lesson: 1, tags: ["review","automation"] },
+      { term: "PR Summary", def: "A short generated or written account of what a pull request changes. It can be wrong or incomplete, so it starts a review and does not replace it.", as: ["summary"], lesson: 5, tags: ["review","pr"] },
     ]
   },
   {
     id: "blind-spots", title: "Blind Spots & Vulnerabilities",
     terms: [
       { term: "AI Blind Spot", def: "A defect an AI reviewer can easily miss because the answer is not in what it was shown, such as a race, a business rule or how services fit together.", lesson: 2, tags: ["ai","safety"] },
-      { term: "Package Hallucination", def: "A model naming a package that does not exist. Someone could publish malicious code under that name.", lesson: 3, tags: ["security","ai"] },
+      { term: "Hallucinated package", def: "A library name a model invents, which an attacker could register.", as: ["invented package"], lesson: 3, tags: ["security","ai"] },
       { term: "IDOR", def: "Insecure Direct Object Reference: the application exposes an object's identifier and does not check that the requester may access that object.", lesson: 4, tags: ["security","owasp"] }
     ]
   },
   {
     id: "pipeline", title: "Pipeline Integration",
     terms: [
-      { term: "Two-Layer Review Pipeline", def: "Deterministic checks (linters, type checkers, tests) run first; a model then comments on meaning, and a person decides.", lesson: 6, tags: ["ci","tooling"] },
+      { term: "Linter", def: "A tool that finds mechanical problems in code without running it.", lesson: 6, tags: ["ci","tooling"] },
       { term: "Static Analysis", def: "Examining source code without running it. It finds what its rules describe and proves nothing beyond them.", lesson: 6, tags: ["testing","quality"] },
       { term: "Blast Radius", def: "How much harm a defect can do: what it affects, how widely, and whether it can be undone.", lesson: 8, tags: ["architecture","risk"] }
     ]

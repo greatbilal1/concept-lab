@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "agency-eval", title: "Agency & Trajectories",
     terms: [
       { term: "Agent Evaluation", def: "Measuring how well an agent completes tasks, by running trials and grading their outcomes and transcripts.", lesson: 1, tags: ["agents","evals"] },
-      { term: "End-State Principle", def: "Grade the state of the environment when a trial ends, not the agent's account of what it did.", lesson: 1, tags: ["methodology","evals"] },
+      { term: "End-State Principle", def: "Grade the state of the environment when a trial ends, not the agent's account of what it did.", as: ["outcome"], lesson: 1, tags: ["methodology","evals"] },
       { term: "Trajectory Analysis", def: "Looking at the sequence of tool calls in a trial: how many, which repeated, and in what order.", lesson: 4, tags: ["agents","trajectories"] }
     ]
   },
@@ -35,7 +35,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Pass@1", def: "The chance that a single attempt at a task succeeds, averaged over tasks.", lesson: 2, tags: ["metrics","reliability"] },
       { term: "Pass@K", def: "The chance that at least one of K attempts succeeds. Its strict counterpart, pass^K, requires all K to succeed.", lesson: 2, tags: ["metrics","sampling"] },
-      { term: "Tool Selection Accuracy", def: "The share of tool calls where the agent chose an acceptable tool, scored separately from the arguments.", lesson: 3, tags: ["tools","metrics"] }
+      { term: "Tool Selection Accuracy", def: "The share of tool calls where the agent chose an acceptable tool, scored separately from the arguments.", as: ["Tool selection"], lesson: 3, tags: ["tools","metrics"] }
     ]
   },
   {
@@ -49,9 +49,9 @@ window.TeachGlossary = [
   {
     id: "internal-harness", title: "Internal Harness & Operations",
     terms: [
-      { term: "Internal Task Card", def: "A task written from your own work: a starting state, a request and a check on the result.", lesson: 8, tags: ["internal","benchmarks"] },
-      { term: "Cost-to-Solution", def: "Total spend on a task, failed trials included, divided by the number of trials that passed.", lesson: 4, tags: ["economics","metrics"] },
-      { term: "Session Replay", def: "Feeding recorded tool results back to an agent to study a run without calling live services.", lesson: 6, tags: ["debugging","tooling"] }
+      { term: "Internal Task Card", def: "A task written from your own work: a starting state, a request and a check on the result.", as: ["task"], lesson: 8, tags: ["internal","benchmarks"] },
+      { term: "Cost-to-Solution", def: "Total spend on a task, failed trials included, divided by the number of trials that passed.", as: ["cost per solved task"], lesson: 4, tags: ["economics","metrics"] },
+      { term: "Session Replay", def: "Feeding recorded tool results back to an agent to study a run without calling live services.", as: ["replay"], lesson: 6, tags: ["debugging","tooling"] }
     ]
   }
 ];
