@@ -492,6 +492,7 @@ const cheatsheetHtml = `<!DOCTYPE html>
 <script>
   TeachLesson.init({ course: "${courseId}", lessons: window.TeachLessons || [] });
 </script>
+<script src="../../../assets/js/nav.js"></script>
 </body>
 </html>
 `;

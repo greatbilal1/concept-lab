@@ -241,6 +241,7 @@ function verifyHub(course, html) {
 }
 
 function verifyReference(course, file, html) {
+  if (!/assets\/js\/(nav|teach\/lesson-engine)\.js/.test(html)) fail(course.id + " " + file, "has no site menu: load nav.js or lesson-engine.js");
   const where = course.id + "/" + file;
   const pageDir = path.join(ROOT, "courses", course.id, "reference");
 

@@ -121,6 +121,23 @@ async function openBrowser() {
 const LESSON = "courses/data-structures/lessons/0003-stacks.html";
 
 const TESTS = {
+  "from a lesson you can search, see where you are and go home": async (tab) => {
+    await tab.open("courses/data-structures/lessons/0001-arrays-the-default.html");
+    await tab.until("!!document.querySelector('.crumbs') && !!window.Search");
+    assert.match(await tab.run("document.querySelector('.crumbs').textContent"), /Home › Courses › .+ › Lesson 1/);
+    await tab.run("var i = document.getElementById('siteSearch'); i.value = 'stacks'; i.dispatchEvent(new Event('input'))");
+    await tab.until("!!document.querySelector('#searchResults a[href*=\\'0003-stacks\\']')");
+    assert.match(await tab.run("document.querySelector('#searchResults a[href*=\\'0003-stacks\\']').getAttribute('href')"), /^(file|https?):/);
+    const shown = () => tab.run("getComputedStyle(document.getElementById('siteMenu')).display !== 'none'");
+    if (await tab.run("innerWidth <= 1040")) {
+      assert.strictEqual(await shown(), false, "the menu should start closed on a narrow screen");
+      await tab.run("document.querySelector('.nav-toggle').click()");
+    }
+    assert.strictEqual(await shown(), true, "the menu does not open");
+    await tab.run("document.querySelector('.topnav a').click()");
+    await tab.until("location.pathname.endsWith('/index.html') && document.readyState === 'complete'");
+  },
+
   "a term in a lesson links to its definition in the glossary": async (tab) => {
     await tab.open("courses/rag/lessons/0006-prompt-construction-grounding-context.html");
     const link = await tab.run("(function () { var a = document.querySelector('.lesson-wrap a.gterm'); return a && a.getAttribute('href') + '|' + a.title; })()");
@@ -335,6 +352,9 @@ async function main() {
         }
         if (await tab.run("!!document.querySelector('pre code :not(span)')")) {
           tab.errors.push("a code sample has an unescaped < in it, so part of it is hidden");
+        }
+        if (!(await tab.run("!!document.querySelector('#siteNav .topnav a[href$=\\'/index.html\\']')"))) {
+          tab.errors.push("there is no site menu with a link home");
         }
         const cfgs = await tab.run("[...document.querySelectorAll('.lab')].map(h => h.labConfig)");
         cfgs.forEach((cfg) => labs.push({ file, cfg }));
