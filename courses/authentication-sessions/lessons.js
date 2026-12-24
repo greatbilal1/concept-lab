@@ -27,8 +27,8 @@ window.TeachGlossary = [
     terms: [
       { term: "Authentication", def: "The process of verifying that an entity is who they claim to be (AuthN: 'Who are you?').", lesson: 1, tags: ["auth"] },
       { term: "Authorization", def: "The process of verifying whether an authenticated entity has permission to perform an action (AuthZ).", lesson: 1, tags: ["auth"] },
-      { term: "Salt", def: "A unique random string appended to passwords before hashing to defeat precomputed rainbow table attacks.", lesson: 2, tags: ["crypto"] },
-      { term: "bcrypt", def: "A slow, adaptive, memory-hard password hashing function designed to resist brute-force hardware cracking.", lesson: 2, tags: ["crypto"] }
+      { term: "Salt", def: "A unique random value added to passwords before hashing to defeat precomputed rainbow table attacks.", lesson: 2, tags: ["crypto"] },
+      { term: "bcrypt", def: "A slow, adaptive password hashing function designed to resist brute-force cracking. It is not memory-hard in the way Argon2id is.", lesson: 2, tags: ["crypto"] }
     ]
   },
   {
@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "stateless-tokens", title: "Stateless Tokens & JWT",
     terms: [
-      { term: "JSON Web Token", def: "A compact, URL-safe means of representing claims (JWT) cryptographically signed between two parties.", lesson: 5, tags: ["jwt"] },
+      { term: "JSON Web Token", def: "A compact, URL-safe means of representing claims (JWT) between two parties, usually signed (and sometimes encrypted).", lesson: 5, tags: ["jwt"] },
       { term: "Claims", def: "Key-value assertions (like sub, exp, role) encoded in the JSON payload of a JWT.", lesson: 5, tags: ["jwt"] },
       { term: "Access token", def: "A short-lived credential used by an application to access an API on behalf of a user.", lesson: 6, tags: ["tokens"] },
       { term: "Refresh token", def: "A long-lived credential used to obtain a new access token when the current access token expires.", lesson: 6, tags: ["tokens"] }

@@ -7087,7 +7087,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Salt",
-    "def": "A unique random string appended to passwords before hashing to defeat precomputed rainbow table attacks.",
+    "def": "A unique random value added to passwords before hashing to defeat precomputed rainbow table attacks.",
     "course": "authentication-sessions",
     "section": "identity-passwords",
     "tags": [
@@ -7096,7 +7096,7 @@ window.GLOSSARY = [
   },
   {
     "term": "bcrypt",
-    "def": "A slow, adaptive, memory-hard password hashing function designed to resist brute-force hardware cracking.",
+    "def": "A slow, adaptive password hashing function designed to resist brute-force cracking. It is not memory-hard in the way Argon2id is.",
     "course": "authentication-sessions",
     "section": "identity-passwords",
     "tags": [
@@ -7141,7 +7141,7 @@ window.GLOSSARY = [
   },
   {
     "term": "JSON Web Token",
-    "def": "A compact, URL-safe means of representing claims (JWT) cryptographically signed between two parties.",
+    "def": "A compact, URL-safe means of representing claims (JWT) between two parties, usually signed (and sometimes encrypted).",
     "course": "authentication-sessions",
     "section": "stateless-tokens",
     "tags": [
@@ -7726,7 +7726,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Correlated subquery",
-    "def": "A subquery referencing columns from the outer query, evaluated once for every candidate row.",
+    "def": "A subquery referencing columns from the outer query, logically evaluated again for each row of the outer query.",
     "course": "sql-joins",
     "section": "subqueries-ctes",
     "tags": [

@@ -44,7 +44,7 @@ window.TeachGlossary = [
     id: "subqueries-ctes", title: "Subqueries, CTEs & Self-Joins",
     terms: [
       { term: "CTE", def: "Common Table Expression (WITH clause): a named temporary result set defined within the scope of a single query.", lesson: 5, tags: ["cte"] },
-      { term: "Correlated subquery", def: "A subquery referencing columns from the outer query, evaluated once for every candidate row.", lesson: 4, tags: ["subqueries"] },
+      { term: "Correlated subquery", def: "A subquery referencing columns from the outer query, logically evaluated again for each row of the outer query.", lesson: 4, tags: ["subqueries"] },
       { term: "Self-join", def: "A join where a table is joined with itself using distinct table aliases to model parent-child links.", lesson: 6, tags: ["joins"] },
       { term: "Recursive CTE", def: "A CTE that references its own output to traverse hierarchical or tree-structured data of arbitrary depth.", lesson: 6, tags: ["cte"] }
     ]
