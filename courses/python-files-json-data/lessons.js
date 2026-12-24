@@ -45,7 +45,7 @@ window.TeachGlossary = [
     id: "files", title: "Files", terms: [
       { term: "File", def: "A named sequence of bytes on disk that a program can open, read and write.", lesson: 1, tags: ["python", "files"] },
       { term: "File handle", def: "The object returned by open() that represents an open connection to a file.", lesson: 1, tags: ["python", "files"] },
-      { term: "Mode", def: "The string passed to open() — r, w, a, or b — that decides how the file is used.", lesson: 2, tags: ["python", "files"] },
+      { term: "Mode", def: "The string passed to open() — such as r, w, a, x or b — that decides how the file is used.", lesson: 2, tags: ["python", "files"] },
       { term: "Encoding", def: "The mapping between bytes and characters, such as UTF-8, used when reading text.", lesson: 2, tags: ["python", "files"] },
       { term: "with statement", def: "The block form that closes a file automatically, even if an error occurs.", lesson: 3, tags: ["python", "files"] },
       { term: "Context manager", def: "An object that defines setup and teardown for a with block.", lesson: 3, tags: ["python", "files"] },
@@ -60,7 +60,7 @@ window.TeachGlossary = [
       { term: "Deserialisation", def: "Turning stored or transmitted data back into in-memory objects.", lesson: 5, tags: ["python", "data"] },
       { term: "json.dumps / json.loads", def: "The functions that convert between Python objects and JSON strings.", lesson: 6, tags: ["python", "data"] },
       { term: "json.dump / json.load", def: "The functions that read and write JSON directly to a file object.", lesson: 6, tags: ["python", "data"] },
-      { term: "CSV", def: "A plain-text format of comma-separated rows, one record per line.", lesson: 7, tags: ["python", "data"] },
+      { term: "CSV", def: "A plain-text format of comma-separated values, one record per row.", lesson: 7, tags: ["python", "data"] },
       { term: "csv module", def: "The standard-library module with reader and writer objects for CSV data.", lesson: 7, tags: ["python", "data"] },
       { term: "DictReader", def: "A csv reader that yields each row as a dictionary keyed by the header row.", lesson: 7, tags: ["python", "data"] }
     ]

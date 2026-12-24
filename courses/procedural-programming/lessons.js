@@ -97,7 +97,7 @@ window.TeachGlossary = [
       { term: "Main guard", def: "The <code>if __name__ == \"__main__\":</code> check that runs a file's top-level code only when it is run directly.", lesson: 7, tags: ["modules", "patterns"] },
       { term: "from ... import", def: "An import form that copies specific names out of a module into the current namespace.", lesson: 8, tags: ["modules", "syntax"] },
       { term: "Alias", def: "A second name for an imported module, written with <code>as</code>, such as <code>import math as m</code>.", lesson: 8, tags: ["modules", "syntax"] },
-      { term: "Circular import", def: "When two modules import each other, so neither can finish loading. Usually a sign of tangled structure.", lesson: 8, tags: ["modules", "pitfalls"] },
+      { term: "Circular import", def: "When two modules import each other, so one can be used before it has finished loading. Usually a sign of tangled structure.", lesson: 8, tags: ["modules", "pitfalls"] },
       { term: "Reusability", def: "The property that a procedure or module can be used in a new program without being rewritten.", as: ["reuse"], lesson: 8, tags: ["modules", "design"] }
     ]
   },

@@ -54,7 +54,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Boolean", def: "A value with exactly two possibilities, <code>True</code> and <code>False</code>. Named after the mathematician George Boole.", lesson: 1, tags: ["logic", "types"] },
       { term: "Truthiness", def: "The rule that decides whether a non-boolean value counts as true or false when used in a condition. Empty things are falsy.", lesson: 1, tags: ["logic", "types"] },
-      { term: "Falsy", def: "A value that behaves like <code>False</code> in a condition: <code>0</code>, <code>0.0</code>, <code>\"\"</code>, <code>[]</code>, <code>{}</code>, <code>None</code>.", lesson: 1, tags: ["logic", "types"] },
+      { term: "Falsy", def: "A value that behaves like <code>False</code> in a condition: <code>0</code>, <code>0.0</code>, <code>\"\"</code>, <code>[]</code>, <code>{}</code>, <code>None</code> and other empty or zero values.", lesson: 1, tags: ["logic", "types"] },
       { term: "Comparison operator", def: "An operator that compares two values and produces a boolean: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>.", lesson: 2, tags: ["logic", "operators"] },
       { term: "Equality", def: "The <code>==</code> test: do two values have the same content? It is not the same question as identity (<code>is</code>).", lesson: 2, tags: ["logic", "operators"] },
       { term: "Chained comparison", def: "Writing <code>0 &lt;= x &lt; 10</code> in Python, which means both comparisons at once — not the same as in most languages.", lesson: 2, tags: ["logic", "operators"] }

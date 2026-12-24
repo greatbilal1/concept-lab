@@ -12,8 +12,8 @@ read the source, not a tutorial about the source.
 | 03 | Types are rules | [Python — Built-in Types](https://docs.python.org/3/library/stdtypes.html) |
 | 04 | Numbers and text | [Python — Floating Point Arithmetic: Issues and Limitations](https://docs.python.org/3/tutorial/floatingpoint.html) |
 | 05 | Mutable and immutable | [Python — Data model: Objects, values and types](https://docs.python.org/3/reference/datamodel.html) |
-| 06 | References, not copies | [Python — Data model: Objects, values and types](https://docs.python.org/3/reference/datamodel.html#objects-values-and-types) |
-| 07 | The stack and the heap | [Python — Execution model](https://docs.python.org/3/reference/executionmodel.html) |
+| 06 | References, not copies | [Python FAQ — Why did changing list y also change list x?](https://docs.python.org/3/faq/programming.html#why-did-changing-list-y-also-change-list-x) |
+| 07 | The stack and the heap | [Python — Memory Management overview](https://docs.python.org/3/c-api/memory.html#overview) |
 | 08 | Garbage and lifetime | [Python — gc: Garbage Collector interface](https://docs.python.org/3/library/gc.html) |
 | 09 | Copying and sharing | [Python — copy: Shallow and deep copy operations](https://docs.python.org/3/library/copy.html) |
 | 10 | Naming for humans | [PEP 8 — Naming Conventions](https://peps.python.org/pep-0008/#naming-conventions) |

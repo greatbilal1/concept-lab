@@ -56,7 +56,7 @@ window.TeachGlossary = [
     terms: [
       { term: "try", def: "The block that holds code which might raise. Python watches it and hands control to a matching <code>except</code> if it does.", lesson: 3, tags: ["try", "syntax"] },
       { term: "except", def: "The block that handles a specific exception type. Only the first matching clause runs.", lesson: 3, tags: ["except", "syntax"] },
-      { term: "else", def: "An optional block after <code>except</code> that runs only when the <code>try</code> block finished with no exception.", lesson: 3, tags: ["else", "syntax"] },
+      { term: "else", def: "An optional block after <code>except</code> that runs only when the <code>try</code> block ran to its end with no exception.", lesson: 3, tags: ["else", "syntax"] },
       { term: "finally", def: "A block that always runs — whether the <code>try</code> succeeded, raised, or returned. Used for cleanup.", lesson: 4, tags: ["finally", "cleanup"] },
       { term: "Bare except", def: "An <code>except:</code> with no type. It catches everything, including <code>KeyboardInterrupt</code>, and hides real bugs.", lesson: 4, tags: ["except", "antipattern"] },
       { term: "Exception chaining", def: "Linking a new exception to the one that caused it with <code>raise ... from ...</code>, so the original cause is not lost.", lesson: 4, tags: ["raise", "debugging"] },
@@ -79,7 +79,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Error message", def: "The text a human reads when something fails. A good one names the value, the expectation, and the fix.", lesson: 7, tags: ["design", "messages"] },
       { term: "Look before you leap", def: "Checking conditions before acting (<code>if key in d</code>). The alternative is asking forgiveness afterwards.", lesson: 7, tags: ["design", "style"] },
-      { term: "Easier to ask forgiveness", def: "The EAFP style: just try the operation and catch the exception if it fails. Often shorter and race-free.", lesson: 7, tags: ["design", "style"] },
+      { term: "Easier to ask forgiveness", def: "The EAFP style: just try the operation and catch the exception if it fails. Often shorter, and leaves no gap between the check and the use.", lesson: 7, tags: ["design", "style"] },
       { term: "Silent failure", def: "Swallowing an exception with <code>pass</code> so the program continues with wrong data and no warning. Almost always a bug.", as: ["silently"], lesson: 7, tags: ["design", "antipattern"] },
       { term: "Logging", def: "Recording what happened, including the traceback, so a failure can be diagnosed after the fact without a debugger.", lesson: 7, tags: ["design", "observability"] },
       { term: "assert", def: "A statement that raises <code>AssertionError</code> if a condition is false. For internal invariants, not user input.", lesson: 7, tags: ["design", "checks"] }

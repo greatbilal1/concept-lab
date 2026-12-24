@@ -149,7 +149,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flip-flop",
-    "def": "A circuit that remembers one bit by feeding its own output back into its input. The basis of all memory.",
+    "def": "A circuit that remembers one bit by feeding its own output back into its input. Registers and SRAM are built from such circuits.",
     "course": "how-computers-work",
     "section": "logic",
     "tags": [
@@ -179,7 +179,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Register",
-    "def": "A tiny, extremely fast storage slot inside the CPU. A typical chip has a few dozen, each holding one machine word.",
+    "def": "A tiny, extremely fast storage slot inside the CPU. Programs see a few dozen of them, typically, each holding one machine word.",
     "course": "how-computers-work",
     "section": "machine",
     "tags": [
@@ -269,7 +269,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Character encoding",
-    "def": "The agreed mapping from a number to a character. ASCII covers 128 characters; UTF-8 covers every script on Earth.",
+    "def": "The agreed mapping from a number to a character. ASCII covers 128 characters; UTF-8 encodes all of Unicode, which aims to cover every script.",
     "course": "how-computers-work",
     "section": "data",
     "tags": [
@@ -359,7 +359,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Bottleneck",
-    "def": "The single slowest part of a system, which therefore sets the speed of the whole. Optimising anything else changes nothing.",
+    "def": "The single slowest part of a system, which therefore sets the speed of the whole. Optimising anything else gains little.",
     "course": "how-computers-work",
     "section": "data",
     "tags": [
@@ -405,7 +405,7 @@ window.GLOSSARY = [
   },
   {
     "term": "The loop",
-    "def": "The repeating cycle of decompose → find patterns → abstract → write an algorithm, then check the result and go round again.",
+    "def": "The repeating cycle of decompose → find patterns → abstract → write an algorithm → evaluate → generalise, going round again when the check fails.",
     "course": "programming-computational-thinking",
     "section": "thinking",
     "tags": [
@@ -558,7 +558,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Level of detail",
-    "def": "Choosing which details the reader needs and leaving the rest out.",
+    "def": "How much of the inside you choose to show. The right level depends on who is reading.",
     "course": "programming-computational-thinking",
     "section": "abstraction",
     "tags": [
@@ -972,7 +972,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stack",
-    "def": "The region of memory that holds the names and frames of the code currently running. Fast, ordered, and freed automatically.",
+    "def": "The part of the memory model that holds a frame for each function call in progress, freed when the call returns.",
     "course": "variables-types-memory",
     "section": "memory",
     "tags": [
@@ -982,7 +982,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Heap",
-    "def": "The region of memory where objects live. Larger and less ordered than the stack, and managed by the runtime.",
+    "def": "The private region of memory where Python objects live, managed by the interpreter.",
     "course": "variables-types-memory",
     "section": "memory",
     "tags": [
@@ -1042,7 +1042,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Deep copy",
-    "def": "A copy that recursively duplicates everything inside, so the result shares nothing with the original.",
+    "def": "A copy that recursively copies what is inside, so changing nested containers in one does not affect the other.",
     "course": "variables-types-memory",
     "section": "together",
     "tags": [
@@ -1052,7 +1052,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pass by reference",
-    "def": "Handing a function a reference to an object, so the function can change the object the caller sees.",
+    "def": "A loose name for how Python passes arguments, which its docs call passing by assignment: the function can change a mutable object the caller sees, but cannot rebind the caller's name.",
     "course": "variables-types-memory",
     "section": "together",
     "tags": [
@@ -1112,7 +1112,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Falsy",
-    "def": "A value that behaves like False in a condition: 0, 0.0, \"\", [], {}, None.",
+    "def": "A value that behaves like False in a condition: 0, 0.0, \"\", [], {}, None and other empty or zero values.",
     "course": "control-flow-logic",
     "section": "booleans",
     "tags": [
@@ -2112,7 +2112,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Circular import",
-    "def": "When two modules import each other, so neither can finish loading. Usually a sign of tangled structure.",
+    "def": "When two modules import each other, so one can be used before it has finished loading. Usually a sign of tangled structure.",
     "course": "procedural-programming",
     "section": "modules",
     "tags": [
@@ -2667,7 +2667,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hash table",
-    "def": "A structure that maps a key to a value by hashing the key to an array slot, giving near-instant lookup.",
+    "def": "A structure that maps a key to a value by hashing the key to an array slot, giving near-instant lookup on average.",
     "course": "data-structures",
     "section": "keyed",
     "tags": [
@@ -2677,7 +2677,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Hash function",
-    "def": "A function that turns a key into an array index. The same key always produces the same index.",
+    "def": "A function that turns a key into an array index. The same key always produces the same index while the program runs.",
     "course": "data-structures",
     "section": "keyed",
     "tags": [
@@ -2707,7 +2707,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Dictionary",
-    "def": "Python's built-in hash table, written {key: value}. Lookup, insert and delete are all near-constant time.",
+    "def": "Python's built-in hash table, written {key: value}. Lookup, insert and delete are all near-constant time on average.",
     "course": "data-structures",
     "section": "keyed",
     "tags": [
@@ -2717,7 +2717,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Tree",
-    "def": "A structure of nodes connected by edges with no cycles, where each node has one parent and zero or more children.",
+    "def": "A structure of nodes connected by edges with no cycles, where each node except the root has one parent, and any node has zero or more children.",
     "course": "data-structures",
     "section": "hierarchy",
     "tags": [
@@ -2757,7 +2757,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Binary search tree",
-    "def": "A binary tree kept in order: everything left of a node is smaller, everything right is larger, so search can halve the space each step.",
+    "def": "A binary tree kept in order: everything left of a node is smaller, everything right is larger, so in a balanced tree search can halve the space each step.",
     "course": "data-structures",
     "section": "hierarchy",
     "tags": [
@@ -2907,7 +2907,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Sentinel",
-    "def": "A value placed at the end of a list so the search loop does not need a separate bounds check on every iteration.",
+    "def": "A special value that marks an end or signals a result, such as -1 for not found, or a copy of the target placed at the end of a list so the search loop can skip the bounds check.",
     "course": "algorithms-problem-solving",
     "section": "searching",
     "tags": [
@@ -3167,7 +3167,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Big O Notation",
-    "def": "A mathematical notation describing the upper bound of an algorithm's growth rate in the worst case.",
+    "def": "A mathematical notation for an upper bound on how a function grows, most often applied to an algorithm's worst case.",
     "course": "big-o-complexity",
     "section": "notation",
     "tags": [
@@ -3197,7 +3197,7 @@ window.GLOSSARY = [
   },
   {
     "term": "O(1) Constant Time",
-    "def": "An algorithm whose execution time remains identical regardless of input size N.",
+    "def": "An algorithm whose running time does not grow with input size N.",
     "course": "big-o-complexity",
     "section": "classes",
     "tags": [
@@ -3217,7 +3217,7 @@ window.GLOSSARY = [
   },
   {
     "term": "O(N) Linear Time",
-    "def": "An algorithm whose steps grow directly in direct proportion to input size N.",
+    "def": "An algorithm whose steps grow in direct proportion to input size N.",
     "course": "big-o-complexity",
     "section": "classes",
     "tags": [
@@ -3227,7 +3227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "O(N log N) Linearithmic Time",
-    "def": "The optimal comparison sorting complexity achieved by merge sort and quicksort.",
+    "def": "The best possible worst case for comparison sorting, achieved by merge sort (quicksort reaches it on average).",
     "course": "big-o-complexity",
     "section": "classes",
     "tags": [
@@ -3287,7 +3287,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Average-Case Complexity",
-    "def": "The expected number of steps executed by an algorithm over a random distribution of inputs.",
+    "def": "The expected number of steps executed by an algorithm over an assumed distribution of inputs.",
     "course": "big-o-complexity",
     "section": "tradeoffs",
     "tags": [
@@ -3817,7 +3817,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Package",
-    "def": "A directory of modules with an __init__.py, imported with dotted names like os.path. Packages group related modules.",
+    "def": "A directory of modules, usually with an __init__.py, imported with dotted names like email.message. Packages group related modules.",
     "course": "python-fundamentals",
     "section": "modules",
     "tags": [
@@ -3857,7 +3857,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PEP 8",
-    "def": "The official style guide for Python code: four-space indents, snake_case names, two blank lines between top-level definitions.",
+    "def": "The official style guide for Python code: four-space indents, snake_case names, two blank lines around top-level functions and classes.",
     "course": "python-fundamentals",
     "section": "together",
     "tags": [
@@ -4127,7 +4127,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Distribution",
-    "def": "A built artifact — wheel or sdist — that pip installs, as opposed to the source tree you develop in.",
+    "def": "A packaged archive (a built wheel or a source sdist) that pip installs, as opposed to the source tree you develop in.",
     "course": "python-modules-packages",
     "section": "together",
     "tags": [
@@ -4227,7 +4227,7 @@ window.GLOSSARY = [
   },
   {
     "term": "else",
-    "def": "An optional block after except that runs only when the try block finished with no exception.",
+    "def": "An optional block after except that runs only when the try block ran to its end with no exception.",
     "course": "python-errors-exceptions",
     "section": "catching",
     "tags": [
@@ -4357,7 +4357,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Easier to ask forgiveness",
-    "def": "The EAFP style: just try the operation and catch the exception if it fails. Often shorter and race-free.",
+    "def": "The EAFP style: just try the operation and catch the exception if it fails. Often shorter, and leaves no gap between the check and the use.",
     "course": "python-errors-exceptions",
     "section": "design",
     "tags": [
@@ -4457,7 +4457,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Mode",
-    "def": "The string passed to open() — r, w, a, or b — that decides how the file is used.",
+    "def": "The string passed to open() — such as r, w, a, x or b — that decides how the file is used.",
     "course": "python-files-json-data",
     "section": "files",
     "tags": [
@@ -4567,7 +4567,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CSV",
-    "def": "A plain-text format of comma-separated rows, one record per line.",
+    "def": "A plain-text format of comma-separated values, one record per row.",
     "course": "python-files-json-data",
     "section": "formats",
     "tags": [
@@ -4827,7 +4827,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Type parameter",
-    "def": "The type argument written inside brackets, such as the int in list[int].",
+    "def": "A placeholder that a generic is written over, filled by a type argument such as the int in list[int].",
     "course": "python-type-hints",
     "section": "generics",
     "tags": [
@@ -4927,7 +4927,7 @@ window.GLOSSARY = [
   },
   {
     "term": "mypy",
-    "def": "The most widely used static type checker for Python.",
+    "def": "A long-established static type checker for Python.",
     "course": "python-type-hints",
     "section": "checking",
     "tags": [
@@ -4987,7 +4987,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Forward reference",
-    "def": "An annotation written as a string because the name is not defined yet.",
+    "def": "A reference in an annotation to a name not defined yet; before Python 3.14 it had to be quoted.",
     "course": "python-type-hints",
     "section": "checking",
     "tags": [
@@ -4997,7 +4997,7 @@ window.GLOSSARY = [
   },
   {
     "term": "from __future__ import annotations",
-    "def": "The import that makes all annotations lazy strings, avoiding most forward-reference problems.",
+    "def": "The import that stores all annotations as strings instead of evaluating them.",
     "course": "python-type-hints",
     "section": "checking",
     "tags": [
@@ -5250,7 +5250,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Seam",
-    "def": "A boundary in code where behavior can be observed or altered without modifying the calling source.",
+    "def": "A place where you can alter a program's behavior without editing the code in that place.",
     "course": "reading-code",
     "section": "data-flow",
     "tags": [
@@ -5475,7 +5475,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Commit id",
-    "def": "The unique hash derived from a commit's contents, used to refer to that snapshot.",
+    "def": "The unique hash derived from a commit's files and metadata, used to refer to that snapshot.",
     "course": "git-version-control",
     "section": "history",
     "tags": [
@@ -5547,7 +5547,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Merge conflict",
-    "def": "The state Git enters when both branches changed the same lines and a human must choose.",
+    "def": "The state Git enters when both branches changed the same part of a file differently and a human must choose.",
     "course": "git-version-control",
     "section": "branching",
     "tags": [
@@ -5583,7 +5583,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reflog",
-    "def": "Git's record of everywhere HEAD has been, used to recover commits you reset away.",
+    "def": "Git's local record of where HEAD has recently been, used to recover commits you reset away.",
     "course": "git-version-control",
     "section": "recovery",
     "tags": [
@@ -5691,7 +5691,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Standard error",
-    "def": "File descriptor 2 (stderr), the unbuffered diagnostic error stream of a process.",
+    "def": "File descriptor 2 (stderr), the diagnostic error stream of a process.",
     "course": "command-line-shell",
     "section": "streams",
     "tags": [
@@ -5799,7 +5799,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Package",
-    "def": "A directory containing an __init__.py file or namespace configuration that allows its modules to be imported.",
+    "def": "A directory of Python modules that can be imported, usually marked by an __init__.py file (namespace packages have none).",
     "course": "software-project-structure",
     "section": "anatomy",
     "tags": [
@@ -5898,7 +5898,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Gitignore",
-    "def": "A configuration file instructing git to untrack and ignore specified build artifacts, caches, and secrets.",
+    "def": "A file listing untracked paths git should ignore, such as build artifacts, caches and secrets. It does not untrack files already committed.",
     "course": "software-project-structure",
     "section": "hygiene",
     "tags": [
@@ -6448,7 +6448,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Responsive image",
-    "def": "An image implementation (<picture> or srcset) serving optimized file sizes tailored to display density.",
+    "def": "An image implementation (<picture> or srcset) serving image files suited to the screen size, pixel density or layout.",
     "course": "html-dom",
     "section": "forms-inputs",
     "tags": [
@@ -6511,7 +6511,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Margin collapsing",
-    "def": "The layout behavior where adjacent vertical margins combine into a single margin equal to the largest value.",
+    "def": "The layout behavior where adjacent vertical margins combine into a single margin (equal to the largest value when both are positive).",
     "course": "css-layout",
     "section": "box-model",
     "tags": [
@@ -6709,7 +6709,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Reference type",
-    "def": "Objects, arrays, and functions stored on the heap, accessed and passed via memory references.",
+    "def": "Objects, arrays and functions: variables hold a reference, so assigning or passing one shares the same object.",
     "course": "javascript-fundamentals",
     "section": "objects-arrays",
     "tags": [
@@ -6754,7 +6754,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Spread operator",
-    "def": "The syntax (...) that expands an iterable array or object into individual elements or properties.",
+    "def": "The syntax (...) that expands an iterable (such as an array) into elements, or an object's own properties into another object.",
     "course": "javascript-fundamentals",
     "section": "modern-js",
     "tags": [
@@ -6871,7 +6871,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fulfilled state",
-    "def": "The resolved state of a promise indicating the asynchronous operation succeeded.",
+    "def": "The state of a promise whose asynchronous operation succeeded.",
     "course": "browser-events-async",
     "section": "promises",
     "tags": [
@@ -6880,7 +6880,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Rejected state",
-    "def": "The failure state of a promise indicating the asynchronous operation threw an error.",
+    "def": "The failure state of a promise of an asynchronous operation that did not succeed.",
     "course": "browser-events-async",
     "section": "promises",
     "tags": [
@@ -6889,7 +6889,7 @@ window.GLOSSARY = [
   },
   {
     "term": "async function",
-    "def": "A function prefix enabling await syntax that automatically wraps return values in Promises.",
+    "def": "The keyword that declares a function which can use await and always returns a Promise.",
     "course": "browser-events-async",
     "section": "async-await",
     "tags": [
@@ -6916,7 +6916,7 @@ window.GLOSSARY = [
   },
   {
     "term": "AbortController",
-    "def": "A standard web API controller allowing cancellation of ongoing DOM requests and fetch calls.",
+    "def": "A standard web API controller allowing cancellation of fetch calls and other asynchronous work.",
     "course": "browser-events-async",
     "section": "async-await",
     "tags": [
@@ -8266,7 +8266,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Unit of Work",
-    "def": "A pattern maintaining a list of objects affected by a business transaction and coordinating write flushes atomically.",
+    "def": "A pattern maintaining a list of objects affected by a business transaction and writing them out together in one transaction.",
     "course": "orms",
     "section": "unit-of-work",
     "tags": [
@@ -8275,7 +8275,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Identity Map",
-    "def": "An in-memory registry ensuring each database record is loaded into exactly one object instance per session.",
+    "def": "An in-memory registry ensuring each database record is represented by only one object instance per session.",
     "course": "orms",
     "section": "unit-of-work",
     "tags": [
@@ -8293,7 +8293,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Session flush",
-    "def": "The moment an ORM translates in-memory object mutations into pending SQL INSERT, UPDATE, and DELETE statements.",
+    "def": "The step where an ORM sends pending in-memory changes to the database as SQL INSERT, UPDATE, and DELETE statements, before commit.",
     "course": "orms",
     "section": "unit-of-work",
     "tags": [
@@ -8302,7 +8302,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Automated migration",
-    "def": "Tool-assisted generation of schema migration files by comparing ORM model code against database schemas.",
+    "def": "Tool-assisted generation of schema migration files by comparing ORM model code against the database or earlier migrations.",
     "course": "orms",
     "section": "migrations-tradeoffs",
     "tags": [
@@ -8437,7 +8437,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Domain Service",
-    "def": "A service encapsulating business logic that naturally involves multiple domain entities.",
+    "def": "A service holding domain logic that does not naturally belong to a single entity or value object.",
     "course": "backend-architecture",
     "section": "services-repositories",
     "tags": [
@@ -8455,7 +8455,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Health check",
-    "def": "A dedicated endpoint (/healthz) used by load balancers and orchestrators to verify service readiness.",
+    "def": "A dedicated endpoint (often /healthz) used by load balancers and orchestrators to check that a service is alive or ready.",
     "course": "backend-architecture",
     "section": "config-observability",
     "tags": [
@@ -8491,7 +8491,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pydantic",
-    "def": "A data validation and settings management library using Python type annotations to enforce schemas.",
+    "def": "A data validation library that uses Python type annotations to enforce schemas.",
     "course": "fastapi",
     "section": "fastapi-basics",
     "tags": [
@@ -8509,7 +8509,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Uvicorn",
-    "def": "A lightning-fast ASGI web server implementation for Python based on uvloop and httptools.",
+    "def": "An ASGI web server for Python. It uses uvloop and httptools when they are installed.",
     "course": "fastapi",
     "section": "fastapi-basics",
     "tags": [
@@ -8527,7 +8527,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Yield dependency",
-    "def": "A dependency using 'yield' to execute setup code before the route and cleanup code after the response.",
+    "def": "A dependency using 'yield' to execute setup code before the route and cleanup code after the response (the default scope).",
     "course": "fastapi",
     "section": "dependency-injection",
     "tags": [
@@ -8599,7 +8599,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Lifespan",
-    "def": "An async context manager managing application startup and shutdown events (replacing on_event).",
+    "def": "An async context manager managing application startup and shutdown events (replacing the deprecated on_event).",
     "course": "fastapi",
     "section": "async-lifecycle",
     "tags": [
@@ -8653,7 +8653,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Pure component",
-    "def": "A component function that always returns the exact same JSX output for the same props and state.",
+    "def": "A component function that always returns the exact same JSX output for the same props, state and context.",
     "course": "react-architecture",
     "section": "components-props",
     "tags": [
@@ -8743,7 +8743,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Prop drilling",
-    "def": "The antipattern of passing props down through multiple layers of intermediate components that don't need them.",
+    "def": "Passing props down through multiple layers of intermediate components that don't need them.",
     "course": "react-architecture",
     "section": "architecture-patterns",
     "tags": [
@@ -8752,7 +8752,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Error boundary",
-    "def": "A special component that catches JavaScript errors anywhere in its child tree, preventing full app crashes.",
+    "def": "A special component that catches errors thrown while rendering its child tree, preventing full app crashes.",
     "course": "react-architecture",
     "section": "architecture-patterns",
     "tags": [
@@ -8788,7 +8788,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Single responsibility",
-    "def": "The principle that a function or class should do exactly one thing and have one reason to change.",
+    "def": "The principle that a module (class or function) should have one and only one reason to change.",
     "course": "clean-code",
     "section": "names-simplicity",
     "tags": [
@@ -8797,7 +8797,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Flag argument",
-    "def": "A boolean parameter passed to a function that forces it to do two completely different things based on true/false.",
+    "def": "A boolean parameter passed to a function that usually makes it do two different things based on true/false.",
     "course": "clean-code",
     "section": "names-simplicity",
     "tags": [
@@ -8842,7 +8842,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Code smell",
-    "def": "A surface symptom in code that often indicates a deeper architectural or design weakness.",
+    "def": "A surface symptom in code that often indicates a deeper design problem.",
     "course": "clean-code",
     "section": "code-smells",
     "tags": [
@@ -8995,7 +8995,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Decorator pattern",
-    "def": "A structural pattern wrapping an object to add new behavior dynamically without altering the original class.",
+    "def": "A structural pattern that wraps an object to add behavior without altering its class. Python's @decorator syntax is related but wraps a function or class at definition time.",
     "course": "separation-of-concerns",
     "section": "cross-cutting",
     "tags": [
@@ -9121,7 +9121,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Service Locator",
-    "def": "An architectural antipattern where classes query a global registry to locate dependencies, obscuring couplings.",
+    "def": "A pattern where classes query a global registry to locate dependencies. Mark Seemann calls it an antipattern because it hides couplings.",
     "course": "dependency-injection",
     "section": "wiring-patterns",
     "tags": [
@@ -9490,7 +9490,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Software architecture",
-    "def": "The fundamental organization of a system embodied in its components, relationships, and design principles.",
+    "def": "The expert developers' shared understanding of a system's design: its main components and how they interact.",
     "course": "software-architecture-patterns",
     "section": "macro-architecture",
     "tags": [
@@ -16460,7 +16460,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Deployment",
-    "def": "A higher-level controller that manages declarative creation, scaling, and zero-downtime rolling updates of stateless ReplicaSets and Pods.",
+    "def": "A higher-level controller that manages declarative creation, scaling, and rolling updates of stateless ReplicaSets and Pods.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16470,7 +16470,7 @@ window.GLOSSARY = [
   },
   {
     "term": "StatefulSet",
-    "def": "A workload controller that manages stateful applications requiring unique, persistent identities, stable network hostnames, and ordered storage.",
+    "def": "A workload controller that manages stateful applications requiring unique, persistent identities, stable network hostnames, and per-Pod storage.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16480,7 +16480,7 @@ window.GLOSSARY = [
   },
   {
     "term": "DaemonSet",
-    "def": "A controller ensuring that all (or some) nodes run an exact copy of a Pod (ideal for logging agents and monitoring daemons).",
+    "def": "A controller ensuring that all (or some) nodes run a copy of a Pod (ideal for logging agents and monitoring daemons).",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16499,7 +16499,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Kube-proxy",
-    "def": "A network proxy running on each node that maintains network routing rules (iptables or IPVS) to direct Service traffic to target Pods.",
+    "def": "A network proxy running on each node that maintains network routing rules (iptables, nftables or the deprecated IPVS) to direct Service traffic to target Pods.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16538,7 +16538,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Secret",
-    "def": "An API object intended to hold sensitive data (passwords, tokens, keys) base64-encoded and mounted securely into pods.",
+    "def": "An API object intended to hold sensitive data (passwords, tokens, keys) stored base64-encoded (not encrypted by default) and given to pods as files or environment variables.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16548,7 +16548,7 @@ window.GLOSSARY = [
   },
   {
     "term": "PersistentVolumeClaim",
-    "def": "A request for storage by a user or workload that binds to an available PersistentVolume of matching capacity and access mode.",
+    "def": "A request for storage by a user or workload that binds to an available PersistentVolume with at least the requested capacity and a matching access mode.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16557,7 +16557,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Liveness Probe",
-    "def": "A diagnostic check performed by the kubelet to determine if a container is running; if it fails, the container is restarted.",
+    "def": "A diagnostic check performed by the kubelet to decide when to restart a container; if it fails, the container is restarted.",
     "course": "kubernetes-orchestration",
     "section": "cluster-architecture",
     "tags": [
@@ -16635,7 +16635,7 @@ window.GLOSSARY = [
   },
   {
     "term": "State locking",
-    "def": "A concurrency control mechanism (using DynamoDB or GCS locks) preventing multiple engineers or CI runs from modifying state simultaneously.",
+    "def": "A concurrency control mechanism (such as an S3 lock file or the GCS backend's locks) preventing multiple engineers or CI runs from modifying state simultaneously.",
     "course": "infrastructure-as-code",
     "section": "iac-philosophy",
     "tags": [
@@ -17245,7 +17245,7 @@ window.GLOSSARY = [
   },
   {
     "term": "F-Pattern",
-    "def": "The natural eye-tracking pattern where web users read horizontally across the top, down the left edge, and horizontally across the middle.",
+    "def": "A common eye-tracking pattern on text pages: a sweep across the top, a shorter sweep lower down, then a scan down the left edge.",
     "course": "ui-ux-for-engineers",
     "section": "design-thinking-and-affordances",
     "tags": [
@@ -17283,7 +17283,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Measure",
-    "def": "The length of a line of text, ideally maintained between 45 and 75 characters for comfortable horizontal reading tracking.",
+    "def": "The length of a line of text, commonly kept between 45 and 75 characters for comfortable horizontal reading tracking.",
     "course": "ui-ux-for-engineers",
     "section": "design-thinking-and-affordances",
     "tags": [
@@ -17293,7 +17293,7 @@ window.GLOSSARY = [
   },
   {
     "term": "60-30-10 Rule",
-    "def": "A classic interior and UI color distribution rule: 60% dominant neutral background, 30% secondary surface structure, and 10% accent color.",
+    "def": "A color distribution rule of thumb: 60% dominant neutral background, 30% secondary surface structure, and 10% accent color.",
     "course": "ui-ux-for-engineers",
     "section": "design-thinking-and-affordances",
     "tags": [
@@ -17333,7 +17333,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Skeleton screen",
-    "def": "A low-fidelity wireframe placeholder displayed while content loads, reducing perceived wait time compared to spinning spinners.",
+    "def": "A low-fidelity wireframe placeholder displayed while a page loads; it previews the layout and can make the wait feel shorter.",
     "course": "ui-ux-for-engineers",
     "section": "design-thinking-and-affordances",
     "tags": [

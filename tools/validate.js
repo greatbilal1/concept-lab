@@ -27,7 +27,7 @@
      - every lesson's inline script parses
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
-       names a source; lessons without a source link cannot increase
+       links its primary source
      - blog articles are unique and link at least one source
      - the quiz shuffle keeps the correct answer correct and moves
        each reason with its option
@@ -350,8 +350,6 @@ const FILLER = [
   "Document team architectural conventions",
   "across modern software engineering"
 ];
-/* shortcut: finished lessons still missing a source link (LAB-25); lower this as they are fixed, 0 is the goal */
-const MAX_UNLINKED = 322;
 let draftFiller = 0;
 let unlinked = 0;
 
@@ -364,7 +362,7 @@ function checkFiller(where, html, draft) {
   }
   found.forEach((p) => fail(where + ": template filler \"" + p + "\" in a finished course"));
   if (!source || !source.trim()) fail(where + ": no primary source");
-  else if (!/href="/.test(source)) unlinked++;
+  else if (!/href="https?:/.test(source)) { unlinked++; fail(where + ": no source link"); }
 }
 
 COURSES.filter((c) => c.status === "live").forEach((c) => {
@@ -406,10 +404,6 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
     });
   });
 });
-
-if (unlinked > MAX_UNLINKED) {
-  fail(unlinked + " finished lessons have no source link; the limit is " + MAX_UNLINKED);
-}
 
 /* ---------- blog ---------- */
 

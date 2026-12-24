@@ -7,9 +7,9 @@ source, not a tutorial about the source.
 
 | Lesson | Topic | Source |
 |---|---|---|
-| 01 | Truth and falsity | [Python — Built-in Types: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing) |
+| 01 | Truth and falsity | [Python — Built-in Types: Truth Value Testing](https://docs.python.org/3/builtins/stdtypes.html#truth-value-testing) |
 | 02 | Comparing values | [Python — Expressions: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons) |
-| 03 | Combining conditions | [Python — Built-in Types: Boolean Operations](https://docs.python.org/3/library/stdtypes.html#boolean-operations-and-or-not) |
+| 03 | Combining conditions | [Python — Built-in Types: Boolean Operations](https://docs.python.org/3/builtins/stdtypes.html#boolean-operations-and-or-not) |
 | 04 | Short-circuit evaluation | [Python — Expressions: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations) |
 | 05 | Choosing a path | [Python — More Control Flow Tools: if Statements](https://docs.python.org/3/tutorial/controlflow.html#if-statements) |
 | 06 | Many branches | [Python — Compound Statements: The if Statement](https://docs.python.org/3/reference/compound_stmts.html#the-if-statement) |
