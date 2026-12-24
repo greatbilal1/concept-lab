@@ -36,7 +36,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Standard input", def: "File descriptor 0 (stdin), the default input byte stream received by a process.", lesson: 3, tags: ["streams"] },
       { term: "Standard output", def: "File descriptor 1 (stdout), the default output byte stream produced by a process.", lesson: 3, tags: ["streams"] },
-      { term: "Standard error", def: "File descriptor 2 (stderr), the unbuffered diagnostic error stream of a process.", lesson: 3, tags: ["streams"] },
+      { term: "Standard error", def: "File descriptor 2 (stderr), the diagnostic error stream of a process.", lesson: 3, tags: ["streams"] },
       { term: "Pipe", def: "A kernel buffer connecting the stdout of one process directly to the stdin of another.", lesson: 4, tags: ["pipes"] }
     ]
   },

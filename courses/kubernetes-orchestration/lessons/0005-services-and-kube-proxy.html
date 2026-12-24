@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The problem of ephemeral Pod IPs</h2>
-  <p>Every pod in Kubernetes gets a private IP address. But pods crash, scale up, and roll over constantly—each new pod receives a new IP address. If frontend pods hardcoded backend pod IPs, everything would break within minutes.</p><p>A <b>Service</b> is an abstraction that defines a logical set of Pods (identified by a <b>label selector</b>) and a policy by which to access them. A Service gets a permanent, stable virtual IP (<b>ClusterIP</b>) and a DNS name (e.g. <code>api-service.default.svc.cluster.local</code>) that never changes.</p>
+  <p>Every pod in Kubernetes gets a private IP address. But pods crash, scale up, and roll over constantly—each new pod receives a new IP address. If frontend pods hardcoded backend pod IPs, everything would break within minutes.</p><p>A <b>Service</b> is an abstraction that defines a logical set of Pods (identified by a <b>label selector</b>) and a policy by which to access them. A Service gets a permanent, stable virtual IP (<b>ClusterIP</b>) and a DNS name (e.g. <code>api-service.default.svc.cluster.local</code>) that stay the same while the Service exists.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -47,12 +47,12 @@
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>The four Service types</h2>
-  <p>Kubernetes provides four Service exposure types:</p><ul><li><b>ClusterIP (Default):</b> Exposes the Service on an internal cluster-only virtual IP. Accessible only from inside the cluster.</li><li><b>NodePort:</b> Exposes the Service on a static high-range port (30000–32767) on <i>every worker node's external IP</i>.</li><li><b>LoadBalancer:</b> Provisions an external cloud load balancer (e.g. AWS NLB, GCP Load Balancer) that routes to the Service.</li><li><b>ExternalName:</b> Maps the Service to a CNAME DNS record outside the cluster.</li></ul>
+  <p>Kubernetes provides four Service exposure types:</p><ul><li><b>ClusterIP (Default):</b> Exposes the Service on an internal cluster-only virtual IP. Accessible only from inside the cluster.</li><li><b>NodePort:</b> Exposes the Service on a static high-range port (30000–32767) on <i>every node's IP</i>. The range is the default.</li><li><b>LoadBalancer:</b> Asks the cloud provider, where supported, for an external load balancer (e.g. AWS NLB, GCP Load Balancer) that routes to the Service.</li><li><b>ExternalName:</b> Maps the Service to a CNAME DNS record outside the cluster.</li></ul>
 
   <div id="diagram1"></div>
 
   <h2><span class="n">3</span>Tracing packet routing via kube-proxy</h2>
-  <p>Trace how kube-proxy rewrites network packet destinations using iptables or IPVS.</p>
+  <p>Trace how kube-proxy rewrites network packet destinations using iptables (IPVS mode is deprecated since v1.35; nftables is the newer mode).</p>
 
   <div id="trace1"></div>
 
@@ -69,13 +69,13 @@
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Create a ClusterIP service and query its DNS record from inside a debugging pod using nslookup.</li>
-    <li>Inspect the active endpoints of a service using kubectl get endpoints <service-name>.</li>
-    <li>Compare iptables mode vs IPVS mode performance in kube-proxy architecture.</li>
+    <li>Inspect the active endpoints of a service using kubectl get endpointslices -l kubernetes.io/service-name=&lt;service-name&gt;.</li>
+    <li>Compare the iptables and nftables proxy modes of kube-proxy.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Kubernetes Documentation: *Services, Load Balancing, and Networking*.
+    <a href="https://kubernetes.io/docs/concepts/services-networking/service/">Service</a> and <a href="https://kubernetes.io/docs/reference/networking/virtual-ips/">Virtual IPs and Service Proxies</a> (Kubernetes documentation).
   </div>
 
   <div class="ask-teacher">
@@ -117,19 +117,19 @@
             ]
       },
       {
-            "title": "Endpoints Object",
+            "title": "EndpointSlices",
             "lines": [
                   "Auto-managed by controller",
-                  "List of healthy Pod IPs",
+                  "List ready Pod IPs",
                   "10.244.1.5, 10.244.2.8"
             ]
       },
       {
-            "title": "kube-proxy (iptables / IPVS)",
+            "title": "kube-proxy (iptables / nftables)",
             "lines": [
                   "Intercepts Service VIP packets",
                   "Rewrites destination to a healthy Pod IP",
-                  "Balances load evenly"
+                  "Picks a backend at random (iptables)"
             ]
       }
 ]
@@ -140,7 +140,7 @@
       "1. Pod A sends HTTP packet to Service VIP: 10.96.0.15:80",
       "2. Linux kernel iptables rules configured by kube-proxy intercept packet",
       "3. NAT (Network Address Translation) rule randomly selects Pod B IP: 10.244.1.8:3000",
-      "4. Packet destination rewritten: 10.244.1.8:3000 and routed across overlay network",
+      "4. Packet destination rewritten: 10.244.1.8:3000 and routed across the pod network",
       "5. Pod B processes request and replies back through NAT translation"
 ],
     steps: [
@@ -166,7 +166,7 @@
       {
             "line": 4,
             "vars": {
-                  "completion": "Direct pod-to-pod packet arrival"
+                  "completion": "Reply source translated back to the Service VIP"
             }
       }
 ]
@@ -209,7 +209,7 @@
       why: "Services decouple callers from dynamic, changing pod IP addresses."
     },
     {
-      q: "Which Service type exposes an application on a high-range static port across every worker node's external IP?",
+      q: "Which Service type exposes an application on a high-range static port on every node's IP?",
       a: ["NodePort","ClusterIP","InternalPort","DirectPort"],
       c: 0,
       why: "NodePort exposes a port between 30000 and 32767 on all node IPs."
@@ -224,7 +224,7 @@
       q: "What component is responsible for translating a Service's virtual IP into actual Pod IP addresses on a worker node?",
       a: ["kube-proxy","kube-scheduler","etcd","containerd"],
       c: 0,
-      why: "kube-proxy programs operating system packet filtering rules (iptables/IPVS) on each node to forward traffic to pod IPs."
+      why: "kube-proxy programs operating system packet filtering rules (iptables or nftables) on each node to forward traffic to pod IPs."
     }
   ]);
 </script>

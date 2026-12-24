@@ -54,7 +54,7 @@ window.TeachGlossary = [
       { term: "Problem statement", def: "A one-sentence description of what must be true when you are finished, written before you start solving.", lesson: 1, tags: ["fundamentals"] },
       { term: "Input", def: "What the solution is given to work with — the information that arrives from outside.", lesson: 1, tags: ["fundamentals"] },
       { term: "Output", def: "What the solution must produce — the result that can be checked against the problem statement.", lesson: 1, tags: ["fundamentals"] },
-      { term: "The loop", def: "The repeating cycle of decompose → find patterns → abstract → write an algorithm, then check the result and go round again.", lesson: 1, tags: ["fundamentals"] },
+      { term: "The loop", def: "The repeating cycle of decompose → find patterns → abstract → write an algorithm → evaluate → generalise, going round again when the check fails.", lesson: 1, tags: ["fundamentals"] },
       { term: "Ambiguity", def: "A step that could be understood in more than one way. A computer cannot resolve ambiguity; a human can.", lesson: 1, tags: ["fundamentals"] }
     ]
   },
@@ -86,7 +86,6 @@ window.TeachGlossary = [
       { term: "Abstraction", def: "Keeping only the details that matter for the problem at hand and hiding the rest behind a simple name.", lesson: 4, tags: ["abstraction"] },
       { term: "Interface", def: "What an abstraction promises to do — its name, its inputs and its output — as seen from the outside.", lesson: 4, tags: ["abstraction"] },
       { term: "Implementation", def: "How an abstraction actually does it. The implementation can change without the interface changing.", lesson: 4, tags: ["abstraction"] },
-      { term: "Level of detail", def: "Choosing which details the reader needs and leaving the rest out.", lesson: 4, tags: ["abstraction"] },
       { term: "Level of detail", def: "How much of the inside you choose to show. The right level depends on who is reading.", lesson: 4, tags: ["abstraction"] },
       { term: "Leaky abstraction", def: "An abstraction that forces you to know about its insides anyway — usually a sign it was drawn in the wrong place.", lesson: 4, tags: ["abstraction"] }
     ]

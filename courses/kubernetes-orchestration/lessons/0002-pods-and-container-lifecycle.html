@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Why Pods instead of bare containers?</h2>
-  <p>A <b>Pod</b> is the atomic unit of scheduling in Kubernetes. While most pods contain just one container, a pod can host multiple tightly coupled containers that share:</p><ul><li><b>Network namespace:</b> All containers in a pod share the same IP address and port space; they communicate with each other over <code>localhost</code>.</li><li><b>Storage volumes:</b> Containers in the same pod can mount shared volumes to exchange files.</li><li><b>IPC namespace:</b> Shared POSIX shared memory or signals.</li></ul>
+  <p>A <b>Pod</b> is the atomic unit of scheduling in Kubernetes. While most pods contain just one container, a pod can host multiple tightly coupled containers that share:</p><ul><li><b>Network namespace:</b> All containers in a pod share the same IP address and port space; they communicate with each other over <code>localhost</code>.</li><li><b>Storage volumes:</b> Containers in the same pod can mount shared volumes to exchange files.</li><li><b>IPC namespace:</b> They can use SystemV semaphores or POSIX shared memory between them.</li></ul>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -47,7 +47,7 @@
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>Init containers and sidecars</h2>
-  <p>Pods support two important architectural patterns:</p><ul><li><b>Init Containers:</b> Run sequentially to completion <i>before</i> app containers start (ideal for database migrations, waiting for dependencies, or fetching secrets).</li><li><b>Sidecar Containers:</b> Run in parallel alongside the main application to handle cross-cutting concerns like log shipping (Fluentd) or proxying (Envoy / Istio).</li></ul>
+  <p>Pods support two important architectural patterns:</p><ul><li><b>Init Containers:</b> Run sequentially to completion <i>before</i> app containers start (ideal for database migrations, waiting for dependencies, or fetching secrets).</li><li><b>Sidecar Containers:</b> Run alongside the main application for jobs like log shipping (Fluentd) or proxying (Envoy / Istio). Kubernetes has built-in support: an init container with <code>restartPolicy: Always</code>.</li></ul>
 
   <div id="diagram1"></div>
 
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Kubernetes Documentation: *Pods* and *Pod Lifecycle*.
+    <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/">Pod Lifecycle</a> and <a href="https://kubernetes.io/docs/concepts/workloads/pods/">Pods</a> (Kubernetes documentation). Phases, restart back-off and what containers in a Pod share.
   </div>
 
   <div class="ask-teacher">
@@ -135,9 +135,9 @@
   TeachWidgets.trace("#trace1", {
     code: [
       "State 1: ImagePullBackOff -> Registry authentication failed or tag does not exist",
-      "State 2: CrashLoopBackOff -> Container process exited with non-zero exit code repeatedly",
+      "State 2: CrashLoopBackOff -> Container keeps exiting; restarts are delayed by a growing back-off",
       "State 3: OOMKilled (Exit Code 137) -> Container consumed more memory than resources.limits.memory",
-      "State 4: Pending -> No worker node has enough allocatable CPU/RAM to schedule the pod"
+      "State 4: Pending -> Not running yet, e.g. no node has room for its CPU/RAM requests, or the image is still downloading"
 ],
     steps: [
       {
@@ -199,21 +199,21 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "What do all containers within the same Pod share?",
-      a: ["The same IP address, network namespace, and storage volume mounts","The same root filesystem and disk binaries","The same CPU cores exclusively","The same operating system environment variables"],
+      a: ["The same IP address and network namespace, and they can mount the same volumes","The same root filesystem and disk binaries","The same CPU cores exclusively","The same operating system environment variables"],
       c: 0,
       why: "Pods share network and IPC namespaces and can share volumes, but container filesystems remain isolated."
     },
     {
       q: "What does the pod status 'CrashLoopBackOff' indicate?",
-      a: ["The container started, crashed with an error, and Kubernetes is waiting with exponential backoff before restarting it","The Docker image could not be downloaded from the registry","The Kubernetes worker node ran out of disk space","The pod was evicted due to high network latency"],
+      a: ["The container keeps exiting, and Kubernetes is waiting with exponential backoff before restarting it","The Docker image could not be downloaded from the registry","The Kubernetes worker node ran out of disk space","The pod was evicted due to high network latency"],
       c: 0,
-      why: "CrashLoopBackOff means the application process keeps exiting immediately on startup."
+      why: "CrashLoopBackOff means the container keeps failing to stay up, so each restart waits longer."
     },
     {
       q: "What does an exit code of 137 on a container signify?",
-      a: ["The container was killed by the OS (SIGKILL) because it exceeded its allocated memory limit (OOMKilled)","The container successfully completed all tasks and exited cleanly","The YAML syntax of the pod manifest was invalid","The network cable was unplugged from the server"],
+      a: ["The container process was killed with SIGKILL, for example by the OOM killer after exceeding its memory limit","The container successfully completed all tasks and exited cleanly","The YAML syntax of the pod manifest was invalid","The network cable was unplugged from the server"],
       c: 0,
-      why: "Exit code 137 corresponds to 128 + 9 (SIGKILL), the standard termination signal for OOMKilled processes."
+      why: "137 is 128 + 9 (SIGKILL). The OOM killer sends it, but so can others, so check that the reason says OOMKilled."
     },
     {
       q: "When do 'initContainers' run in the pod lifecycle?",
