@@ -43,16 +43,16 @@ window.TeachGlossary = [
   {
     id: "unit-of-work", title: "Unit of Work & Identity Map",
     terms: [
-      { term: "Unit of Work", def: "A pattern maintaining a list of objects affected by a business transaction and coordinating write flushes atomically.", lesson: 5, tags: ["patterns"] },
-      { term: "Identity Map", def: "An in-memory registry ensuring each database record is loaded into exactly one object instance per session.", lesson: 5, tags: ["patterns"] },
+      { term: "Unit of Work", def: "A pattern maintaining a list of objects affected by a business transaction and writing them out together in one transaction.", lesson: 5, tags: ["patterns"] },
+      { term: "Identity Map", def: "An in-memory registry ensuring each database record is represented by only one object instance per session.", lesson: 5, tags: ["patterns"] },
       { term: "Dirty checking", def: "The automatic detection of modified object attributes by comparing current state against original loaded state.", lesson: 5, tags: ["orm"] },
-      { term: "Session flush", def: "The moment an ORM translates in-memory object mutations into pending SQL INSERT, UPDATE, and DELETE statements.", lesson: 5, tags: ["orm"] }
+      { term: "Session flush", def: "The step where an ORM sends pending in-memory changes to the database as SQL INSERT, UPDATE, and DELETE statements, before commit.", lesson: 5, tags: ["orm"] }
     ]
   },
   {
     id: "migrations-tradeoffs", title: "Migrations & Trade-offs",
     terms: [
-      { term: "Automated migration", def: "Tool-assisted generation of schema migration files by comparing ORM model code against database schemas.", lesson: 7, tags: ["migrations"] },
+      { term: "Automated migration", def: "Tool-assisted generation of schema migration files by comparing ORM model code against the database or earlier migrations.", lesson: 7, tags: ["migrations"] },
       { term: "Query builder", def: "A programmatic, chainable interface (like Knex or Kysely) constructing SQL queries without full ORM overhead.", lesson: 8, tags: ["tooling"] },
       { term: "Object inflation", def: "The CPU and memory overhead of instantiating hundreds of heavy class instances from raw database rows.", lesson: 8, tags: ["performance"] },
       { term: "Bulk update", def: "An SQL operation updating thousands of rows in a single query without inflating each row into an in-memory object.", lesson: 8, tags: ["sql"] }

@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Responding before doing the heavy lifting</h2>
-  <p>When a user registers, they should not wait 3 seconds while your server connects to an external email provider to send a welcome email. The HTTP response should return in 5 milliseconds!</p><p>FastAPI provides <b>BackgroundTasks</b>. You add a task: <code>background_tasks.add_task(send_email, user.email)</code>. FastAPI immediately sends the <code>201 Created</code> response back to the client, and then <b>executes the background task right after the response is delivered</b>.</p>
+  <p>When a user registers, they should not wait 3 seconds while your server connects to an external email provider to send a welcome email. The HTTP response should not wait for it.</p><p>FastAPI provides <b>BackgroundTasks</b>. You add a task: <code>background_tasks.add_task(send_email, user.email)</code>. FastAPI sends the response back to the client, and then <b>executes the background task right after the response is delivered</b>.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -50,6 +50,8 @@
   <p>How the lifespan async context manager manages startup database pools and graceful shutdowns.</p>
 
   <div id="diagram1"></div>
+
+  <p>FastAPI 0.166.0 and later also offer <b>lifespan dependencies</b>, <code>Depends(..., scope="lifespan")</code>, which the current docs recommend. Passing <code>lifespan=</code> to the app still works.</p>
 
   <h2><span class="n">3</span>Tracing lifespan startup and background tasks</h2>
   <p>Trace how lifespan initializes resources on boot and background tasks process post-response work.</p>
@@ -75,7 +77,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Sebastián Ramírez, *FastAPI Documentation: Lifespan Events* & *Background Tasks* (fastapi.tiangolo.com).
+    <a href="https://fastapi.tiangolo.com/tutorial/background-tasks/">Background Tasks</a> (FastAPI documentation), <a href="https://fastapi.tiangolo.com/advanced/lifespan/">Lifespan</a> (FastAPI documentation) and <a href="https://fastapi.tiangolo.com/deployment/server-workers/">Server Workers</a> (FastAPI documentation).
   </div>
 
   <div class="ask-teacher">
@@ -143,7 +145,7 @@
       "@app.post('/orders')",
       "async def create_order(tasks: BackgroundTasks):",
       "    tasks.add_task(notify_warehouse, order_id=42)",
-      "    return {'status': 'order placed'} # client receives 200 in 2ms!"
+      "    return {'status': 'order placed'} # sent before the task runs"
 ],
     steps: [
       {
@@ -155,7 +157,7 @@
       {
             "line": 9,
             "vars": {
-                  "instant_response": "client receives response in 2ms"
+                  "instant_response": "client receives the response without waiting for the task"
             }
       },
       {
@@ -207,9 +209,9 @@
   TeachQuiz.mount("#quiz", [
     {
       q: "When is FastAPI's built-in BackgroundTasks appropriate versus an external queue like Celery or RQ?",
-      a: ["BackgroundTasks is ideal for lightweight in-process tasks (sending emails, logging); heavy CPU or long tasks require Celery","BackgroundTasks is only for downloading images","Celery is deprecated in modern Python","There is no difference between them"],
+      a: ["BackgroundTasks is ideal for lightweight in-process tasks (sending emails, logging); heavy CPU or long tasks are better in a queue like Celery","BackgroundTasks is only for downloading images","Celery is deprecated in modern Python","There is no difference between them"],
       c: 0,
-      why: "BackgroundTasks runs in-process; if the server restarts, queued tasks are lost. Heavy jobs need Celery."
+      why: "BackgroundTasks runs in-process; if the server restarts, queued tasks are lost. Heavy jobs belong in a queue like Celery."
     },
     {
       q: "What replaced the legacy '@app.on_event(\"startup\")' syntax in modern FastAPI?",
@@ -221,7 +223,7 @@
       q: "How do you run FastAPI with multiple worker processes in production behind Uvicorn?",
       a: ["uvicorn main:app --workers 4 --host 0.0.0.0 --port 8000","Run python main.py four times in different terminal tabs","uvicorn --multiverse 4","Add @app.multiworker(4) in Python code"],
       c: 0,
-      why: "The --workers flag spawns multiple worker processes to utilize all available CPU cores."
+      why: "The --workers flag starts that many worker processes, so the app can use more than one CPU core."
     },
     {
       q: "What happens if a BackgroundTask raises an unhandled exception after the response is sent?",

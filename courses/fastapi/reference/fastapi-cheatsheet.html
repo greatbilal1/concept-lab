@@ -61,28 +61,37 @@ async def create_user(payload: UserCreate):
   <div class="snippet">
     <div class="lbl">Reusable database sessions & auth</div>
     <pre><code>from fastapi import Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# async_session = async_sessionmaker(engine); Item is your ORM model
 async def get_db():
     async with async_session() as session:
         yield session
 
 @app.get("/items")
 async def list_items(db: AsyncSession = Depends(get_db)):
-    return await db.execute(select(Item))</code></pre>
+    result = await db.scalars(select(Item))
+    return result.all()</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0003-dependency-injection-with-depends.html">Lesson 03 — Dependency Injection with Depends</a>.</p>
 
   <h2 id="sec-3"><span class="n">3</span>OAuth2 & JWT Auth</h2>
   <div class="snippet">
     <div class="lbl">Current user security dependency</div>
-    <pre><code>from fastapi.security import OAuth2PasswordBearer
+    <pre><code>import jwt  # PyJWT
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 async def get_current_user(token: str = Depends(oauth2_scheme)):
-    payload = decode_jwt(token)
-    return payload["user_id"]</code></pre>
+    try:  # SECRET_KEY: load it from your settings
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        raise HTTPException(401, "Could not validate credentials",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return payload["sub"]</code></pre>
   </div>
   <p class="see">See <a href="../lessons/0005-authentication-oauth2-and-jwt-in-fastapi.html">Lesson 05 — Authentication, OAuth2, and JWT in FastAPI</a>.</p>
 

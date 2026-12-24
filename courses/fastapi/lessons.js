@@ -26,16 +26,16 @@ window.TeachGlossary = [
     id: "fastapi-basics", title: "FastAPI & Pydantic Foundations",
     terms: [
       { term: "FastAPI", def: "A modern, high-performance web framework for building APIs with Python based on standard type hints.", lesson: 1, tags: ["framework"] },
-      { term: "Pydantic", def: "A data validation and settings management library using Python type annotations to enforce schemas.", lesson: 1, tags: ["pydantic"] },
+      { term: "Pydantic", def: "A data validation library that uses Python type annotations to enforce schemas.", lesson: 1, tags: ["pydantic"] },
       { term: "ASGI", def: "Asynchronous Server Gateway Interface: the standard interface between async Python web servers and applications.", lesson: 2, tags: ["asgi"] },
-      { term: "Uvicorn", def: "A lightning-fast ASGI web server implementation for Python based on uvloop and httptools.", lesson: 2, tags: ["servers"] }
+      { term: "Uvicorn", def: "An ASGI web server for Python. It uses uvloop and httptools when they are installed.", lesson: 2, tags: ["servers"] }
     ]
   },
   {
     id: "dependency-injection", title: "Dependency Injection & Structure",
     terms: [
       { term: "Depends", def: "FastAPI's dependency injection function declaring that a route parameter requires a dependency helper.", lesson: 3, tags: ["di"] },
-      { term: "Yield dependency", def: "A dependency using 'yield' to execute setup code before the route and cleanup code after the response.", lesson: 3, tags: ["di"] },
+      { term: "Yield dependency", def: "A dependency using 'yield' to execute setup code before the route and cleanup code after the response (the default scope).", lesson: 3, tags: ["di"] },
       { term: "APIRouter", def: "A class allowing modular decomposition of route definitions across multiple files and packages.", lesson: 4, tags: ["routing"] },
       { term: "Path parameter", def: "A variable part of a URL path (e.g. /items/{item_id}) captured directly by a route function.", as: ["path"], lesson: 4, tags: ["routing"] }
     ]
@@ -53,7 +53,7 @@ window.TeachGlossary = [
     id: "async-lifecycle", title: "Async Lifecycle & Background Tasks",
     terms: [
       { term: "BackgroundTasks", def: "A FastAPI utility class queueing functions to execute in the background after the response is sent.", lesson: 8, tags: ["tasks"] },
-      { term: "Lifespan", def: "An async context manager managing application startup and shutdown events (replacing on_event).", lesson: 8, tags: ["lifecycle"] },
+      { term: "Lifespan", def: "An async context manager managing application startup and shutdown events (replacing the deprecated on_event).", lesson: 8, tags: ["lifecycle"] },
       { term: "Middleware", def: "A function processing every request before it reaches a route and every response before it is returned.", lesson: 7, tags: ["middleware"] },
       { term: "Swagger UI", def: "The interactive OpenAPI documentation playground rendered automatically at /docs by FastAPI.", lesson: 1, tags: ["docs"] }
     ]

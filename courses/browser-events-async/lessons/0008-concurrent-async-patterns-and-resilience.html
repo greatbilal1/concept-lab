@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>Defensive asynchronous architecture</h2>
-  <p>In production, network calls fail. They encounter timeouts, 500 errors, and dropped packets. Writing <code>await fetch(url)</code> without timeouts or error boundaries is a recipe for hanging UI states.</p><p>Resilient applications implement two essential patterns: <b>Request Cancellation</b> using the browser's native <code>AbortController</code> API, and <b>Exponential Backoff Retries</b> to recover from temporary network hiccups.</p>
+  <p>In production, network calls fail. They time out, return 500 errors, and drop connections. <code>fetch</code> does not reject on a 500 or 503, so check <code>res.ok</code> and throw if you want to retry it. Writing <code>await fetch(url)</code> without timeouts or error boundaries is a recipe for hanging UI states.</p><p>Resilient applications implement two essential patterns: <b>Request Cancellation</b> using the browser's native <code>AbortController</code> API, and <b>Exponential Backoff Retries</b> to recover from temporary network hiccups. Real clients also cap the number of retries and add random <i>jitter</i> to each delay, so they do not all retry at once.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -75,7 +75,7 @@
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    WHATWG DOM Standard: *AbortController and AbortSignal* (dom.spec.whatwg.org/#aborting-ongoing-activities).
+    <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort">AbortController.abort()</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch">fetch()</a> (MDN) cover cancellation and HTTP error statuses. <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">Timeouts, retries, and backoff with jitter</a> (AWS) explains backoff and why to add random jitter.
   </div>
 
   <div class="ask-teacher">
@@ -100,8 +100,8 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What happens if a user navigates away from a page while a slow fetch request is still downloading?",
-    a: ["The fetch continues downloading in the background unless explicitly cancelled with AbortController","The browser cancels the fetch automatically within 1 millisecond","The computer turns off Wi-Fi","The server throws a database syntax error"],
+    q: "A single-page app switches to another view while a slow fetch for the old view is still downloading. What happens to the request?",
+    a: ["It keeps downloading unless you cancel it, for example with AbortController","The browser cancels it because the old view is gone","The computer turns off Wi-Fi","The server throws a database syntax error"],
     c: 0,
     why: "Fetch requests continue running in the background unless aborted, wasting bandwidth and memory."
   });
@@ -134,10 +134,10 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Attempt 1: fails (wait 100ms)",
-      "# Attempt 2: fails (wait 200ms = 100 * 2)",
-      "# Attempt 3: fails (wait 400ms = 200 * 2)",
-      "# Attempt 4: succeeds! Request completed without user noticing failure"
+      "// Attempt 1: fails (wait 100ms)",
+      "// Attempt 2: fails (wait 200ms = 100 * 2)",
+      "// Attempt 3: fails (wait 400ms = 200 * 2)",
+      "// Attempt 4: succeeds!"
 ],
     steps: [
       {
@@ -191,7 +191,7 @@
             "a": [
                   "Abort"
             ],
-            "why": "Aborted fetches throw an DOMException named AbortError."
+            "why": "Aborted fetches throw a DOMException named AbortError."
       }
 ]
   });
@@ -211,13 +211,13 @@
     },
     {
       q: "What does controller.abort() do to an active network fetch?",
-      a: ["Terminates the network transfer immediately and causes the fetch Promise to reject with an AbortError","Deletes the server database record","Closes the user web browser window","Replaces the response body with an empty string without throwing an error"],
+      a: ["Cancels the request and causes the fetch Promise to reject with an AbortError","Deletes the server database record","Closes the user web browser window","Replaces the response body with an empty string without throwing an error"],
       c: 0,
-      why: "abort() halts the request socket immediately and rejects the promise with an AbortError."
+      why: "abort() cancels the request. Called without a reason, the promise rejects with an AbortError."
     },
     {
-      q: "Why should you always clear the timeout timer in a finally block after an aborted fetch completes?",
-      a: ["To prevent the timer callback from firing later and wasting CPU resources or throwing unexpected errors","Because browsers allow only three timers to exist at a time","Because timers delete computer RAM if left running","To speed up the internet download connection"],
+      q: "Why clear the timeout timer in a finally block around a fetch?",
+      a: ["To prevent the timer callback from staying scheduled and aborting the controller after the request is already over","Because browsers allow only three timers to exist at a time","Because timers delete computer RAM if left running","To speed up the internet download connection"],
       c: 0,
       why: "clearTimeout(timer) in finally ensures the timer is cleaned up when requests succeed quickly."
     }

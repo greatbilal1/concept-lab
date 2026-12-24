@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "objects-arrays", title: "Objects & Collections",
     terms: [
-      { term: "Reference type", def: "Objects, arrays, and functions stored on the heap, accessed and passed via memory references.", lesson: 5, tags: ["objects"] },
+      { term: "Reference type", def: "Objects, arrays and functions: variables hold a reference, so assigning or passing one shares the same object.", lesson: 5, tags: ["objects"] },
       { term: "Shallow copy", def: "A copy of an object where top-level properties are duplicated, but nested objects remain shared references.", lesson: 5, tags: ["memory"] },
       { term: "Pure function", def: "A function that always produces the same output for the same input and causes zero observable side effects.", lesson: 6, tags: ["functional"] },
       { term: "Reduce method", def: "An array method executing a reducer callback over all items to accumulate them into a single result value.", as: ["reduce"], lesson: 6, tags: ["arrays"] }
@@ -53,7 +53,7 @@ window.TeachGlossary = [
     id: "modern-js", title: "Destructuring & Modules",
     terms: [
       { term: "Destructuring", def: "A syntax enabling the unpacking of values from arrays or properties from objects into distinct variables.", lesson: 7, tags: ["syntax"] },
-      { term: "Spread operator", def: "The syntax (...) that expands an iterable array or object into individual elements or properties.", lesson: 7, tags: ["syntax"] },
+      { term: "Spread operator", def: "The syntax (...) that expands an iterable (such as an array) into elements, or an object's own properties into another object.", lesson: 7, tags: ["syntax"] },
       { term: "ES Module", def: "The official standard JavaScript module system using import and export statements.", lesson: 8, tags: ["modules"] },
       { term: "Default export", def: "The primary export of a module imported without curly braces (e.g. import App from './App.js').", lesson: 8, tags: ["modules"] }
     ]
