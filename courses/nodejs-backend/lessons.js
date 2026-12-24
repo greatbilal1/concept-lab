@@ -28,7 +28,7 @@ window.TeachGlossary = [
       { term: "Event Loop", def: "The single-threaded coordination loop in libuv that continuously monitors, schedules, and executes callbacks across distinct phases.", lesson: 1, tags: ["architecture","concurrency"] },
       { term: "Libuv", def: "The multi-platform C library that powers Node.js with an asynchronous event loop and a background worker thread pool for file and DNS operations.", lesson: 1, tags: ["libuv","c"] },
       { term: "V8 Engine", def: "Google's open-source C++ JavaScript execution engine that compiles JS to native machine code and manages memory allocation.", lesson: 1, tags: ["engine","v8"] },
-      { term: "Microtask Queue", def: "High-priority queue containing process.nextTick and resolved Promise callbacks, drained immediately after the current operation finishes.", lesson: 1, tags: ["async"] }
+      { term: "Microtask Queue", def: "Callbacks from process.nextTick and resolved Promises (two queues in Node.js), drained after the current operation finishes.", lesson: 1, tags: ["async"] }
     ]
   },
   {

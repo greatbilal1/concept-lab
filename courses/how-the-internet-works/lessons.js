@@ -35,7 +35,7 @@ window.TeachGlossary = [
     id: "packet-switching", title: "Packets & Routing",
     terms: [
       { term: "Packet switching", def: "A communications method grouping data into independent packets routed dynamically across network links.", lesson: 3, tags: ["networking"] },
-      { term: "Router", def: "A specialized network device that forwards data packets between disparate computer networks based on IP tables.", lesson: 4, tags: ["hardware"] },
+      { term: "Router", def: "A specialized network device that forwards packets between networks using its routing table.", lesson: 4, tags: ["hardware"] },
       { term: "Latency", def: "The time elapsed for a data packet to travel from origin to destination across network hops.", lesson: 4, tags: ["performance"] },
       { term: "Traceroute", def: "A diagnostic tool reporting the list of intermediate router hops traversed by packets to reach a host.", lesson: 4, tags: ["tools"] }
     ]
@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "transport-layer", title: "Transport Layer & Protocols",
     terms: [
-      { term: "Transmission Control Protocol", def: "A connection-oriented transport protocol (TCP) guaranteeing in-order, error-checked delivery.", lesson: 5, tags: ["protocols"] },
+      { term: "Transmission Control Protocol", def: "A connection-oriented transport protocol (TCP) providing reliable, in-order, error-checked delivery.", lesson: 5, tags: ["protocols"] },
       { term: "User Datagram Protocol", def: "A lightweight, connectionless transport protocol (UDP) prioritizing speed over guaranteed delivery.", lesson: 5, tags: ["protocols"] },
       { term: "Three-way handshake", def: "The SYN, SYN-ACK, ACK sequence used to establish a synchronized TCP connection.", lesson: 5, tags: ["tcp"] },
       { term: "Port", def: "A 16-bit numerical identifier (0–65535) multiplexing multiple network services on a single IP address.", lesson: 6, tags: ["transport"] }

@@ -52,7 +52,7 @@ window.TeachGlossary = [
   {
     id: "performance-and-wasi", title: "High Performance & WASI",
     terms: [
-      { term: "SIMD", def: "Single Instruction, Multiple Data: hardware instructions that perform the same calculation across multiple data points in parallel in a single CPU cycle.", lesson: 7, tags: ["simd","performance"] },
+      { term: "SIMD", def: "Single Instruction, Multiple Data: instructions that perform the same calculation across multiple data points at once.", lesson: 7, tags: ["simd","performance"] },
       { term: "WASI", def: "WebAssembly System Interface: a standardized modular system interface providing sandboxed POSIX-like system calls (files, clocks, sockets) outside browsers.", lesson: 8, tags: ["wasi","systems"] },
       { term: "SharedArrayBuffer", def: "A shared memory primitive that allows multiple parallel Web Workers and Wasm instances to read and write to the same memory block.", lesson: 7, tags: ["threads","concurrency"] },
       { term: "Sandboxing", def: "The security model where WebAssembly code executes in an isolated environment with zero access to system calls, host files, or DOM unless explicitly imported.", lesson: 1, tags: ["security"] }

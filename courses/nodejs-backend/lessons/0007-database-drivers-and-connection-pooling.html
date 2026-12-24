@@ -37,11 +37,11 @@
   </div>
 
   <h2><span class="n">1</span>Why connection pooling is mandatory</h2>
-  <p>Opening a database connection requires a three-way TCP handshake, TLS negotiation, authentication, and backend server process allocation. This can take 50–100ms per connection.</p><p>If your web server receives 1,000 requests per second and establishes a fresh connection per request, both your app and the database will rapidly crash with <code>too many clients</code> errors. A <b>connection pool</b> maintains a fixed set of open sockets (e.g. 10–50) that queries borrow and return in milliseconds.</p>
+  <p>Opening a database connection requires a three-way TCP handshake, TLS negotiation, authentication, and backend server process allocation. The node-postgres documentation puts the handshake at 20–30 milliseconds per connection.</p><p>If your web server receives 1,000 requests per second and establishes a fresh connection per request, the database can run out of connection slots and reject them with <code>too many clients</code> errors. A <b>connection pool</b> keeps a limited set of open connections (10 by default in <code>pg</code>) that queries borrow and return.</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
-    A connection pool reuses a fixed set of database connections, eliminating connection setup overhead.
+    A connection pool reuses a limited set of database connections, so most queries skip connection setup.
   </div>
 
   <div id="predict1"></div>
@@ -70,12 +70,12 @@
   <ol>
     <li>Configure a node-postgres Pool with max connections, idleTimeoutMillis, and connectionTimeoutMillis.</li>
     <li>Demonstrate connection starvation by acquiring a client without calling client.release().</li>
-    <li>Set up an index health-check endpoint that performs a lightweight SELECT 1 query.</li>
+    <li>Set up a health-check endpoint that performs a lightweight SELECT 1 query.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    node-postgres Documentation: *Pooling* (node-postgres.com/features/pooling).
+    <a href="https://node-postgres.com/features/pooling">Pooling</a> and <a href="https://node-postgres.com/features/transactions">Transactions</a> (node-postgres documentation).
   </div>
 
   <div class="ask-teacher">
@@ -118,7 +118,7 @@
       {
             "title": "Connection Pool (e.g. 20)",
             "lines": [
-                  "Pre-authenticated TCP sockets",
+                  "Reused, authenticated connections",
                   "Queues queries if all busy",
                   "Prevents database overload"
             ]
@@ -126,9 +126,9 @@
       {
             "title": "Database Server (Postgres)",
             "lines": [
-                  "Fixed worker processes",
-                  "Stable CPU and RAM usage",
-                  "Zero connection handshake spikes"
+                  "One backend process per connection",
+                  "Bounded number of connections",
+                  "Far fewer connection handshakes"
             ]
       }
 ]
@@ -141,6 +141,9 @@
       "  await client.query('BEGIN');",
       "  await client.query('UPDATE accounts SET balance = balance - 100 WHERE id = 1');",
       "  await client.query('COMMIT');",
+      "} catch (e) {",
+      "  await client.query('ROLLBACK');",
+      "  throw e;",
       "} finally {",
       "  client.release(); // CRITICAL: return to pool",
       "}"
@@ -149,7 +152,7 @@
       {
             "line": 0,
             "vars": {
-                  "pool_status": "1 connection borrowed (19 free)"
+                  "pool_status": "1 connection borrowed (with max 20, 19 more available)"
             }
       },
       {
@@ -165,9 +168,9 @@
             }
       },
       {
-            "line": 6,
+            "line": 9,
             "vars": {
-                  "pool_status": "client.release() called; 20 connections available"
+                  "pool_status": "client.release() called; the connection is idle again"
             }
       }
 ]
@@ -211,9 +214,9 @@
     },
     {
       q: "Why is a connection pool of 20 often capable of serving thousands of concurrent web users?",
-      a: ["Most web requests only interact with the database for a few milliseconds, so 20 connections service queries in rapid succession","The pool creates 20 threads per user","PostgreSQL executes queries in parallel on the client machine","The pool compresses the SQL queries"],
+      a: ["When each query is short, a connection is soon free again, so 20 connections can serve many requests in turn","The pool creates 20 threads per user","PostgreSQL executes queries in parallel on the client machine","The pool compresses the SQL queries"],
       c: 0,
-      why: "Individual queries take 1–5ms, so 20 connections can service thousands of operations each second."
+      why: "For example, if a query takes 5ms, one connection can run 200 per second, so 20 can run 4,000."
     },
     {
       q: "Which parameter controls how long a query waits in the queue before throwing a timeout error if no connection is available?",
@@ -223,7 +226,7 @@
     },
     {
       q: "Why are database transactions (BEGIN ... COMMIT) incompatible with simple pool.query() calls?",
-      a: ["pool.query() borrows a random connection for each call, but a transaction must run on the exact same dedicated connection","Transactions only work in C++","pool.query() can only run SELECT statements","Transactions require WebSocket connections"],
+      a: ["pool.query() may use a different connection for each call, but a transaction must run on the exact same dedicated connection","Transactions only work in C++","pool.query() can only run SELECT statements","Transactions require WebSocket connections"],
       c: 0,
       why: "Transactions are session-specific and require checking out a dedicated client with pool.connect()."
     }

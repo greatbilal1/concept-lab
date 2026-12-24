@@ -34,8 +34,8 @@ window.TeachGlossary = [
   {
     id: "methods-status", title: "Methods & Status Codes",
     terms: [
-      { term: "Idempotent method", def: "An HTTP method where multiple identical requests have the exact same effect on server state as a single request.", lesson: 4, tags: ["methods"] },
-      { term: "Safe method", def: "An HTTP method (like GET or HEAD) that does not modify server resource state and is read-only.", lesson: 4, tags: ["methods"] },
+      { term: "Idempotent method", def: "An HTTP method where multiple identical requests have the same intended effect on the server as a single request.", lesson: 4, tags: ["methods"] },
+      { term: "Safe method", def: "An HTTP method (like GET or HEAD) that is read-only by definition: the client does not ask for any change on the server.", lesson: 4, tags: ["methods"] },
       { term: "2xx Success", def: "HTTP status code family indicating that the client request was successfully received, understood, and accepted.", as: ["2xx"], lesson: 5, tags: ["status"] },
       { term: "4xx Client Error", def: "HTTP status code family indicating an error caused by the client, such as invalid syntax or missing authentication.", as: ["4xx"], lesson: 5, tags: ["status"] }
     ]
@@ -46,16 +46,15 @@ window.TeachGlossary = [
       { term: "HTTP header", def: "A colon-separated key-value metadata field passed before the message body in HTTP requests and responses.", lesson: 6, tags: ["headers"] },
       { term: "MIME type", def: "A standardized two-part identifier (e.g. application/json, text/html) declaring the media format of payload data.", lesson: 6, tags: ["content"] },
       { term: "Content-Length", def: "A header specifying the decimal number of octets (bytes) contained in the message body.", lesson: 6, tags: ["headers"] },
-      { term: "CORS", def: "Cross-Origin Resource Sharing: a browser security mechanism using HTTP headers to permit cross-domain resource requests.", lesson: 6, tags: ["security"] }
     ]
   },
   {
     id: "state-caching", title: "State, Cookies & Caching",
     terms: [
       { term: "Cache-Control", def: "The primary HTTP header defining caching policies, expiration times, and revalidation rules.", lesson: 7, tags: ["caching"] },
-      { term: "ETag", def: "An entity tag hash representing the specific version of a resource, used for conditional cache validation.", lesson: 7, tags: ["caching"] },
+      { term: "ETag", def: "An entity tag identifying a specific version of a resource, used for conditional cache validation.", lesson: 7, tags: ["caching"] },
       { term: "HTTP cookie", def: "A small piece of data sent by a server via Set-Cookie and stored in the browser to maintain stateful sessions.", as: ["cookie"], lesson: 8, tags: ["state"] },
-      { term: "HttpOnly", def: "A cookie security attribute that blocks JavaScript access to prevent cross-site scripting (XSS) session theft.", lesson: 8, tags: ["security"] }
+      { term: "HttpOnly", def: "A cookie security attribute that blocks JavaScript access, so injected scripts (XSS) cannot read the cookie.", lesson: 8, tags: ["security"] }
     ]
   }
 ];

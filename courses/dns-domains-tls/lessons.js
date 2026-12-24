@@ -43,7 +43,7 @@ window.TeachGlossary = [
   {
     id: "cryptography", title: "Encryption & Certificates",
     terms: [
-      { term: "Asymmetric encryption", def: "Cryptography using a mathematically linked public and private key pair for secure key exchange.", lesson: 5, tags: ["crypto"] },
+      { term: "Asymmetric encryption", def: "Cryptography using a mathematically linked public and private key pair for key exchange and digital signatures.", lesson: 5, tags: ["crypto"] },
       { term: "Symmetric encryption", def: "High-performance cryptography using a single shared secret key for encrypting and decrypting data.", lesson: 5, tags: ["crypto"] },
       { term: "Certificate Authority", def: "A trusted entity (CA) that cryptographically signs and issues digital certificates verifying domain ownership.", lesson: 6, tags: ["security"] },
       { term: "X.509 Certificate", def: "The international standard format for public key certificates binding public keys to identities.", lesson: 6, tags: ["certificates"] }
