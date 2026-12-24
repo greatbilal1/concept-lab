@@ -4,7 +4,7 @@
    Reads what lessons save in this browser and shows it:
      #continueCard   the next lesson (home page and progress page)
      #progressPage   finished lessons per course and path, and the
-                     backup and restore buttons
+                     backup, restore and reset buttons
 
    Saved keys (all start with "teachlab:"):
      <course>:progress       finished lesson numbers, e.g. [1,2]
@@ -187,6 +187,22 @@
     });
   }
 
+  /* everything under "teachlab:" is the learner's; Labby's settings are not */
+  function wireReset(refresh) {
+    var btn = document.getElementById("resetAll");
+    var msg = document.getElementById("resetMsg");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      if (!global.confirm("Erase all your progress in this browser? This cannot be undone.")) return;
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf("teachlab:") === 0) localStorage.removeItem(k);
+      });
+      refresh();
+      document.getElementById("backupMsg").textContent = "";
+      msg.textContent = "Your progress is erased. You are starting fresh.";
+    });
+  }
+
   /** Has this browser saved anything from a lesson? */
   function hasSaved() {
     try {
@@ -206,6 +222,7 @@
     if (global.LESSONS) {
       refresh();
       wireBackup(refresh);
+      wireReset(refresh);
     } else if (card && hasSaved()) {
       /* the home page loads the lesson list only for returning learners */
       var s = document.createElement("script");
