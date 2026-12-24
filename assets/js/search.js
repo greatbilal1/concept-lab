@@ -181,7 +181,7 @@
       return;
     }
     host.innerHTML = hits.slice(0, 20).map(function (e) {
-      return '<a class="sr-item" href="' + esc(e.href) + '">' +
+      return '<a class="sr-item" href="' + esc(e.href.charAt(0) === "#" ? e.href : ROOT + e.href) + '">' +
         '<span class="sr-kind">' + esc(e.kind) + "</span>" +
         '<span class="sr-title">' + esc(e.title) + "</span>" +
         (e.sub ? '<span class="sr-sub">' + esc(e.sub) + "</span>" : "") +
