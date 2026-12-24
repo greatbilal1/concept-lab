@@ -405,6 +405,8 @@ loadData("news.js", "NEWS").forEach((a) => {
     seenArticles.set(v, a.id);
   });
   if (!/href="https:\/\//.test(a.content)) fail(a.id + ": article links no source");
+  if (!/\.webp$/.test(a.image) || !fs.existsSync(path.join(ROOT, a.image))) fail(a.id + ": photo is missing: " + a.image);
+  if (!a.imageAlt || !a.imageCredit) fail(a.id + ": photo has no description or credit");
 });
 
 /* ---------- quiz shuffle keeps the right answer ---------- */

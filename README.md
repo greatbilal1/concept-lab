@@ -55,14 +55,13 @@ Not sure where to start? Each path is an ordered track through the catalog. Step
 
 ## The AI blog
 
-[`news.html`](https://greatbilal1.github.io/concept-lab/news.html) is a blog of 10 articles on applied AI engineering — the practical side of building with models. Topics include:
+[`news.html`](https://greatbilal1.github.io/concept-lab/news.html) has recent AI news, with links to the sources, followed by explainers on applied AI engineering. Topics include:
 
-- **AI Guardrails** and adversarial defense
-- **Multi-agent swarms** and agent architecture
-- **Agent protocols** and tool use
-- **Vector databases** and retrieval at scale
-- **Context caching** and prompt compilers
-- **On-device inference** and latency optimization
+- **Model releases**, AI policy, hardware and self-driving cars
+- **AI guardrails** and prompt injection
+- **Agents**, agent protocols and tool use
+- **Vector search**, prompt caching and prompt compilers
+- **On-device inference** and faster replies
 
 Each article is a self-contained page with a reading time, category, and author card.
 
