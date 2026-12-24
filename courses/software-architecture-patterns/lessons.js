@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "macro-architecture", title: "Macro Architecture & Monoliths",
     terms: [
-      { term: "Software architecture", def: "The fundamental organization of a system embodied in its components, relationships, and design principles.", lesson: 1, tags: ["architecture"] },
+      { term: "Software architecture", def: "The expert developers' shared understanding of a system's design: its main components and how they interact.", lesson: 1, tags: ["architecture"] },
       { term: "Monolith", def: "An architectural style where all user interface, business logic, and data access code are packaged into a single deployment unit.", lesson: 2, tags: ["architecture"] },
       { term: "Modular monolith", def: "A single deployable application with strictly enforced internal module boundaries and private domain models.", lesson: 2, tags: ["architecture"] },
       { term: "Microservices", def: "An architectural style structuring an application as a collection of small, independently deployable, loosely coupled services.", lesson: 2, tags: ["microservices"] }

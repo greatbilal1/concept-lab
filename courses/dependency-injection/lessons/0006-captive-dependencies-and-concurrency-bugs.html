@@ -37,7 +37,7 @@
   </div>
 
   <h2><span class="n">1</span>The captive trap</h2>
-  <p>A <b>Captive Dependency</b> is a severe lifecycle mismatch bug: it happens when <i>a service with a longer lifecycle holds onto a dependency with a shorter lifecycle</i>.</p><p>The classic disaster: you configure <code>CacheManager</code> as a <b>Singleton</b> (lives forever), but inject a <b>Scoped</b> <code>DatabaseSession</code> into it. The Singleton traps that database session forever! The session is never closed, memory leaks, and concurrent user requests end up sharing the exact same database connection!</p>
+  <p>A <b>Captive Dependency</b> is a severe lifecycle mismatch bug: it happens when <i>a service with a longer lifecycle holds onto a dependency with a shorter lifecycle</i>.</p><p>The classic disaster: you configure <code>CacheManager</code> as a <b>Singleton</b> (lives forever), but inject a <b>Scoped</b> <code>DatabaseSession</code> into it. The Singleton traps that database session forever! The session is not closed until the application shuts down, what it holds stays in memory, and concurrent user requests end up sharing the exact same session!</p>
 
   <div class="note">
     <span class="note-label">Key idea</span>
@@ -47,7 +47,7 @@
   <div id="predict1"></div>
 
   <h2><span class="n">2</span>The lifecycle compatibility rule</h2>
-  <p>Dependencies can only point toward equal or LONGER lifecycles; pointing to shorter lifecycles is illegal.</p>
+  <p>Dependencies can only point toward equal or LONGER lifecycles; pointing to shorter lifecycles is a bug.</p>
 
   <div id="diagram1"></div>
 
@@ -69,13 +69,13 @@
   <h2><span class="n">5</span>Do this next</h2>
   <ol>
     <li>Audit your DI configuration to verify that no Singleton depends on a Scoped service.</li>
-    <li>Enable container validation (e.g. ValidateScopes in .NET) to catch captive dependencies on startup.</li>
+    <li>Enable container validation (e.g. scope validation in .NET, on by default in Development) to catch scoped services captured by singletons.</li>
     <li>Refactor a captive service by passing the scoped dependency as a method parameter rather than constructor field.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    Mark Seemann: *Captive Dependency* (blog.ploeh.dk/2014/06/02/captive-dependency/).
+    <a href="https://blog.ploeh.dk/2014/06/02/captive-dependency/">Captive Dependency</a> (Mark Seemann) and <a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes">Service lifetimes</a> (Microsoft Learn), which covers scoped services inside singletons.
   </div>
 
   <div class="ask-teacher">
@@ -134,7 +134,7 @@
 
   TeachWidgets.trace("#trace1", {
     code: [
-      "# Singleton Service: NotificationManager (created on boot)",
+      "# Singleton Service: NotificationManager (lives as long as the app)",
       "# Captive bug: Injected with Scoped CurrentUserContext from Request 1 (User A)",
       "# 5 minutes later, Request 2 arrives for User B:",
       "NotificationManager.send_alert('Your balance changed')",
@@ -179,7 +179,8 @@
       {
             "a": [
                   "scoped",
-                  "shorter"
+                  "shorter",
+                  "transient"
             ],
             "why": "Dependencies must have equal or longer lifespans."
       },
@@ -213,10 +214,10 @@
       why: "Method injection or factory scopes resolve the dependency dynamically without storing a persistent reference."
     },
     {
-      q: "What feature in modern DI containers (like ASP.NET Core DI) detects captive dependencies automatically?",
-      a: ["Scope Validation (ValidateScopes = true), which throws an exception on startup if a Singleton resolves a Scoped service","Automated unit test generators","The operating system firewall","The hard drive defragmenter"],
+      q: "What feature in modern DI containers (like ASP.NET Core DI) can detect a Singleton capturing a Scoped service?",
+      a: ["Scope Validation (ValidateScopes = true), which throws an exception if a Scoped service is injected into a Singleton","Automated unit test generators","The operating system firewall","The hard drive defragmenter"],
       c: 0,
-      why: "Scope validation checks the dependency graph at startup and fails fast if captive dependencies exist."
+      why: "Scope validation fails fast on this mistake. It does not catch every kind of captive dependency, such as a captured Transient."
     }
   ]);
 </script>

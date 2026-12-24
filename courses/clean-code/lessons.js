@@ -27,8 +27,8 @@ window.TeachGlossary = [
     terms: [
       { term: "Intention-revealing name", def: "An identifier whose name explicitly answers why it exists, what it does, and how it is used.", lesson: 1, tags: ["naming"] },
       { term: "Magic number", def: "A raw numeric literal in code without an explanatory named constant, obscuring its meaning.", lesson: 1, tags: ["smells"] },
-      { term: "Single responsibility", def: "The principle that a function or class should do exactly one thing and have one reason to change.", lesson: 2, tags: ["principles"] },
-      { term: "Flag argument", def: "A boolean parameter passed to a function that forces it to do two completely different things based on true/false.", lesson: 2, tags: ["smells"] }
+      { term: "Single responsibility", def: "The principle that a module (class or function) should have one and only one reason to change.", lesson: 2, tags: ["principles"] },
+      { term: "Flag argument", def: "A boolean parameter passed to a function that usually makes it do two different things based on true/false.", lesson: 2, tags: ["smells"] }
     ]
   },
   {
@@ -43,10 +43,10 @@ window.TeachGlossary = [
   {
     id: "code-smells", title: "Recognizing Code Smells",
     terms: [
-      { term: "Code smell", def: "A surface symptom in code that often indicates a deeper architectural or design weakness.", lesson: 5, tags: ["smells"] },
+      { term: "Code smell", def: "A surface symptom in code that often indicates a deeper design problem.", lesson: 5, tags: ["smells"] },
       { term: "Feature Envy", def: "A smell where a method seems more interested in the data of another class than the class it belongs to.", lesson: 5, tags: ["smells"] },
       { term: "Shotgun Surgery", def: "A smell where making one conceptual change requires making tiny edits across dozens of separate files.", lesson: 6, tags: ["smells"] },
-      { term: "Primitive Obsession", def: "The reluctance to create small domain types, instead using raw primitives (strings, ints) for complex concepts.", lesson: 6, tags: ["smells"] }
+      { term: "Primitive Obsession", def: "The reluctance to create small domain types, instead using raw primitives (strings, ints) for complex concepts.", lesson: 5, tags: ["smells"] }
     ]
   },
   {
@@ -54,7 +54,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Refactoring", def: "The process of restructuring existing computer code without changing its external observable behavior.", lesson: 7, tags: ["refactoring"] },
       { term: "Boy Scout Rule", def: "The practice of leaving the codebase cleaner than you found it on every task or commit.", lesson: 8, tags: ["craft"] },
-      { term: "Dead code", def: "Commented-out code, unused functions, or unreachable branches that clutter the repository.", lesson: 7, tags: ["hygiene"] },
+      { term: "Dead code", def: "Commented-out code, unused functions, or unreachable branches that clutter the repository.", lesson: 8, tags: ["hygiene"] },
       { term: "Technical debt", def: "The implied cost of future rework caused by choosing an easy solution now instead of a better approach.", lesson: 8, tags: ["craft"] }
     ]
   }

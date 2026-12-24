@@ -37,7 +37,7 @@ window.TeachGlossary = [
       { term: "Composition Root", def: "The single location in an application near the entry point where the entire object dependency graph is wired together.", lesson: 3, tags: ["patterns"] },
       { term: "Constructor injection", def: "The practice of supplying all required dependencies through a class constructor method.", lesson: 2, tags: ["injection"] },
       { term: "Method injection", def: "Passing a dependency as an argument to a specific method call rather than storing it in the constructor.", lesson: 4, tags: ["injection"] },
-      { term: "Service Locator", def: "An architectural antipattern where classes query a global registry to locate dependencies, obscuring couplings.", lesson: 4, tags: ["antipattern"] }
+      { term: "Service Locator", def: "A pattern where classes query a global registry to locate dependencies. Mark Seemann calls it an antipattern because it hides couplings.", lesson: 4, tags: ["antipattern"] }
     ]
   },
   {
