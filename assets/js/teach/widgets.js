@@ -33,6 +33,7 @@
        tests: [{ code: "assert same(rows, [('Ada', 5)])", message: "…" }]
      `rows` and `columns` are the last result, same() ignores the row order,
      query("SELECT …") reads the database after the learner's changes.
+     With `db` (the SQL that builds it) the lab gets a database of its own.
 
      For a web page with a live preview, add web: true. `starter` and `solution`
      have the boxes to show: { html, css, js }, or only some of them. Tests are
@@ -231,7 +232,8 @@
     if (!h || !cfg) return;
     h.innerHTML = "";
     h.classList.add("lab");
-    if (cfg.sql) cfg.db = SHOP_TABLES + "\n" + SHOP_ROWS;
+    var shop = cfg.sql && !cfg.db;
+    if (shop) cfg.db = SHOP_TABLES + "\n" + SHOP_ROWS;
     h.labConfig = cfg; // read by tools/browser-test.js
     var lesson = cfg.tests && cfg.tests.length && global.TeachLesson; // a lab with checks counts towards mastery
     if (lesson) lesson.hasLab();
@@ -281,12 +283,14 @@
       return box;
     }
     Object.keys(cfg.files || {}).forEach(function (name) { fileBox(name, cfg.files[name]); });
-    if (cfg.sql) {
+    if (shop) {
       /* only the names: users (id, name, …), orders (id, user_id → users.id, …) */
       fileBox("Tables and columns", SHOP_TABLES.replace(/CREATE TABLE | INTEGER| TEXT| PRIMARY KEY| NOT NULL|;/g, "")
         .replace(/ REFERENCES (\w+)\((\w+)\)/g, " → $1.$2")).open = true;
-      h.appendChild(el("p", "l-note", "This is SQLite. Changes you make stay until you press Reset database, press Stop or leave the page. " +
-        "The checks run your SQL on a fresh copy, so earlier changes do not affect them."));
+    }
+    if (cfg.sql) {
+      h.appendChild(el("p", "l-note", "This is SQLite. Changes you make stay until you press Reset database, press Stop or leave the page." +
+        (cfg.tests ? " The checks run your SQL on a fresh copy, so earlier changes do not affect them." : "")));
     }
 
     var view = el("div", "l-view");
@@ -333,7 +337,7 @@
       h.appendChild(sides);
       h.appendChild(el("p", "l-note", starter.js == null
         ? "The preview changes as you type." + (cfg.tests ? " Press Run to check your work." : "")
-        : "The preview changes as you type HTML and CSS. Press Run to run the JavaScript and check your work."));
+        : "The preview changes as you type HTML and CSS. Press Run to run the JavaScript" + (cfg.tests ? " and check your work." : ".")));
     }
 
     var actions = el("div", "l-actions");
@@ -455,10 +459,10 @@
 
     if (cfg.sql) button("Reset database", "quiet", function () {
       if (running) { go.click(); return; } // stopping also drops the database
-      if (global.PythonRunner) global.PythonRunner.resetDatabase();
+      if (global.PythonRunner) global.PythonRunner.resetDatabase(cfg.db);
       checks.innerHTML = "";
       counts.textContent = "";
-      out.textContent = "The database is back to its starting rows.";
+      out.textContent = shop ? "The database is back to its starting rows." : "The database is empty again.";
     });
 
     /* hints one at a time, then the solution */
