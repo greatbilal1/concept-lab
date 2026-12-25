@@ -171,6 +171,7 @@ const TESTS = {
     assert.strictEqual(await tab.run("document.querySelectorAll('.tq-why').length > 0"), true);
     await tab.run("document.querySelector('.tq-again').click()");
     assert.match(await tab.run("document.querySelector('.tq-score').textContent"), /^0 \//);
+    await tab.run("localStorage.clear()"); /* lucky answers master the lesson, which later tests start without */
   },
 
   "find the bug, predict the output and put in order can be answered and scored": async (tab) => {
