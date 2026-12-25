@@ -34,6 +34,11 @@
      `rows` and `columns` are the last result, same() ignores the row order,
      query("SELECT …") reads the database after the learner's changes.
 
+     For a web page with a live preview, add web: true. `starter` and `solution`
+     have the boxes to show: { html, css, js }, or only some of them. Tests are
+     JavaScript expressions that must be true, see web-runner.js:
+       tests: [{ code: "box('.card').width === 200", message: "…" }]
+
      TeachWidgets.trace("#sel", {
        code: ["x = 1", "x = x + 1", "print(x)"],
        steps: [ { line: 0, vars: { x: "1" } }, … ]
@@ -163,20 +168,20 @@
     });
   }
 
-  /* ---------- runnable lab: real Python, see python-runner.js ---------- */
+  /* ---------- runnable lab: see python-runner.js and web-runner.js ---------- */
 
   var HERE = document.currentScript ? document.currentScript.src.replace(/[^/]*$/, "") : "";
-  var runner = null;
+  var runners = {};
 
-  function loadRunner() {
-    runner = runner || new Promise(function (resolve, reject) {
+  function loadRunner(file, name) {
+    runners[file] = runners[file] || new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = HERE + "python-runner.js";
-      s.onload = function () { resolve(global.PythonRunner); };
-      s.onerror = reject;
+      s.src = HERE + file;
+      s.onload = function () { resolve(global[name]); };
+      s.onerror = function (e) { delete runners[file]; reject(e); };
       document.head.appendChild(s);
     });
-    return runner;
+    return runners[file];
   }
 
   /* The sample database of every SQL lab. Lessons' checks depend on these rows. */
@@ -227,14 +232,33 @@
     var d = document.body.dataset;
     var key = d.course && d.lesson ? "teachlab:" + d.course + ":lab:" + d.lesson + ":" + h.id : "";
 
+    /* A web lab has a box for each language and is saved as JSON; other labs have one box. */
+    var LANGUAGES = cfg.web ? { html: "HTML", css: "CSS", js: "JavaScript" } : { code: cfg.sql ? "SQL code" : "Python code" };
+    var boxes = {};
+
+    function read() {
+      if (!cfg.web) return boxes.code.value;
+      var code = {};
+      Object.keys(boxes).forEach(function (k) { code[k] = boxes[k].value; });
+      return code;
+    }
+    function write(code) {
+      Object.keys(boxes).forEach(function (k) { boxes[k].value = cfg.web ? code[k] : code; });
+    }
+    function changed() {
+      return Object.keys(boxes).some(function (k) { return boxes[k].value !== (cfg.web ? starter[k] : starter); });
+    }
     function saved() {
-      try { return key && localStorage.getItem(key); } catch (e) { return null; }
+      try {
+        var text = key && localStorage.getItem(key);
+        return text && cfg.web ? Object.assign({}, starter, JSON.parse(text)) : text;
+      } catch (e) { return null; }
     }
     function save() {
       try {
         if (!key) return;
-        if (ta.value === starter) localStorage.removeItem(key);
-        else localStorage.setItem(key, ta.value);
+        if (!changed()) localStorage.removeItem(key);
+        else localStorage.setItem(key, cfg.web ? JSON.stringify(read()) : read());
       } catch (e) { /* private mode */ }
     }
 
@@ -257,14 +281,34 @@
         "The checks run your SQL on a fresh copy, so earlier changes do not affect them."));
     }
 
-    var ta = document.createElement("textarea");
-    ta.value = saved() || starter;
-    ta.rows = Math.min(24, ta.value.split("\n").length + 1);
-    ta.spellcheck = false;
-    ta.setAttribute("autocapitalize", "off");
-    ta.setAttribute("aria-label", cfg.sql ? "SQL code" : "Python code");
-    ta.addEventListener("input", save);
-    h.appendChild(ta);
+    var view = el("div", "l-view");
+    var editor = cfg.web ? el("div", "l-code") : h;
+    var first = saved() || starter;
+    Object.keys(LANGUAGES).forEach(function (k) {
+      if (cfg.web && !(k in starter)) return;
+      var ta = document.createElement("textarea");
+      ta.value = cfg.web ? first[k] : first;
+      ta.rows = Math.min(24, ta.value.split("\n").length + 1);
+      ta.spellcheck = false;
+      ta.setAttribute("autocapitalize", "off");
+      ta.setAttribute("aria-label", LANGUAGES[k]);
+      ta.addEventListener("input", function () {
+        save();
+        if (cfg.web && k !== "js") refreshSoon();
+      });
+      boxes[k] = ta;
+      if (cfg.web) editor.appendChild(el("span", "l-lang", LANGUAGES[k])).setAttribute("aria-hidden", "true");
+      editor.appendChild(ta);
+    });
+    if (cfg.web) {
+      var sides = el("div", "l-web");
+      sides.appendChild(editor);
+      sides.appendChild(view);
+      h.appendChild(sides);
+      h.appendChild(el("p", "l-note", starter.js == null
+        ? "The preview changes as you type. Press Run to check your work."
+        : "The preview changes as you type HTML and CSS. Press Run to run the JavaScript and check your work."));
+    }
 
     var actions = el("div", "l-actions");
     function button(text, cls, act) {
@@ -287,53 +331,87 @@
     h.appendChild(help);
 
     var running = false;
+    var turn = 0;    // so a run that was replaced cannot write over the new one
+    var web = null;
+    var ranJs = first === starter ? starter.js : ""; // half-typed JavaScript never runs by itself
+
+    function engine() {
+      if (!cfg.web) return loadRunner("python-runner.js", "PythonRunner");
+      return loadRunner("web-runner.js", "WebRunner").then(function (runner) {
+        return (web = web || runner.mount(view));
+      });
+    }
+
+    function start(tests) {
+      var mine = ++turn;
+      var code = read();
+      if (cfg.web) code.js = ranJs;
+      out.textContent = "";
+      out.hidden = Boolean(cfg.web); // a web lab shows it only when there is text
+      var status = el("span", "l-status", "");
+      out.appendChild(status);
+      function show(node) {
+        if (mine !== turn) return;
+        status.textContent = "";
+        out.hidden = false;
+        out.insertBefore(node, status.parentNode ? status : null);
+      }
+
+      return engine().then(function (e) {
+        return e.run({ code: code, files: cfg.files, tests: tests, db: cfg.db }, {
+          onStatus: function (text) { status.textContent = text; },
+          onOutput: function (text) { show(document.createTextNode(text)); },
+          onTable: function (t) { show(resultTable(t)); }
+        });
+      }).catch(function () {
+        return { error: "The lab could not start. Reload the page and try again.", results: [] };
+      }).then(function (r) {
+        if (mine !== turn) return r;
+        status.remove();
+        if (r.error) {
+          if (out.textContent && !/\n$/.test(out.textContent)) show(document.createTextNode("\n"));
+          show(el("span", "l-err", r.error.trimEnd() + (cfg.web ? "\n" : "")));
+        } else if (!out.textContent && !cfg.web) {
+          out.textContent = cfg.sql ? "Done. There are no rows to show." : "The program ran and printed nothing.";
+        }
+        return r;
+      });
+    }
 
     var go = button("Run", null, function () {
-      if (running) { global.PythonRunner.stop(); return; }
+      if (running) {
+        var e = web || global.PythonRunner;
+        if (e) e.stop();
+        return;
+      }
       running = true;
       go.textContent = "Stop";
       go.classList.add("stop");
-      out.textContent = "";
       checks.innerHTML = "";
-      var status = el("span", "l-status", "");
-      out.appendChild(status);
-
-      loadRunner().then(function (py) {
-        return py.run({ code: ta.value, files: cfg.files, tests: cfg.tests, db: cfg.db }, {
-          onStatus: function (text) { status.textContent = text; },
-          onOutput: function (text) {
-            status.textContent = "";
-            out.insertBefore(document.createTextNode(text), status);
-          },
-          onTable: function (t) {
-            status.textContent = "";
-            out.insertBefore(resultTable(t), status);
-          }
-        });
-      }).catch(function () {
-        runner = null;
-        return { error: "The lab could not start. Reload the page and try again.", results: [] };
-      }).then(function (r) {
+      if (cfg.web) ranJs = read().js;
+      clearTimeout(timer);
+      start(cfg.tests).then(function (r) {
         running = false;
         go.textContent = "Run";
         go.classList.remove("stop");
-        status.remove();
-        if (r.error) {
-          if (out.textContent && !/\n$/.test(out.textContent)) out.appendChild(document.createTextNode("\n"));
-          out.appendChild(el("span", "l-err", r.error.trimEnd()));
-        } else if (!out.textContent) {
-          out.textContent = cfg.sql ? "Done. There are no rows to show." : "The program ran and printed nothing.";
-        }
         r.results.forEach(function (c) {
           checks.appendChild(el("li", c.ok ? "ok" : "no", (c.ok ? "✓ " : "✗ ") + c.message));
         });
       });
     });
 
+    var timer = 0;
+    function refreshSoon() {
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!running) start(); }, 400);
+    }
+    if (cfg.web) start();
+
     button(cfg.sql ? "Reset code" : "Reset", "quiet", function () {
-      if (ta.value !== starter && !global.confirm("Replace your code with the starting code?")) return;
-      ta.value = starter;
+      if (changed() && !global.confirm("Replace your code with the starting code?")) return;
+      write(starter);
       save();
+      if (cfg.web) { ranJs = starter.js; refreshSoon(); }
     });
 
     if (cfg.sql) button("Reset database", "quiet", function () {
@@ -349,7 +427,10 @@
     if (hints.length || cfg.solution) {
       var more = button("", "quiet", function () {
         if (shown < hints.length) help.appendChild(el("p", null, "Hint " + (shown + 1) + ": " + hints[shown]));
-        else help.appendChild(el("pre", null, cfg.solution));
+        else Object.keys(boxes).forEach(function (k) {
+          if (!cfg.web) help.appendChild(el("pre", null, cfg.solution));
+          else if (cfg.solution[k] != null) help.appendChild(el("pre", null, LANGUAGES[k] + "\n\n" + cfg.solution[k]));
+        });
         shown++;
         name();
       });
