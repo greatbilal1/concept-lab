@@ -7,6 +7,6 @@
 - [Errors](https://platform.claude.com/docs/en/api/errors) and [rate limits](https://platform.claude.com/docs/en/api/rate-limits)
 - [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Pricing](https://platform.claude.com/docs/en/about-claude/pricing)
-- [API key best practices](https://support.claude.com/en/articles/9767949-api-key-best-practices-keeping-your-keys-safe-and-secure)
+- [API key best practices](https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure)
 - [OWASP LLM05:2025, Improper Output Handling](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
 - [Python http.server](https://docs.python.org/3/library/http.server.html)

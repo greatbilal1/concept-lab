@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "autonomy", title: "Autonomy & Loops",
     terms: [
       { term: "AI Agent", def: "A system in which the model chooses its own next steps and tools to reach a goal.", as: ["agent"], lesson: 1, tags: ["agents","architecture"] },
-      { term: "ReAct Loop", def: "A pattern that interleaves reasoning, an action and the observation it produces.", as: ["ReAct"], lesson: 2, tags: ["agents","patterns"] },
+      { term: "ReAct Loop", def: "A pattern that interleaves reasoning, an action and the observation it produces.", as: ["ReAct"], lesson: 3, tags: ["agents","patterns"] },
       { term: "Agency", def: "How much of the choice of what to do next is left to the model rather than fixed in code.", as: ["decides"], lesson: 1, tags: ["theory","agents"] }
     ]
   },

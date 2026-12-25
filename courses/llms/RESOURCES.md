@@ -17,3 +17,8 @@
 - [Snell et al., Scaling Test-Time Compute](https://arxiv.org/abs/2408.03314)
 - [DeepSeek-AI, DeepSeek-R1](https://arxiv.org/abs/2501.12948)
 - [Holtzman et al., Neural Text Degeneration](https://arxiv.org/abs/1904.09751)
+- [Touvron et al., LLaMA](https://arxiv.org/abs/2302.13971)
+- [Turpin et al., Unfaithful Explanations in Chain-of-Thought](https://arxiv.org/abs/2305.04388)
+- [Hugging Face TRL, SFT Trainer](https://huggingface.co/docs/trl/sft_trainer)
+- [Claude Sonnet 5.6 migration guide](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)
+- [Claude docs glossary, temperature](https://platform.claude.com/docs/en/about-claude/glossary)
