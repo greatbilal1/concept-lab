@@ -122,9 +122,14 @@
     return html || "I couldn't find that on this site. Try one or two key words, such as <strong>recursion</strong> or <strong>SQL joins</strong>.";
   }
 
+  /** A saved setting, or "" when there is none or the browser blocks storage. */
+  function saved(area, key) {
+    try { return global[area].getItem(key) || ""; } catch (e) { return ""; }
+  }
+
   // The key is kept for this tab only, unless the learner asks to remember it.
   function getKey() {
-    return sessionStorage.getItem("labby_api_key") || localStorage.getItem("labby_api_key") || "";
+    return saved("sessionStorage", "labby_api_key") || saved("localStorage", "labby_api_key");
   }
 
   /** An API address must be https, or http on this computer. */
@@ -139,7 +144,7 @@
   }
 
   function apiUrl() {
-    return localStorage.getItem("labby_api_url") || "https://api.openai.com/v1/chat/completions";
+    return saved("localStorage", "labby_api_url") || "https://api.openai.com/v1/chat/completions";
   }
 
   /** An AI model is connected: there is a key, or the model runs on this computer. */
@@ -304,6 +309,7 @@
         align-items: center;
         justify-content: center;
       }
+      #chat-buddy-send:disabled { opacity: 0.5; cursor: default; }
       #chat-buddy-note {
         margin: 0;
         padding: 8px 12px;
@@ -438,11 +444,11 @@
 
     // Load saved settings
     cbApiUrl.value = apiUrl();
-    cbApiModel.value = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
+    cbApiModel.value = saved("localStorage", "labby_api_model") || "gpt-4o-mini";
     cbApiKey.value = getKey();
     var cbRemember = document.getElementById("cb-remember");
     var cbError = document.getElementById("cb-settings-error");
-    cbRemember.checked = Boolean(localStorage.getItem("labby_api_key"));
+    cbRemember.checked = Boolean(saved("localStorage", "labby_api_key"));
 
     // Model output is untrusted: escape first, then apply the small markdown subset.
     function formatReply(raw) {
@@ -469,6 +475,14 @@
       }
       messagesEl.appendChild(msg);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      return msg;
+    }
+
+    /** An error to show to the learner: the provider's own words when it sent some. */
+    function providerError(error, otherwise) {
+      var e = new Error((error && error.message) || (typeof error === "string" && error) || otherwise);
+      e.fromProvider = true;
+      return e;
     }
 
     toggleEl.addEventListener("click", function() {
@@ -515,21 +529,33 @@
         cbApiUrl.focus();
         return;
       }
-      cbError.textContent = "";
-      localStorage.setItem("labby_api_url", cbApiUrl.value.trim());
-      localStorage.setItem("labby_api_model", cbApiModel.value.trim());
-      localStorage.removeItem("labby_api_key");
-      sessionStorage.removeItem("labby_api_key");
-      if (cbApiKey.value.trim()) {
-        (cbRemember.checked ? localStorage : sessionStorage).setItem("labby_api_key", cbApiKey.value.trim());
+      try {
+        localStorage.setItem("labby_api_url", cbApiUrl.value.trim());
+        localStorage.setItem("labby_api_model", cbApiModel.value.trim());
+        localStorage.removeItem("labby_api_key");
+        sessionStorage.removeItem("labby_api_key");
+        if (cbApiKey.value.trim()) {
+          (cbRemember.checked ? localStorage : sessionStorage).setItem("labby_api_key", cbApiKey.value.trim());
+        }
+      } catch (e) {
+        cbError.textContent = "Your browser blocks saved data for this site, so these settings could not be saved. Allow it and try again.";
+        return;
       }
-      
+      cbError.textContent = "";
+
       showSettings(false);
       inputEl.focus();
       addMessage("Settings saved.", "bot");
     });
 
     var chatHistory = [];
+    var sendEl = document.getElementById("chat-buddy-send");
+    var replying = false; // one question at a time, so the history stays in order
+
+    function setReplying(on) {
+      if (on && document.activeElement === sendEl) inputEl.focus(); // a disabled button drops the focus
+      replying = sendEl.disabled = on;
+    }
 
     function getSystemPrompt() {
       var courseList = global.COURSES ? global.COURSES.map(function(c) {
@@ -552,12 +578,12 @@
     formEl.addEventListener("submit", async function(e) {
       e.preventDefault();
       var text = inputEl.value.trim();
-      if (!text) return;
+      if (!text || replying) return;
       inputEl.value = "";
       
       addMessage(text, "user");
 
-      var apiModel = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
+      var apiModel = saved("localStorage", "labby_api_model") || "gpt-4o-mini";
       var apiKey = getKey();
 
       // Without a key or a model on this computer, answer from the site itself.
@@ -566,10 +592,11 @@
         return;
       }
 
+      setReplying(true);
       chatHistory.push({ role: "user", content: text });
 
-      var loadingId = "msg-" + Date.now();
-      addMessage(null, "bot", "<div id='" + loadingId + "' class='cb-typing'><span></span><span></span><span></span></div>");
+      var bubble = addMessage(null, "bot", "<div class='cb-typing'><span></span><span></span><span></span></div>");
+      var botReply = "";
 
       try {
         // Looked up again for each question, so the conversation doesn't fill up with old lesson text.
@@ -588,21 +615,13 @@
           })
         });
 
-        var loadEl = document.getElementById(loadingId);
-        var msgContainer = loadEl ? loadEl.parentNode : null;
-
         if (!response.ok) {
-          var errData = await response.json();
-          if (msgContainer) msgContainer.textContent = "Oops! API Error: " + (errData.error ? errData.error.message : response.statusText);
-          chatHistory.pop();
-          return;
+          var errData = await response.json().catch(function () { return null; }); // some send a web page
+          throw providerError(errData && errData.error, "status " + response.status);
         }
 
-        if (msgContainer) msgContainer.innerHTML = "";
-        
         var reader = response.body.getReader();
         var decoder = new TextDecoder("utf-8");
-        var botReply = "";
         var pending = ""; // a network chunk can end mid-line; keep the tail
 
         while (true) {
@@ -613,30 +632,34 @@
           for (var i = 0; i < lines.length; i++) {
             var line = lines[i].trim();
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
-              try {
-                var parsed = JSON.parse(line.substring(6));
-                if (parsed.choices && parsed.choices[0].delta && parsed.choices[0].delta.content) {
-                  botReply += parsed.choices[0].delta.content;
-                  if (msgContainer) {
-                    msgContainer.innerHTML = formatReply(botReply) + '<span class="cb-cursor">|</span>';
-                    messagesEl.scrollTop = messagesEl.scrollHeight;
-                  }
-                }
-              } catch (e) {}
+              var parsed = null;
+              try { parsed = JSON.parse(line.substring(6)); } catch (e) { /* not a piece of the reply */ }
+              if (parsed && parsed.error) throw providerError(parsed.error, "unknown error");
+              var choice = parsed && parsed.choices && parsed.choices[0];
+              if (choice && choice.delta && choice.delta.content) {
+                botReply += choice.delta.content;
+                bubble.innerHTML = formatReply(botReply) + '<span class="cb-cursor">|</span>';
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+              }
             }
           }
           if (done) break;
         }
 
+        if (!botReply) throw providerError(null, "the answer was empty");
+
         // Finalize (remove cursor and save to history)
-        if (msgContainer) {
-          msgContainer.innerHTML = formatReply(botReply);
-        }
+        bubble.innerHTML = formatReply(botReply);
         chatHistory.push({ role: "assistant", content: botReply });
       } catch (err) {
-        var loadEl2 = document.getElementById(loadingId);
-        if (loadEl2) loadEl2.parentNode.innerHTML = "Oops! Network error connecting to the API. Are you offline or is the provider URL wrong?";
+        var problem = err.fromProvider ? "Oops! The AI provider reported a problem: " + err.message
+          : botReply ? "The connection was lost before the answer was finished. Please ask again."
+          : "Oops! Network error connecting to the API. Are you offline or is the provider URL wrong?";
+        bubble.innerHTML = (botReply ? formatReply(botReply) + "<br><br>" : "") + esc(problem);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
         chatHistory.pop();
+      } finally {
+        setReplying(false);
       }
     });
   }

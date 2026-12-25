@@ -191,6 +191,26 @@ const TESTS = {
     assert.strictEqual(await tab.run(steps + ".length"), 5);
   },
 
+  "fill in the blanks explains every answer": async (tab) => {
+    await tab.open("courses/rag/lessons/0001-why-llms-need-external-knowledge.html");
+    const names = await tab.run("[...document.querySelectorAll('#fill1 input')].map(i => i.getAttribute('aria-label'))");
+    assert.deepStrictEqual(names, ["Blank 1", "Blank 2", "Blank 3", "Blank 4"]);
+    await tab.run("document.querySelector('#fill1 input').value = 'memory'");
+    for (let press = 0; press < 2; press++) await tab.run("document.querySelector('#fill1 button').click()");
+    const whys = await tab.run("[...document.querySelectorAll('#fill1 .f-whys li')].map(n => n.textContent)");
+    assert.strictEqual(whys.length, 4);
+    assert.match(whys[0], /^Correct\. \S/);
+    assert.match(whys[1], /^Not quite\. \S/);
+  },
+
+  "a step-through shows HTML tags as text": async (tab) => {
+    const step = () => tab.run("(() => { const t = document.querySelector('.trace'); [...t.querySelectorAll('button')].pop().click(); return t.querySelector('.t-state').textContent; })()");
+    await tab.open("courses/web-accessibility/lessons/0001-why-accessibility-and-assistive-tech.html");
+    assert.match(await step(), /Generic <div> without/);
+    await tab.open("courses/html-dom/lessons/0003-the-dom-tree-representation.html");
+    assert.match(await step(), /<main><h1>Title/);
+  },
+
   "a finished lesson is remembered and shown on My progress": async (tab) => {
     await tab.open(LESSON);
     await tab.run("document.getElementById('markDone').click()");
@@ -199,6 +219,21 @@ const TESTS = {
     await tab.open("progress.html");
     assert.match(await tab.run("document.getElementById('progressPage').innerText"), /Data Structures[\s\S]*1 of 8/);
     assert.match(await tab.run("document.getElementById('continueCard').innerText"), /Continue where you left off/);
+  },
+
+  "after finishing a course, Continue offers another started one": async (tab) => {
+    const card = async (progress) => {
+      await tab.run("localStorage.clear(); localStorage.setItem('teachlab:last', '{\"course\":\"data-structures\",\"lesson\":8}');" +
+        "Object.entries(" + JSON.stringify(progress) + ").forEach(([id, done]) => localStorage.setItem('teachlab:' + id + ':progress', JSON.stringify(done)))");
+      await tab.open("progress.html");
+      return tab.run("(c => c.hidden ? '' : c.innerText)(document.getElementById('continueCard'))");
+    };
+    const all = [1, 2, 3, 4, 5, 6, 7, 8];
+    await tab.open("progress.html");
+    assert.match(await card({ "data-structures": all, rag: [1, 2] }), /RAG[\s\S]*Lesson 3/);
+    assert.strictEqual(await card({ "data-structures": all }), "");
+    assert.match(await card({ "data-structures": [1, 2], rag: [1] }), /Data Structures · Lesson 8/);
+    await tab.run("localStorage.clear()");
   },
 
   "progress can be reset, after asking": async (tab) => {
@@ -251,6 +286,18 @@ const TESTS = {
     await tab.run("sessionStorage.clear(); ['labby_api_url', 'labby_api_model'].forEach(k => localStorage.removeItem(k))");
   },
 
+  "Labby opens and answers when the browser blocks storage": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("document.getElementById('chat-buddy-container').remove(); window.TeachChatBuddy = false;" +
+      "for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new Error('storage is blocked'); } });" +
+      "var s = document.createElement('script'); s.src = 'assets/js/chat-buddy.js'; document.head.append(s)");
+    await tab.until("!!document.getElementById('chat-buddy-toggle')");
+    await tab.run("document.getElementById('chat-buddy-toggle').click(); document.getElementById('chat-buddy-input').value = 'What is recursion?'; document.getElementById('chat-buddy-send').click()");
+    await tab.until("/calling itself/.test(document.getElementById('chat-buddy-messages').innerText)");
+    await tab.run("document.querySelector('#chat-buddy-note button').click(); document.getElementById('chat-buddy-save-settings').click()");
+    assert.match(await tab.run("document.getElementById('cb-settings-error').textContent"), /could not be saved/);
+  },
+
   "a connected model gets the open lesson and what the site says": async (tab) => {
     await tab.open(LESSON);
     await tab.run("sessionStorage.setItem('labby_api_key', 'test'); window.sent = []; window.fetch = (url, o) => { sent.push(JSON.parse(o.body).messages);" +
@@ -274,6 +321,50 @@ const TESTS = {
     const second = await ask("why is that?", 2);
     assert.deepStrictEqual(second.map((m) => m.role), ["system", "user", "assistant", "user"]);
     assert.match(second[0].content, /FOUND ON THE SITE[\s\S]*[Rr]ecurs/, "a follow-up loses the topic");
+    await tab.run("sessionStorage.clear()");
+  },
+
+  "Labby says what went wrong when the AI provider fails": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("sessionStorage.setItem('labby_api_key', 'test'); document.getElementById('chat-buddy-toggle').click();" +
+      "window.piece = (o) => 'data: ' + JSON.stringify(o) + '\\n\\n'; window.hello = piece({ choices: [{ delta: { content: 'Half an' } }] })");
+    const fails = async (reply, expected) => {
+      await tab.run("window.fetch = async () => " + reply + "; document.getElementById('chat-buddy-input').value = 'What is recursion?'; document.getElementById('chat-buddy-send').click()");
+      const last = "[...document.querySelectorAll('#chat-buddy-messages .msg.bot')].slice(-1)[0]";
+      await tab.until(expected + ".test(" + last + ".innerText)");
+      assert.strictEqual(await tab.run("!!" + last + ".querySelector('.cb-cursor, .cb-typing, b')"), false, "it still looks busy, or shows the error as HTML");
+    };
+    await fails("new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(hello)); setTimeout(() => c.error(new Error('lost')), 100); } }))",
+      "/^Half an\\s+The connection was lost/");
+    await fails("new Response(piece({ error: { message: 'quota <b>exceeded</b>' } }))", "/problem: quota <b>exceeded<\\/b>/");
+    await fails("new Response('<html>Bad gateway</html>', { status: 502 })", "/problem: status 502/");
+    await fails("new Response(JSON.stringify({ error: { message: 'wrong key' } }), { status: 401 })", "/problem: wrong key/");
+    await fails("new Response('')", "/problem: the answer was empty/");
+    await fails("Promise.reject(new TypeError('offline'))", "/Network error/");
+    await tab.run("sessionStorage.clear()");
+  },
+
+  "Labby takes one question at a time and forgets a failed one": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("sessionStorage.setItem('labby_api_key', 'test'); document.getElementById('chat-buddy-toggle').click(); window.sent = [];" +
+      "window.fetch = (url, o) => { sent.push(JSON.parse(o.body).messages.slice(1).map(m => m.content)); return new Promise((ok, no) => { window.reply = (t) => ok(new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: t } }] }) + '\\n\\n')); window.failNow = () => no(new Error('x')); }); }");
+    const ask = (q) => tab.run("document.getElementById('chat-buddy-input').value = '" + q + "'; document.getElementById('chat-buddy-input-area').dispatchEvent(new Event('submit', { cancelable: true }))");
+    const free = "!document.getElementById('chat-buddy-send').disabled";
+    await ask("Q1");
+    await tab.until("sent.length === 1");
+    await ask("Q2");
+    assert.deepStrictEqual(await tab.run("[sent.length, " + free + ", document.getElementById('chat-buddy-input').value]"), [1, false, "Q2"]);
+    await tab.run("failNow()");
+    await tab.until(free);
+    await ask("Q2");
+    await tab.until("sent.length === 2");
+    await tab.run("reply('A2')");
+    await tab.until(free);
+    await ask("Q3");
+    await tab.until("sent.length === 3");
+    assert.deepStrictEqual(await tab.run("sent[2]"), ["Q2", "A2", "Q3"]);
+    await tab.run("reply('A3')");
+    await tab.until(free);
     await tab.run("sessionStorage.clear()");
   },
 
