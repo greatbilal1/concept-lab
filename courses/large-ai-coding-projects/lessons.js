@@ -25,8 +25,8 @@ window.TeachGlossary = [
   {
     id: "planning", title: "Planning & Scale",
     terms: [
-      { term: "Hierarchical Planning", def: "Planning in three sizes: milestones you could show a user, tasks you can check and commit, and steps inside a task.", lesson: 2, tags: ["planning","scale"] },
-      { term: "Milestone-Driven Execution", def: "Working through one checked piece at a time so a wrong guess is caught before more is built on it.", as: ["milestone"], lesson: 1, tags: ["methodology","scale"] },
+      { term: "Hierarchical Planning", def: "Planning in three sizes: milestones you could show a user, tasks you can check and commit, and steps inside a task.", as: ["milestone"], lesson: 2, tags: ["planning","scale"] },
+      { term: "Milestone-Driven Execution", def: "Working through one checked piece at a time so a wrong guess is caught before more is built on it.", as: ["checkable pieces"], lesson: 1, tags: ["methodology","scale"] },
       { term: "Compounding Error", def: "A wrong result being built on by later steps. If steps fail independently and nothing is checked, the chance of a clean run shrinks with each step.", as: ["builds on"], lesson: 1, tags: ["ai","math"] }
     ]
   },
@@ -35,13 +35,13 @@ window.TeachGlossary = [
     terms: [
       { term: "Git Worktree", def: "An extra folder attached to the same repository, with its own checked-out files and branch.", lesson: 3, tags: ["git","tooling"] },
       { term: "Checkpoint Development", def: "Committing a state that passes its check before a risky change, so there is a known place to return to.", as: ["checkpoint"], lesson: 4, tags: ["git","safety"] },
-      { term: "Ripcord Revert", def: "git reset --hard HEAD for tracked files, then git clean for untracked ones. Uncommitted work is lost, so preview with git clean -nd.", as: ["revert"], lesson: 4, tags: ["git","workflow"] }
+      { term: "Ripcord Revert", def: "git reset --hard HEAD for tracked files, then git clean for untracked ones. Uncommitted work is lost, so preview with git clean -nd.", as: ["git clean"], lesson: 4, tags: ["git","workflow"] }
     ]
   },
   {
     id: "lifecycle", title: "Lifecycle & State",
     terms: [
-      { term: "Context Reset", def: "Starting a fresh session with a short written handoff in place of the old conversation.", lesson: 5, tags: ["context","workflow"] },
+      { term: "Context Reset", def: "Starting a fresh session with a short written handoff in place of the old conversation.", as: ["fresh session"], lesson: 5, tags: ["context","workflow"] },
       { term: "Parallel Agent Workflow", def: "Several agents working at once, each in its own worktree, on tasks that change different files.", lesson: 6, tags: ["agents","concurrency"] },
       { term: "Contract", def: "An agreement about inputs, outputs and rules, written before the code.", lesson: 6, tags: ["contracts","architecture"] }
     ]
@@ -50,7 +50,7 @@ window.TeachGlossary = [
     id: "governance", title: "Truth & Craftsmanship",
     terms: [
       { term: "Source of Truth", def: "The shared CI run whose verdict says whether committed code passes the checks you wrote.", lesson: 7, tags: ["ci","quality"] },
-      { term: "Two-Correction Signal", def: "After the same correction fails twice, stop: clear and re-ask with what you learned, or type the fix yourself.", as: ["start over","fresh session"], lesson: 8, tags: ["workflow","heuristics"] }
+      { term: "Two-Correction Signal", def: "After the same correction fails twice, stop: clear and re-ask with what you learned, or type the fix yourself.", as: ["same thing twice"], lesson: 8, tags: ["workflow","heuristics"] }
     ]
   }
 ];

@@ -34,8 +34,7 @@ window.TeachGlossary = [
     id: "design", title: "Design & Principles",
     terms: [
       { term: "Refactoring", def: "Changing internal structure to make code easier to understand and cheaper to modify, without changing observable behaviour.", lesson: 4, tags: ["tdd","craft"] },
-      { term: "YAGNI", def: "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.", lesson: 3, tags: ["tdd","principles"] },
-      { term: "Test first", def: "Writing a failing test before the code that makes it pass.", lesson: 5, tags: ["tdd","architecture"] }
+      { term: "YAGNI", def: "You Aren't Gonna Need It: do not build a capability for a future need until the need is real. It does not excuse skipping refactoring or tests.", lesson: 3, tags: ["tdd","principles"] }
     ]
   },
   {
@@ -49,7 +48,7 @@ window.TeachGlossary = [
   {
     id: "quality", title: "Quality & Regressions",
     terms: [
-      { term: "Outside-in", def: "Building from the behaviour a user sees inward, adding collaborators as needed.", lesson: 5, tags: ["tdd","architecture"] },
+      { term: "Outside-in", def: "Building from the behaviour a user sees inward, adding collaborators as needed.", lesson: 6, tags: ["tdd","architecture"] },
       { term: "Refactor step", def: "The step after green where the code is tidied while the tests stay passing.", lesson: 4, tags: ["tdd","quality"] }
     ]
   }

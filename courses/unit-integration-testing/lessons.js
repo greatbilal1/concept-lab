@@ -34,7 +34,7 @@ window.TeachGlossary = [
     id: "doubles", title: "Mocks & Network Seams",
     terms: [
       { term: "Mock", def: "A test double that records the calls made to it, so the test can check them.", lesson: 3, tags: ["testing","http"] },
-      { term: "Seam", def: "A place where behaviour can be changed without editing the code at that place.", lesson: 4, tags: ["testing","patterns"] },
+      { term: "Seam", def: "A place where two parts meet and one side can be swapped. Michael Feathers defines it as a place where behaviour can be changed without editing the code there.", lesson: 4, tags: ["testing","patterns"] },
       { term: "Fake", def: "A simple working stand-in for a dependency, such as a dictionary in place of a table.", lesson: 2, tags: ["testing","mocks"] }
     ]
   },
