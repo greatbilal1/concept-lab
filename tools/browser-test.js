@@ -89,7 +89,12 @@ async function openBrowser() {
     };
     /** Wait until `js` is true in the page. */
     tab.until = async (js, ms = 5000) => {
-      for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await tab.run(js)) return;
+      for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) {
+        const yes = await tab.run(js).catch((e) => {
+          if (!/navigated or closed|context/.test(e.message)) throw e; /* the page is just changing: ask again */
+        });
+        if (yes) return;
+      }
       throw new Error("Timed out waiting for: " + js);
     };
     tab.open = async (file) => {
