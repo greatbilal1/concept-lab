@@ -1,6 +1,7 @@
 # Quiz template & author checklist
 
-Every lesson quiz must have **exactly 4 questions**, normally with **four options** each.
+Every lesson quiz must have **exactly 4 questions**, normally with **four options** each. At least
+one is [another type](#other-question-types): find the bug, predict the output or put in order.
 
 ---
 
@@ -29,8 +30,9 @@ TeachQuiz.mount("#quiz", [
     why: "Why the correct option is correct, and why the others are not."
   },
   {
-    q: "Fourth question?",
-    a: ["Option one here", "Option two here", "Option three here", "Option four here"],
+    q: "What does this code print?",
+    code: ["print(1 + 1)"],
+    a: ["11", "1 + 1", "an error", "2"],
     c: 3,
     why: "Why the correct option is correct, and why the others are not."
   }
@@ -117,14 +119,44 @@ different, and only one order may be right.
 
 ## Writing good options
 
-Keep the options plausible and parallel so the answer is not obvious:
+Every wrong option is a mistake someone really makes. If you cannot name the mistake, replace the
+option. Good places to look:
 
-- **Make every option a real candidate** — no throwaway distractors.
-- **Keep them similar in shape** — e.g. every option is
-  `"<subject> <verb> <object>"`.
+- **What a similar idea does.** The other values of the same property, the neighbouring function.
+- **What went wrong when you wrote the lab.** You just made the mistakes a learner will make.
+- **What people ask.** Open the forum questions and the "common mistakes" part of the docs.
+
+Before, from the old Flexbox lesson. The right answer is by far the longest, and nobody believes the
+last two:
+
+```js
+{
+  q: "What does 'justify-content: space-between' do in a flex container?",
+  a: ["Places the first item at the start edge, the last item at the end edge, and distributes remaining space evenly between items",
+      "Centers all items tightly in the middle of the container",
+      "Adds a 20-pixel border between every item",
+      "Hides all items except the first and last"],
+  c: 0
+}
+```
+
+After. Each wrong option is what another value of `justify-content` does:
+
+```js
+{
+  q: "A flex row is 300px wide and holds two 100px buttons. With justify-content: space-between, where does the spare 100px go?",
+  a: ["Between the two buttons", "Half before the first, half after the last", "Into three equal gaps", "After the second button"],
+  c: 0,
+  reasons: ["", "That is center.", "That is space-evenly.", "That is flex-start, which is how a row starts out."],
+  why: "space-between puts the first item at the start and the last at the end, so all the space left over is between them."
+}
+```
+
+Also:
+
+- **Do not let length give it away.** The right answer is the longest option in at most one question.
+- **Keep the options similar in shape,** such as `"<subject> <verb> <object>"`.
 - **Vary the correct answer's position** across the four questions.
-- **Do not let length give it away** — avoid one option being dramatically
-  longer or shorter than the others.
 
 ---
 
@@ -135,6 +167,9 @@ Run through this before considering a lesson or course done.
 **Quiz**
 - [ ] Exactly 4 questions.
 - [ ] Each question has four options (find the bug and put in order can differ).
+- [ ] At least one question is not plain multiple choice.
+- [ ] The right answer is the longest option in at most one question.
+- [ ] Every wrong option is a mistake you can name.
 - [ ] `c` points at the genuinely correct option.
 - [ ] Code in a question has been run, and does what the question says.
 - [ ] Every question has a `why`.

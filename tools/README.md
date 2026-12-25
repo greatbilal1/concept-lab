@@ -201,6 +201,7 @@ adding or updating Tabler icons.
 
 ## Lesson standard and quiz template
 
+To rebuild a course, follow [`REWRITE_GUIDE.md`](./REWRITE_GUIDE.md).
 See [`LESSON_STANDARD.md`](./LESSON_STANDARD.md) for what makes a lesson good
 enough to publish, and [`QUIZ_TEMPLATE.md`](./QUIZ_TEMPLATE.md) for a copy-paste quiz snippet and
 the full pre-commit checklist. Explainer animations follow [`EXPLAINER_STANDARD.md`](./EXPLAINER_STANDARD.md).
