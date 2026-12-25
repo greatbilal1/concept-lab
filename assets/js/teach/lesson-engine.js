@@ -12,6 +12,7 @@
      - GATING: a lesson is locked until the previous one is done
      - a "Mark lesson complete" control that unlocks the next one
      - the course map (prev / next / locked) in the footer
+     - the course page: progress, lesson list and reset
 
    A lesson opts in with:
 
@@ -280,6 +281,65 @@
     }).join("");
   }
 
+  /* ---------- course page ----------
+     courses/<id>/course.html: progress, the lesson list and reset. */
+  function renderCoursePage() {
+    var host = document.getElementById("lessonList");
+    var list = lessons();
+    if (!host || !list.length) return;
+
+    function two(n) { return String(n).padStart(2, "0"); }
+
+    function render() {
+      var done = list.filter(function (l) { return isDone(l.n); }).length;
+      var pct = Math.round((done / list.length) * 100) + "%";
+      document.getElementById("statDone").textContent = done;
+      document.getElementById("statTotal").textContent = list.length;
+      document.getElementById("hubFill").style.width = pct;
+      document.getElementById("miniFill").style.width = pct;
+      document.getElementById("miniPct").textContent = pct;
+
+      var next = list.find(function (l) { return !isDone(l.n); });
+      document.getElementById("hubLabel").textContent = next
+        ? "Next up: Lesson " + two(next.n) + " — " + next.title + "."
+        : "All lessons complete. Nice work.";
+      var start = document.getElementById("startBtn");
+      start.href = hrefFor((next || list[0]).file);
+      start.textContent = next ? "Continue Lesson " + two(next.n) + " →" : "Review from the start →";
+
+      var topics = [];
+      list.forEach(function (l) {
+        var t = topics.find(function (x) { return x.name === l.topic; });
+        if (!t) { t = { name: l.topic, items: [] }; topics.push(t); }
+        t.items.push(l);
+      });
+
+      host.innerHTML = topics.map(function (t) {
+        var cards = t.items.map(function (l) {
+          var unlocked = isUnlocked(l.n, list);
+          var state = isDone(l.n) ? "done" : (unlocked ? "open" : "locked");
+          var label = { done: "✓ Done", open: "Start", locked: "🔒 Locked" }[state];
+          var inner = '<span class="num">' + two(l.n) + "</span>" +
+            "<div><h3>" + l.title + "</h3><p>" + l.topic + "</p></div>" +
+            '<span class="state ' + state + '">' + label + "</span>";
+          return unlocked
+            ? '<a class="lesson-card" href="' + hrefFor(l.file) + '">' + inner + "</a>"
+            : '<span class="lesson-card locked">' + inner + "</span>";
+        }).join("");
+        return '<div class="topic"><div class="topic-head"><h2>' + t.name + '</h2><div class="line"></div>' +
+          '<span class="count">' + t.items.length + (t.items.length === 1 ? " lesson" : " lessons") + "</span></div>" + cards + "</div>";
+      }).join("");
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", function () {
+      if (confirm("Reset all lesson progress? This cannot be undone.")) {
+        clearProgress();
+        render();
+      }
+    });
+    render();
+  }
+
   /* ---------- course glossary ----------
      A course's reference glossary page is a shell: it declares
      <div id="courseGlossary"></div> and this renders the term list
@@ -450,6 +510,7 @@
     initProgress();
     renderFooterNav();
     renderCourseMap();
+    renderCoursePage();
     renderCourseGlossary();
     linkTerms();
   }

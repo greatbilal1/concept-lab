@@ -250,6 +250,23 @@ const TESTS = {
     await tab.run("localStorage.removeItem('labby_api_model')");
   },
 
+  "a course page shows progress, continues at the next lesson and can be reset": async (tab) => {
+    const page = "courses/data-structures/course.html";
+    const shown = () => tab.run("['statDone', 'miniPct', 'startBtn'].map(id => document.getElementById(id).textContent)" +
+      ".concat(document.querySelectorAll('.state.done').length, document.getElementById('startBtn').href.split('/').pop().slice(0, 4))");
+    await tab.open(page);
+    await tab.run("localStorage.setItem('teachlab:data-structures:progress', '[1, 2]')");
+    await tab.open(page);
+    const total = await tab.run("TeachLessons.length");
+    const started = ["2", Math.round(200 / total) + "%", "Continue Lesson 03 →", 2, "0003"];
+    assert.deepStrictEqual(await shown(), started);
+    await tab.run("window.confirm = () => false; document.getElementById('resetBtn').click()");
+    assert.deepStrictEqual(await shown(), started, "cancel erased progress");
+    await tab.run("window.confirm = () => true; document.getElementById('resetBtn').click()");
+    assert.deepStrictEqual(await shown(), ["0", "0%", "Continue Lesson 01 →", 0, "0001"]);
+    await tab.run("localStorage.removeItem('teachlab:data-structures:progress')");
+  },
+
   "search finds a lesson": async (tab) => {
     await tab.open("index.html");
     await tab.run("var s = document.getElementById('siteSearch'); s.focus(); s.value = 'stacks'; s.dispatchEvent(new Event('input'))");

@@ -37,7 +37,7 @@
   A course page links them with `../../../assets/…` (lessons/reference) or
   `../../assets/…` (the hub).
 - The lesson engine is course-agnostic: it reads `<body data-course="…">` for the
-  progress namespace and takes the manifest via `TeachLesson.init({ course, lessons })`.
+  progress namespace and the lesson list from the course's `lessons.js`.
 - The course hub is `./course.html`; it is the course's main page, and the hub
   card, paths, concepts and search all link to it. The older interactive page was
   removed on 25 December 2026 (LAB-235); `oop_interactive_course.html` only redirects here.

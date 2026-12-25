@@ -140,7 +140,8 @@ audits the hub, every lesson, and every reference page for:
   `#lessonNav`, `#courseMap`), `.lesson-back` → `../course.html`, the frozen
   script order, and a `TeachQuiz.mount("#quiz")` + `<div id="quiz">`
 - hub pages: `#lessonList`, `#statDone`, `#statTotal`, `#hubFill`, `#startBtn`,
-  and links to the course glossary + cheatsheet
+  links to the course glossary + cheatsheet, no styles or script of its own,
+  and a lesson time that matches the lessons
 - reference pages: `data-course`, a link back to `../course.html`, and (for
   glossaries) the manifest + engine scripts
 
