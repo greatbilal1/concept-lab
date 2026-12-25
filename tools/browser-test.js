@@ -111,7 +111,7 @@ async function openBrowser() {
     newTab,
     close: async () => {
       const gone = new Promise((r) => { proc.removeAllListeners("exit"); proc.on("exit", r); });
-      await send("Browser.close").catch(() => {});
+      send("Browser.close").catch(() => {}); /* Chrome can be gone before it answers, so wait for its exit instead */
       await gone;
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
@@ -929,5 +929,7 @@ async function main() {
   process.exitCode = failures.length ? 1 : 0;
 }
 
+/* Stopping before the end is a failure, until main() says otherwise. */
+process.exitCode = 1;
 /* Exit explicitly: Node can keep waiting on the closed browser connections. */
 main().then(() => process.exit(), (e) => { console.error(e); process.exit(1); });
