@@ -116,7 +116,7 @@ function render(c) {
       const steps = traceSteps(opts);
       opts = { label: opts.label, code: opts.code.replace(/\n+$/, "").split("\n"), steps };
     }
-    if (type === "lab") checkLab(opts);
+    if (type === "lab" && !opts.web) checkLab(opts); /* web labs need a browser: browser-test.js checks them */
     widgets.push(`  TeachWidgets.${type}("#${id}", ${JSON.stringify(opts, null, 2)});`);
     return `  <div id="${id}"></div>`;
   };

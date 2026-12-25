@@ -120,6 +120,20 @@ async function openBrowser() {
 
 const LESSON = "courses/data-structures/lessons/0003-stacks.html";
 
+/* Loops get a time limit in web labs. Text, names and valid code that only look like loops do not change. */
+global.window = global;
+require("../assets/js/teach/web-runner.js");
+for (const [code, safe] of [
+  ["\nwhile (x) y();", "\nwhile (__tick(2),x) y();"],
+  ["do { x++ } while (x < 3)", "do { x++ } while (__tick(1),x < 3)"],
+  ["for (;;) {}", "for (;__tick(1),true;) {}"],
+  ["for (let i = 0, f = () => { return 1; }; i < 2; i++) x();", "for (let i = 0, f = () => { return 1; };__tick(1), i < 2; i++) x();"],
+  ["for (const a of b) { c(a) }", "for (const a of b) {__tick(1); c(a) }"],
+  ["`${ (() => { while (1) {} })() } while (1)`", "`${ (() => { while (__tick(1),1) {} })() } while (1)`"],
+  ["r = /while \\(['\"`]/g; while (r) {}", "r = /while \\(['\"`]/g; while (__tick(1),r) {}"],
+  ...["// while (x)", "'for (;;)'", "a.while(1)", "o = { while(a) { return 1 } }", "for (const a of b) c(a)", "x = a / b / c"].map((same) => [same, same])
+]) assert.strictEqual(global.WebRunner.guard(code), safe);
+
 const TESTS = {
   "from a lesson you can search, see where you are and go home": async (tab) => {
     await tab.open("courses/data-structures/lessons/0001-arrays-the-default.html");
@@ -453,6 +467,71 @@ const TESTS = {
     assert.match(await tab.run("document.querySelector('#lab1 .l-help').innerText"), /Hint 1[\s\S]*Hint 2[\s\S]*return total/);
   },
 
+  "a web lab shows a live preview, checks it and keeps the code": async (tab) => {
+    const button = (name) => "[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "')";
+    const type = (language, code) => tab.run("var t = document.querySelector('#lab1 textarea[aria-label=" + language + "]'); t.value = " + JSON.stringify(code) + "; t.dispatchEvent(new Event('input'))");
+    const text = (sel) => tab.run("document.querySelector('#lab1 " + sel + "').textContent");
+    const run = async () => {
+      await tab.run(button("Run") + ".click()");
+      await tab.until("!!" + button("Run"), 15000);
+    };
+    const marks = () => tab.run("[...document.querySelectorAll('#lab1 .l-checks li')].map(li => li.className)");
+    const page = "courses/javascript-fundamentals/lessons/0003-functions-parameters-and-returns.html";
+
+    await tab.open(page);
+    await tab.until("document.querySelector('#lab1 .l-out').textContent === '20\\n'"); /* runs by itself at first */
+    await run();
+    assert.deepStrictEqual(await marks(), ["ok", "no", "no"]);
+    assert.strictEqual(await tab.run("document.querySelectorAll('#lab1 iframe').length"), 1, "the checking frame stays");
+    const solution = await tab.run("document.querySelector('#lab1').labConfig.solution.js");
+    await type("JavaScript", solution);
+    await run();
+    assert.deepStrictEqual(await marks(), ["ok", "ok", "ok"]);
+
+    /* the frame is not allowed near the site's data, or anything else outside it */
+    await tab.run("localStorage.setItem('teachlab:x:progress', '[7]')");
+    await type("JavaScript", ["() => localStorage.getItem('teachlab:x:progress')", "() => parent.localStorage", "() => parent.document.title",
+      "() => document.cookie", "() => { top.location = 'about:blank' }"].map((f) => "try { console.log('GOT', (" + f + ")()) } catch (e) { console.log(e.name) }").join("\n") +
+      "\nfetch('https://example.com').then(() => console.log('GOT'), () => console.log('no network'))");
+    await run();
+    await tab.until("/no network/.test(document.querySelector('#lab1 .l-out').textContent)");
+    assert.strictEqual(await text(".l-out"), "SecurityError\n".repeat(5) + "no network\n");
+    await tab.run("localStorage.removeItem('teachlab:x:progress')");
+
+    /* errors name the line; endless loops end, even when the code catches errors */
+    await type("JavaScript", "let a = 1;\n\nmissing();");
+    await run();
+    assert.match(await text(".l-out"), /missing is not defined.*line 3/);
+    for (const loop of ["while (true) {}", "for (;;) { try { x } catch (e) {} }", "do {} while (1)", "const l = [1]; for (const x of l) { l.push(x); }", "(async () => { while (1) { await 0; } })()"]) {
+      await type("JavaScript", "console.log('before');\n" + loop);
+      await run();
+      assert.match(await text(".l-out"), /^before\nStopped: the loop on line 2 was still going after 2 seconds/, loop);
+    }
+    /* an endless regular expression has no loop to limit, but Stop still works */
+    await type("JavaScript", "/^(a+)+$/.test('a'.repeat(60) + 'b')");
+    await tab.run(button("Run") + ".click()");
+    await tab.until("!!" + button("Stop"));
+    await tab.run(button("Stop") + ".click()");
+    await tab.until("!!" + button("Run"));
+    assert.match(await text(".l-out"), /Stopped/);
+
+    await tab.open(page);
+    assert.match(await tab.run("document.querySelector('#lab1 textarea[aria-label=JavaScript]').value"), /repeat/, "the code was not kept");
+    await tab.run("window.confirm = () => true; " + button("Reset") + ".click()");
+    assert.match(await tab.run("document.querySelector('#lab1 textarea[aria-label=JavaScript]').value"), /^const prices/);
+    assert.strictEqual(await tab.run("localStorage.getItem('teachlab:javascript-fundamentals:lab:3:lab1')"), null);
+    await tab.until("document.querySelector('#lab1 .l-out').textContent === '20\\n'");
+    for (const name of ["Hint", "Hint", "Hint", "Show solution"]) await tab.run(button(name) + ".click()");
+    assert.match(await tab.run("document.querySelector('#lab1 .l-help').innerText"), /Hint 3[\s\S]*JavaScript[\s\S]*discount = 0/);
+
+    /* HTML and CSS show while typing, but not half-typed JavaScript */
+    await type("JavaScript", "console.log('not yet')");
+    await type("HTML", "<p id=total></p><script>1</script>");
+    await tab.until("/inside the HTML does not run/.test(document.querySelector('#lab1 .l-out').textContent)");
+    assert.doesNotMatch(await text(".l-out"), /not yet/);
+    await tab.run(button("Reset") + ".click()");
+  },
+
   "a SQL lab shows rows, keeps changes until reset and checks a fresh copy": async (tab) => {
     const button = (name) => "[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "')";
     const run = async (sql) => {
@@ -500,9 +579,11 @@ async function main() {
   /* Every lab: the starting code runs, does not pass its own checks, and the solution does. */
   async function runLabs(tab) {
     await tab.open(labs[0].file);
-    await tab.run("var s = document.createElement('script'); s.src = '../../../assets/js/teach/python-runner.js'; document.head.append(s)");
-    await tab.until("!!window.PythonRunner");
-    const run = (job) => tab.run("PythonRunner.resetDatabase(); PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {}, onTable() {} })");
+    await tab.run("for (const f of ['python', 'web']) { const s = document.createElement('script'); s.src = '../../../assets/js/teach/' + f + '-runner.js'; document.head.append(s) }");
+    await tab.until("!!window.PythonRunner && !!window.WebRunner");
+    const web = (job) => tab.run("document.querySelector('#labHost') || document.body.append(Object.assign(document.createElement('div'), { id: 'labHost' }));" +
+      "window.webLab = window.webLab || WebRunner.mount(document.querySelector('#labHost')); webLab.run(" + JSON.stringify(job) + ", { onOutput() {} })");
+    const run = (job) => job.web ? web({ ...job, code: { ...job.starter, ...job.code } }) : tab.run("PythonRunner.resetDatabase(); PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {}, onTable() {} })");
     for (const { file, cfg } of labs) {
       const start = await run({ ...cfg, code: cfg.starter });
       if (start.error) failures.push(file + "\n      the lab's starting code fails: " + start.error);

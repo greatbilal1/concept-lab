@@ -51,4 +51,6 @@ official docs and label it with `# Needs:`.
 
 Labs run in the browser, which cannot start threads or processes: no `threading`, `multiprocessing` or `subprocess` in a lab. Force an overlap with `yield` instead. The local lab check does not catch this; `tools/browser-test.js` does.
 
+For HTML, CSS and JavaScript use a web lab: `web: true`, with `starter` and `solution` as `{ html, css, js }`. Leave out the boxes the lab does not need. Each test is a JavaScript expression that must be true, for example `{ code: "near(box('.card').width, 200)", message: "The card is 200px wide" }`. `assets/js/teach/web-runner.js` lists what tests can use. The preview is about 340px wide on a laptop and 290px on a phone, so compare elements with each other, not with the window. Check the lab with `node tools/browser-test.js courses/<id>/lessons/<file>.html`.
+
 Glossary terms must be words the lessons use: the first use in each lesson links to the definition. If a lesson words it differently, add `as: ["that word"]` to the term. After changing terms, run `node tools/build-glossary.js`.
