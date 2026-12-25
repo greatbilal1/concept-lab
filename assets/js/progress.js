@@ -46,7 +46,7 @@
     return COURSES.filter(function (c) { return c.id === id; })[0];
   }
 
-  function hrefOf(id, lesson) { return "courses/" + id + "/lessons/" + lesson[1]; }
+  function hrefOf(id, lesson) { return global.Urls.lesson(id, lesson[1]); }
 
   /** The lesson to open next: the last one opened, or the next unfinished one after it. */
   function nextLesson() {
@@ -99,7 +99,7 @@
     var html = '<p class="pg-sum"><b>' + lessons + "</b> " + (lessons === 1 ? "lesson" : "lessons") + " finished · <b>" +
       finished + "</b> " + (finished === 1 ? "course" : "courses") + " finished</p><h2>Courses</h2><ul class=\"pg-list\">" +
       started.map(function (x) {
-        return '<li><a href="courses/' + esc(x.c.id) + '/course.html">' + esc(x.c.title) + "</a>" + bar(x.done, x.total) + "</li>";
+        return '<li><a href="' + esc(global.Urls.map(x.c.id)) + '">' + esc(x.c.title) + "</a>" + bar(x.done, x.total) + "</li>";
       }).join("") + "</ul>";
 
     var paths = (global.PATHS || []).map(function (p) {

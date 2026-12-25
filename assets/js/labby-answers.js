@@ -85,16 +85,16 @@
       title.forEach(function (w) { TITLE_WORDS[w.stem] = TITLE_WORDS[w.stem] || w.raw; });
       DOCS.push(doc);
     }
-    var hrefs = {};
+    var courses = {};
     var courseWords = {};
     (global.COURSES || []).forEach(function (c) {
-      hrefs[c.id] = c.glossary;
+      courses[c.id] = c;
       courseWords[c.id] = setOf(wordsOf(c.title));
       if (c.status !== "live") return;
-      add({ kind: "Course", title: c.title, text: c.desc, sub: "Course · " + c.level, href: c.href, course: c.id }, c.title,
+      add({ kind: "Course", title: c.title, text: c.desc, sub: "Course · " + c.level, href: global.Urls.course(c), course: c.id }, c.title,
         [c.desc, (c.chips || []).join(" "), (c.tags || []).join(" ")].join(" "));
       ((global.LESSONS || {})[c.id] || []).forEach(function (l) {
-        var href = "courses/" + c.id + "/lessons/" + l[1];
+        var href = global.Urls.lesson(c.id, l[1]);
         var parts = ((global.PASSAGES || {})[c.id] || {})[l[0]] || [];
         add({ kind: "Lesson", title: l[2], sub: c.title + " · Lesson " + l[0], href: href, course: c.id }, l[2],
           parts.map(function (p) { return p.join(" "); }).join(" "), c.title);
@@ -107,7 +107,7 @@
     });
     (global.GLOSSARY || []).forEach(function (g) {
       add({ kind: "Term", title: g.term, text: g.def, course: g.course, courseWords: courseWords[g.course] || {},
-        href: hrefs[g.course] ? hrefs[g.course] + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-")) : "glossary.html" }, g.term, g.def);
+        href: global.Urls.term(courses[g.course], g.term) }, g.term, g.def);
     });
   }
 

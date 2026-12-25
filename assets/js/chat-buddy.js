@@ -66,6 +66,7 @@
       global.GLOSSARY || loadScript("data/glossary.js"),
       global.LESSONS || loadScript("data/lessons.js"),
       global.PASSAGES || loadScript("data/passages.js"),
+      global.Urls || loadScript("assets/js/urls.js"),
       global.LabbyAnswers || loadScript("assets/js/labby-answers.js")
     ]).then(function () {
       return Boolean(global.COURSES && global.GLOSSARY && global.LESSONS && global.PASSAGES && global.LabbyAnswers);

@@ -29,21 +29,8 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  /* Resolve a course id to its page href, matching render.js. */
-  function hrefOf(id) {
-    var list = global.COURSES || [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) return list[i].href || (id + ".html");
-    }
-    return id + ".html";
-  }
-
-  /* A term's definition on its course glossary page; the anchor matches lesson-engine.js. */
-  function termHref(g) {
-    var course = (global.COURSES || []).filter(function (c) { return c.id === g.course; })[0];
-    return course && course.glossary
-      ? course.glossary + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-"))
-      : "glossary.html";
+  function courseById(id) {
+    return (global.COURSES || []).filter(function (c) { return c.id === id; })[0] || { id: id };
   }
 
   /* ---------- index building ---------- */
@@ -60,9 +47,10 @@
 
   function buildIndex() {
     INDEX = [];
+    if (!global.Urls) return; /* lesson pages: load() fetches it, then builds again */
 
     (global.COURSES || []).forEach(function (c) {
-      var href = c.status === "live" ? hrefOf(c.id) : "#courses";
+      var href = c.status === "live" ? global.Urls.course(c) : "#courses";
       addEntry(
         "Course",
         c.title,
@@ -79,13 +67,13 @@
           "Lesson",
           l[2],
           c.title + " · Lesson " + l[0] + (c.draft ? " · Draft" : ""),
-          "courses/" + c.id + "/lessons/" + l[1]
+          global.Urls.lesson(c.id, l[1])
         );
       });
     });
 
     (global.GLOSSARY || []).forEach(function (g) {
-      var href = termHref(g);
+      var href = global.Urls.term(courseById(g.course), g.term);
       addEntry("Glossary", g.term, g.short || g.def || "", href, g.def || g.short || "");
     });
   }
@@ -136,6 +124,7 @@
   function load() {
     if (!ready) {
       ready = Promise.all([
+        global.Urls || loadScript("assets/js/urls.js"),
         global.COURSES || loadScript("data/courses.js"),
         global.GLOSSARY || loadScript("data/glossary.js"),
         global.LESSONS || loadScript("data/lessons.js")
