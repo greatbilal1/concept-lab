@@ -237,8 +237,8 @@ const TESTS = {
     assert.strictEqual(await wide(), 900);
     assert.strictEqual(await tab.run("(f => f.right <= " + lab + ".querySelector('.l-view').getBoundingClientRect().right + 1)(" + lab + ".querySelector('iframe').getBoundingClientRect())"), true, "the wide preview does not fit in its box");
     await press("Run");
-    await tab.until(lab + ".querySelectorAll('.l-checks li').length === 7", 20000);
-    assert.strictEqual(await marks(), "no no ok ok no ok no", "the checks do not run at their own widths");
+    await tab.until(lab + ".querySelectorAll('.l-checks li').length === 8", 20000);
+    assert.strictEqual(await marks(), "no no ok ok no ok no no", "the checks do not run at their own widths");
     assert.strictEqual(await tab.run("document.querySelector('.lab .l-actions button').hidden"), true, "an example without checks has a Run button");
   },
 
