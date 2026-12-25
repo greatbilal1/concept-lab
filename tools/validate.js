@@ -157,6 +157,11 @@ if (!fs.existsSync(lessonIndex.OUT) || fs.readFileSync(lessonIndex.OUT, "utf8") 
   fail("data/lessons.js is out of date: run node tools/build-lesson-index.js");
 }
 
+const passages = require("./build-passages.js");
+if (!fs.existsSync(passages.OUT) || fs.readFileSync(passages.OUT, "utf8") !== passages.build()) {
+  fail("data/passages.js is out of date: run node tools/build-passages.js");
+}
+
 /* ---------- references ---------- */
 
 function checkRefs(course, field) {
