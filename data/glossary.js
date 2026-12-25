@@ -9794,7 +9794,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Seam",
-    "def": "A place where behaviour can be changed without editing the code at that place.",
+    "def": "A place where two parts meet and one side can be swapped. Michael Feathers defines it as a place where behaviour can be changed without editing the code there.",
     "course": "unit-integration-testing",
     "section": "doubles",
     "tags": [
@@ -9920,16 +9920,6 @@ window.GLOSSARY = [
     "tags": [
       "tdd",
       "principles"
-    ]
-  },
-  {
-    "term": "Test first",
-    "def": "Writing a failing test before the code that makes it pass.",
-    "course": "tdd",
-    "section": "design",
-    "tags": [
-      "tdd",
-      "architecture"
     ]
   },
   {
