@@ -26,6 +26,8 @@
        gives reasons, one for each wrong option
      - every lesson's inline script parses
      - trace values are plain text, without HTML codes
+     - the pages at the old addresses of moved courses are current,
+       and the sitemap leaves them out
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
        links its primary source
@@ -155,6 +157,20 @@ if (nums.length) {
 }
 
 /* ---------- lesson index ---------- */
+
+/* moved courses: the pages at the old addresses are current, and only the new ones are in the sitemap */
+const moved = require("./build-moved.js");
+try {
+  const sitemap = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
+  const pages = moved.build(ROOT);
+  Object.entries(pages).forEach(([file, html]) => {
+    const full = path.join(ROOT, file);
+    if (!fs.existsSync(full) || fs.readFileSync(full, "utf8") !== html) fail(file + " is out of date: run node tools/build-moved.js");
+    if (sitemap.includes("/" + file + "<")) fail("sitemap.xml lists the old address " + file + ": run node tools/build-sitemap.js");
+  });
+} catch (e) {
+  fail(e.message);
+}
 
 const lessonIndex = require("./build-lesson-index.js");
 if (!fs.existsSync(lessonIndex.OUT) || fs.readFileSync(lessonIndex.OUT, "utf8") !== lessonIndex.build()) {

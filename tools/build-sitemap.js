@@ -28,7 +28,8 @@ addUrl("progress.html", "0.4", "monthly");
 
 // 100 Courses
 const coursesDir = path.join(ROOT, "courses");
-const courses = fs.readdirSync(coursesDir).filter(f => fs.statSync(path.join(coursesDir, f)).isDirectory()).sort();
+const { MOVED } = require("./build-moved.js").load(ROOT);
+const courses = fs.readdirSync(coursesDir).filter(f => !MOVED[f] && fs.statSync(path.join(coursesDir, f)).isDirectory()).sort();
 
 for (const c of courses) {
   const cDir = path.join(coursesDir, c);

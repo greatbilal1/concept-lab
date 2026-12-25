@@ -31,8 +31,22 @@ Read [LESSON_STANDARD.md](LESSON_STANDARD.md) first. You write content files; th
   support. Write "(checked 24 December 2026)" next to the claim, with the link you checked. Better
   still, teach the part that does not change.
 
-Keep the lesson files' names, numbers and titles: links and saved progress depend on them. Courses
-that merge need redirects first (LAB-128).
+Keep the lesson files' names, numbers and titles: links and saved progress depend on them.
+
+## When courses merge or retire
+
+1. Give the merged course **an id that no old course had**. Progress is saved by course id, so with
+   an old id, finished old lessons would count as finished new ones.
+2. Build the new course, then take the old ones out of `data/courses.js`, the paths, the glossary
+   and the `prereq` and `related` lists. Run `node tools/build-lesson-index.js`.
+3. Add each old course to `data/moved.js`: its title, the new course, and which new lesson replaces
+   each old one. The file explains the format.
+4. Run `node tools/build-moved.js`. It **replaces the old course's folder** with small pages that
+   lead to the new ones.
+5. Run `node tools/build-sitemap.js`, then `node tools/validate.js`.
+
+Learners then see the old course under "Done before the rebuild" on My progress. It never counts for
+the new course.
 
 ## Running the tools
 

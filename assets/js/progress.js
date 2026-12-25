@@ -19,6 +19,9 @@
 
   var QUIZ_MAX = 4;
   var COURSES = global.COURSES || [];
+  var MOVED = global.MOVED || {}; // merged and retired courses; only the progress page loads them
+  /* every course that can have saved progress */
+  var IDS = COURSES.map(function (c) { return c.id; }).concat(Object.keys(MOVED));
 
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -32,7 +35,10 @@
     localStorage.setItem("teachlab:" + key, JSON.stringify(value));
   }
 
-  function lessonsOf(id) { return (global.LESSONS || {})[id] || []; }
+  function lessonsOf(id) {
+    if (MOVED[id]) return Object.keys(MOVED[id].lessons).map(function (file) { return [parseInt(file, 10), file]; });
+    return (global.LESSONS || {})[id] || [];
+  }
 
   function hasLesson(id, n) {
     return lessonsOf(id).some(function (l) { return l[0] === n; });
@@ -125,13 +131,28 @@
       esc(next.course.title) + " · Lesson " + next.lesson[0] + "</span></a>";
   }
 
+  /* Lessons finished in courses that were merged or retired since. They never count for the new course. */
+  function beforeRebuild() {
+    var rows = Object.keys(MOVED).filter(function (id) { return doneIn(id).length; }).map(function (id) {
+      var done = doneIn(id).length;
+      var total = lessonsOf(id).length;
+      var to = courseById(MOVED[id].to);
+      return "<li><span>" + esc(MOVED[id].title) + (to ? ' · now part of <a href="' + esc(global.Urls.map(to.id)) + '">' + esc(to.title) + "</a>" : " · retired") +
+        '</span><span class="pg-num">' + (done === total ? "✓ All " + total + " lessons" : done + " of " + total + " lessons") + "</span></li>";
+    });
+    return rows.length ? '<h2>Done before the rebuild</h2><p class="pg-note">We rebuilt these courses with new lessons. What you finished stays here, ' +
+      'and does not count towards the new course.</p><ul class="pg-list pg-before">' + rows.join("") + "</ul>" : "";
+  }
+
   function renderPage(host) {
     var started = COURSES.map(function (c) {
       return { c: c, done: doneIn(c.id).length, mastered: masteredIn(c.id).length, total: lessonsOf(c.id).length };
     }).filter(function (x) { return x.done; });
 
+    var before = beforeRebuild();
+
     if (!started.length) {
-      host.innerHTML = '<p class="pg-empty">Nothing finished yet. Press "Mark lesson complete" at the end of a lesson and it shows up here. ' +
+      host.innerHTML = before || '<p class="pg-empty">Nothing finished yet. Press "Mark lesson complete" at the end of a lesson and it shows up here. ' +
         'New to this? <a href="courses/how-computers-work/course.html">Start with How Computers Work</a> or ' +
         '<a href="index.html#paths">pick a learning path</a>.</p>';
       return;
@@ -161,21 +182,21 @@
           return '<li><a href="index.html#paths">' + esc(x.p.title) + "</a>" + bar(x) + "</li>";
         }).join("") + "</ul>";
     }
-    host.innerHTML = html;
+    host.innerHTML = html + before;
   }
 
   /* ---------- backup and restore ---------- */
 
   function exportData() {
     var out = { app: "concept-lab", version: 1, progress: {}, quiz: {}, mastery: {} };
-    COURSES.forEach(function (c) {
-      var done = doneIn(c.id);
-      if (done.length) out.progress[c.id] = done;
-      var records = masteryOf(c.id);
-      if (Object.keys(records).length) out.mastery[c.id] = records;
-      lessonsOf(c.id).forEach(function (l) {
-        var best = read(c.id + ":quiz:" + l[0]);
-        if (best) (out.quiz[c.id] = out.quiz[c.id] || {})[l[0]] = best;
+    IDS.forEach(function (id) {
+      var done = doneIn(id);
+      if (done.length) out.progress[id] = done;
+      var records = masteryOf(id);
+      if (Object.keys(records).length) out.mastery[id] = records;
+      lessonsOf(id).forEach(function (l) {
+        var best = read(id + ":quiz:" + l[0]);
+        if (best) (out.quiz[id] = out.quiz[id] || {})[l[0]] = best;
       });
     });
     return out;
@@ -190,30 +211,30 @@
       throw new Error("That file is not a Concept Lab backup.");
     }
     var count = 0;
-    COURSES.forEach(function (c) {
-      var incoming = Array.isArray(data.progress[c.id]) ? data.progress[c.id] : [];
-      var done = doneIn(c.id);
+    IDS.forEach(function (id) {
+      var incoming = Array.isArray(data.progress[id]) ? data.progress[id] : [];
+      var done = doneIn(id);
       incoming.forEach(function (n) {
-        if (!hasLesson(c.id, n)) return;
+        if (!hasLesson(id, n)) return;
         count++;
         if (done.indexOf(n) === -1) done.push(n);
       });
 
-      var records = (data.mastery && data.mastery[c.id]) || {};
-      var mine = masteryOf(c.id);
-      lessonsOf(c.id).forEach(function (l) {
+      var records = (data.mastery && data.mastery[id]) || {};
+      var mine = masteryOf(id);
+      lessonsOf(id).forEach(function (l) {
         if (!records[l[0]]) return;
         var r = mine[l[0]] = mergeRecords(records[l[0]], mine[l[0]] || {});
         if (r.mastered && done.indexOf(l[0]) === -1) done.push(l[0]);
       });
-      if (Object.keys(mine).length) write(c.id + ":mastery", mine);
-      if (done.length) write(c.id + ":progress", done.sort(function (a, b) { return a - b; }));
+      if (Object.keys(mine).length) write(id + ":mastery", mine);
+      if (done.length) write(id + ":progress", done.sort(function (a, b) { return a - b; }));
 
-      var scores = (data.quiz && data.quiz[c.id]) || {};
-      lessonsOf(c.id).forEach(function (l) {
+      var scores = (data.quiz && data.quiz[id]) || {};
+      lessonsOf(id).forEach(function (l) {
         var score = scores[l[0]];
         if (Number.isInteger(score) && score > 0 && score <= QUIZ_MAX) {
-          write(c.id + ":quiz:" + l[0], Math.max(score, read(c.id + ":quiz:" + l[0]) || 0));
+          write(id + ":quiz:" + l[0], Math.max(score, read(id + ":quiz:" + l[0]) || 0));
         }
       });
     });
