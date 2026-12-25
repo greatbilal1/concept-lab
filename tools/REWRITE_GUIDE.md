@@ -1,20 +1,48 @@
-# Rewriting a draft course
+# Rebuilding a course
 
 Read [LESSON_STANDARD.md](LESSON_STANDARD.md) first. You write content files; the script writes the pages.
 
-## Method
+## The six steps
 
-1. Pick one small example for the whole course, whose failures show when the code runs.
-2. Find a source you have actually opened for each claim. Drop numbers and "always" rules with no source.
-3. Write one content file per lesson, outside the repo, and run `node tools/write-lesson.js <file>`.
-4. Rewrite `courses/<course>/reference/*.html` (cheat sheet), the `TeachGlossary` definitions in
+1. **Outline eight lessons and one running example for the whole course.** Every lesson adds to
+   the same thing, and its failures show when the learner runs it. CSS uses one recipe page that
+   starts unstyled and ends responsive.
+2. **Write one lesson and score it** against the standard. Fix the approach before you write more.
+3. **Write the other seven, running every code sample.** Find a source you have actually opened for
+   each claim. Drop numbers and "always" rules with no source.
+4. **Write quiz options from mistakes people really make.** See
+   [QUIZ_TEMPLATE.md](QUIZ_TEMPLATE.md#writing-good-options).
+5. **Give it to a second reader who did not write it.** They check the facts and try every lab, with
+   the [checklist](LESSON_STANDARD.md#the-second-readers-checklist).
+6. **Merge one course per pull request,** with the second reader's scores in the description.
+
+## What each lesson needs
+
+- **500-800 words** and one primary source.
+- **Something the learner changes.** Ask for a prediction, then let them change the example and see
+  what happens. Reading a trace is not enough by itself.
+- **Practice.** At least half the lessons need a lab; `validate.js` checks this. Where there is
+  no code to write, use a judgement lab: find the false claim in an AI answer, grade five outputs,
+  pick the safer permission, repair a vague spec. Give each one an answer you can defend, and say why.
+  The judgement lab is not built yet (LAB-221). Until then, ask it as a `predict`.
+- **Four quiz questions** with a specific `why`. At least one is not plain multiple choice, and the
+  right answer is the longest option in at most one.
+- **A date on anything that goes stale:** prices, limits, versions, model names, laws, browser
+  support. Write "(checked 24 December 2026)" next to the claim, with the link you checked. Better
+  still, teach the part that does not change.
+
+Keep the lesson files' names, numbers and titles: links and saved progress depend on them. Courses
+that merge need redirects first (LAB-128).
+
+## Running the tools
+
+1. Write one content file per lesson, outside the repo, and run `node tools/write-lesson.js <file>`.
+2. Rewrite `courses/<course>/reference/*.html` (cheat sheet), the `TeachGlossary` definitions in
    `lessons.js`, and `NOTES.md`/`RESOURCES.md`.
-5. Run `node tools/write-lesson.js --finish <course>`, then `node tools/validate.js`,
-   `node tools/verify-pages.js --course <course>` and `node tools/browser-test.js courses/<course>/...`.
-
-Keep the lesson files' names, numbers and titles. Each lesson: 500-800 words, one predict or fill
-exercise, a trace or diagram, 4 quiz questions with a specific `why`, one primary source.
-Give 3-4 lessons of the course a lab.
+3. Run `node tools/write-lesson.js --finish <course>`, and set `rebuilt: true` on the course in
+   `data/courses.js`. From then on `validate.js` enforces the quality rules.
+4. Run `node tools/validate.js`, `node tools/verify-pages.js --course <course>` and
+   `node tools/browser-test.js courses/<course>/...`.
 
 ## Content file
 
@@ -37,7 +65,7 @@ module.exports = {
         tests: [{ code: `assert f(1) == 2`, message: "What should be true" }], hints: ["...", "..."] },
     ] },
   ],
-  quiz: [{ q: "...", a: ["..", "..", "..", ".."], c: 2, why: "Why right, and why the tempting one is wrong" }],
+  quiz: [{ q: "...", a: ["..", "..", "..", ".."], c: 2, why: "Why right, and why the tempting one is wrong" }], // 4, see QUIZ_TEMPLATE.md
   next: ["Something to try", `Go on to <a href="0006-name.html">Lesson 06</a>.`],
   source: `<a href="https://...">Title</a> (author, year), what it supports.`,
   ask: ["a question a learner might ask", "another"],
