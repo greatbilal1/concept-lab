@@ -221,6 +221,15 @@ const TESTS = {
     await tab.until("!!document.querySelector('#searchResults a[href*=\"0003-stacks\"]')");
   },
 
+  "a glossary result in search opens the term's definition": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("var s = document.getElementById('siteSearch'); s.focus(); s.value = 'hash table'; s.dispatchEvent(new Event('input'))");
+    const link = "[...document.querySelectorAll('#searchResults a')].find(a => a.href.includes('#term-hash-table'))";
+    await tab.until("!!" + link);
+    await tab.run(link + ".click()");
+    await tab.until("document.readyState === 'complete' && !!document.querySelector('#term-hash-table.gloss-hit')");
+  },
+
   "Labby answers without a model, and says a model does better": async (tab) => {
     const ask = (q) => tab.run("document.getElementById('chat-buddy-input').value = " + JSON.stringify(q) +
       "; document.getElementById('chat-buddy-send').click()");
