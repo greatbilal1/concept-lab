@@ -225,6 +225,57 @@ const TESTS = {
     assert.match(await step(), /<main><h1>Title/);
   },
 
+  "the Flexbox and Grid playground asks first, moves real boxes and checks its challenges": async (tab) => {
+    const dir = "courses/css-layout/lessons/";
+    const at = "document.querySelector('#explore1')";
+    const pick = (value) => tab.run("[..." + at + ".querySelectorAll('.x-choices input')].find(i => i.value === " + JSON.stringify(value) + " && !i.checked).click()");
+    const slide = (n, value) => tab.run("(i => { i.value = " + value + "; i.dispatchEvent(new Event('input')); })(" + at + ".querySelectorAll('[type=range]')[" + n + "])");
+    const text = (cls) => tab.run(at + ".querySelector('" + cls + "').textContent");
+    const reset = () => tab.run("[..." + at + ".querySelectorAll('.x-quiet')].pop().click()");
+    const hidden = () => tab.run(at + ".querySelector('.x-body').hidden");
+    const solve = async (n, moves) => {
+      await pick("Challenge " + n);
+      assert.strictEqual(await text(".pg-done"), "", "challenge " + n + " starts solved");
+      for (const move of moves) await move();
+      assert.match(await text(".pg-done"), /^✓/, "challenge " + n + " is not solved");
+    };
+
+    await tab.open(dir + "0005-flexbox-one-dimensional-layout.html");
+    await tab.until("!!" + at + ".querySelector('.p-opt')");
+    assert.strictEqual(await hidden(), true, "the answer shows before the prediction");
+    await tab.run(at + ".querySelector('.p-opt').click()");
+    assert.strictEqual(await hidden(), false);
+    await tab.until(at + ".querySelector('.x-words').textContent.includes('from top to bottom')");
+    assert.match(await text("pre code"), /flex-direction: column;/);
+    assert.strictEqual(await text(".pg-axis.main span"), "Main axis");
+    assert.strictEqual(await tab.run(at + ".querySelector('.pg-axis.side').classList.contains('main')"), true);
+    await pick("row-reverse");
+    assert.strictEqual(await tab.run(at + ".querySelector('.pg-axis.top').classList.contains('main') && !!" + at + ".querySelector('.pg-axis.top .back')"), true, "the arrow did not turn");
+    await tab.until(at + ".querySelector('.x-words').textContent.includes('from right to left')");
+    await reset();
+    assert.match(await text("pre code"), /flex-direction: column;/);
+    await slide(1, 2);
+    assert.match(await text("pre code"), /nth-child\(2\) \{\n  flex-grow: 2;/);
+
+    /* "center" is a value of both justify-content and align-items: the first one not chosen yet is clicked */
+    await solve(1, [() => pick("center"), () => pick("center")]);
+    await solve(2, [() => pick("column"), () => pick("space-between"), () => tab.run(at + ".querySelectorAll('.x-controls .x-choices')[2].querySelector('[value=flex-end]').click()")]);
+    await solve(3, [() => pick("wrap"), () => slide(0, 16), () => pick("center")]);
+    assert.strictEqual(await tab.run("[..." + at + ".querySelectorAll('.pg-frame')][1].hidden"), false);
+    await reset();
+    assert.strictEqual(await text(".pg-done"), "", "Reset keeps the answer");
+
+    await tab.open(dir + "0006-css-grid-two-dimensional-layout.html");
+    await tab.until("!!" + at + ".querySelector('.x-quiet')");
+    await tab.run(at + ".querySelector('.x-quiet').click()");
+    assert.strictEqual(await hidden(), false, "skip does not open the playground");
+    assert.strictEqual(await tab.run("document.activeElement.closest('#explore1') !== null"), true, "skip lost the focus");
+    await tab.until(at + ".querySelector('.x-words').textContent.includes('2 columns and 3 rows')");
+    await solve(1, [() => pick("1fr 1fr 1fr")]);
+    await solve(2, [() => pick("100px 1fr"), () => slide(0, 16)]);
+    await solve(3, [() => pick("1fr 2fr"), () => pick("60px 1fr")]);
+  },
+
   "a finished lesson is remembered and shown on My progress": async (tab) => {
     await tab.open(LESSON);
     await tab.run("document.getElementById('markDone').click()");
