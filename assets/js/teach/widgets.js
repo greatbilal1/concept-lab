@@ -406,6 +406,7 @@
       });
     }
 
+    var failed = []; // numbers of the checks that failed in the last run
     var go = button("Run", null, function () {
       if (running) {
         var e = web || global.PythonRunner;
@@ -420,6 +421,7 @@
       clearTimeout(timer);
       start(cfg.tests).then(function (r) {
         running = false;
+        failed = r.results.map(function (c, i) { return c.ok ? -1 : i; });
         go.textContent = "Run";
         go.classList.remove("stop");
         r.results.forEach(function (c) {
@@ -454,9 +456,16 @@
     /* hints one at a time, then the solution */
     var hints = cfg.hints || [];
     var shown = 0;
+    var waiting = hints.slice();
+    /* A hint for a check that just failed goes first. */
+    function nextHint() {
+      var i = waiting.findIndex(function (h) { return failed.indexOf(h.test) >= 0; });
+      var h = waiting.splice(Math.max(i, 0), 1)[0];
+      return h.text || h;
+    }
     if (hints.length || cfg.solution) {
       var more = button("", "quiet", function () {
-        if (shown < hints.length) help.appendChild(el("p", null, "Hint " + (shown + 1) + ": " + hints[shown]));
+        if (shown < hints.length) help.appendChild(el("p", null, "Hint " + (shown + 1) + ": " + nextHint()));
         else Object.keys(boxes).forEach(function (k) {
           if (!cfg.web) help.appendChild(el("pre", null, cfg.solution));
           else if (cfg.solution[k] != null) help.appendChild(el("pre", null, LANGUAGES[k] + "\n\n" + cfg.solution[k]));

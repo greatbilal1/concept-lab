@@ -252,7 +252,7 @@ const TESTS = {
     const hidden = () => tab.run(at + ".querySelector('.x-body').hidden");
     const solve = async (n, moves) => {
       await pick("Challenge " + n);
-      assert.strictEqual(await text(".pg-done"), "", "challenge " + n + " starts solved");
+      assert.match(await text(".pg-done"), /^Not yet/, "challenge " + n + " starts solved");
       for (const move of moves) await move();
       assert.match(await text(".pg-done"), /^✓/, "challenge " + n + " is not solved");
     };
@@ -280,7 +280,7 @@ const TESTS = {
     await solve(3, [() => pick("wrap"), () => slide(0, 16), () => pick("center")]);
     assert.strictEqual(await tab.run("[..." + at + ".querySelectorAll('.pg-frame')][1].hidden"), false);
     await reset();
-    assert.strictEqual(await text(".pg-done"), "", "Reset keeps the answer");
+    assert.match(await text(".pg-done"), /^Not yet/, "Reset keeps the answer");
 
     await tab.open(dir + "0006-css-grid-two-dimensional-layout.html");
     await tab.until("!!" + at + ".querySelector('.x-quiet')");

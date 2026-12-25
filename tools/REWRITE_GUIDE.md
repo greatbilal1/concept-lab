@@ -62,7 +62,7 @@ module.exports = {
       { widget: "diagram", boxes: [{ title: "1. Load", lines: ["short", "short"] }] },  // 3-4 boxes, ~20 chars a line
       { widget: "cards", cards: [{ title: "...", body: "..." }] },
       { widget: "lab", label: "Run it, then fix it", task: "...", starter: `...`, solution: `...`,
-        tests: [{ code: `assert f(1) == 2`, message: "What should be true" }], hints: ["...", "..."] },
+        tests: [{ code: `assert f(1) == 2`, message: "What should be true" }], hints: ["...", "..."] }, // or { test: 0, text: "..." }: shown first when that check fails
     ] },
   ],
   quiz: [{ q: "...", a: ["..", "..", "..", ".."], c: 2, why: "Why right, and why the tempting one is wrong" }], // 4, see QUIZ_TEMPLATE.md
