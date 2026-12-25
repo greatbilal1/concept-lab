@@ -237,8 +237,8 @@ const TESTS = {
     assert.strictEqual(await wide(), 900);
     assert.strictEqual(await tab.run("(f => f.right <= " + lab + ".querySelector('.l-view').getBoundingClientRect().right + 1)(" + lab + ".querySelector('iframe').getBoundingClientRect())"), true, "the wide preview does not fit in its box");
     await press("Run");
-    await tab.until(lab + ".querySelectorAll('.l-checks li').length === 6", 20000);
-    assert.strictEqual(await marks(), "no no ok ok no ok", "the checks do not run at their own widths");
+    await tab.until(lab + ".querySelectorAll('.l-checks li').length === 7", 20000);
+    assert.strictEqual(await marks(), "no no ok ok no ok no", "the checks do not run at their own widths");
     assert.strictEqual(await tab.run("document.querySelector('.lab .l-actions button').hidden"), true, "an example without checks has a Run button");
   },
 
@@ -661,6 +661,20 @@ async function main() {
       if (bad) failures.push(file + "\n      the lab's solution fails: " + bad);
       if (start.results.every((r) => r.ok)) failures.push(file + "\n      the lab's starting code already passes");
     }
+    /* Web labs again as the learner sees them: the size of the real preview decides if a page can scroll. */
+    for (const { file, cfg, nth } of labs.filter((l) => l.cfg.web && l.cfg.tests)) {
+      await tab.open(file);
+      const lab = "document.querySelectorAll('.lab')[" + nth + "]";
+      const name = { html: "HTML", css: "CSS", js: "JavaScript" };
+      for (const k of Object.keys(cfg.solution)) {
+        await tab.run("(t => { t.value = " + JSON.stringify(cfg.solution[k]) + "; t.dispatchEvent(new Event('input')); })(" + lab + ".querySelector('textarea[aria-label=" + name[k] + "]'))");
+      }
+      await tab.run("[..." + lab + ".querySelectorAll('button')].find(b => b.textContent === 'Run').click()");
+      await tab.until(lab + ".querySelectorAll('.l-checks li').length === " + cfg.tests.length, 30000);
+      const bad = await tab.run("[..." + lab + ".querySelectorAll('.l-checks .no')].map(li => li.textContent).join(', ')");
+      if (bad) failures.push(file + "\n      the lab's solution fails on the page: " + bad);
+      await tab.run("localStorage.clear()");
+    }
     console.log(labs.length + " labs run");
   }
 
@@ -691,7 +705,7 @@ async function main() {
           tab.errors.push("there is no site menu with a link home");
         }
         const cfgs = await tab.run("[...document.querySelectorAll('.lab')].map(h => h.labConfig)");
-        cfgs.forEach((cfg) => labs.push({ file, cfg }));
+        cfgs.forEach((cfg, nth) => labs.push({ file, cfg, nth }));
         if (tab.errors.length) failures.push(file + "\n      " + tab.errors.join("\n      "));
       } catch (e) {
         failures.push(file + "\n      " + e.message);

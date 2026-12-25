@@ -118,7 +118,7 @@
       var tall = { auto: "The rows share the height.", "60px 1fr": "The first row is 60px tall and the second takes what is left.",
         "2fr 1fr": "The first row is twice as tall as the second." };
       return "The " + s.boxes + " boxes fill " + many(across, "column") + " and " + many(down, "row") + ", one row at a time. " +
-        wide[s.columns] + (down > 1 ? " " + tall[s.rows] : "");
+        wide[s.columns] + (down === 2 || (down > 2 && s.rows !== "2fr 1fr") ? " " + tall[s.rows] : "");
     },
     challenges: [
       { goal: "Put the six boxes in three columns of the same width.",
