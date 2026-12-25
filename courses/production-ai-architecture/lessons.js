@@ -51,7 +51,7 @@ window.TeachGlossary = [
     terms: [
       { term: "AWS PrivateLink", def: "An AWS feature for reaching a service from a VPC without an internet gateway or public IP address.", lesson: 7, tags: ["cloud","security"] },
       { term: "WebGPU", def: "A browser API for using the device's GPU, including for machine learning; not supported in every browser.", lesson: 7, tags: ["edge","browsers"] },
-      { term: "Bring Your Own Key", def: "An arrangement where the customer supplies or controls the encryption keys protecting their data.", lesson: 6, tags: ["security","encryption"] }
+      { term: "Bring Your Own Key", def: "An arrangement where the customer supplies or controls the encryption keys protecting their data.", lesson: 7, tags: ["security","encryption"] }
     ]
   }
 ];

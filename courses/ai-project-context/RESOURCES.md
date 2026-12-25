@@ -3,7 +3,7 @@
 - [How Claude remembers your project](https://code.claude.com/docs/en/memory)
 - [Claude Code best practices](https://code.claude.com/docs/en/best-practices)
 - [GitHub Copilot custom instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions)
-- [Cursor rules](https://cursor.com/docs/context/rules)
+- [Cursor (Grok Build) rules](https://docs.grok.com/build/agents-window/rules)
 - [AGENTS.md](https://agents.md)
 - Michael Nygard, [Documenting Architecture Decisions](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
 - [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
