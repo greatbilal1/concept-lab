@@ -221,6 +221,21 @@ const TESTS = {
     assert.match(await tab.run("document.getElementById('continueCard').innerText"), /Continue where you left off/);
   },
 
+  "after finishing a course, Continue offers another started one": async (tab) => {
+    const card = async (progress) => {
+      await tab.run("localStorage.clear(); localStorage.setItem('teachlab:last', '{\"course\":\"data-structures\",\"lesson\":8}');" +
+        "Object.entries(" + JSON.stringify(progress) + ").forEach(([id, done]) => localStorage.setItem('teachlab:' + id + ':progress', JSON.stringify(done)))");
+      await tab.open("progress.html");
+      return tab.run("(c => c.hidden ? '' : c.innerText)(document.getElementById('continueCard'))");
+    };
+    const all = [1, 2, 3, 4, 5, 6, 7, 8];
+    await tab.open("progress.html");
+    assert.match(await card({ "data-structures": all, rag: [1, 2] }), /RAG[\s\S]*Lesson 3/);
+    assert.strictEqual(await card({ "data-structures": all }), "");
+    assert.match(await card({ "data-structures": [1, 2], rag: [1] }), /Data Structures · Lesson 8/);
+    await tab.run("localStorage.clear()");
+  },
+
   "progress can be reset, after asking": async (tab) => {
     await tab.open("progress.html");
     await tab.run("localStorage.setItem('teachlab:data-structures:progress', '[1]'); localStorage.setItem('teachlab:data-structures:lab:1:x', 'code'); localStorage.setItem('labby_api_model', 'kept')");

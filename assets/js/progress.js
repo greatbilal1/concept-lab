@@ -48,10 +48,11 @@
 
   function hrefOf(id, lesson) { return global.Urls.lesson(id, lesson[1]); }
 
-  /** The lesson to open next: the last one opened, or the next unfinished one after it. */
+  /** The lesson to open next: the next unfinished one in the last opened course,
+      or in another started course when that one is finished. */
   function nextLesson() {
     var last = read("last");
-    var id = last && courseById(last.course) && lessonsOf(last.course).length ? last.course : null;
+    var id = last && courseById(last.course) && doneIn(last.course).length < lessonsOf(last.course).length ? last.course : null;
     if (!id) {
       var started = COURSES.filter(function (c) {
         var d = doneIn(c.id).length;
@@ -62,7 +63,6 @@
     }
     var done = doneIn(id);
     var open = lessonsOf(id).filter(function (l) { return done.indexOf(l[0]) === -1; });
-    if (!open.length) return null;
     var from = last && last.course === id ? last.lesson : 0;
     var lesson = open.filter(function (l) { return l[0] >= from; })[0] || open[0];
     return { course: courseById(id), lesson: lesson };
