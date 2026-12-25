@@ -286,6 +286,18 @@ const TESTS = {
     await tab.run("sessionStorage.clear(); ['labby_api_url', 'labby_api_model'].forEach(k => localStorage.removeItem(k))");
   },
 
+  "Labby opens and answers when the browser blocks storage": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("document.getElementById('chat-buddy-container').remove(); window.TeachChatBuddy = false;" +
+      "for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new Error('storage is blocked'); } });" +
+      "var s = document.createElement('script'); s.src = 'assets/js/chat-buddy.js'; document.head.append(s)");
+    await tab.until("!!document.getElementById('chat-buddy-toggle')");
+    await tab.run("document.getElementById('chat-buddy-toggle').click(); document.getElementById('chat-buddy-input').value = 'What is recursion?'; document.getElementById('chat-buddy-send').click()");
+    await tab.until("/calling itself/.test(document.getElementById('chat-buddy-messages').innerText)");
+    await tab.run("document.querySelector('#chat-buddy-note button').click(); document.getElementById('chat-buddy-save-settings').click()");
+    assert.match(await tab.run("document.getElementById('cb-settings-error').textContent"), /could not be saved/);
+  },
+
   "a connected model gets the open lesson and what the site says": async (tab) => {
     await tab.open(LESSON);
     await tab.run("sessionStorage.setItem('labby_api_key', 'test'); window.sent = []; window.fetch = (url, o) => { sent.push(JSON.parse(o.body).messages);" +

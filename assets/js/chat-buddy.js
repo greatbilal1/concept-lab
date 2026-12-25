@@ -122,9 +122,14 @@
     return html || "I couldn't find that on this site. Try one or two key words, such as <strong>recursion</strong> or <strong>SQL joins</strong>.";
   }
 
+  /** A saved setting, or "" when there is none or the browser blocks storage. */
+  function saved(area, key) {
+    try { return global[area].getItem(key) || ""; } catch (e) { return ""; }
+  }
+
   // The key is kept for this tab only, unless the learner asks to remember it.
   function getKey() {
-    return sessionStorage.getItem("labby_api_key") || localStorage.getItem("labby_api_key") || "";
+    return saved("sessionStorage", "labby_api_key") || saved("localStorage", "labby_api_key");
   }
 
   /** An API address must be https, or http on this computer. */
@@ -139,7 +144,7 @@
   }
 
   function apiUrl() {
-    return localStorage.getItem("labby_api_url") || "https://api.openai.com/v1/chat/completions";
+    return saved("localStorage", "labby_api_url") || "https://api.openai.com/v1/chat/completions";
   }
 
   /** An AI model is connected: there is a key, or the model runs on this computer. */
@@ -438,11 +443,11 @@
 
     // Load saved settings
     cbApiUrl.value = apiUrl();
-    cbApiModel.value = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
+    cbApiModel.value = saved("localStorage", "labby_api_model") || "gpt-4o-mini";
     cbApiKey.value = getKey();
     var cbRemember = document.getElementById("cb-remember");
     var cbError = document.getElementById("cb-settings-error");
-    cbRemember.checked = Boolean(localStorage.getItem("labby_api_key"));
+    cbRemember.checked = Boolean(saved("localStorage", "labby_api_key"));
 
     // Model output is untrusted: escape first, then apply the small markdown subset.
     function formatReply(raw) {
@@ -515,15 +520,20 @@
         cbApiUrl.focus();
         return;
       }
-      cbError.textContent = "";
-      localStorage.setItem("labby_api_url", cbApiUrl.value.trim());
-      localStorage.setItem("labby_api_model", cbApiModel.value.trim());
-      localStorage.removeItem("labby_api_key");
-      sessionStorage.removeItem("labby_api_key");
-      if (cbApiKey.value.trim()) {
-        (cbRemember.checked ? localStorage : sessionStorage).setItem("labby_api_key", cbApiKey.value.trim());
+      try {
+        localStorage.setItem("labby_api_url", cbApiUrl.value.trim());
+        localStorage.setItem("labby_api_model", cbApiModel.value.trim());
+        localStorage.removeItem("labby_api_key");
+        sessionStorage.removeItem("labby_api_key");
+        if (cbApiKey.value.trim()) {
+          (cbRemember.checked ? localStorage : sessionStorage).setItem("labby_api_key", cbApiKey.value.trim());
+        }
+      } catch (e) {
+        cbError.textContent = "Your browser blocks saved data for this site, so these settings could not be saved. Allow it and try again.";
+        return;
       }
-      
+      cbError.textContent = "";
+
       showSettings(false);
       inputEl.focus();
       addMessage("Settings saved.", "bot");
@@ -557,7 +567,7 @@
       
       addMessage(text, "user");
 
-      var apiModel = localStorage.getItem("labby_api_model") || "gpt-4o-mini";
+      var apiModel = saved("localStorage", "labby_api_model") || "gpt-4o-mini";
       var apiKey = getKey();
 
       // Without a key or a model on this computer, answer from the site itself.
