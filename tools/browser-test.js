@@ -225,9 +225,26 @@ const TESTS = {
     assert.match(await step(), /<main><h1>Title/);
   },
 
+  "a web lab's preview can be dragged wider, so that a media query starts to count": async (tab) => {
+    await tab.open("courses/css-layout/lessons/0007-media-queries-and-responsive-units.html");
+    const lab = "document.querySelectorAll('.lab')[1]";
+    const press = (name) => tab.run("[..." + lab + ".querySelectorAll('button')].find(b => b.textContent === '" + name + "').click()");
+    const marks = () => tab.run("[..." + lab + ".querySelectorAll('.l-checks li')].map(li => li.className).join(' ')");
+    await tab.until("!!" + lab + ".querySelector('iframe')");
+    const wide = () => tab.run(lab + ".querySelector('iframe').clientWidth");
+    assert.strictEqual(await wide(), 320);
+    await tab.run("(i => { i.value = 900; i.dispatchEvent(new Event('input')); })(" + lab + ".querySelector('[type=range]'))");
+    assert.strictEqual(await wide(), 900);
+    assert.strictEqual(await tab.run("(f => f.right <= " + lab + ".querySelector('.l-view').getBoundingClientRect().right + 1)(" + lab + ".querySelector('iframe').getBoundingClientRect())"), true, "the wide preview does not fit in its box");
+    await press("Run");
+    await tab.until(lab + ".querySelectorAll('.l-checks li').length === 6", 20000);
+    assert.strictEqual(await marks(), "no no ok ok no ok", "the checks do not run at their own widths");
+    assert.strictEqual(await tab.run("document.querySelector('.lab .l-actions button').hidden"), true, "an example without checks has a Run button");
+  },
+
   "the Flexbox and Grid playground asks first, moves real boxes and checks its challenges": async (tab) => {
     const dir = "courses/css-layout/lessons/";
-    const at = "document.querySelector('#explore1')";
+    const at = "document.querySelector('.explore')";
     const pick = (value) => tab.run("[..." + at + ".querySelectorAll('.x-choices input')].find(i => i.value === " + JSON.stringify(value) + " && !i.checked).click()");
     const slide = (n, value) => tab.run("(i => { i.value = " + value + "; i.dispatchEvent(new Event('input')); })(" + at + ".querySelectorAll('[type=range]')[" + n + "])");
     const text = (cls) => tab.run(at + ".querySelector('" + cls + "').textContent");
@@ -269,7 +286,7 @@ const TESTS = {
     await tab.until("!!" + at + ".querySelector('.x-quiet')");
     await tab.run(at + ".querySelector('.x-quiet').click()");
     assert.strictEqual(await hidden(), false, "skip does not open the playground");
-    assert.strictEqual(await tab.run("document.activeElement.closest('#explore1') !== null"), true, "skip lost the focus");
+    assert.strictEqual(await tab.run("document.activeElement.closest('.explore') !== null"), true, "skip lost the focus");
     await tab.until(at + ".querySelector('.x-words').textContent.includes('2 columns and 3 rows')");
     await solve(1, [() => pick("1fr 1fr 1fr")]);
     await solve(2, [() => pick("100px 1fr"), () => slide(0, 16)]);

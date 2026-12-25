@@ -25,37 +25,39 @@ window.TeachGlossary = [
   {
     id: "box-model", title: "The Box Model",
     terms: [
-      { term: "Box model", def: "The foundational CSS layout geometry defining an element's content area, padding, border, and margin.", lesson: 1, tags: ["box-model"] },
-      { term: "border-box", def: "A box-sizing mode where declared width and height include padding and borders, preventing expansion.", lesson: 2, tags: ["sizing"] },
-      { term: "Margin collapsing", def: "The layout behavior where adjacent vertical margins combine into a single margin (equal to the largest value when both are positive).", lesson: 1, tags: ["layout"] },
-      { term: "Normal flow", def: "The default browser placement algorithm laying block elements vertically and inline elements horizontally.", lesson: 3, tags: ["flow"] }
+      { term: "Box model", def: "How the browser draws every element: content in the middle, then padding, border and margin around it.", lesson: 1, tags: ["box-model"] },
+      { term: "Margin collapsing", def: "When a bottom margin meets a top margin, you get the larger of the two, not the sum.", lesson: 1, tags: ["layout"] },
+      { term: "border-box", def: "A value of box-sizing. The width you write then includes the padding and the border.", lesson: 2, tags: ["sizing"] }
     ]
   },
   {
     id: "flow-position", title: "Normal Flow & Positioning",
     terms: [
-      { term: "Containing block", def: "The ancestor box that serves as the coordinate frame of reference for sizing and positioning an element.", lesson: 4, tags: ["positioning"] },
-      { term: "Stacking context", def: "A three-dimensional conceptual layering along the z-axis determining which elements render in front.", lesson: 4, tags: ["z-index"] },
-      { term: "Sticky positioning", def: "A hybrid positioning mode where an element behaves as relative until a scroll threshold, then sticks like fixed.", lesson: 4, tags: ["positioning"] },
-      { term: "Inline-block", def: "A display mode formatting as an inline box outwardly while accepting width, height, and vertical margins inwardly.", lesson: 3, tags: ["display"] }
+      { term: "Normal flow", def: "How the browser places elements without layout CSS: blocks under each other, inline elements in the line of text.", lesson: 3, tags: ["flow"] },
+      { term: "Inline-block", def: "A display value for a box that sits in the line of text like a word, but obeys width, height and padding.", lesson: 3, tags: ["display"] },
+      { term: "Containing block", def: "The box that an element's position and percentage sizes are measured from. For position: absolute it is the nearest positioned ancestor.", lesson: 4, tags: ["positioning"] },
+      { term: "Sticky positioning", def: "The element scrolls with the page until it reaches the edge you name, such as top: 0, and then stays there.", as: ["sticky"], lesson: 4, tags: ["positioning"] },
+      { term: "Stacking context", def: "A group of elements that are in front of or behind the rest of the page together. z-index is compared only inside the group.", lesson: 4, tags: ["z-index"] }
     ]
   },
   {
     id: "modern-layout", title: "Flexbox & CSS Grid",
     terms: [
-      { term: "Flexbox", def: "A one-dimensional layout model optimized for distributing space and aligning items along a main axis.", lesson: 5, tags: ["flexbox"] },
-      { term: "Main axis", def: "The primary direction along which flex items are placed, defined by flex-direction (row or column).", lesson: 5, tags: ["flexbox"] },
-      { term: "CSS Grid", def: "A two-dimensional layout system that organizes content into intersecting rows and columns simultaneously.", lesson: 6, tags: ["grid"] },
-      { term: "Fractional unit (fr)", def: "A flexible grid unit representing a proportional share of available space in the grid container.", lesson: 6, tags: ["grid"] }
+      { term: "Flexbox", def: "A way to lay out the children of one element in a line, and to share out the space between them. Switched on with display: flex.", lesson: 5, tags: ["flexbox"] },
+      { term: "Main axis", def: "The direction flex items run in, set by flex-direction. justify-content places items along it.", lesson: 5, tags: ["flexbox"] },
+      { term: "Cross axis", def: "The direction across the main axis. align-items places items along it.", lesson: 5, tags: ["flexbox"] },
+      { term: "CSS Grid", def: "A way to lay out the children of one element in rows and columns that you define. Switched on with display: grid.", lesson: 6, tags: ["grid"] },
+      { term: "Fractional unit (fr)", def: "One share of the space left in a grid after the gaps and any fixed sizes.", as: ["fr"], lesson: 6, tags: ["grid"] }
     ]
   },
   {
     id: "responsive-design", title: "Responsive Design & Debugging",
     terms: [
-      { term: "Media query", def: "A CSS technique applying styles conditionally based on device characteristics like viewport width.", lesson: 7, tags: ["responsive"] },
-      { term: "Fluid typography", def: "Text sizing that scales smoothly between minimum and maximum bounds using the clamp() function.", as: ["clamp"], lesson: 7, tags: ["typography"] },
-      { term: "Horizontal overflow", def: "A visual defect where content exceeds the viewport width, creating an unwanted horizontal scrollbar.", lesson: 8, tags: ["debugging"] },
-      { term: "DevTools Layout overlays", def: "Interactive browser tooling displaying flexbox axes, grid tracks, and box model boundaries.", as: ["DevTools"], lesson: 8, tags: ["tools"] }
+      { term: "Media query", def: "CSS rules that count only when something is true, such as the window being at least 600px wide.", lesson: 7, tags: ["responsive"] },
+      { term: "Breakpoint", def: "The window width at which the layout changes.", lesson: 7, tags: ["responsive"] },
+      { term: "Fluid typography", def: "Text that grows with the window between a smallest and a largest size, usually written with clamp().", as: ["clamp"], lesson: 7, tags: ["typography"] },
+      { term: "Horizontal overflow", def: "Something is wider than the window, so the page scrolls sideways.", lesson: 8, tags: ["debugging"] },
+      { term: "Styles pane", def: "The part of Chrome's tools that lists the CSS rules an element gets, and marks the ones that do not work.", lesson: 8, tags: ["tools"] }
     ]
   }
 ];

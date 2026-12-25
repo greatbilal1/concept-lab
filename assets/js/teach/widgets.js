@@ -38,6 +38,8 @@
      have the boxes to show: { html, css, js }, or only some of them. Tests are
      JavaScript expressions that must be true, see web-runner.js:
        tests: [{ code: "box('.card').width === 200", message: "…" }]
+     Leave out `tests` for an example to play with. With widths: [320, 900] the
+     learner can drag the preview between those widths, and a test can have `at: 900`.
 
      TeachWidgets.trace("#sel", {
        code: ["x = 1", "x = x + 1", "print(x)"],
@@ -292,7 +294,7 @@
       if (cfg.web && !(k in starter)) return;
       var ta = document.createElement("textarea");
       ta.value = cfg.web ? first[k] : first;
-      ta.rows = Math.min(24, ta.value.split("\n").length + 1);
+      ta.rows = Math.min(cfg.widths && k === "html" ? 6 : 24, ta.value.split("\n").length + 1);
       ta.spellcheck = false;
       ta.setAttribute("autocapitalize", "off");
       ta.setAttribute("aria-label", LANGUAGES[k]);
@@ -305,12 +307,30 @@
       editor.appendChild(ta);
     });
     if (cfg.web) {
-      var sides = el("div", "l-web");
-      sides.appendChild(editor);
-      sides.appendChild(view);
+      var sides = el("div", "l-web" + (cfg.widths ? " sized" : ""));
+      if (cfg.widths) { // the preview goes on top, so the code below it stays close
+        var size = el("label", "l-size", "Window width ");
+        var drag = size.appendChild(el("input"));
+        var px = size.appendChild(el("output"));
+        drag.type = "range";
+        drag.min = cfg.widths[0]; drag.max = cfg.widths[1]; drag.step = 20;
+        drag.value = cfg.widths[0];
+        var resize = function () {
+          px.textContent = drag.value + "px";
+          drag.setAttribute("aria-valuetext", px.textContent);
+          if (web) web.resize(Number(drag.value));
+        };
+        drag.addEventListener("input", resize);
+        sides.appendChild(size);
+        sides.appendChild(view);
+        sides.appendChild(editor);
+      } else {
+        sides.appendChild(editor);
+        sides.appendChild(view);
+      }
       h.appendChild(sides);
       h.appendChild(el("p", "l-note", starter.js == null
-        ? "The preview changes as you type. Press Run to check your work."
+        ? "The preview changes as you type." + (cfg.tests ? " Press Run to check your work." : "")
         : "The preview changes as you type HTML and CSS. Press Run to run the JavaScript and check your work."));
     }
 
@@ -342,7 +362,11 @@
     function engine() {
       if (!cfg.web) return loadRunner("python-runner.js", "PythonRunner");
       return loadRunner("web-runner.js", "WebRunner").then(function (runner) {
-        return (web = web || runner.mount(view));
+        if (!web) {
+          web = runner.mount(view);
+          if (cfg.widths) resize();
+        }
+        return web;
       });
     }
 
@@ -403,6 +427,8 @@
         });
       });
     });
+
+    go.hidden = Boolean(cfg.web && !cfg.tests && starter.js == null); // nothing to run or check
 
     var timer = 0;
     function refreshSoon() {
