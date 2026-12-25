@@ -25,6 +25,7 @@
      - every quiz question has options, a real answer and, where it
        gives reasons, one for each wrong option
      - every lesson's inline script parses
+     - trace values are plain text, without HTML codes
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
        links its primary source
@@ -346,6 +347,18 @@ function checkWidgetMounts(where, src) {
   }
 }
 
+/* Trace values are shown as plain text, so "&lt;" would appear as typed. */
+function checkTraces(where, html) {
+  const trace = (id, cfg) => cfg.steps.forEach((s) => Object.entries(s.vars || {}).forEach(([k, v]) => {
+    if (/&(lt|gt|amp|quot|#\d+);/.test(k + v)) fail(where + ": trace value `" + v + "` has an HTML code; write the character itself");
+  }));
+  const TeachWidgets = new Proxy({ trace }, { get: (t, name) => t[name] || (() => {}) });
+  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+    try { vm.runInNewContext(m[1], { window: {}, TeachWidgets, TeachQuiz: { mount() {} } }); }
+    catch (e) { fail(where + ": script does not run: " + e.message); }
+  }
+}
+
 /* Phrases left by the old course generator. Allowed only in drafts. */
 const FILLER = [
   "def execute_flow",
@@ -393,6 +406,7 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
     checkFiller(where, html, c.draft);
 
     checkInlineScripts(where, html);
+    checkTraces(where, html);
 
     /* quiz */
     const items = readQuiz(html);

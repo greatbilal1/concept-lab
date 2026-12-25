@@ -70,7 +70,7 @@ function traceSteps({ code, watch, files }) {
   const out = python(TRACER, { ...files, "traced.py": code, "watch.json": JSON.stringify(watch) });
   const steps = JSON.parse(out);
   if (!steps.length || steps.length > 14) fail(`trace has ${steps.length} steps (want 1-14); change \`watch\` or shorten the code`);
-  return steps.map((s) => ({ line: s.line, vars: Object.fromEntries(Object.entries(s.vars).map(([k, v]) => [k, esc(v)])) }));
+  return steps;
 }
 
 function checkLab(lab) {

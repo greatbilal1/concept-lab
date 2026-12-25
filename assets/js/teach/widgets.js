@@ -402,7 +402,8 @@
       var vars = (cfg.steps[i] || {}).vars || {};
       Object.keys(vars).forEach(function (k) {
         var v = el("span", "t-var");
-        v.innerHTML = "<b>" + k + "</b> = " + vars[k];
+        v.appendChild(el("b", null, k));
+        v.appendChild(document.createTextNode(" = " + vars[k]));
         state.appendChild(v);
       });
       step.textContent = i < 0 ? "not started" : "step " + (i + 1) + " / " + cfg.steps.length;

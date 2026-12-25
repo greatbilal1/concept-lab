@@ -203,6 +203,14 @@ const TESTS = {
     assert.match(whys[1], /^Not quite\. \S/);
   },
 
+  "a step-through shows HTML tags as text": async (tab) => {
+    const step = () => tab.run("(() => { const t = document.querySelector('.trace'); [...t.querySelectorAll('button')].pop().click(); return t.querySelector('.t-state').textContent; })()");
+    await tab.open("courses/web-accessibility/lessons/0001-why-accessibility-and-assistive-tech.html");
+    assert.match(await step(), /Generic <div> without/);
+    await tab.open("courses/html-dom/lessons/0003-the-dom-tree-representation.html");
+    assert.match(await step(), /<main><h1>Title/);
+  },
+
   "a finished lesson is remembered and shown on My progress": async (tab) => {
     await tab.open(LESSON);
     await tab.run("document.getElementById('markDone').click()");
