@@ -113,38 +113,6 @@
     return (at === 0 ? 10 : at > 0 ? 20 : 30) + kind;
   }
 
-  var STOP = (" a an and are as at be can could do does did explain for from give have how i in is it its " +
-    "me mean means my of on or please show tell than that the them this to use used vs was what when " +
-    "where which who why will with work works would you your about between difference ");
-
-  /** The words of a question that carry meaning. */
-  function keywords(q) {
-    return (String(q).toLowerCase().match(/[a-z0-9_+#]+/g) || []).filter(function (w) {
-      return w.length > 1 && STOP.indexOf(" " + w + " ") === -1;
-    });
-  }
-
-  /** Best entries for a question in plain words, best first. */
-  function ask(q) {
-    var words = keywords(q);
-    if (!words.length) return [];
-    return INDEX.map(function (e) {
-      var titleWords = keywords(e.title);
-      var inTitle = 0;
-      var found = 0;
-      words.forEach(function (w) {
-        var stem = w.replace(/s$/, "");
-        if (titleWords.some(function (t) { return t.replace(/s$/, "") === stem; })) inTitle++;
-        if (e.hay.indexOf(stem) !== -1) found++;
-      });
-      return { e: e, found: found, inTitle: inTitle,
-        score: inTitle * 3 + found - (titleWords.length - inTitle) * 0.5 };
-    }).filter(function (x) {
-      return x.inTitle > 0 && x.found >= Math.ceil(words.length / 2);
-    }).sort(function (a, b) { return b.score - a.score; })
-      .map(function (x) { return x.e; });
-  }
-
   /* ---------- loading the larger data files ---------- */
 
   function loadScript(file) {
@@ -225,7 +193,7 @@
     });
   }
 
-  global.Search = { buildIndex: buildIndex, query: query, wire: wire, load: load, ask: ask, keywords: keywords };
+  global.Search = { buildIndex: buildIndex, query: query, wire: wire, load: load };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", wire);

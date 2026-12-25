@@ -221,6 +221,27 @@ const TESTS = {
     await tab.until("!!document.querySelector('#searchResults a[href*=\"0003-stacks\"]')");
   },
 
+  "Labby answers without a model, and says a model does better": async (tab) => {
+    const ask = (q) => tab.run("document.getElementById('chat-buddy-input').value = " + JSON.stringify(q) +
+      "; document.getElementById('chat-buddy-send').click()");
+    const said = "[...document.querySelectorAll('#chat-buddy-messages .msg.bot')].slice(-1)[0].innerText";
+    await tab.open("index.html");
+    await tab.run("document.getElementById('chat-buddy-toggle').click()");
+    assert.match(await tab.run("document.getElementById('chat-buddy-note').innerText"), /without AI[\s\S]*Connect an AI model/);
+    await ask("difference between a stack and a queue");
+    await tab.until("/LIFO[\\s\\S]*FIFO/.test(" + said + ")");
+    await ask("What is recursion?");
+    await tab.until("/calling itself/.test(" + said + ")");
+    await ask("and why is that?");
+    await tab.until("/^(?!.*couldn't)[\\s\\S]*Recursion/.test(" + said + ")");
+
+    await tab.run("document.querySelector('#chat-buddy-note button').click()");
+    assert.strictEqual(await tab.run("getComputedStyle(document.getElementById('chat-buddy-settings')).display"), "block");
+    await tab.run("document.getElementById('cb-api-key').value = 'test'; document.getElementById('chat-buddy-save-settings').click()");
+    assert.strictEqual(await tab.run("document.getElementById('chat-buddy-note').hidden"), true, "the note stays after a model is connected");
+    await tab.run("sessionStorage.clear(); ['labby_api_url', 'labby_api_model'].forEach(k => localStorage.removeItem(k))");
+  },
+
   "a new learner is led to a finished course, and can skip": async (tab) => {
     await tab.open("index.html");
     await tab.run("localStorage.clear()");
