@@ -9,11 +9,9 @@
      #courseGrid   hub course cards
      #pathGrid     hub learning-path cards
      #statReady    finished courses; #statDrafts counts drafts
-     #courseNav    course page sidebar
      #glossaryList glossary page term list
      #glossaryCount glossary page result count
      #glossarySearch / #glossaryTags  glossary page controls
-     #rails        course page prereq/related rails
    ============================================================ */
 (function (global) {
   "use strict";
@@ -30,12 +28,6 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-  }
-
-  /* Section titles may contain `backticks` for code spans. Escape
-     everything, then turn the backtick pairs into <code>. */
-  function richText(s) {
-    return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
   function byId(id) {
@@ -360,110 +352,6 @@
     }).join("");
   }
 
-  /* ---------- course page: sidebar nav ----------
-     Generated from sections[] so numbering can never drift from
-     the headings, and no section can be missing from the nav. */
-
-  function renderCourseNav() {
-    var host = $("#courseNav");
-    if (!host) return;
-    var courseId = host.dataset.course || "oop";
-    var course = byId(courseId);
-    if (!course || !course.sections) return;
-
-    var html = '<div class="nav-title">Contents</div>';
-    course.sections.forEach(function (s, i) {
-      var n = i === 0 ? "" : '<span class="n">' + i + ".</span> ";
-      html += '<a href="#' + esc(s.id) + '">' + n + richText(s.title) + "</a>";
-    });
-    host.innerHTML = html;
-  }
-
-  /* ---------- course page: section headings ----------
-     The data owns the titles; the renderer writes them into the
-     <h2> so there is exactly one source of truth. */
-
-  function renderSectionHeads() {
-    var courseId = document.body.dataset.course;
-    if (!courseId) return;
-    var course = byId(courseId);
-    if (!course || !course.sections) return;
-
-    course.sections.forEach(function (s, i) {
-      var sec = document.getElementById(s.id);
-      if (!sec) return;
-      var head = sec.querySelector(".sec-head");
-      var h2 = sec.querySelector("h2");
-      if (!h2) return;
-
-      var n = i === 0 ? "" : (i + ".");
-      h2.innerHTML = (n ? '<span class="n">' + n + "</span> " : "") + richText(s.title);
-
-      /* Build a proper explainer block: a titled panel that holds the
-         animated stage, placed above the section heading. The stage
-         element already exists in the markup (data-anim); we wrap it
-         in chrome so it reads as an explainer, not a thumbnail. */
-      if (!head) return;
-      var stage = head.querySelector(".sec-stage");
-      if (!stage) return;
-
-      var icon = s.icon || "spark";
-      var panel = document.createElement("figure");
-      panel.className = "explainer";
-      panel.innerHTML =
-        '<figcaption class="explainer-bar">' +
-          '<span class="explainer-ico">' + Icons.svg(icon, "ic") + "</span>" +
-          '<span class="explainer-kind">Explainer</span>' +
-          '<span class="explainer-topic">' + richText(s.title) + "</span>" +
-          '<span class="explainer-live"><span class="dot"></span>animated</span>' +
-        "</figcaption>";
-
-      /* move the stage into the panel, then the panel into the head */
-      head.insertBefore(panel, stage);
-      panel.appendChild(stage);
-
-      /* A plain-language "key idea" strip under the animation, so the
-         takeaway is readable even if the animation is paused. */
-      if (s.takeaway) {
-        var idea = document.createElement("div");
-        idea.className = "explainer-idea";
-        idea.innerHTML =
-          '<span class="explainer-idea-ico">' + Icons.svg("spark", "ic") + "</span>" +
-          '<span class="explainer-idea-label">Key idea</span>' +
-          '<span class="explainer-idea-text">' + richText(s.takeaway) + "</span>";
-        panel.appendChild(idea);
-      }
-    });
-  }
-
-  /* ---------- course page: relationship rails ---------- */
-
-  function rail(title, ids, emptyNote) {
-    var items = ids.map(function (id) {
-      var c = byId(id);
-      if (!c) return "";
-      var live = c.status === "live";
-      var inner = courseIcon(c) + "<span>" + esc(c.title) + "</span>";
-      return live
-        ? '<li><a href="' + esc(hrefOf(c)) + '">' + inner + "</a></li>"
-        : '<li class="soon">' + inner + '<span class="pill">soon</span></li>';
-    }).join("");
-    if (!items) return "";
-    return '<div class="rail"><h4>' + esc(title) + "</h4><ul>" + items + "</ul>" +
-      (emptyNote ? '<p class="small">' + esc(emptyNote) + "</p>" : "") + "</div>";
-  }
-
-  function renderRails() {
-    var host = $("#rails");
-    if (!host) return;
-    var courseId = host.dataset.course || document.body.dataset.course;
-    var course = byId(courseId);
-    if (!course) return;
-    host.innerHTML =
-      rail("Before this", course.prereq || []) +
-      rail("Go deeper", course.related || []);
-  }
-
   /* ---------- glossary page ---------- */
 
   function termSlug(term) {
@@ -733,9 +621,6 @@
     renderStats();
     renderCourseGrid();
     renderPaths();
-    renderCourseNav();
-    renderSectionHeads();
-    renderRails();
     renderGlossary();
 
     /* reveal-on-scroll for everything the renderer just created */
@@ -784,7 +669,6 @@
   global.Render = {
     boot: boot,
     esc: esc,
-    richText: richText,
     byId: byId,
     hrefOf: hrefOf,
     stageArt: stageArt,

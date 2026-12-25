@@ -2,8 +2,6 @@
 
 ## User preferences
 - Wants to **build a real Python project** (app / CLI / library) — see [[MISSION.md]].
-- Wants to **keep the existing course page** (`oop_interactive_course.html`) and have
-  the teach workspace live **alongside** it, not replace it.
 - Wants to start **from the very beginning** (what an object is), not skip to
   inheritance.
 - Prefers **doing over reading**: every lesson should end with something built or run.
@@ -41,9 +39,8 @@
 - The lesson engine is course-agnostic: it reads `<body data-course="…">` for the
   progress namespace and takes the manifest via `TeachLesson.init({ course, lessons })`.
 - The course hub is `./course.html`; it is the course's main page, and the hub
-  card, paths, concepts and search all link to it. The older interactive page stays
-  at the workspace root as `oop_interactive_course.html` and is linked from the hub
-  as "🧩 Interactive lab".
+  card, paths, concepts and search all link to it. The older interactive page was
+  removed on 25 December 2026 (LAB-235); `oop_interactive_course.html` only redirects here.
 - Quizzes: every answer option is the **same number of words** so formatting gives no
   clue. Feedback is immediate and automatic.
 - Each lesson recommends one primary source from [[RESOURCES.md]] and reminds the
