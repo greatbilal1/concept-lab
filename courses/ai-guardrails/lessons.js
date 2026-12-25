@@ -27,7 +27,7 @@ window.TeachGlossary = [
     terms: [
       { term: "AI Guardrail", def: "A check in your own code, outside the model, on what goes in, what comes out or what gets run.", lesson: 1, tags: ["guardrails","security"] },
       { term: "Topicality Filtering", def: "Checking whether a message belongs to the business the assistant serves, with keywords or a classifier.", as: ["on topic","off_topic"], lesson: 2, tags: ["filtering","topicality"] },
-      { term: "Llama Guard", def: "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.", as: ["classifier model"], lesson: 2, tags: ["models","safety"] }
+      { term: "Llama Guard", def: "A safety classifier model from Meta that labels prompts and replies as safe or unsafe.", lesson: 2, tags: ["models","safety"] }
     ]
   },
   {

@@ -2,6 +2,7 @@
 
 - Kalai et al., [Why Language Models Hallucinate](https://arxiv.org/abs/2509.04664)
 - Manakul et al., [SelfCheckGPT](https://arxiv.org/abs/2303.08896)
+- Naik et al., [Stress Test Evaluation for Natural Language Inference](https://arxiv.org/abs/1806.00692)
 - [MultiNLI dataset](https://huggingface.co/datasets/nyu-mll/multi_nli)
 - Anthropic, [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations)
 - Dhuliawala et al., [Chain-of-Verification](https://arxiv.org/abs/2309.11495)

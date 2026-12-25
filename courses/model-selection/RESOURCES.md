@@ -11,6 +11,7 @@ All read December 2026.
 - https://arxiv.org/abs/2009.03300 (MMLU), /2107.03374 (HumanEval), /2310.06770 (SWE-bench)
 - https://arxiv.org/abs/2311.04850 (contamination), /2311.16452 (Medprompt)
 - https://opensource.org/ai/open-weights
-- https://docs.vllm.ai/en/latest/serving/openai_compatible_server/
+- https://docs.vllm.ai/en/latest/serving/online_serving/
+- https://docs.vllm.ai/en/latest/usage/security/
 - https://github.com/meta-llama/llama-models/tree/main/models/llama4
 - https://www.apache.org/licenses/LICENSE-2.0

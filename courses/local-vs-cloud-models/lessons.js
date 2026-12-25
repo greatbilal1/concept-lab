@@ -8,7 +8,7 @@
 window.TeachLessons = [
   { n: 1, id: "running-models-locally-ollama-vllm", file: "lessons/0001-running-models-locally-ollama-vllm.html", title: "Running Models Locally: Ollama, vLLM, and llama.cpp", topic: "Local Runtimes", anim: "Generic" },
   { n: 2, id: "hardware-requirements-vram-unified-memory", file: "lessons/0002-hardware-requirements-vram-unified-memory.html", title: "Hardware Requirements: VRAM, Unified Memory, and Quantization", topic: "Hardware Math", anim: "Generic" },
-  { n: 3, id: "quantization-explained-gguf-awq", file: "lessons/0003-quantization-explained-gguf-awq.html", title: "Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ, EXL2)", topic: "Quantization", anim: "Generic" },
+  { n: 3, id: "quantization-explained-gguf-awq", file: "lessons/0003-quantization-explained-gguf-awq.html", title: "Quantization Explained: FP16, INT8, INT4 (GGUF, AWQ)", topic: "Quantization", anim: "Generic" },
   { n: 4, id: "privacy-compliance-data-sovereignty", file: "lessons/0004-privacy-compliance-data-sovereignty.html", title: "Privacy, Compliance, and Data Sovereignty (GDPR, HIPAA)", topic: "Data Sovereignty", anim: "Generic" },
   { n: 5, id: "latency-and-offline-capabilities", file: "lessons/0005-latency-and-offline-capabilities.html", title: "Latency and Offline Capabilities", topic: "Offline Operations", anim: "Generic" },
   { n: 6, id: "tco-cloud-bills-vs-hardware-costs", file: "lessons/0006-tco-cloud-bills-vs-hardware-costs.html", title: "Total Cost of Ownership: Cloud API Bills vs Local Hardware Costs", topic: "TCO Analysis", anim: "Generic" },

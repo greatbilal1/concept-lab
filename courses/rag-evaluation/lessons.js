@@ -43,7 +43,7 @@ window.TeachGlossary = [
     terms: [
       { term: "Synthetic Test Generation", def: "Using a model to write questions and reference answers from your documents. Needs filtering and review.", lesson: 5, tags: ["datasets","synthesis"] },
       { term: "Retrieval Miss", def: "The supporting text exists but does not rank within the top k results.", as: ["Missed the top"], lesson: 6, tags: ["debugging","retrieval"] },
-      { term: "Context Dilution", def: "Irrelevant chunks in the prompt that make it harder for the model to extract the answer.", as: ["Not in context"], lesson: 6, tags: ["attention","pitfalls"] }
+      { term: "Context Dilution", def: "Irrelevant chunks in the prompt that make it harder for the model to extract the answer.", lesson: 6, tags: ["attention","pitfalls"] }
     ]
   },
   {
