@@ -50,7 +50,7 @@ window.TeachGlossary = [
     id: "iteration", title: "Discovery & Refinement",
     terms: [
       { term: "Iterative Spec Refinement", def: "Improving a spec by asking what is unclear, building, and writing each answer back into the file.", lesson: 7, tags: ["workflow","iteration"] },
-      { term: "Architectural Drift", def: "A codebase slowly moving away from its intended design.", lesson: 8, tags: ["architecture","quality"] },
+      { term: "Architectural Drift", def: "A codebase losing coherence as changes ignore its intended design.", lesson: 8, tags: ["architecture","quality"] },
       { term: "Circuit Breaker", def: "A stated limit that halts an agent after repeated failed attempts and has it report.", lesson: 4, tags: ["ai","safety"] }
     ]
   }

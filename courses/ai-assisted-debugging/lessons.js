@@ -26,7 +26,7 @@ window.TeachGlossary = [
     id: "evidence", title: "Evidence & Diagnostics",
     terms: [
       { term: "Evidence-First Debugging", def: "Checking each explanation against what the program actually did before changing code.", as: ["evidence"], lesson: 1, tags: ["debugging","evidence"] },
-      { term: "Traceback", def: "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.", lesson: 2, tags: ["debugging","python"] },
+      { term: "Traceback", def: "Python's report of the calls that led to an exception, most recent last, ending with the exception type and message.", lesson: 2, tags: ["debugging","python"] },
       { term: "Minimal Reproducible Example", def: "As little code as possible that is complete and still shows the problem when run.", lesson: 3, tags: ["debugging","isolation"] }
     ]
   },

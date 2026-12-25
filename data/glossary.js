@@ -10324,7 +10324,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Architectural Drift",
-    "def": "A codebase slowly moving away from its intended design.",
+    "def": "A codebase losing coherence as changes ignore its intended design.",
     "course": "prompting-vs-specification",
     "section": "iteration",
     "tags": [
@@ -10594,7 +10594,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Traceback",
-    "def": "Python's report of the calls that led to an unhandled exception, most recent last, ending with the exception type and message.",
+    "def": "Python's report of the calls that led to an exception, most recent last, ending with the exception type and message.",
     "course": "ai-assisted-debugging",
     "section": "evidence",
     "tags": [

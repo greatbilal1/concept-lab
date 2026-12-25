@@ -1,6 +1,6 @@
 # Resources — Production AI Architecture
 
-Read 24 December 2026.
+Read 25 December 2026.
 
 - [Azure: Web-Queue-Worker](https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/web-queue-worker)
 - [Celery: Tasks](https://docs.celeryq.dev/en/stable/userguide/tasks.html)
@@ -14,4 +14,6 @@ Read 24 December 2026.
 - [Azure: Multitenant storage and data](https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/approaches/storage-data)
 - [AWS: What is PrivateLink?](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html)
 - [MDN: WebGPU API](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API)
-- [OWASP: LLM10 Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/)
+- [OWASP: LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/)
+- [BullMQ](https://docs.bullmq.io/)
+- [AWS: PrivateLink concepts](https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html)
