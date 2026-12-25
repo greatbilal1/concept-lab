@@ -23,7 +23,8 @@
    The lesson number is 1-based and must match the order in the
    course's own manifest (courses/<id>/lessons.js). Progress is
    stored under "teachlab:<course>:progress" as a JSON array of
-   completed numbers.
+   completed numbers. What counts as mastered is described at
+   "mastery" below.
 
    Nothing is sent anywhere — it is all localStorage.
    ============================================================ */
@@ -40,6 +41,7 @@
   }
 
   var STORE_KEY = "teachlab:" + courseId() + ":progress";
+  function masteryKey() { return STORE_KEY.replace(/progress$/, "mastery"); }
 
   /* ---------- manifest ----------
      The lesson list can arrive two ways:
@@ -106,6 +108,102 @@
 
   function clearProgress() {
     writeProgress([]);
+    try { localStorage.removeItem(masteryKey()); } catch (e) { /* private mode */ }
+  }
+
+  /* ---------- mastery ----------
+     A lesson is mastered with at least 3 of 4 on the quiz and, if it has a
+     lab with checks, a passed lab. Once the learner has seen the answers, a
+     new try counts from the next day. Mastered is never taken away.
+     "teachlab:<course>:mastery" holds a record for each opened lesson:
+       quiz: 1       a quiz try that counts got enough right
+       lab: 0 or 1   only for a lesson with a checked lab: 1 is a pass that counts
+       tried         the day the quiz was last finished, "2026-12-25"
+       solved        the day the lab's solution was last opened
+       mastered: 1 */
+  var pageHasLab = false;
+
+  function readMastery() {
+    try {
+      var all = JSON.parse(localStorage.getItem(masteryKey()));
+      return all && typeof all === "object" ? all : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function today() {
+    var d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(function (n) { return String(n).padStart(2, "0"); }).join("-");
+  }
+
+  /* Change the record of the lesson on this page and return it. */
+  function updateRecord(change) {
+    var n = parseInt(document.body.dataset.lesson, 10);
+    var all = readMastery();
+    var r = all[n] || (all[n] = {});
+    change(r);
+    if (r.quiz && r.lab !== 0) r.mastered = 1;
+    try { localStorage.setItem(masteryKey(), JSON.stringify(all)); } catch (e) { /* private mode */ }
+    if (r.mastered) markDone(n);
+    renderFooterNav();
+    renderCourseMap();
+    return r;
+  }
+
+  /* What is left on this lesson, as a sentence. */
+  function leftToMaster(r) {
+    if (r.mastered) return "You have mastered this lesson.";
+    var left = [];
+    if (!r.quiz) left.push(r.tried === today() ? "try the quiz again tomorrow and get at least 3 of 4" : "get at least 3 of 4 on the quiz");
+    if (r.lab === 0) left.push(r.solved === today() ? "pass the lab again tomorrow, on your own" : "pass the lab");
+    return "To master this lesson: " + left.join(", and ") + ".";
+  }
+
+  /* The quiz is finished. Returns what to tell the learner. */
+  function quizFinished(correct, total) {
+    var enough = correct >= total * 0.75;
+    var again = false;
+    var before = false;
+    var r = updateRecord(function (r) {
+      before = r.quiz;
+      again = r.tried === today();
+      r.tried = today();
+      if (enough && !again) r.quiz = 1;
+    });
+    if (before) return "";
+    if (r.quiz) return "That counts. " + leftToMaster(r);
+    return enough ? "Well remembered. You saw these answers today, so a try counts again from tomorrow."
+      : correct + " of " + total + ". Look at the answers, then try again tomorrow. Until then you can practise as often as you like.";
+  }
+
+  /* Every check of the lab is green. Returns what to tell the learner. */
+  function labPassed() {
+    var before = false;
+    var r = updateRecord(function (r) {
+      before = r.lab;
+      if (r.solved !== today()) r.lab = 1;
+    });
+    if (before) return "";
+    return r.lab ? "That counts. " + leftToMaster(r) : "It works. You opened the solution today, so a pass counts from tomorrow.";
+  }
+
+  function solutionOpened() {
+    var r = updateRecord(function (r) { r.solved = today(); });
+    return r.lab ? "" : "Compare it with your own code. A pass counts again from tomorrow, once you can do it without the solution.";
+  }
+
+  /* "mastered", "read", "started" or "" */
+  function stateOf(n, all) {
+    var r = all[n];
+    return r && r.mastered ? "mastered" : isDone(n) ? "read" : r ? "started" : "";
+  }
+  var STATE = { mastered: "★ Mastered", read: "✓ Read", started: "Started" };
+
+  /* What is left on another lesson, in a few words. One read before mastery was saved has no record. */
+  function leftShort(r) {
+    if (!r) return "Left to master: the quiz, and the lab if it has one";
+    return "Left to master: " + [!r.quiz && "the quiz", r.lab === 0 && "the lab"].filter(Boolean).join(" and ");
   }
 
   function escapeHtml(s) {
@@ -221,14 +319,17 @@
     var prev = list[n - 2];
     var next = list[n];
     var done = isDone(n);
+    var record = readMastery()[n] || {};
 
-    var html = '<div class="lnav">';
+    var html = '<p class="lnav-left' + (record.mastered ? " is-mastered" : "") + '">' + (record.mastered ? "★ " : "") + leftToMaster(record) + "</p>";
+    html += '<div class="lnav">';
     html += prev
       ? '<a class="lnav-prev" href="' + hrefFor(prev.file) + '">← ' + String(prev.n).padStart(2, "0") + " " + prev.title + "</a>"
       : '<span class="lnav-prev disabled">← Start of course</span>';
 
-    html += '<button class="lnav-done' + (done ? " is-done" : "") + '" id="markDone" type="button">' +
-      (done ? "✓ Completed" : "Mark lesson complete") + "</button>";
+    /* a mastered lesson stays read, so there is nothing to undo */
+    html += '<button class="lnav-done' + (done ? " is-done" : "") + '" id="markDone" type="button"' + (record.mastered ? " disabled" : "") + ">" +
+      (record.mastered ? "★ Mastered" : done ? "✓ Completed" : "Mark lesson complete") + "</button>";
 
     if (next) {
       var unlocked = !GATING_ENABLED || isDone(n);
@@ -264,17 +365,18 @@
     var list = lessons();
     if (!list.length) return;
     var current = parseInt(document.body.dataset.lesson, 10);
+    var all = readMastery();
 
     host.innerHTML = list.map(function (l) {
-      var done = isDone(l.n);
+      var state = stateOf(l.n, all);
       var unlocked = isUnlocked(l.n, list);
       var cls = "cm-item";
-      if (done) cls += " done";
+      if (state) cls += " " + state;
       if (l.n === current) cls += " current";
       if (!unlocked) cls += " locked";
       var inner = '<span class="cm-n">' + String(l.n).padStart(2, "0") + "</span>" +
         '<span class="cm-t">' + l.title + "</span>" +
-        '<span class="cm-s">' + (done ? "✓" : (unlocked ? "→" : "🔒")) + "</span>";
+        '<span class="cm-s">' + (STATE[state] || (unlocked ? "→" : "🔒")) + "</span>";
       return unlocked
         ? '<a class="' + cls + '" href="' + hrefFor(l.file) + '">' + inner + "</a>"
         : '<span class="' + cls + '">' + inner + "</span>";
@@ -289,12 +391,15 @@
     if (!host || !list.length) return;
 
     function two(n) { return String(n).padStart(2, "0"); }
+    var stat = document.getElementById("statDone").parentNode;
 
     function render() {
+      var all = readMastery();
       var done = list.filter(function (l) { return isDone(l.n); }).length;
+      var left = list.filter(function (l) { return stateOf(l.n, all) !== "mastered"; });
       var pct = Math.round((done / list.length) * 100) + "%";
-      document.getElementById("statDone").textContent = done;
-      document.getElementById("statTotal").textContent = list.length;
+      stat.innerHTML = '<b id="statDone">' + done + "</b> of <b>" + list.length + '</b> read · <b id="statMastered">' +
+        (list.length - left.length) + "</b> mastered";
       document.getElementById("hubFill").style.width = pct;
       document.getElementById("miniFill").style.width = pct;
       document.getElementById("miniPct").textContent = pct;
@@ -302,10 +407,12 @@
       var next = list.find(function (l) { return !isDone(l.n); });
       document.getElementById("hubLabel").textContent = next
         ? "Next up: Lesson " + two(next.n) + " — " + next.title + "."
-        : "All lessons complete. Nice work.";
+        : left.length ? "All lessons read. " + left.length + " left to master."
+        : "All lessons mastered. Nice work.";
       var start = document.getElementById("startBtn");
-      start.href = hrefFor((next || list[0]).file);
-      start.textContent = next ? "Continue Lesson " + two(next.n) + " →" : "Review from the start →";
+      start.href = hrefFor((next || left[0] || list[0]).file);
+      start.textContent = next ? "Continue Lesson " + two(next.n) + " →"
+        : left.length ? "Master Lesson " + two(left[0].n) + " →" : "Review from the start →";
 
       var topics = [];
       list.forEach(function (l) {
@@ -317,10 +424,11 @@
       host.innerHTML = topics.map(function (t) {
         var cards = t.items.map(function (l) {
           var unlocked = isUnlocked(l.n, list);
-          var state = isDone(l.n) ? "done" : (unlocked ? "open" : "locked");
-          var label = { done: "✓ Done", open: "Start", locked: "🔒 Locked" }[state];
+          var state = stateOf(l.n, all) || (unlocked ? "open" : "locked");
+          var label = STATE[state] || { open: "Start", locked: "🔒 Locked" }[state];
+          var more = state === "read" || state === "started" ? "<p>" + leftShort(all[l.n]) + "</p>" : "";
           var inner = '<span class="num">' + two(l.n) + "</span>" +
-            "<div><h3>" + l.title + "</h3><p>" + l.topic + "</p></div>" +
+            "<div><h3>" + l.title + "</h3><p>" + l.topic + "</p>" + more + "</div>" +
             '<span class="state ' + state + '">' + label + "</span>";
           return unlocked
             ? '<a class="lesson-card" href="' + hrefFor(l.file) + '">' + inner + "</a>"
@@ -504,12 +612,15 @@
       try {
         localStorage.setItem("teachlab:last", JSON.stringify({ course: d.course, lesson: Number(d.lesson) }));
       } catch (e) { /* private mode */ }
+      /* opening a lesson starts it, and says whether it has a lab today; this also draws the footer and the map */
+      updateRecord(function (r) {
+        if (pageHasLab) r.lab = r.lab || 0;
+        else delete r.lab;
+      });
     }
 
     addCopyButtons();
     initProgress();
-    renderFooterNav();
-    renderCourseMap();
     renderCoursePage();
     renderCourseGlossary();
     linkTerms();
@@ -519,6 +630,10 @@
     isDone: isDone,
     markDone: markDone,
     clearProgress: clearProgress,
+    hasLab: function () { pageHasLab = true; },
+    quizFinished: quizFinished,
+    labPassed: labPassed,
+    solutionOpened: solutionOpened,
     isUnlocked: isUnlocked,
     forceUnlock: false,
     hrefFor: hrefFor,

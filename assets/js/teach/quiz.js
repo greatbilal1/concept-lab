@@ -202,6 +202,8 @@
           saveBest(key, best);
           score.textContent = state.correct + " / " + items.length +
             (state.correct === items.length ? " — perfect" : " · best " + best);
+          var note = global.TeachLesson && global.TeachLesson.quizFinished(state.correct, items.length);
+          if (note) host.appendChild(el("p", "tq-note", note)).setAttribute("role", "status");
           var again = el("button", "tq-again", "Try again");
           again.type = "button";
           again.addEventListener("click", function () {
