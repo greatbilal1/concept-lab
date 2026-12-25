@@ -4,6 +4,10 @@
    A path is an ordered track through the catalogue. Each step
    references a course id; the renderer resolves the title and
    link, and greys out steps whose course is not live yet.
+
+   rebuilt: true   the order is checked: every course a step needs
+                   comes earlier, or is listed in `before`
+   before: [ids]   courses the learner should know before starting
    ============================================================ */
 
 window.PATHS = [

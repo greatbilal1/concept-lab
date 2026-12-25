@@ -92,6 +92,25 @@ existence, and — for every live course's lesson HTML — that:
 Quiz-count findings are warnings (`✗`) that do **not** force a non-zero exit,
 but they should be driven to zero. Run this after every change.
 
+### `course-quality.js` — the scorecard and quality rules
+
+```bash
+node tools/course-quality.js        # words, labs, explainers and quizzes per course
+node tools/course-quality-test.js   # shows each rule failing on a broken example
+```
+
+Set `rebuilt: true` on a course in `data/courses.js` when its rewrite is done.
+`validate.js` then fails if:
+
+- the right answer is the longest option in more than 35% of the questions
+- fewer than half the lessons have a lab
+- a lesson's quiz has only plain multiple choice
+- a filler phrase such as "Test your memory" is left
+
+A path marked `rebuilt: true` in `data/paths.js` fails if a course comes before
+one it needs, unless that one is in the path's `before` list. Everything not
+rebuilt yet is only counted under "to do".
+
 ### `browser-test.js` — the browser tests
 
 ```bash
