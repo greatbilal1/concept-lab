@@ -35,6 +35,7 @@
      - loads lessons.js and lesson-engine.js
      - has #lessonList, #statDone, #statTotal, #hubFill, #startBtn
      - links to the course's glossary and cheatsheet
+     - no styles or script of its own, and the lesson time matches the lessons
 
    REFERENCE pages (courses/<id>/reference/*.html)
      - <body class="lesson-body" data-course="<id>">
@@ -235,6 +236,15 @@ function verifyHub(course, html) {
 
   if (!/src\s*=\s*"lessons\.js"/.test(html)) fail(where, "does not load lessons.js");
   if (!/assets\/js\/teach\/lesson-engine\.js/.test(html)) fail(where, "does not load lesson-engine.js");
+
+  if (/<style|<script(?![^>]*\bsrc)/i.test(html)) fail(where, "has its own styles or script: use components.css and lesson-engine.js");
+  const dir = path.join(pageDir, "lessons");
+  const times = fs.readdirSync(dir).map((f) => +(fs.readFileSync(path.join(dir, f), "utf8").match(/<b>Time<\/b>\s*~(\d+) min/) || [])[1]).filter(Boolean);
+  if (times.length) {
+    const lo = Math.min(...times), hi = Math.max(...times);
+    const label = "<b>" + (lo === hi ? "~" + lo : lo + "–" + hi) + "</b> min per lesson";
+    if (!html.includes(label)) fail(where, "the lessons say " + label);
+  }
 
   if (!html.includes(course.id + "-glossary.html")) fail(where, "no link to the course glossary");
   if (!html.includes(course.id + "-cheatsheet.html")) fail(where, "no link to the course cheatsheet");
