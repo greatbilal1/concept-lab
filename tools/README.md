@@ -165,6 +165,14 @@ he gets wrong.
 
 ## Asset builders
 
+### `build-moved.js` — pages at the old addresses of merged courses
+
+```bash
+node tools/build-moved.js
+```
+
+Run it after changing `data/moved.js`. See "When courses merge or retire" in `REWRITE_GUIDE.md`.
+
 ### `build-passages.js` — the lesson text Labby answers from
 
 ```bash

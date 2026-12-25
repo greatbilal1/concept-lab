@@ -14,11 +14,13 @@
 "use strict";
 
 const { spawn, execFileSync } = require("child_process");
+const http = require("http");
 const { pathToFileURL } = require("url");
 const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const buildMoved = require("./build-moved.js");
 
 const ROOT = path.join(__dirname, "..");
 /* One browser each: pages from disk share a process, so tabs in one browser would take turns. */
@@ -91,7 +93,7 @@ async function openBrowser() {
       throw new Error("Timed out waiting for: " + js);
     };
     tab.open = async (file) => {
-      const url = pathToFileURL(path.join(ROOT, file)).href;
+      const url = new URL(file, pathToFileURL(ROOT + "/")).href;
       tab.errors.length = 0;
       const done = new Promise((resolve, reject) => {
         loaded = resolve;
@@ -584,6 +586,66 @@ const TESTS = {
     await tab.open("index.html");
     await tab.run("void (location.href = 'oop_interactive_course.html')");
     await tab.until("location.pathname.endsWith('/courses/oop/course.html') && document.querySelectorAll('.lesson-card').length === 14");
+  },
+
+  "a merged course: old links lead to the new pages, and old progress is kept apart": async (tab) => {
+    /* a small copy of the site, in which two old courses are gone */
+    const site = fs.mkdtempSync(path.join(os.tmpdir(), "concept-lab-moved-"));
+    for (const f of ["assets", "data", "courses/css-layout", "progress.html", "courses.html"]) fs.cpSync(path.join(ROOT, f), path.join(site, f), { recursive: true });
+    const [box, , , , flex] = fs.readdirSync(path.join(site, "courses/css-layout/lessons")).sort();
+    fs.writeFileSync(path.join(site, "data/moved.js"), "window.MOVED = " + JSON.stringify({
+      "old-boxes": { title: "Old Boxes", to: "css-layout", lessons: { "0001-flex.html": flex, "0002-boxes.html": box, "0003-floats.html": "" } },
+      "old-retired": { title: "Old Retired", to: "", lessons: { "0001-gone.html": "" } }
+    }));
+    assert.strictEqual(buildMoved.write(site), 6 + 4);
+
+    const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+    const server = http.createServer((req, res) => {
+      fs.readFile(path.join(site, decodeURIComponent(new URL(req.url, "http://x").pathname)), (e, data) => {
+        res.writeHead(e ? 404 : 200, { "Content-Type": types[path.extname(req.url.split("?")[0])] || "application/octet-stream" });
+        res.end(data);
+      });
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+
+    try {
+      for (const base of [pathToFileURL(site + "/").href, "http://127.0.0.1:" + server.address().port + "/"]) {
+        for (const [from, to] of [
+          ["old-boxes/course.html", "courses/css-layout/course.html"],
+          ["old-boxes/lessons/0001-flex.html", "courses/css-layout/lessons/" + flex],
+          ["old-boxes/lessons/0002-boxes.html", "courses/css-layout/lessons/" + box],
+          ["old-boxes/lessons/0003-floats.html", "courses/css-layout/course.html"],
+          ["old-boxes/reference/old-boxes-glossary.html#term-box-model", "courses/css-layout/reference/css-layout-glossary.html#term-box-model"],
+          ["old-boxes/reference/old-boxes-cheatsheet.html", "courses/css-layout/reference/css-layout-cheatsheet.html"],
+          ["old-retired/lessons/0001-gone.html", "courses.html"]
+        ]) {
+          await tab.run("void (location.href = " + JSON.stringify(base + "courses/" + from) + ")");
+          await tab.until("location.href.endsWith(" + JSON.stringify("/" + to) + ") && document.readyState === 'complete' && !!document.querySelector('#siteNav')");
+        }
+
+        /* a backup from before the merge */
+        await tab.open(base + "progress.html");
+        await tab.run("localStorage.clear()");
+        const old = { app: "concept-lab", version: 1, progress: { "old-boxes": [1, 2, 3], "old-retired": [1] }, quiz: { "old-boxes": { 1: 4 } } };
+        assert.strictEqual(await tab.run("Progress.importData(" + JSON.stringify(JSON.stringify(old)) + ")"), 4);
+        await tab.open(base + "progress.html");
+        const text = () => tab.run("document.querySelector('#progressPage').innerText");
+        assert.match(await text(), /^Done before the rebuild[\s\S]*Old Boxes · now part of CSS & Layout Systems\s+✓ All 3 lessons\s+Old Retired · retired\s+✓ All 1 lessons/);
+        assert.deepStrictEqual(await tab.run("(({ progress, quiz }) => ({ progress, quiz }))(Progress.exportData())"), { progress: old.progress, quiz: old.quiz });
+
+        /* the new course starts at nothing, and keeps its own count */
+        await tab.open(base + "courses/css-layout/course.html");
+        assert.strictEqual(await tab.run("document.getElementById('statDone').textContent"), "0");
+        await tab.run("localStorage.setItem('teachlab:css-layout:progress', '[1]'); localStorage.setItem('teachlab:old-boxes:progress', '[1]')");
+        await tab.open(base + "progress.html");
+        assert.match(await text(), /^1 lesson read[\s\S]*1 of 8 read[\s\S]*Done before the rebuild[\s\S]*1 of 3 lessons/);
+        await tab.run("localStorage.clear()");
+      }
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      fs.rmSync(site, { recursive: true, force: true });
+    }
   },
 
   "code is highlighted in its own language": async (tab) => {
