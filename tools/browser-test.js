@@ -396,6 +396,12 @@ const TESTS = {
     assert.strictEqual(await tab.run("document.getElementById('startHere').hidden"), true, "both cards are shown");
   },
 
+  "the old OOP page leads to the OOP course": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("void (location.href = 'oop_interactive_course.html')");
+    await tab.until("location.pathname.endsWith('/courses/oop/course.html') && document.querySelectorAll('.lesson-card').length === 14");
+  },
+
   "code is highlighted in its own language": async (tab) => {
     await tab.open("courses/vector-databases/lessons/0004-metadata-filtering-pre-vs-post.html");
     await tab.until("[...document.querySelectorAll('pre code .tok-kw')].some(e => e.textContent === 'SELECT')");
@@ -463,7 +469,8 @@ const TESTS = {
 
 async function main() {
   if (!CHROME) throw new Error("Chrome not found. Set CHROME to its path.");
-  const pages = process.argv.length > 2 ? process.argv.slice(2) : execFileSync("git", ["ls-files", "*.html"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n");
+  const pages = process.argv.length > 2 ? process.argv.slice(2) : execFileSync("git", ["ls-files", "*.html"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n")
+    .filter((f) => !fs.readFileSync(path.join(ROOT, f), "utf8").includes('http-equiv="refresh"')); /* a moved page: its own test follows it */
   const failures = [];
   const queue = pages.slice();
   const labs = [];
