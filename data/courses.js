@@ -70,7 +70,7 @@ window.COURSES = [
     chips: ["Decomposition", "Abstraction", "Algorithms"], stageArt: "flow",
     status: "live", tags: ["foundations", "thinking"],
     meta: "8 lessons · interactive quizzes · worked examples",
-    prereq: ["how-computers-work"], related: ["control-flow-logic", "algorithms-problem-solving"],
+    prereq: [], related: ["control-flow-logic", "algorithms-problem-solving"],
     paths: ["cs-foundations", "python-developer"],
     concepts: ["algorithm", "abstraction", "control-flow"],
     href: "courses/programming-computational-thinking/course.html",
@@ -532,7 +532,7 @@ window.COURSES = [
     glossary: "courses/html-dom/reference/html-dom-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"markup","title":"Markup & Semantic Structure"},{"id":"dom-tree","title":"The Document Object Model"},{"id":"forms-inputs","title":"Forms & User Input"},{"id":"accessibility","title":"Accessibility & Inspection"}], tags: ["web", "frontend", "html"],
-    prereq: ["how-the-internet-works"], related: ["css-layout", "javascript-fundamentals"],
+    prereq: [], related: ["css-layout", "javascript-fundamentals"],
     paths: ["frontend-engineer"],
     concepts: ["frontend"]
   },
@@ -560,7 +560,7 @@ window.COURSES = [
     glossary: "courses/javascript-fundamentals/reference/javascript-fundamentals-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"types-vars","title":"Primitives & Variables"},{"id":"functions-scope","title":"Functions & Scope"},{"id":"objects-arrays","title":"Objects & Collections"},{"id":"modern-js","title":"Destructuring & Modules"}], tags: ["javascript", "frontend"],
-    prereq: ["html-dom"], related: ["browser-events-async", "react-architecture"],
+    prereq: ["html-dom", "control-flow-logic"], related: ["browser-events-async", "react-architecture"],
     paths: ["frontend-engineer"],
     concepts: ["variable", "function", "scope", "object", "frontend"]
   },
@@ -634,7 +634,7 @@ window.COURSES = [
     glossary: "courses/sql-relational-databases/reference/sql-relational-databases-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"relational-foundations","title":"The Relational Model & Tables"},{"id":"sql-queries","title":"Declarative Querying & Filtering"},{"id":"dml-mutations","title":"Data Manipulation & Constraints"},{"id":"aggregations","title":"Aggregations & Analytics"}], tags: ["databases", "sql", "backend"],
-    prereq: ["python-files-json-data"], related: ["database-design", "sql-joins"],
+    prereq: [], related: ["database-design", "sql-joins"],
     paths: ["backend-engineer", "data-analyst", "cs-foundations"],
     concepts: ["database", "table", "primary-key", "sql-join"]
   },
@@ -662,7 +662,7 @@ window.COURSES = [
     glossary: "courses/sql-joins/reference/sql-joins-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"join-mechanics","title":"Join Mechanics & Sets"},{"id":"outer-joins","title":"Outer Joins & Missing Data"},{"id":"subqueries-ctes","title":"Subqueries, CTEs & Self-Joins"},{"id":"window-functions","title":"Window Functions & Analytics"}], tags: ["databases", "sql"],
-    prereq: ["database-design"], related: ["database-indexes-performance", "orms"],
+    prereq: ["sql-relational-databases"], related: ["database-indexes-performance", "orms"],
     paths: ["backend-engineer", "data-analyst"],
     concepts: ["sql-join", "table", "foreign-key"]
   },
@@ -676,7 +676,7 @@ window.COURSES = [
     glossary: "courses/database-indexes-performance/reference/database-indexes-performance-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"index-foundations","title":"B-Trees & Scan Types"},{"id":"query-plans","title":"Query Plans & Execution"},{"id":"composite-indexes","title":"Composite Indexes & Sizing"},{"id":"maintenance-costs","title":"Specialized Indexes & Maintenance"}], tags: ["databases", "performance"],
-    prereq: ["sql-joins"], related: ["big-o-complexity", "transactions-data-integrity"],
+    prereq: ["sql-relational-databases"], related: ["big-o-complexity", "transactions-data-integrity"],
     paths: ["backend-engineer", "data-analyst"],
     concepts: ["database", "complexity", "table"]
   },
@@ -690,7 +690,7 @@ window.COURSES = [
     glossary: "courses/transactions-data-integrity/reference/transactions-data-integrity-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"acid-foundations","title":"The ACID Properties"},{"id":"isolation-anomalies","title":"Isolation Levels & Anomalies"},{"id":"locking-concurrency","title":"Locking & Concurrency Control"},{"id":"durability-wal","title":"Durability & Recovery"}], tags: ["databases", "integrity"],
-    prereq: ["sql-joins"], related: ["distributed-systems", "backend-architecture"],
+    prereq: ["sql-relational-databases"], related: ["distributed-systems", "backend-architecture"],
     paths: ["backend-engineer", "cs-foundations"],
     concepts: ["transaction", "database", "state"]
   },
@@ -704,7 +704,7 @@ window.COURSES = [
     glossary: "courses/postgresql/reference/postgresql-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"types-jsonb","title":"Advanced Types & JSONB"},{"id":"extensions-search","title":"Extensions & Search"},{"id":"security-rls","title":"Security & Permissions"},{"id":"operations-backups","title":"Operations & Backups"}], tags: ["databases", "postgres"],
-    prereq: ["transactions-data-integrity"], related: ["orms", "backend-architecture"],
+    prereq: ["transactions-data-integrity", "database-indexes-performance"], related: ["orms", "backend-architecture"],
     paths: ["backend-engineer", "devops"],
     concepts: ["database", "table", "transaction"]
   },
@@ -732,7 +732,7 @@ window.COURSES = [
     glossary: "courses/backend-architecture/reference/backend-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"layers-boundaries","title":"Layers & Architectural Boundaries"},{"id":"hexagonal-ports","title":"Hexagonal Architecture & Ports"},{"id":"services-repositories","title":"Services & Repositories"},{"id":"config-observability","title":"Configuration & Observability"}], tags: ["backend", "architecture"],
-    prereq: ["rest-apis-json", "software-project-structure"], related: ["fastapi", "software-architecture-patterns"],
+    prereq: ["rest-apis-json", "oop"], related: ["fastapi", "software-architecture-patterns"],
     paths: ["backend-engineer", "python-developer"],
     concepts: ["backend", "abstraction", "api", "separation-of-concerns"]
   },
@@ -746,7 +746,7 @@ window.COURSES = [
     glossary: "courses/fastapi/reference/fastapi-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"fastapi-basics","title":"FastAPI & Pydantic Foundations"},{"id":"dependency-injection","title":"Dependency Injection & Structure"},{"id":"security-fastapi","title":"Security & Error Handling"},{"id":"async-lifecycle","title":"Async Lifecycle & Background Tasks"}], tags: ["backend", "python", "apis"],
-    prereq: ["backend-architecture", "python-type-hints"], related: ["dependency-injection", "docker-containers"],
+    prereq: ["rest-apis-json", "python-type-hints"], related: ["dependency-injection", "docker-containers"],
     paths: ["backend-engineer", "python-developer", "ai-engineer"],
     concepts: ["api", "backend", "json", "dependency-injection", "request", "response"]
   },
@@ -760,7 +760,7 @@ window.COURSES = [
     glossary: "courses/react-architecture/reference/react-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"components-props","title":"Components & Unidirectional Flow"},{"id":"state-rendering","title":"State & The Render Cycle"},{"id":"hooks-effects","title":"Hooks & Side Effects"},{"id":"architecture-patterns","title":"Architecture & Performance"}], tags: ["react", "frontend"],
-    prereq: ["javascript-fundamentals", "frontend-backend"], related: ["css-layout", "separation-of-concerns"],
+    prereq: ["browser-events-async"], related: ["css-layout", "separation-of-concerns"],
     paths: ["frontend-engineer"],
     concepts: ["frontend", "composition", "state", "abstraction"]
   },
@@ -904,7 +904,7 @@ window.COURSES = [
     glossary: "courses/refactoring-technical-debt/reference/refactoring-technical-debt-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"concepts","title":"Debt Concepts & Models"},{"id":"discipline","title":"Refactoring Discipline"},{"id":"patterns","title":"Smells & Migration"},{"id":"practice","title":"Continuous Practice"}], tags: ["craft", "quality"],
-    prereq: ["clean-code", "testing-fundamentals"], related: ["ai-assisted-refactoring", "design-patterns"],
+    prereq: ["testing-fundamentals"], related: ["ai-assisted-refactoring", "design-patterns"],
     paths: ["python-developer", "backend-engineer", "cs-foundations"],
     concepts: ["refactoring", "testing", "abstraction"]
   },
@@ -922,7 +922,7 @@ window.COURSES = [
     glossary: "courses/ai-coding-agents/reference/ai-coding-agents-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"agents","title":"Agents & Agency"},{"id":"tools","title":"Tools & Execution"},{"id":"memory","title":"Memory & Context"},{"id":"reliability","title":"Reliability & Steering"}], tags: ["ai", "workflow", "agents"],
-    prereq: ["reading-code"], related: ["context-engineering", "ai-agents"],
+    prereq: ["python-fundamentals"], related: ["context-engineering", "ai-agents"],
     paths: ["ai-engineer", "python-developer", "backend-engineer"],
     concepts: ["agent", "agent-loop", "tool-call", "context-window"]
   },
@@ -950,7 +950,7 @@ window.COURSES = [
     glossary: "courses/context-engineering/reference/context-engineering-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"budget","title":"Budget & Economics"},{"id":"attention","title":"Attention Dynamics"},{"id":"reduction","title":"Reduction & Caching"},{"id":"retrieval","title":"Assembly & Evaluation"}], tags: ["ai", "workflow", "context"],
-    prereq: ["prompting-vs-specification"], related: ["ai-project-context", "tokens-context"],
+    prereq: ["ai-coding-agents"], related: ["ai-project-context", "tokens-context"],
     paths: ["ai-engineer", "python-developer", "backend-engineer"],
     concepts: ["context-window", "prompt", "token", "agent"]
   },
@@ -992,7 +992,7 @@ window.COURSES = [
     glossary: "courses/ai-assisted-code-review/reference/ai-assisted-code-review-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"strengths","title":"Strengths & Metrics"},{"id":"blind-spots","title":"Blind Spots & Vulnerabilities"},{"id":"pipeline","title":"Pipeline Integration"},{"id":"governance","title":"Governance & Quality"}], tags: ["ai", "workflow", "review"],
-    prereq: ["ai-coding-agents", "clean-code"], related: ["trusting-ai-generated-code", "ai-assisted-refactoring"],
+    prereq: ["reading-code", "testing-fundamentals"], related: ["trusting-ai-generated-code", "ai-assisted-refactoring"],
     paths: ["ai-engineer", "python-developer", "backend-engineer"],
     concepts: ["agent", "evaluation", "hallucination"]
   },
@@ -1006,7 +1006,7 @@ window.COURSES = [
     glossary: "courses/ai-generated-architecture/reference/ai-generated-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"drift","title":"Drift & Boundaries"},{"id":"schemas","title":"Schemas & Purity"},{"id":"hardening","title":"Production Hardening"},{"id":"governance","title":"Fitness & Maintainability"}], tags: ["ai", "workflow", "architecture"],
-    prereq: ["ai-project-context", "separation-of-concerns"], related: ["large-ai-coding-projects", "software-architecture-patterns"],
+    prereq: ["separation-of-concerns", "python-fundamentals"], related: ["large-ai-coding-projects", "software-architecture-patterns"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["agent", "separation-of-concerns", "abstraction", "context-window"]
   },
@@ -1020,7 +1020,7 @@ window.COURSES = [
     glossary: "courses/ai-assisted-refactoring/reference/ai-assisted-refactoring-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"safety","title":"Safety & Mechanics"},{"id":"decomposition","title":"Decomposition & Seams"},{"id":"verification","title":"Verification & Git"},{"id":"performance","title":"Performance & Auditing"}], tags: ["ai", "workflow", "refactoring"],
-    prereq: ["refactoring-technical-debt", "ai-coding-agents"], related: ["ai-assisted-code-review", "trusting-ai-generated-code"],
+    prereq: ["testing-fundamentals", "ai-coding-agents", "git-version-control"], related: ["ai-assisted-code-review", "trusting-ai-generated-code"],
     paths: ["ai-engineer", "python-developer", "backend-engineer"],
     concepts: ["refactoring", "testing", "agent", "evaluation"]
   },
@@ -1034,7 +1034,7 @@ window.COURSES = [
     glossary: "courses/large-ai-coding-projects/reference/large-ai-coding-projects-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"planning","title":"Planning & Scale"},{"id":"git","title":"Git & Isolation"},{"id":"lifecycle","title":"Lifecycle & State"},{"id":"governance","title":"Truth & Craftsmanship"}], tags: ["ai", "workflow", "planning"],
-    prereq: ["ai-project-context"], related: ["trusting-ai-generated-code", "ai-generated-architecture"],
+    prereq: ["ai-coding-agents", "git-version-control"], related: ["trusting-ai-generated-code", "ai-generated-architecture"],
     paths: ["ai-engineer", "backend-engineer", "python-developer"],
     concepts: ["agent", "context-window", "evaluation", "agent-loop"]
   },
@@ -1066,7 +1066,7 @@ window.COURSES = [
     glossary: "courses/what-is-ai/reference/what-is-ai-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"foundations","title":"Foundations & Paradigms"},{"id":"lifecycle","title":"Lifecycle & Inference"},{"id":"limits","title":"Limits & Hallucinations"},{"id":"architecture","title":"Architecture & Reasoning"}], tags: ["ai", "ml"],
-    prereq: ["programming-computational-thinking"], related: ["machine-learning", "llms"],
+    prereq: ["python-fundamentals"], related: ["machine-learning", "llms"],
     paths: ["ai-engineer", "data-analyst"],
     concepts: ["machine-learning", "llm"]
   },
@@ -1080,7 +1080,7 @@ window.COURSES = [
     glossary: "courses/machine-learning/reference/machine-learning-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"problem","title":"Problem & Splitting"},{"id":"optimization","title":"Loss & Optimization"},{"id":"regularization","title":"Generalization & Regularization"},{"id":"metrics-ops","title":"Metrics & Production"}], tags: ["ml", "ai"],
-    prereq: ["what-is-ai"], related: ["neural-networks", "ai-evaluation"],
+    prereq: ["python-fundamentals"], related: ["neural-networks", "ai-evaluation"],
     paths: ["ai-engineer", "data-analyst"],
     concepts: ["machine-learning", "evaluation", "embedding"]
   },
@@ -1108,7 +1108,7 @@ window.COURSES = [
     glossary: "courses/embeddings/reference/embeddings-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"geometry","title":"Geometry & Representation"},{"id":"similarity","title":"Similarity & Math"},{"id":"modalities","title":"Sentences & Modalities"},{"id":"production","title":"Production & Visualization"}], tags: ["ai", "embeddings"],
-    prereq: ["neural-networks"], related: ["vector-databases", "rag"],
+    prereq: ["python-fundamentals"], related: ["vector-databases", "rag"],
     paths: ["ai-engineer", "data-analyst"],
     concepts: ["embedding", "vector-search", "token"]
   },
@@ -1122,7 +1122,7 @@ window.COURSES = [
     glossary: "courses/transformers-attention/reference/transformers-attention-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"attention-core","title":"Attention Core & QKV"},{"id":"math-heads","title":"Math & Heads"},{"id":"order-masks","title":"Order & Masking"},{"id":"block-arch","title":"Block Architecture"}], tags: ["ai", "transformers"],
-    prereq: ["embeddings"], related: ["llms", "tokens-context"],
+    prereq: ["embeddings", "neural-networks"], related: ["llms", "tokens-context"],
     paths: ["ai-engineer"],
     concepts: ["transformer", "attention", "token", "embedding"]
   },
@@ -1136,7 +1136,7 @@ window.COURSES = [
     glossary: "courses/llms/reference/llms-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"pretraining","title":"Autoregressive & Pre-training"},{"id":"tokenization","title":"Tokenization & Scaling"},{"id":"post-training","title":"Post-Training Alignment"},{"id":"inference","title":"Reasoning & Inference"}], tags: ["ai", "llm"],
-    prereq: ["transformers-attention"], related: ["tokens-context", "inference-sampling"],
+    prereq: ["what-is-ai"], related: ["tokens-context", "inference-sampling"],
     paths: ["ai-engineer", "data-analyst"],
     concepts: ["llm", "token", "transformer", "inference", "hallucination"]
   },
@@ -1178,7 +1178,7 @@ window.COURSES = [
     glossary: "courses/model-selection/reference/model-selection-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"tiers","title":"Tiers & Landscape"},{"id":"benchmarks","title":"Benchmarks & Evaluation"},{"id":"economics","title":"Economics & Latency"},{"id":"governance","title":"Licensing & Governance"}], tags: ["ai", "models"],
-    prereq: ["inference-sampling"], related: ["local-vs-cloud-models", "ai-model-routing"],
+    prereq: ["tokens-context"], related: ["local-vs-cloud-models", "ai-model-routing"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["llm", "inference", "evaluation"]
   },
@@ -1210,7 +1210,7 @@ window.COURSES = [
     glossary: "courses/first-llm-application/reference/first-llm-application-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"architecture","title":"Architecture & Roles"},{"id":"streaming","title":"Streaming & Transport"},{"id":"resilience","title":"Resilience & Security"},{"id":"operations","title":"Operations & Economics"}], tags: ["ai", "apps"],
-    prereq: ["llms", "rest-apis-json"], related: ["prompt-engineering", "structured-outputs"],
+    prereq: ["rest-apis-json", "python-errors-exceptions"], related: ["prompt-engineering", "structured-outputs"],
     paths: ["ai-engineer", "python-developer", "backend-engineer"],
     concepts: ["llm", "prompt", "api", "inference"]
   },
@@ -1280,7 +1280,7 @@ window.COURSES = [
     glossary: "courses/vector-databases/reference/vector-databases-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"curse","title":"Curse of Dimensionality"},{"id":"algorithms","title":"Index Algorithms"},{"id":"metrics-search","title":"Metrics & Hybrid Search"},{"id":"operations","title":"Stores & Operations"}], tags: ["ai", "vectors", "search"],
-    prereq: ["embeddings"], related: ["rag", "ai-memory-context"],
+    prereq: ["embeddings", "sql-relational-databases"], related: ["rag", "ai-memory-context"],
     paths: ["ai-engineer", "backend-engineer", "data-analyst"],
     concepts: ["vector-search", "embedding", "database", "rag"]
   },
@@ -1294,7 +1294,7 @@ window.COURSES = [
     glossary: "courses/ai-memory-context/reference/ai-memory-context-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"nature","title":"Stateless Physics & Architecture"},{"id":"buffers","title":"Buffers & Summarization"},{"id":"entities","title":"Entities & Working State"},{"id":"governance","title":"Governance & Privacy"}], tags: ["ai", "memory", "context"],
-    prereq: ["tokens-context", "rag"], related: ["ai-agents", "context-engineering"],
+    prereq: ["tokens-context", "first-llm-application"], related: ["ai-agents", "context-engineering"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["memory", "context-window", "rag", "agent"]
   },
@@ -1308,7 +1308,7 @@ window.COURSES = [
     glossary: "courses/ai-agents/reference/ai-agents-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"autonomy","title":"Autonomy & Loops"},{"id":"planning","title":"Planning & Orchestration"},{"id":"state","title":"State & Recovery"},{"id":"collaboration","title":"Safety & Human Gates"}], tags: ["ai", "agents"],
-    prereq: ["function-calling", "ai-memory-context"], related: ["multi-agent-systems", "agent-evaluation"],
+    prereq: ["function-calling"], related: ["multi-agent-systems", "agent-evaluation"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["agent", "agent-loop", "tool-call", "memory", "guardrail"]
   },
@@ -1354,7 +1354,7 @@ window.COURSES = [
     glossary: "courses/ai-evaluation/reference/ai-evaluation-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"vibes-datasets","title":"Vibes & Golden Datasets"},{"id":"graders","title":"Graders & Judges"},{"id":"reference-metrics","title":"Reference & CI Metrics"},{"id":"production-flywheels","title":"Production & Flywheels"}], tags: ["ai", "evaluation"],
-    prereq: ["llms", "testing-fundamentals"], related: ["rag-evaluation", "agent-evaluation"],
+    prereq: ["first-llm-application"], related: ["rag-evaluation", "agent-evaluation"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["evaluation", "testing", "llm", "hallucination"]
   },
@@ -1382,7 +1382,7 @@ window.COURSES = [
     glossary: "courses/hallucination-reliability/reference/hallucination-reliability-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"mechanics","title":"Mechanics & Verification"},{"id":"methods","title":"Methods & Architecture"},{"id":"prompts","title":"Defensive Prompting"},{"id":"governance","title":"Governance & Defense"}], tags: ["ai", "reliability"],
-    prereq: ["ai-evaluation"], related: ["ai-guardrails", "rag-evaluation"],
+    prereq: ["structured-outputs"], related: ["ai-guardrails", "rag-evaluation"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["hallucination", "guardrail", "rag", "evaluation"]
   },
@@ -1396,7 +1396,7 @@ window.COURSES = [
     glossary: "courses/rag-evaluation/reference/rag-evaluation-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"triad","title":"The RAG Triad"},{"id":"generation-metrics","title":"Generation Metrics"},{"id":"synthesis-triage","title":"Synthesis & Triage"},{"id":"benchmarks","title":"Optimization & Gates"}], tags: ["ai", "rag", "evaluation"],
-    prereq: ["rag", "ai-evaluation"], related: ["hallucination-reliability", "vector-databases"],
+    prereq: ["rag"], related: ["hallucination-reliability", "vector-databases"],
     paths: ["ai-engineer", "data-analyst"],
     concepts: ["rag", "evaluation", "vector-search", "hallucination"]
   },
@@ -1438,7 +1438,7 @@ window.COURSES = [
     glossary: "courses/ai-cost-latency/reference/ai-cost-latency-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"inference-regimes","title":"Inference & Caching"},{"id":"caches-decoding","title":"Semantic & Speculative"},{"id":"streaming-serving","title":"Streaming & Serving"},{"id":"cascades","title":"Cascades & Economics"}], tags: ["ai", "performance", "cost"],
-    prereq: ["llm-observability"], related: ["ai-model-routing", "local-vs-cloud-models"],
+    prereq: ["tokens-context", "first-llm-application"], related: ["ai-model-routing", "local-vs-cloud-models"],
     paths: ["ai-engineer", "backend-engineer", "devops"],
     concepts: ["inference", "token", "ai-cost-latency", "evaluation"]
   },
@@ -1452,7 +1452,7 @@ window.COURSES = [
     glossary: "courses/ai-model-routing/reference/ai-model-routing-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"spectrum-routing","title":"Spectrum & Routing"},{"id":"cascades-breakers","title":"Cascades & Resilience"},{"id":"business-proxies","title":"Business & Gateways"},{"id":"synthesis","title":"Router Synthesis"}], tags: ["ai", "reliability", "cost"],
-    prereq: ["model-selection", "ai-cost-latency"], related: ["production-ai-architecture", "reliable-ai-systems"],
+    prereq: ["tokens-context", "oop"], related: ["production-ai-architecture", "reliable-ai-systems"],
     paths: ["ai-engineer", "backend-engineer", "devops"],
     concepts: ["llm", "inference", "guardrail", "evaluation"]
   },
@@ -1466,7 +1466,7 @@ window.COURSES = [
     glossary: "courses/production-ai-architecture/reference/production-ai-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"platform-queues","title":"Platform & Queues"},{"id":"streaming-sessions","title":"Streaming & Sessions"},{"id":"limits-isolation","title":"Limits & Multi-Tenancy"},{"id":"topologies","title":"Topologies & Cloud"}], tags: ["ai", "architecture", "production"],
-    prereq: ["ai-model-routing", "software-architecture-patterns"], related: ["reliable-ai-systems", "cloud-architecture"],
+    prereq: ["first-llm-application"], related: ["reliable-ai-systems", "cloud-architecture"],
     paths: ["ai-engineer", "backend-engineer", "devops"],
     concepts: ["backend", "separation-of-concerns", "evaluation", "guardrail", "agent"]
   },
@@ -1480,7 +1480,7 @@ window.COURSES = [
     glossary: "courses/reliable-ai-systems/reference/reliable-ai-systems-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"reliability-foundations","title":"Pillars & Idempotency"},{"id":"resilience-degradation","title":"Resilience & Degradation"},{"id":"drift-release","title":"Drift & Safe Releases"},{"id":"chaos-fivenines","title":"Chaos & Five-Nines"}], tags: ["ai", "reliability"],
-    prereq: ["production-ai-architecture"], related: ["hallucination-reliability", "distributed-systems"],
+    prereq: ["first-llm-application", "oop"], related: ["hallucination-reliability", "distributed-systems"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["evaluation", "guardrail", "hallucination", "testing"]
   },
@@ -1498,7 +1498,7 @@ window.COURSES = [
     glossary: "courses/cybersecurity-fundamentals/reference/cybersecurity-fundamentals-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"fundamentals","title":"Mindset & CIA Triad"},{"id":"threat-models","title":"STRIDE & Access"},{"id":"crypto","title":"Cryptographic Primitives"},{"id":"network-defense","title":"Network & Defense in Depth"}], tags: ["security"],
-    prereq: ["how-the-internet-works"], related: ["web-security", "secrets-identity"],
+    prereq: ["how-the-internet-works", "python-fundamentals"], related: ["web-security", "secrets-identity"],
     paths: ["backend-engineer", "devops", "cs-foundations"],
     concepts: ["authentication", "guardrail"]
   },
@@ -1512,7 +1512,7 @@ window.COURSES = [
     glossary: "courses/web-security/reference/web-security-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"owasp-injection","title":"OWASP & Injection"},{"id":"client-attacks","title":"XSS & CSRF"},{"id":"access-headers","title":"Access & Headers"},{"id":"testing-apis","title":"API & Penetration Testing"}], tags: ["security", "web"],
-    prereq: ["cybersecurity-fundamentals", "authentication-sessions"], related: ["secrets-identity", "prompt-injection"],
+    prereq: ["cybersecurity-fundamentals", "authentication-sessions", "sql-relational-databases"], related: ["secrets-identity", "prompt-injection"],
     paths: ["backend-engineer", "frontend-engineer", "devops"],
     concepts: ["authentication", "guardrail", "api"]
   },
@@ -1526,7 +1526,7 @@ window.COURSES = [
     glossary: "courses/secrets-identity/reference/secrets-identity-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"secrets-leaks","title":"Leaks & Storage"},{"id":"ephemeral-access","title":"Ephemeral Identity & IAM"},{"id":"service-federation","title":"Service Auth & Federation"},{"id":"scanning","title":"Scanning & Architecture"}], tags: ["security", "identity"],
-    prereq: ["authentication-sessions"], related: ["cloud-architecture", "ci-cd"],
+    prereq: ["authentication-sessions", "python-fundamentals"], related: ["cloud-architecture", "ci-cd"],
     paths: ["devops", "backend-engineer"],
     concepts: ["authentication", "guardrail"]
   },
@@ -1540,7 +1540,7 @@ window.COURSES = [
     glossary: "courses/prompt-injection/reference/prompt-injection-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"injection-types","title":"Injection & Exfiltration"},{"id":"extraction-delimiters","title":"Extraction & Delimiters"},{"id":"classifiers-architecture","title":"Classifiers & Dual-LLM"},{"id":"redteaming","title":"Red Teaming & Auditing"}], tags: ["ai", "security"],
-    prereq: ["prompt-engineering", "web-security"], related: ["ai-agent-security", "ai-guardrails"],
+    prereq: ["prompt-engineering"], related: ["ai-agent-security", "ai-guardrails"],
     paths: ["ai-engineer", "backend-engineer"],
     concepts: ["prompt-injection", "guardrail", "prompt", "agent"]
   },
@@ -1554,7 +1554,7 @@ window.COURSES = [
     glossary: "courses/ai-agent-security/reference/ai-agent-security-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"blast-radius","title":"Blast Radius & Sandboxing"},{"id":"permissions-egress","title":"Permissions & Egress"},{"id":"gates-hijacking","title":"Human Gates & Loops"},{"id":"auditing","title":"Auditing & Architecture"}], tags: ["ai", "security", "agents"],
-    prereq: ["prompt-injection", "ai-agents"], related: ["mcp", "ai-guardrails"],
+    prereq: ["python-fundamentals"], related: ["mcp", "ai-guardrails"],
     paths: ["ai-engineer", "backend-engineer", "devops"],
     concepts: ["prompt-injection", "guardrail", "agent", "tool-call", "mcp"]
   },
@@ -1568,7 +1568,7 @@ window.COURSES = [
     glossary: "courses/docker-containers/reference/docker-containers-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"containers-basics","title":"Containers & Layers"},{"id":"dockerfiles","title":"Dockerfiles & Hardening"},{"id":"networking-storage","title":"Networking & Storage"},{"id":"compose-scanning","title":"Compose & Scanning"}], tags: ["docker", "devops"],
-    prereq: ["command-line-shell"], related: ["ci-cd", "cloud-architecture"],
+    prereq: ["command-line-shell", "python-fundamentals"], related: ["ci-cd", "cloud-architecture"],
     paths: ["devops", "backend-engineer"],
     concepts: ["container", "backend"]
   },
@@ -1596,7 +1596,7 @@ window.COURSES = [
     glossary: "courses/cloud-architecture/reference/cloud-architecture-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"cloud-foundations","title":"Foundations & VPC"},{"id":"compute-storage","title":"Compute & Storage"},{"id":"iam-traffic","title":"IAM & Global Traffic"},{"id":"dr-resilience","title":"Disaster Recovery"}], tags: ["cloud", "devops"],
-    prereq: ["docker-containers"], related: ["distributed-systems", "secrets-identity"],
+    prereq: ["how-the-internet-works", "python-fundamentals"], related: ["distributed-systems", "secrets-identity"],
     paths: ["devops", "backend-engineer"],
     concepts: ["container", "backend", "authentication"]
   },
@@ -1610,7 +1610,7 @@ window.COURSES = [
     glossary: "courses/distributed-systems/reference/distributed-systems-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"fallacies-cap","title":"Fallacies & CAP"},{"id":"consensus-partition","title":"Consensus & Hashing"},{"id":"replication-tx","title":"Replication & Sagas"},{"id":"causality","title":"Causality & CRDTs"}], tags: ["architecture", "scaling", "systems"],
-    prereq: ["cloud-architecture", "transactions-data-integrity"], related: ["system-design", "reliable-ai-systems"],
+    prereq: ["transactions-data-integrity", "python-fundamentals", "oop"], related: ["system-design", "reliable-ai-systems"],
     paths: ["backend-engineer", "devops", "cs-foundations"],
     concepts: ["transaction", "complexity", "backend"]
   },
@@ -1624,7 +1624,7 @@ window.COURSES = [
     glossary: "courses/system-design/reference/system-design-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"framework-scale","title":"Framework & Scale"},{"id":"infrastructure-storage","title":"Infrastructure & Storage"},{"id":"caching-messaging","title":"Caching & Messaging"},{"id":"sre-synthesis","title":"SRE & Planetary Scale"}], tags: ["architecture", "scaling", "design"],
-    prereq: ["distributed-systems", "backend-architecture"], related: ["production-ai-architecture", "software-architecture-patterns"],
+    prereq: ["distributed-systems", "http"], related: ["production-ai-architecture", "software-architecture-patterns"],
     paths: ["backend-engineer", "cs-foundations", "devops"],
     concepts: ["backend", "database", "complexity", "separation-of-concerns", "transaction"]
   },
@@ -1650,7 +1650,7 @@ window.COURSES = [
     glossary: "courses/nodejs-backend/reference/nodejs-backend-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",
     sections: [{"id":"runtime-architecture","title":"Node.js Runtime & Architecture","anim":"Code"},{"id":"buffers-and-streams","title":"Buffers, File I/O & Streams","anim":"Code"},{"id":"http-and-middleware","title":"HTTP Networking & Middleware","anim":"Code"},{"id":"production-scaling","title":"Production Scaling & Operations","anim":"Code"}], tags: ["web", "backend", "nodejs", "javascript"],
-    prereq: ["javascript-fundamentals", "http"], related: ["rest-apis-json", "frontend-backend"], paths: ["backend-engineer", "full-stack-developer"]
+    prereq: ["browser-events-async", "http"], related: ["rest-apis-json", "frontend-backend"], paths: ["backend-engineer", "full-stack-developer"]
   },
   {
     num: 103, id: "kubernetes-orchestration", title: "Kubernetes & Orchestration", icon: "ship",
