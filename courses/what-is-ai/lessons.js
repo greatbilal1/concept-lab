@@ -49,8 +49,8 @@ window.TeachGlossary = [
   {
     id: "architecture", title: "Architecture & Reasoning",
     terms: [
-      { term: "Chain of Thought", def: "Prompting that has a model write intermediate reasoning steps before its answer.", lesson: 5, tags: ["ai","prompting"] },
-      { term: "Test-Time Compute", def: "Extra computation spent while answering, such as generating longer reasoning, rather than during training.", as: ["chain-of-thought"], lesson: 5, tags: ["ai","reasoning"] },
+      { term: "Chain of Thought", def: "Prompting that has a model write intermediate reasoning steps before its answer.", as: ["chain-of-thought"], lesson: 5, tags: ["ai","prompting"] },
+      { term: "Test-Time Compute", def: "Extra computation spent while answering, such as generating longer reasoning, rather than during training.", lesson: 5, tags: ["ai","reasoning"] },
       { term: "Autonomous Agent", def: "A system in which a model directs its own steps and tool use to reach a goal.", as: ["agent"], lesson: 8, tags: ["ai","agents"] }
     ]
   }

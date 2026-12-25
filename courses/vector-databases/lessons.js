@@ -25,7 +25,7 @@ window.TeachGlossary = [
   {
     id: "curse", title: "Curse of Dimensionality",
     terms: [
-      { term: "Curse of Dimensionality", def: "Problems that appear as vectors get many dimensions, such as ordinary ordered indexes being of no help for nearest-neighbour search.", as: ["dimensions"], lesson: 1, tags: ["math","vectors"] },
+      { term: "Curse of Dimensionality", def: "Problems that appear as vectors get many dimensions. For example, under many conditions the nearest and farthest points end up at almost the same distance.", as: ["dimensions"], lesson: 1, tags: ["math","vectors"] },
       { term: "Approximate Nearest Neighbor", def: "Index search (ANN) that skips rows to go faster, so it can miss some true nearest neighbours.", as: ["approximate nearest neighbour"], lesson: 1, tags: ["search","algorithms"] },
       { term: "Flat Index", def: "Exact search that measures the distance to every vector. Nothing to build.", lesson: 1, tags: ["search","indexing"] }
     ]

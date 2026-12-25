@@ -9,3 +9,7 @@
 - [Kalai et al., Why Language Models Hallucinate (2025)](https://arxiv.org/abs/2509.04664)
 - [Mirzadeh et al., GSM-Symbolic (2024)](https://arxiv.org/abs/2410.05229)
 - [Wei et al., Chain-of-Thought Prompting (2022)](https://arxiv.org/abs/2201.11903)
+- [Anthropic: Working with messages](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
+- [Anthropic: Sampling parameters](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#sampling-parameters)
+- [Claude: chat search and memory](https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context)
+- [Snell et al., Scaling LLM Test-Time Compute (2024)](https://arxiv.org/abs/2408.03314)
