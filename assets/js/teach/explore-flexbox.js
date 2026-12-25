@@ -71,13 +71,13 @@
         ". Across it, they " + across + (lines > 1 ? " of their " + (row ? "row" : "column") + ". They take up " + lines + (row ? " rows" : " columns") + (s.grow > 0 ? ", and box 2 grows to fill its " + (row ? "row" : "column") : "") : "") + ".";
     },
     challenges: [
-      { goal: "Put the three boxes side by side, in the exact middle of the frame.",
+      { goal: "Put the three boxes side by side, in the order 1, 2, 3, in the exact middle of the frame.",
         start: FLEX_START, target: { justify: "center", align: "center" },
         why: "justify-content moved them along the main axis, and align-items across it." },
       { goal: "Stack the boxes at the right edge. The first touches the top and the last touches the bottom.",
         start: FLEX_START, target: { direction: "column", justify: "space-between", align: "flex-end" },
         why: "In a column the main axis runs down, so align-items is what moves the boxes left and right." },
-      { goal: "Let the six boxes run onto a second row, 16px apart, with each row in the middle.",
+      { goal: "Let the boxes that do not fit move to a second row. Leave 16px between boxes and centre each row from left to right. The boxes stay as tall as their row.",
         start: Object.assign({}, FLEX_START, { boxes: 6 }), target: { wrap: "wrap", gap: 16, justify: "center" },
         why: "With nowrap the boxes shrink to stay on one line. With wrap they keep their size and move down." }
     ]
@@ -148,11 +148,21 @@
     });
   }
 
-  function samePlaces(a, b) {
+  /* How many boxes of a have the same values as the box with that number in b. */
+  function same(a, b, keys) {
     b = boxesOf(b);
-    return a.children.length === b.length && boxesOf(a).every(function (x, i) {
-      return ["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"].every(function (k) { return Math.abs(x[k] - b[i][k]) <= 1; });
-    });
+    return boxesOf(a).filter(function (x, i) {
+      return b[i] && keys.every(function (k) { return Math.abs(x[k] - b[i][k]) <= 1; });
+    }).length;
+  }
+
+  /* What is not right yet, or "" when every box matches its outline. */
+  function missing(frame, wanted) {
+    var all = wanted.children.length;
+    if (frame.children.length !== all) return "Not yet: this one needs " + all + " boxes.";
+    if (same(frame, wanted, ["offsetWidth", "offsetHeight"]) < all) return "Not yet: not every box has the size of its outline.";
+    var placed = same(frame, wanted, ["offsetLeft", "offsetTop"]);
+    return placed < all ? "Not yet: the sizes are right, and " + placed + " of " + all + " boxes are in their own place." : "";
   }
 
   global.Explorers.flexbox = function (options) {
@@ -209,11 +219,13 @@
         if (current) {
           var goalState = Object.assign({}, current.start, current.target);
           lay(wanted, mode.css(goalState), goalState.boxes);
-          if (samePlaces(frame, wanted)) {
+          text = missing(frame, wanted);
+          if (!text) {
             text = "✓ That matches. " + current.why;
             current.solved = true;
           }
         }
+        done.classList.toggle("no", !/^✓/.test(text));
         if (done.textContent !== text) done.textContent = text;
         Array.from(pick.node.querySelectorAll("input")).forEach(function (input, i) {
           if (i && mode.challenges[i - 1].solved) input.nextSibling.textContent = names[i] + " ✓";
