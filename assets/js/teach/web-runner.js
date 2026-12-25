@@ -190,7 +190,10 @@
       });
 
       addEventListener("load", function () {
-        later(async function () {
+        /* Chrome can report every position as 0 for a moment after loading. */
+        var loaded = now();
+        later(async function check() {
+          if (!document.documentElement.getBoundingClientRect().width && now() - loaded < 1000) return later(check, 10);
           var results = [];
           for (var i = 0; i < job.tests.length; i++) {
             results.push({ ok: await passes(job.tests[i]), message: job.tests[i].message });

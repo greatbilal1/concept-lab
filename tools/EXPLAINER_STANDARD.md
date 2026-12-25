@@ -36,3 +36,27 @@ Never rely on colour alone. Add a word, such as "found".
 - Set `Scene.steps`, `Scene.duration` in milliseconds and `Scene.still` (usually 1, the last frame).
   The Back and Next buttons move by step.
 - Add the scene to `ExplainerScenes`, then use `data-anim="Name"` in the lesson.
+
+## Explainers the learner can change
+
+Use one of these when seeing the effect of a value teaches more than watching steps. Copy
+`assets/js/teach/explore-flexbox.js`. The shared parts are in `assets/js/teach/explore.js`; the comment
+at the top lists every setting.
+
+1. Create `assets/js/teach/explore-<name>.js` and set `Explorers.<name>`. It returns the prediction, the
+   start values, the controls, `build(view, api)`, which returns `draw(state)`, and `describe(state)`.
+   Keep the picture short enough to see together with the controls; put code below them in `api.foot`.
+2. In the lesson, add `<div id="explore1"></div>` and
+   `TeachWidgets.explore("#explore1", { kind: "<name>" });`.
+
+What the shared parts do for you: ask for the prediction and hide the rest until it is answered or
+skipped, choice buttons and sliders that work by mouse, touch and keyboard, Reset, and gliding
+(`moving`) that turns off when the learner asked for less motion.
+
+What you still do:
+
+- **Predict:** ask about the first change the learner will see. Start from the state that shows the answer.
+- **Describe:** say what is on the screen now, not which button was pressed. It is all a screen reader gets.
+- **Dragging:** use a slider. If something has to be dragged on the picture, give it a slider as well.
+- **Real thing:** use real CSS, real code or real numbers where the browser can do it.
+- **Test:** add one to `tools/browser-test.js` that predicts, changes a value and checks the result.

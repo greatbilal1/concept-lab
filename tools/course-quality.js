@@ -47,7 +47,7 @@ function measure(lessons) {
     const quiz = readQuiz(html) || [];
     m.words += countWords(html);
     if (isLab.test(html)) m.labs++;
-    if (html.includes("data-anim")) m.explainers++;
+    if (/data-anim|TeachWidgets\.explore\(/.test(html)) m.explainers++;
     if (!quiz.some((q) => q.type || q.code)) m.plain.push(file);
     FILLER.filter((p) => html.includes(p)).forEach((p) => m.filler.push(file + ' says "' + p + '"'));
     /* find-the-bug and put-in-order have no answer that length could give away */

@@ -44,6 +44,9 @@
        steps: [ { line: 0, vars: { x: "1" } }, … ]
      });
 
+     An explainer the learner can change. `kind` names its file, explore-<kind>.js:
+     TeachWidgets.explore("#sel", { kind: "flexbox", mode: "grid" });
+
    All widgets are idempotent and safe to mount on any page.
    ============================================================ */
 (function (global) {
@@ -90,6 +93,7 @@
         });
         why.className = "p-why show " + (right ? "ok" : "no");
         why.textContent = (right ? "Correct. " : "Not quite. ") + (cfg.why || "");
+        if (cfg.done) cfg.done(right);
       });
       opts.appendChild(b);
     });
@@ -442,6 +446,20 @@
     }
   }
 
+  /* ---------- explainers the learner can change: see explore.js ---------- */
+
+  function explore(sel, cfg) {
+    var h = host(sel);
+    if (!h || !cfg) return;
+    loadRunner("explore.js", "Explore").then(function (parts) {
+      return loadRunner("explore-" + cfg.kind + ".js", "Explorers").then(function (kinds) {
+        parts.mount(h, kinds[cfg.kind](cfg));
+      });
+    }).catch(function () {
+      h.textContent = "This part could not start. Reload the page and try again.";
+    });
+  }
+
   /* ---------- step-through trace ---------- */
 
   function trace(sel, cfg) {
@@ -557,7 +575,7 @@
   }
 
   global.TeachWidgets = {
-    predict: predict, fill: fill, lab: lab, trace: trace,
+    predict: predict, fill: fill, lab: lab, trace: trace, explore: explore,
     diagram: diagram, cards: cards, introCards: introCards
   };
 })(window);
