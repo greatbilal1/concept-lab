@@ -38,6 +38,14 @@
     return id + ".html";
   }
 
+  /* A term's definition on its course glossary page; the anchor matches lesson-engine.js. */
+  function termHref(g) {
+    var course = (global.COURSES || []).filter(function (c) { return c.id === g.course; })[0];
+    return course && course.glossary
+      ? course.glossary + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-"))
+      : "glossary.html";
+  }
+
   /* ---------- index building ---------- */
 
   function addEntry(kind, title, sub, href, haystack) {
@@ -77,9 +85,7 @@
     });
 
     (global.GLOSSARY || []).forEach(function (g) {
-      var href = g.course
-        ? (hrefOf(g.course) + (g.section ? "#" + g.section : ""))
-        : "glossary.html";
+      var href = termHref(g);
       addEntry("Glossary", g.term, g.short || g.def || "", href, g.def || g.short || "");
     });
   }

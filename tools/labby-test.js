@@ -92,5 +92,15 @@ const lessons = share(Object.keys(w.LESSONS).flatMap((id) => w.LESSONS[id].map((
 assert(terms > 0.97, "only " + terms + " of the glossary is found by name");
 assert(lessons > 0.97, "only " + lessons + " of the lessons are found by title");
 
-console.log(failed ? failed + " answers are wrong" : "Labby: all " + (CASES.length + 3) + " answers are right");
+/* A term links to its definition on the course glossary page, which must exist. */
+const broken = w.GLOSSARY.filter((g) => {
+  const hit = answer("What is " + g.term + "?", {}).terms.find((t) => t.title === g.term && t.course === g.course);
+  if (!hit) return false;
+  const [file, hash] = hit.href.split("#");
+  return !/-glossary\.html$/.test(file) || !fs.existsSync(path.join(ROOT, file)) ||
+    decodeURIComponent(hash || "") !== "term-" + g.term.toLowerCase().replace(/\s+/g, "-");
+});
+assert(!broken.length, broken.length + " terms link to the wrong place, for example " + (broken[0] || {}).term);
+
+console.log(failed ? failed + " answers are wrong" : "Labby: all " + (CASES.length + 4) + " answers are right");
 process.exit(failed ? 1 : 0);

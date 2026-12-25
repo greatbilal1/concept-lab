@@ -88,7 +88,7 @@
     var hrefs = {};
     var courseWords = {};
     (global.COURSES || []).forEach(function (c) {
-      hrefs[c.id] = c.href;
+      hrefs[c.id] = c.glossary;
       courseWords[c.id] = setOf(wordsOf(c.title));
       if (c.status !== "live") return;
       add({ kind: "Course", title: c.title, text: c.desc, sub: "Course · " + c.level, href: c.href, course: c.id }, c.title,
@@ -107,7 +107,7 @@
     });
     (global.GLOSSARY || []).forEach(function (g) {
       add({ kind: "Term", title: g.term, text: g.def, course: g.course, courseWords: courseWords[g.course] || {},
-        href: hrefs[g.course] ? hrefs[g.course] + (g.section ? "#" + g.section : "") : "glossary.html" }, g.term, g.def);
+        href: hrefs[g.course] ? hrefs[g.course] + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-")) : "glossary.html" }, g.term, g.def);
     });
   }
 
