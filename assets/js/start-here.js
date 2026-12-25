@@ -60,14 +60,18 @@
     var ready = finishedIn(path).length;
     var total = path.steps.length;
 
-    var note = ready === total ? "All " + total + " courses in this path are finished."
-      : ready * 2 < total ? "Most of this path is still being written: " + ready + " of its " + total +
-        " courses are finished, and the rest are drafts. You can still begin with the basics now."
-      : ready + " of the " + total + " courses in this path are finished. The rest are drafts.";
+    var note = ready === total ? "All " + total + " courses in this path are ready."
+      : ready * 2 < total ? "Most of this path is being rebuilt. " + ready + " of its " + total + " courses are ready, and you can begin with those."
+      : ready + " of the " + total + " courses in this path are ready. The rest are being rebuilt.";
+    /* A draft is not suggested, but a learner must know what the first course expects. */
+    var needed = global.COURSES.filter(function (c) {
+      return c.draft && courses.some(function (s) { return (s.prereq || []).indexOf(c.id) !== -1; });
+    }).map(function (c) { return '<a href="' + esc(c.href) + '">' + esc(c.title) + "</a>"; }).join(" and ");
     var order = courses.length > 1
       ? "<p>This path opens with " + esc(target.title) + ", which builds on earlier basics. Take these first, in order: " +
         courses.slice(0, -1).map(function (c) { return esc(c.title); }).join(" → ") + "</p>"
       : "";
+    if (needed) order += "<p>New to " + needed + "? Look at that first. It is short and is being rebuilt, but this path expects you to know the basics.</p>";
 
     result.innerHTML = '<h2 tabindex="-1">Your path: ' + esc(path.title) + "</h2><p>" + note + "</p>" + order +
       '<a class="pg-next" href="' + esc(lesson ? global.Urls.lesson(first.id, lesson[1]) : first.href) + '">' +

@@ -12,7 +12,7 @@ Concept Lab is a free, no-login learning space for people who want to understand
 
 | | |
 | --- | --- |
-| **Courses** | From computer science foundations to AI, security, and distributed systems. Unfinished ones are marked as drafts |
+| **Courses** | From computer science foundations to AI, security, and distributed systems. Courses that are being rebuilt are labelled |
 | **Interactive lessons** | Short, focused, and built to be finished in one sitting |
 | **14 learning paths** | Guided tracks that tell you what to learn next |
 | **Glossary** | Every term links back to the course that teaches it |
@@ -34,7 +34,7 @@ Concept Lab is a free, no-login learning space for people who want to understand
 
 ## Learning paths
 
-Not sure where to start? Each path is an ordered track through the catalog. Steps that are still drafts are labelled.
+Not sure where to start? Each path is an ordered track through the catalog. Steps that are being rebuilt are labelled.
 
 | Path | What it covers |
 | --- | --- |
