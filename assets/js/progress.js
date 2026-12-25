@@ -9,6 +9,7 @@
    Saved keys (all start with "teachlab:"):
      <course>:progress       finished lesson numbers, e.g. [1,2]
      <course>:quiz:<lesson>  best quiz score
+     <course>:mastery        what counts towards mastery, per lesson (see teach/lesson-engine.js)
      last                    the lesson opened most recently
      start-here              the starting questions were skipped (not progress)
    Labby's settings use other keys and are never read here.
@@ -42,6 +43,33 @@
     return Array.isArray(saved) ? saved.filter(function (n) { return hasLesson(id, n); }) : [];
   }
 
+  /* { lesson number: record } of the opened lessons that still exist */
+  function masteryOf(id) {
+    var saved = read(id + ":mastery") || {};
+    var out = {};
+    lessonsOf(id).forEach(function (l) { if (saved[l[0]]) out[l[0]] = saved[l[0]]; });
+    return out;
+  }
+
+  function masteredIn(id) {
+    var all = masteryOf(id);
+    return Object.keys(all).filter(function (n) { return all[n].mastered; }).map(Number);
+  }
+
+  /** What two records of the same lesson add up to. Only known, valid fields are kept. */
+  function mergeRecords(a, b) {
+    var out = {};
+    ["quiz", "mastered"].forEach(function (k) { if (a[k] === 1 || b[k] === 1) out[k] = 1; });
+    if (a.lab === 1 || b.lab === 1) out.lab = 1;
+    else if (a.lab === 0 || b.lab === 0) out.lab = 0;
+    ["tried", "solved"].forEach(function (k) {
+      var days = [a[k], b[k]].filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d); }).sort();
+      if (days.length) out[k] = days.pop();
+    });
+    if (out.quiz && out.lab !== 0) out.mastered = 1;
+    return out;
+  }
+
   function courseById(id) {
     return COURSES.filter(function (c) { return c.id === id; })[0];
   }
@@ -68,9 +96,24 @@
     return { course: courseById(id), lesson: lesson };
   }
 
-  function bar(done, total) {
-    return '<span class="pg-bar" aria-hidden="true"><i style="width:' + Math.round((done / total) * 100) + '%"></i></span>' +
-      '<span class="pg-num">' + done + " of " + total + "</span>";
+  function bar(x) {
+    return '<span class="pg-bar" aria-hidden="true"><i style="width:' + Math.round((x.done / x.total) * 100) + '%"></i></span>' +
+      '<span class="pg-num">' + x.done + " of " + x.total + " read<br>" + x.mastered + " mastered</span>";
+  }
+
+  /* The finished lessons that are not mastered yet, and what each one needs. */
+  function leftToMaster(id) {
+    var all = masteryOf(id);
+    var done = doneIn(id);
+    var left = lessonsOf(id).filter(function (l) { return done.indexOf(l[0]) !== -1 && !(all[l[0]] || {}).mastered; });
+    if (!left.length) return "";
+    return '<details class="pg-left"><summary>' + left.length + (left.length === 1 ? " lesson" : " lessons") + " left to master</summary><ul>" +
+      left.map(function (l) {
+        var r = all[l[0]];
+        /* a lesson read before mastery was saved has no record */
+        var what = r ? [!r.quiz && "the quiz", r.lab === 0 && "the lab"].filter(Boolean).join(" and ") : "the quiz, and the lab if it has one";
+        return '<li><a href="' + esc(hrefOf(id, l)) + '">Lesson ' + l[0] + ": " + esc(l[2]) + "</a> · " + what + "</li>";
+      }).join("") + "</ul></details>";
   }
 
   function renderContinue(host) {
@@ -84,7 +127,7 @@
 
   function renderPage(host) {
     var started = COURSES.map(function (c) {
-      return { c: c, done: doneIn(c.id).length, total: lessonsOf(c.id).length };
+      return { c: c, done: doneIn(c.id).length, mastered: masteredIn(c.id).length, total: lessonsOf(c.id).length };
     }).filter(function (x) { return x.done; });
 
     if (!started.length) {
@@ -95,23 +138,27 @@
     }
 
     var lessons = started.reduce(function (s, x) { return s + x.done; }, 0);
+    var mastered = started.reduce(function (s, x) { return s + x.mastered; }, 0);
     var finished = started.filter(function (x) { return x.done === x.total; }).length;
-    var html = '<p class="pg-sum"><b>' + lessons + "</b> " + (lessons === 1 ? "lesson" : "lessons") + " finished · <b>" +
-      finished + "</b> " + (finished === 1 ? "course" : "courses") + " finished</p><h2>Courses</h2><ul class=\"pg-list\">" +
+    var html = '<p class="pg-sum"><b>' + lessons + "</b> " + (lessons === 1 ? "lesson" : "lessons") + " read · <b>" +
+      mastered + "</b> mastered · <b>" + finished + "</b> " + (finished === 1 ? "course" : "courses") + " finished</p>" +
+      '<p class="pg-note">Mastered means at least 3 of 4 on the quiz, and a passed lab if the lesson has one. ' +
+      "Once you have seen the answers, a new try counts from the next day.</p><h2>Courses</h2><ul class=\"pg-list\">" +
       started.map(function (x) {
-        return '<li><a href="' + esc(global.Urls.map(x.c.id)) + '">' + esc(x.c.title) + "</a>" + bar(x.done, x.total) + "</li>";
+        return '<li><a href="' + esc(global.Urls.map(x.c.id)) + '">' + esc(x.c.title) + "</a>" + bar(x) + leftToMaster(x.c.id) + "</li>";
       }).join("") + "</ul>";
 
     var paths = (global.PATHS || []).map(function (p) {
       var done = 0;
       var total = 0;
-      p.steps.forEach(function (id) { done += doneIn(id).length; total += lessonsOf(id).length; });
-      return { p: p, done: done, total: total };
+      var mastered = 0;
+      p.steps.forEach(function (id) { done += doneIn(id).length; mastered += masteredIn(id).length; total += lessonsOf(id).length; });
+      return { p: p, done: done, mastered: mastered, total: total };
     }).filter(function (x) { return x.done; });
     if (paths.length) {
-      html += '<h2>Learning paths</h2><p class="pg-note">Lessons finished in each path. A course can be part of several.</p><ul class="pg-list">' +
+      html += '<h2>Learning paths</h2><p class="pg-note">Lessons read and mastered in each path. A course can be part of several.</p><ul class="pg-list">' +
         paths.map(function (x) {
-          return '<li><a href="index.html#paths">' + esc(x.p.title) + "</a>" + bar(x.done, x.total) + "</li>";
+          return '<li><a href="index.html#paths">' + esc(x.p.title) + "</a>" + bar(x) + "</li>";
         }).join("") + "</ul>";
     }
     host.innerHTML = html;
@@ -120,10 +167,12 @@
   /* ---------- backup and restore ---------- */
 
   function exportData() {
-    var out = { app: "concept-lab", version: 1, progress: {}, quiz: {} };
+    var out = { app: "concept-lab", version: 1, progress: {}, quiz: {}, mastery: {} };
     COURSES.forEach(function (c) {
       var done = doneIn(c.id);
       if (done.length) out.progress[c.id] = done;
+      var records = masteryOf(c.id);
+      if (Object.keys(records).length) out.mastery[c.id] = records;
       lessonsOf(c.id).forEach(function (l) {
         var best = read(c.id + ":quiz:" + l[0]);
         if (best) (out.quiz[c.id] = out.quiz[c.id] || {})[l[0]] = best;
@@ -149,6 +198,15 @@
         count++;
         if (done.indexOf(n) === -1) done.push(n);
       });
+
+      var records = (data.mastery && data.mastery[c.id]) || {};
+      var mine = masteryOf(c.id);
+      lessonsOf(c.id).forEach(function (l) {
+        if (!records[l[0]]) return;
+        var r = mine[l[0]] = mergeRecords(records[l[0]], mine[l[0]] || {});
+        if (r.mastered && done.indexOf(l[0]) === -1) done.push(l[0]);
+      });
+      if (Object.keys(mine).length) write(c.id + ":mastery", mine);
       if (done.length) write(c.id + ":progress", done.sort(function (a, b) { return a - b; }));
 
       var scores = (data.quiz && data.quiz[c.id]) || {};

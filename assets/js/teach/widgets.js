@@ -233,6 +233,8 @@
     h.classList.add("lab");
     if (cfg.sql) cfg.db = SHOP_TABLES + "\n" + SHOP_ROWS;
     h.labConfig = cfg; // read by tools/browser-test.js
+    var lesson = cfg.tests && cfg.tests.length && global.TeachLesson; // a lab with checks counts towards mastery
+    if (lesson) lesson.hasLab();
 
     var starter = cfg.starter || "";
     var d = document.body.dataset;
@@ -350,6 +352,8 @@
     var checks = el("ul", "l-checks");
     checks.setAttribute("aria-live", "polite");
     h.appendChild(checks);
+    var counts = h.appendChild(el("p", "l-note")); // says whether a pass counts towards mastery
+    counts.setAttribute("role", "status");
     var help = el("div", "l-help");
     help.setAttribute("aria-live", "polite");
     h.appendChild(help);
@@ -417,6 +421,7 @@
       go.textContent = "Stop";
       go.classList.add("stop");
       checks.innerHTML = "";
+      counts.textContent = "";
       if (cfg.web) ranJs = read().js;
       clearTimeout(timer);
       start(cfg.tests).then(function (r) {
@@ -427,6 +432,8 @@
         r.results.forEach(function (c) {
           checks.appendChild(el("li", c.ok ? "ok" : "no", (c.ok ? "✓ " : "✗ ") + c.message));
         });
+        var passed = lesson && !r.error && r.results.length === cfg.tests.length && r.results.every(function (c) { return c.ok; });
+        if (passed) counts.textContent = lesson.labPassed();
       });
     });
 
@@ -450,6 +457,7 @@
       if (running) { go.click(); return; } // stopping also drops the database
       if (global.PythonRunner) global.PythonRunner.resetDatabase();
       checks.innerHTML = "";
+      counts.textContent = "";
       out.textContent = "The database is back to its starting rows.";
     });
 
@@ -466,10 +474,14 @@
     if (hints.length || cfg.solution) {
       var more = button("", "quiet", function () {
         if (shown < hints.length) help.appendChild(el("p", null, "Hint " + (shown + 1) + ": " + nextHint()));
-        else Object.keys(boxes).forEach(function (k) {
-          if (!cfg.web) help.appendChild(el("pre", null, cfg.solution));
-          else if (cfg.solution[k] != null) help.appendChild(el("pre", null, LANGUAGES[k] + "\n\n" + cfg.solution[k]));
-        });
+        else {
+          Object.keys(boxes).forEach(function (k) {
+            if (!cfg.web) help.appendChild(el("pre", null, cfg.solution));
+            else if (cfg.solution[k] != null) help.appendChild(el("pre", null, LANGUAGES[k] + "\n\n" + cfg.solution[k]));
+          });
+          var note = lesson && lesson.solutionOpened();
+          if (note) help.appendChild(el("p", null, note));
+        }
         shown++;
         name();
       });

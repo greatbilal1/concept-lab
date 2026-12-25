@@ -299,7 +299,7 @@ const TESTS = {
     await tab.open(LESSON);
     assert.match(await tab.run("document.getElementById('markDone').textContent"), /Completed/);
     await tab.open("progress.html");
-    assert.match(await tab.run("document.getElementById('progressPage').innerText"), /Data Structures[\s\S]*1 of 8/);
+    assert.match(await tab.run("document.getElementById('progressPage').innerText"), /Data Structures[\s\S]*1 of 8 read\s+0 mastered/);
     assert.match(await tab.run("document.getElementById('continueCard').innerText"), /Continue where you left off/);
   },
 
@@ -335,7 +335,7 @@ const TESTS = {
   "a course page shows progress, continues at the next lesson and can be reset": async (tab) => {
     const page = "courses/data-structures/course.html";
     const shown = () => tab.run("['statDone', 'miniPct', 'startBtn'].map(id => document.getElementById(id).textContent)" +
-      ".concat(document.querySelectorAll('.state.done').length, document.getElementById('startBtn').href.split('/').pop().slice(0, 4))");
+      ".concat(document.querySelectorAll('.state.read').length, document.getElementById('startBtn').href.split('/').pop().slice(0, 4))");
     await tab.open(page);
     await tab.run("localStorage.setItem('teachlab:data-structures:progress', '[1, 2]')");
     await tab.open(page);
@@ -347,6 +347,87 @@ const TESTS = {
     await tab.run("window.confirm = () => true; document.getElementById('resetBtn').click()");
     assert.deepStrictEqual(await shown(), ["0", "0%", "Continue Lesson 01 →", 0, "0001"]);
     await tab.run("localStorage.removeItem('teachlab:data-structures:progress')");
+  },
+
+  "a lesson is mastered with the quiz and the lab, and seen answers count from the next day": async (tab) => {
+    const page = "courses/javascript-fundamentals/lessons/0003-functions-parameters-and-returns.html";
+    const key = "'teachlab:javascript-fundamentals:mastery'";
+    const record = () => tab.run("(JSON.parse(localStorage.getItem(" + key + ")) || {})[3]");
+    const nextDay = async () => {
+      await tab.run("localStorage.setItem(" + key + ", localStorage.getItem(" + key + ").replace(/\\d{4}-\\d\\d-\\d\\d/g, '2026-01-01'))");
+      await tab.open(page);
+    };
+    const text = (sel) => tab.run("document.querySelector('" + sel + "').innerText");
+    const press = (name) => tab.run("[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "').click()");
+    const solve = async () => {
+      await tab.run("var h = document.querySelector('#lab1'), t = h.querySelector('textarea[aria-label=JavaScript]'); t.value = h.labConfig.solution.js; t.dispatchEvent(new Event('input'))");
+      await press("Run");
+      await tab.until("document.querySelectorAll('#lab1 .l-checks li.ok').length === 3", 15000);
+    };
+    /* picks the known right answers, except in the first `wrong` questions */
+    const quiz = (right, wrong) => tab.run("document.querySelectorAll('.tq-card').forEach((c, i) => [...c.querySelectorAll('.tq-opt')]" +
+      ".find(b => " + JSON.stringify(right) + ".includes(b.textContent) === (i >= " + wrong + ")).click())");
+
+    await tab.open(page);
+    await tab.run("localStorage.clear()");
+    await tab.open(page);
+    assert.deepStrictEqual(await record(), { lab: 0 });
+    assert.match(await text(".lnav-left"), /^To master this lesson: get at least 3 of 4 on the quiz, and pass the lab\.$/);
+
+    await tab.run("document.querySelectorAll('.tq-card').forEach(c => c.querySelector('.tq-opt').click())");
+    const right = await tab.run("[...document.querySelectorAll('.tq-opt.right')].map(b => b.textContent)");
+    await tab.run("localStorage.clear()");
+    await tab.open(page);
+    await quiz(right, 2);
+    assert.match(await text(".tq-note"), /^2 of 4\. Look at the answers, then try again tomorrow/);
+    await tab.run("document.querySelector('.tq > .tq-again').click()");
+    await quiz(right, 0);
+    assert.match(await text(".tq-note"), /counts again from tomorrow/);
+    assert.strictEqual((await record()).quiz, undefined, "a retry on the same day counted");
+
+    for (let i = 0; i < 4; i++) await tab.run("[...document.querySelectorAll('#lab1 button')].find(b => /^(Hint|Show solution)$/.test(b.textContent)).click()");
+    await solve();
+    assert.match(await text("#lab1"), /a pass counts from tomorrow/);
+    assert.strictEqual((await record()).lab, 0, "a pass right after the solution counted");
+
+    await nextDay();
+    await quiz(right, 1);
+    assert.match(await text(".tq-note"), /^That counts\. To master this lesson: pass the lab\.$/);
+    await tab.open("courses/javascript-fundamentals/course.html");
+    assert.match(await text(".lesson-card:has(.state.started)"), /Left to master: the lab\s+STARTED/i);
+    await tab.open(page);
+    await solve();
+    assert.match(await text("#lab1"), /That counts\. You have mastered this lesson\./);
+    assert.match(await text("#markDone"), /Mastered/);
+    assert.match(await text("#courseMap .current"), /★ Mastered/);
+
+    /* a worse try later takes nothing away */
+    await nextDay();
+    await quiz(right, 4);
+    assert.strictEqual((await record()).mastered, 1);
+    await tab.open("courses/javascript-fundamentals/course.html");
+    assert.match(await text(".hub-stat"), /^1 of 8 read · 1 mastered$/);
+    assert.strictEqual(await tab.run("document.querySelectorAll('.state.mastered').length"), 1);
+
+    /* a lesson without a lab needs only the quiz; one finished before mastery existed is read */
+    await tab.run("localStorage.setItem('teachlab:big-o-complexity:progress', '[1, 2]'); localStorage.setItem('teachlab:big-o-complexity:quiz:1', '4')");
+    await tab.open("courses/big-o-complexity/lessons/0001-counting-the-work.html");
+    assert.match(await text(".lnav-left"), /^To master this lesson: get at least 3 of 4 on the quiz\.$/);
+    await tab.open("progress.html");
+    await tab.run("document.querySelectorAll('.pg-left').forEach(d => { d.open = true; })");
+    const shown = await text("#progressPage");
+    assert.match(shown, /3 lessons read · 1 mastered/);
+    assert.match(shown, /2 of \d+ read\s+0 mastered\s+2 lessons left to master\s+Lesson 1: Counting the work · the quiz\s+Lesson 2: .+ · the quiz, and the lab if it has one/);
+
+    /* the backup keeps it, and restoring adds up without taking anything away */
+    const backup = await tab.run("JSON.stringify(Progress.exportData())");
+    await tab.run("localStorage.clear(); Progress.importData(" + JSON.stringify(backup) + ")");
+    assert.deepStrictEqual(JSON.parse(await tab.run("JSON.stringify(Progress.exportData())")), JSON.parse(backup));
+    await tab.run("Progress.importData(JSON.stringify({ app: 'concept-lab', version: 1, progress: {}, mastery: { rag: { 1: { quiz: 1, lab: 0, tried: '<b>', x: 1 }, 99: { mastered: 1 } }, 'javascript-fundamentals': { 3: { lab: 0 } } } }))");
+    const after = JSON.parse(await tab.run("JSON.stringify(Progress.exportData().mastery)"));
+    assert.deepStrictEqual(after.rag, { 1: { quiz: 1, lab: 0 } });
+    assert.strictEqual(after["javascript-fundamentals"][3].mastered, 1);
+    await tab.run("localStorage.clear()");
   },
 
   "search finds a lesson": async (tab) => {
