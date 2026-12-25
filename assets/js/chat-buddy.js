@@ -309,6 +309,7 @@
         align-items: center;
         justify-content: center;
       }
+      #chat-buddy-send:disabled { opacity: 0.5; cursor: default; }
       #chat-buddy-note {
         margin: 0;
         padding: 8px 12px;
@@ -548,6 +549,13 @@
     });
 
     var chatHistory = [];
+    var sendEl = document.getElementById("chat-buddy-send");
+    var replying = false; // one question at a time, so the history stays in order
+
+    function setReplying(on) {
+      if (on && document.activeElement === sendEl) inputEl.focus(); // a disabled button drops the focus
+      replying = sendEl.disabled = on;
+    }
 
     function getSystemPrompt() {
       var courseList = global.COURSES ? global.COURSES.map(function(c) {
@@ -570,7 +578,7 @@
     formEl.addEventListener("submit", async function(e) {
       e.preventDefault();
       var text = inputEl.value.trim();
-      if (!text) return;
+      if (!text || replying) return;
       inputEl.value = "";
       
       addMessage(text, "user");
@@ -584,6 +592,7 @@
         return;
       }
 
+      setReplying(true);
       chatHistory.push({ role: "user", content: text });
 
       var bubble = addMessage(null, "bot", "<div class='cb-typing'><span></span><span></span><span></span></div>");
@@ -649,6 +658,8 @@
         bubble.innerHTML = (botReply ? formatReply(botReply) + "<br><br>" : "") + esc(problem);
         messagesEl.scrollTop = messagesEl.scrollHeight;
         chatHistory.pop();
+      } finally {
+        setReplying(false);
       }
     });
   }

@@ -344,6 +344,30 @@ const TESTS = {
     await tab.run("sessionStorage.clear()");
   },
 
+  "Labby takes one question at a time and forgets a failed one": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("sessionStorage.setItem('labby_api_key', 'test'); document.getElementById('chat-buddy-toggle').click(); window.sent = [];" +
+      "window.fetch = (url, o) => { sent.push(JSON.parse(o.body).messages.slice(1).map(m => m.content)); return new Promise((ok, no) => { window.reply = (t) => ok(new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: t } }] }) + '\\n\\n')); window.failNow = () => no(new Error('x')); }); }");
+    const ask = (q) => tab.run("document.getElementById('chat-buddy-input').value = '" + q + "'; document.getElementById('chat-buddy-input-area').dispatchEvent(new Event('submit', { cancelable: true }))");
+    const free = "!document.getElementById('chat-buddy-send').disabled";
+    await ask("Q1");
+    await tab.until("sent.length === 1");
+    await ask("Q2");
+    assert.deepStrictEqual(await tab.run("[sent.length, " + free + ", document.getElementById('chat-buddy-input').value]"), [1, false, "Q2"]);
+    await tab.run("failNow()");
+    await tab.until(free);
+    await ask("Q2");
+    await tab.until("sent.length === 2");
+    await tab.run("reply('A2')");
+    await tab.until(free);
+    await ask("Q3");
+    await tab.until("sent.length === 3");
+    assert.deepStrictEqual(await tab.run("sent[2]"), ["Q2", "A2", "Q3"]);
+    await tab.run("reply('A3')");
+    await tab.until(free);
+    await tab.run("sessionStorage.clear()");
+  },
+
   "a new learner is led to a finished course, and can skip": async (tab) => {
     await tab.open("index.html");
     await tab.run("localStorage.clear()");
