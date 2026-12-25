@@ -28,6 +28,8 @@
      - every widget mount call has a matching empty <div id="…">
      - finished courses contain no template filler, and every lesson
        links its primary source
+     - courses and paths marked `rebuilt: true` keep the quality rules
+       in course-quality.js
      - blog articles are unique and link at least one source
      - the quiz shuffle keeps the correct answer correct and moves
        each reason with its option
@@ -38,6 +40,7 @@
 const path = require("path");
 const fs = require("fs");
 const vm = require("vm");
+const { readQuiz, measure, courseProblems, pathProblems } = require("./course-quality.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const DATA = path.join(ROOT, "data");
@@ -178,6 +181,7 @@ COURSES.forEach((c) => {
 /* ---------- paths ---------- */
 
 const pathIds = new Set();
+let oldPaths = 0;
 PATHS.forEach((p, i) => {
   const where = "paths[" + i + "] " + (p.id || "(no id)");
   ["id", "title", "emoji", "desc", "steps"].forEach((f) => {
@@ -190,6 +194,12 @@ PATHS.forEach((p, i) => {
   (p.steps || []).forEach((s) => {
     if (!ids.has(s)) fail(where + ": step -> unknown course `" + s + "`");
   });
+  (p.before || []).forEach((s) => {
+    if (!ids.has(s)) fail(where + ": before -> unknown course `" + s + "`");
+  });
+  const outOfOrder = pathProblems({ ...p, steps: p.steps || [] }, byId);
+  if (p.rebuilt) outOfOrder.forEach((msg) => fail(where + ": " + msg));
+  else if (outOfOrder.length) oldPaths++;
 });
 
 /* course.paths references path ids (not course ids) */
@@ -295,18 +305,6 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
 
 const QUIZ_QUESTIONS = 4;
 
-/* The questions a lesson passes to TeachQuiz.mount, or null: run the page's
-   own call with a stand-in that keeps the list. */
-function readQuiz(html) {
-  const start = html.search(/TeachQuiz\.mount\s*\(/);
-  if (start < 0) return null;
-  let items = null;
-  const code = html.slice(start, html.indexOf("</script>", start));
-  try { vm.runInNewContext(code, { TeachQuiz: { mount: (_, list) => { items = list; } } }); }
-  catch (e) { /* later code needs a browser; checkInlineScripts reports syntax errors */ }
-  return items;
-}
-
 /* What is wrong with one question, or "". */
 function quizProblem(it) {
   const filled = (v) => typeof v === "string" && v.trim() !== "";
@@ -357,6 +355,7 @@ const FILLER = [
 ];
 let draftFiller = 0;
 let unlinked = 0;
+const oldCourses = { any: 0, longest: 0, labs: 0, plain: 0, filler: 0 };
 
 function checkFiller(where, html, draft) {
   const found = FILLER.filter((p) => html.includes(p));
@@ -381,12 +380,14 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
     return; /* already reported above */
   }
 
+  const pages = [];
   lessons.forEach((l) => {
     if (!l.file) return;
     const filePath = path.join(ROOT, "courses", c.id, l.file);
     if (!fs.existsSync(filePath)) return; /* already reported above */
     const html = fs.readFileSync(filePath, "utf8");
     const where = c.id + "/" + l.file;
+    pages.push({ file: l.file, html });
 
     /* widget mount points */
     checkWidgetMounts(where, html);
@@ -408,6 +409,13 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
       if (problem) fail(where + ": quiz question " + (qi + 1) + " " + problem);
     });
   });
+
+  const broken = courseProblems(measure(pages));
+  if (c.rebuilt) Object.values(broken).forEach((msg) => fail(c.id + ": " + msg));
+  else if (Object.keys(broken).length) {
+    oldCourses.any++;
+    Object.keys(broken).forEach((rule) => oldCourses[rule]++);
+  }
 });
 
 /* ---------- blog ---------- */
@@ -449,7 +457,11 @@ const summary = [
   "paths:    " + PATHS.length,
   "glossary: " + GLOSSARY.length,
   "to do:    " + draftFiller + " draft lessons with template filler, " +
-    unlinked + " finished lessons without a source link"
+    unlinked + " finished lessons without a source link",
+  "          " + oldCourses.any + " courses not rebuilt yet break a quality rule: " +
+    oldCourses.longest + " longest answer gives it away, " + oldCourses.labs + " too few labs, " +
+    oldCourses.plain + " only plain multiple choice, " + oldCourses.filler + " filler phrases",
+  "          " + oldPaths + " paths not rebuilt yet put a course before one it needs, or leave that one out"
 ].join("\n");
 
 if (problems.length) {
