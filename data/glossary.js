@@ -6493,7 +6493,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Box model",
-    "def": "The foundational CSS layout geometry defining an element's content area, padding, border, and margin.",
+    "def": "How the browser draws every element: content in the middle, then padding, border and margin around it.",
     "course": "css-layout",
     "section": "box-model",
     "tags": [
@@ -6501,17 +6501,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "border-box",
-    "def": "A box-sizing mode where declared width and height include padding and borders, preventing expansion.",
-    "course": "css-layout",
-    "section": "box-model",
-    "tags": [
-      "sizing"
-    ]
-  },
-  {
     "term": "Margin collapsing",
-    "def": "The layout behavior where adjacent vertical margins combine into a single margin (equal to the largest value when both are positive).",
+    "def": "When a bottom margin meets a top margin, you get the larger of the two, not the sum.",
     "course": "css-layout",
     "section": "box-model",
     "tags": [
@@ -6519,8 +6510,17 @@ window.GLOSSARY = [
     ]
   },
   {
+    "term": "border-box",
+    "def": "A value of box-sizing. The width you write then includes the padding and the border.",
+    "course": "css-layout",
+    "section": "box-model",
+    "tags": [
+      "sizing"
+    ]
+  },
+  {
     "term": "Normal flow",
-    "def": "The default browser placement algorithm laying block elements vertically and inline elements horizontally.",
+    "def": "How the browser places elements without layout CSS: blocks under each other, inline elements in the line of text.",
     "course": "css-layout",
     "section": "box-model",
     "tags": [
@@ -6528,8 +6528,26 @@ window.GLOSSARY = [
     ]
   },
   {
+    "term": "Inline-block",
+    "def": "A display value for a box that sits in the line of text like a word, but obeys width, height and padding.",
+    "course": "css-layout",
+    "section": "flow-position",
+    "tags": [
+      "display"
+    ]
+  },
+  {
     "term": "Containing block",
-    "def": "The ancestor box that serves as the coordinate frame of reference for sizing and positioning an element.",
+    "def": "The box that an element's position and percentage sizes are measured from. For position: absolute it is the nearest positioned ancestor.",
+    "course": "css-layout",
+    "section": "flow-position",
+    "tags": [
+      "positioning"
+    ]
+  },
+  {
+    "term": "Sticky positioning",
+    "def": "The element scrolls with the page until it reaches the edge you name, such as top: 0, and then stays there.",
     "course": "css-layout",
     "section": "flow-position",
     "tags": [
@@ -6538,7 +6556,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Stacking context",
-    "def": "A three-dimensional conceptual layering along the z-axis determining which elements render in front.",
+    "def": "A group of elements that are in front of or behind the rest of the page together. z-index is compared only inside the group.",
     "course": "css-layout",
     "section": "flow-position",
     "tags": [
@@ -6546,26 +6564,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Sticky positioning",
-    "def": "A hybrid positioning mode where an element behaves as relative until a scroll threshold, then sticks like fixed.",
-    "course": "css-layout",
-    "section": "flow-position",
-    "tags": [
-      "positioning"
-    ]
-  },
-  {
-    "term": "Inline-block",
-    "def": "A display mode formatting as an inline box outwardly while accepting width, height, and vertical margins inwardly.",
-    "course": "css-layout",
-    "section": "flow-position",
-    "tags": [
-      "display"
-    ]
-  },
-  {
     "term": "Flexbox",
-    "def": "A one-dimensional layout model optimized for distributing space and aligning items along a main axis.",
+    "def": "A way to lay out the children of one element in a line, and to share out the space between them. Switched on with display: flex.",
     "course": "css-layout",
     "section": "modern-layout",
     "tags": [
@@ -6574,7 +6574,16 @@ window.GLOSSARY = [
   },
   {
     "term": "Main axis",
-    "def": "The primary direction along which flex items are placed, defined by flex-direction (row or column).",
+    "def": "The direction flex items run in, set by flex-direction. justify-content places items along it.",
+    "course": "css-layout",
+    "section": "modern-layout",
+    "tags": [
+      "flexbox"
+    ]
+  },
+  {
+    "term": "Cross axis",
+    "def": "The direction across the main axis. align-items places items along it.",
     "course": "css-layout",
     "section": "modern-layout",
     "tags": [
@@ -6583,7 +6592,7 @@ window.GLOSSARY = [
   },
   {
     "term": "CSS Grid",
-    "def": "A two-dimensional layout system that organizes content into intersecting rows and columns simultaneously.",
+    "def": "A way to lay out the children of one element in rows and columns that you define. Switched on with display: grid.",
     "course": "css-layout",
     "section": "modern-layout",
     "tags": [
@@ -6592,7 +6601,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fractional unit (fr)",
-    "def": "A flexible grid unit representing a proportional share of available space in the grid container.",
+    "def": "One share of the space left in a grid after the gaps and any fixed sizes.",
     "course": "css-layout",
     "section": "modern-layout",
     "tags": [
@@ -6601,7 +6610,16 @@ window.GLOSSARY = [
   },
   {
     "term": "Media query",
-    "def": "A CSS technique applying styles conditionally based on device characteristics like viewport width.",
+    "def": "CSS rules that count only when something is true, such as the window being at least 600px wide.",
+    "course": "css-layout",
+    "section": "responsive-design",
+    "tags": [
+      "responsive"
+    ]
+  },
+  {
+    "term": "Breakpoint",
+    "def": "The window width at which the layout changes.",
     "course": "css-layout",
     "section": "responsive-design",
     "tags": [
@@ -6610,7 +6628,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Fluid typography",
-    "def": "Text sizing that scales smoothly between minimum and maximum bounds using the clamp() function.",
+    "def": "Text that grows with the window between a smallest and a largest size, usually written with clamp().",
     "course": "css-layout",
     "section": "responsive-design",
     "tags": [
@@ -6619,7 +6637,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Horizontal overflow",
-    "def": "A visual defect where content exceeds the viewport width, creating an unwanted horizontal scrollbar.",
+    "def": "Something is wider than the window, so the page scrolls sideways.",
     "course": "css-layout",
     "section": "responsive-design",
     "tags": [
@@ -6627,8 +6645,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "DevTools Layout overlays",
-    "def": "Interactive browser tooling displaying flexbox axes, grid tracks, and box model boundaries.",
+    "term": "Styles pane",
+    "def": "The part of Chrome's tools that lists the CSS rules an element gets, and marks the ones that do not work.",
     "course": "css-layout",
     "section": "responsive-design",
     "tags": [

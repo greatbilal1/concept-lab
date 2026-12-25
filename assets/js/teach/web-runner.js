@@ -11,6 +11,7 @@
        r.results  // [{ ok, message }], one per test
      });
      web.stop();
+     web.resize(900);                       // show the page as in a window 900px wide
 
    The preview is a sandboxed frame with an address of its own, so its code
    cannot read this site's saved progress, change the lesson or open pages.
@@ -23,6 +24,7 @@
      box("sel")              left, top, right, bottom, width, height in pixels
      style("sel", "color")   the computed style
      near(a, b)              equal to within a pixel
+   A test with `at: 900` runs in a frame 900px wide.
      output, source          what was printed; the text of source.html, .css, .js
 
    Some browsers run the frame in the same process as the page, where an
@@ -245,8 +247,20 @@
 
   function mount(box) {
     var close = function () {};
+    var preview = null, width = 0;
 
-    function open(job, tests, on) {
+    /* The page gets its full width; the frame is drawn smaller to fit the box. */
+    function fit() {
+      if (!preview || !width) return;
+      var scale = Math.min(1, box.clientWidth / (width + 2));
+      preview.style.boxSizing = "content-box";
+      preview.style.width = width + "px";
+      preview.style.height = (box.clientHeight - 24) / scale + "px";
+      preview.style.transform = "scale(" + scale + ")";
+    }
+    if (global.ResizeObserver) new ResizeObserver(fit).observe(box);
+
+    function open(job, tests, on, at) {
       return new Promise(function (resolve) {
         var frame = document.createElement("iframe");
         frame.title = "Preview";
@@ -255,6 +269,9 @@
           frame.className = "checking";
           frame.tabIndex = -1;
           frame.setAttribute("aria-hidden", "true");
+          if (at) frame.style.cssText = "box-sizing:content-box;width:" + at + "px"; // so the border does not make the window narrower
+        } else {
+          preview = frame;
         }
         frame.srcdoc = page(job.code, tests);
 
@@ -279,22 +296,35 @@
         global.addEventListener("message", hear);
         close = function () { end({ error: "Stopped.", stopped: "now", results: [] }); shut(); };
         box.appendChild(frame);
+        fit();
       });
     }
 
+    /* Each width the tests ask for gets its own fresh page. */
     function run(job, on) {
       close();
+      var tests = job.tests || [];
+      var widths = Array.from(new Set(tests.map(function (t) { return t.at; })));
       return open(job, [], on).then(function (r) {
-        if (r.stopped || !(job.tests || []).length) return r;
         var closePreview = close;
-        return open(job, job.tests, on).then(function (c) {
-          close = closePreview;
-          return { error: r.error || (c.stopped ? c.error : ""), stopped: c.stopped, results: c.results };
+        var results = [];
+        return widths.reduce(function (before, at) {
+          return before.then(function () {
+            if (r.stopped) return;
+            var these = tests.filter(function (t) { return t.at === at; });
+            return open(job, these, on, at).then(function (c) {
+              close = closePreview;
+              these.forEach(function (t, i) { results[tests.indexOf(t)] = c.results[i]; });
+              if (c.stopped) r = { error: r.error || c.error, stopped: c.stopped };
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          return { error: r.error, stopped: r.stopped, results: results.filter(Boolean) };
         });
       });
     }
 
-    return { run: run, stop: function () { close(); } };
+    return { run: run, stop: function () { close(); }, resize: function (px) { width = px; fit(); } };
   }
 
   global.WebRunner = { mount: mount, guard: guard };
