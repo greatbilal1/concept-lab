@@ -130,7 +130,29 @@ Exit `0` = every page passed. Exit `1` = at least one problem. Run it alongside
 
 ---
 
+### `labby-test.js` — check Labby's answers
+
+```bash
+node tools/labby-test.js
+node tools/labby-test.js "what is recursion"
+```
+
+Asks Labby real questions without an AI model and checks the answers. With a
+question, it prints that answer instead. Add a line to `CASES` for any question
+he gets wrong.
+
+---
+
 ## Asset builders
+
+### `build-passages.js` — the lesson text Labby answers from
+
+```bash
+node tools/build-passages.js
+```
+
+Writes `data/passages.js`: how each lesson section starts, and its key idea.
+Re-run it after changing a lesson; `validate.js` fails when it is out of date.
 
 ### `build-icons-js.js` — embed the SVG sprites
 
