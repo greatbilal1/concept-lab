@@ -9,7 +9,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 
 const w = {};
-for (const f of ["data/courses.js", "data/glossary.js", "data/lessons.js", "data/passages.js", "assets/js/labby-answers.js"]) {
+for (const f of ["data/courses.js", "data/glossary.js", "data/lessons.js", "data/passages.js", "assets/js/urls.js", "assets/js/labby-answers.js"]) {
   new Function("window", fs.readFileSync(path.join(ROOT, f), "utf8"))(w);
 }
 const answer = w.LabbyAnswers.answer;

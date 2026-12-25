@@ -61,22 +61,22 @@
     if (!course) return;
     var n = document.body.dataset.lesson;
     var here = n ? "Lesson " + n : /-glossary\.html$/.test(page) ? "Glossary" : /-cheatsheet\.html$/.test(page) ? "Cheat sheet" : "";
-    var base = "courses/" + id + "/";
     var name = document.createElement("span");
     name.textContent = course.title;
     var crumbs = document.createElement("nav");
     crumbs.className = "crumbs";
     crumbs.setAttribute("aria-label", "You are here");
     crumbs.innerHTML = "<div>" + link("index.html", "Home") + " › " + link("courses.html", "Courses") + " › " +
-      (here ? link(base + "course.html", name.innerHTML) + " › <span>" + here + "</span>" : "<span>" + name.innerHTML + "</span>") +
+      (here ? link(window.Urls.map(id), name.innerHTML) + " › <span>" + here + "</span>" : "<span>" + name.innerHTML + "</span>") +
       '</div><div class="crumbs-ref">' +
-      link(base + "reference/" + id + "-glossary.html", "Course glossary", here === "Glossary") +
-      link(base + "reference/" + id + "-cheatsheet.html", "Cheat sheet", here === "Cheat sheet") + "</div>";
+      link(window.Urls.reference(id, "glossary"), "Course glossary", here === "Glossary") +
+      link(window.Urls.reference(id, "cheatsheet"), "Cheat sheet", here === "Cheat sheet") + "</div>";
     bar.appendChild(crumbs);
   }
 
   if (inCourse) {
-    if (window.COURSES) breadcrumb(); else load("data/courses.js", breadcrumb);
+    var withUrls = function () { if (window.Urls) breadcrumb(); else load("assets/js/urls.js", breadcrumb); };
+    if (window.COURSES) withUrls(); else load("data/courses.js", withUrls);
   }
 
   /* pages that do not load search themselves get it here */

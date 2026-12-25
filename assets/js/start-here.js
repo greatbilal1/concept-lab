@@ -70,7 +70,7 @@
       : "";
 
     result.innerHTML = '<h2 tabindex="-1">Your path: ' + esc(path.title) + "</h2><p>" + note + "</p>" + order +
-      '<a class="pg-next" href="' + esc(lesson ? "courses/" + first.id + "/lessons/" + lesson[1] : first.href) + '">' +
+      '<a class="pg-next" href="' + esc(lesson ? global.Urls.lesson(first.id, lesson[1]) : first.href) + '">' +
       "<small>Start here</small><b>" + esc(lesson ? lesson[2] : first.title) + "</b><span>" +
       esc(first.title) + (lesson ? " · Lesson " + lesson[0] : "") + "</span></a>" +
       '<div class="start-actions"><button class="btn" type="button">Start over</button></div>';

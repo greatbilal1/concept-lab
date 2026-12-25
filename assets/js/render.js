@@ -46,7 +46,7 @@
   }
 
   function hrefOf(course) {
-    return course.href || (course.id + ".html");
+    return global.Urls.course(course);
   }
 
   function $(sel) {
@@ -495,7 +495,7 @@
       var link = "#";
       if (c) {
         link = c.glossary
-          ? c.glossary + "#" + encodeURIComponent("term-" + g.term.toLowerCase().replace(/\s+/g, "-"))
+          ? global.Urls.term(c, g.term)
           : (hrefOf(c) + "#" + (g.section || ""));
       }
       var courseTitle = c ? c.title : g.course;
