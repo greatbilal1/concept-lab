@@ -13100,7 +13100,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Curse of Dimensionality",
-    "def": "Problems that appear as vectors get many dimensions, such as ordinary ordered indexes being of no help for nearest-neighbour search.",
+    "def": "Problems that appear as vectors get many dimensions. For example, under many conditions the nearest and farthest points end up at almost the same distance.",
     "course": "vector-databases",
     "section": "curse",
     "tags": [
