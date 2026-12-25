@@ -10,3 +10,4 @@
 - https://git-scm.com/docs/git-bisect
 - https://docs.python.org/3/library/sqlite3.html
 - https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html
+- https://code.claude.com/docs/en/checkpointing

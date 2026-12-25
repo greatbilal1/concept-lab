@@ -33,7 +33,7 @@ window.TeachGlossary = [
   {
     id: "decomposition", title: "Decomposition & Seams",
     terms: [
-      { term: "Refactoring", def: "Changing how code is built without changing what it does.", lesson: 4, tags: ["architecture","refactoring"] },
+      { term: "Refactoring", def: "Changing how code is built without changing what it does.", lesson: 1, tags: ["architecture","refactoring"] },
       { term: "Re-export", def: "Keeping an old import path working by importing the moved name back into the old module.", lesson: 4, tags: ["architecture","compatibility"] },
       { term: "Branch by abstraction", def: "Putting a layer in front of old code so a replacement can grow behind it.", lesson: 5, tags: ["patterns","architecture"] }
     ]

@@ -55,7 +55,7 @@ known = {"hashlib", "requests"}
 for node in ast.walk(ast.parse(generated)):
     if isinstance(node, ast.Import):
         names = [alias.name for alias in node.names]
-    elif isinstance(node, ast.ImportFrom):
+    elif isinstance(node, ast.ImportFrom) and node.level == 0:
         names = [node.module]
     else:
         continue
@@ -65,10 +65,10 @@ for node in ast.walk(ast.parse(generated)):
   <pre><code data-lang="text">hashlib               known
 requests              known
 gigbox_seatmap_utils  CHECK THIS</code></pre>
-<p>Nothing was installed or executed: the text was only parsed. To answer a flagged name, look for it in the official documentation of whatever it claims to belong to, then on the package index. Check who maintains it, where the source lives and how long it has existed. The name you import and the name you install can differ, so confirm both.</p>
+<p>Nothing was installed or executed: the text was only parsed. Relative imports such as <code>from . import seats</code> are skipped, since they point at your own files. To answer a flagged name, look for it in the official documentation of whatever it claims to belong to, then on the package index. Check who maintains it, where the source lives and how long it has existed. The name you import and the name you install can differ, so confirm both.</p>
 
   <h2><span class="n">3</span>Invented methods and options</h2>
-<p>The same thing happens inside real libraries. The assistant calls a method that another library has, or passes a parameter that would be sensible but is not there. An invented method usually fails loudly, but only when that line runs, so an error branch nobody exercises can hide it for months.</p>
+<p>The same thing happens inside real libraries. The assistant calls a method that another library has, or passes a parameter that would be sensible but is not there. In Python, an invented method usually fails loudly, but only when that line runs, so an error branch nobody exercises can hide it for months.</p>
   <pre><code data-lang="python">prices = [30, 45, 12]
 
 try:
@@ -159,7 +159,7 @@ print(sum(prices))</code></pre>
   "label": "Run it, then fix it",
   "task": "Write unknown_imports(source, known): return a sorted list of top-level imported names that are not in known. The starter only handles plain import statements.",
   "starter": "import ast\n\ndef unknown_imports(source, known):\n    found = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name)\n    return sorted(found - known)\n\nprint(unknown_imports(\"import os.path\\nfrom magic_pay import charge\", {\"os\"}))\n",
-  "solution": "import ast\n\ndef unknown_imports(source, known):\n    found = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name.split(\".\")[0])\n        elif isinstance(node, ast.ImportFrom):\n            found.add(node.module.split(\".\")[0])\n    return sorted(found - known)\n\nprint(unknown_imports(\"import os.path\\nfrom magic_pay import charge\", {\"os\"}))\n",
+  "solution": "import ast\n\ndef unknown_imports(source, known):\n    found = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name.split(\".\")[0])\n        elif isinstance(node, ast.ImportFrom) and node.level == 0:\n            found.add(node.module.split(\".\")[0])\n    return sorted(found - known)\n\nprint(unknown_imports(\"import os.path\\nfrom magic_pay import charge\", {\"os\"}))\n",
   "tests": [
     {
       "code": "assert unknown_imports(\"import os.path\", {\"os\"}) == []",
@@ -176,7 +176,7 @@ print(sum(prices))</code></pre>
   ],
   "hints": [
     "Split each name on the dot and keep the first part.",
-    "Add a branch for ast.ImportFrom and use node.module."
+    "Add a branch for ast.ImportFrom and use node.module. Skip relative imports (node.level above 0): they are your own files."
   ]
 });
 
