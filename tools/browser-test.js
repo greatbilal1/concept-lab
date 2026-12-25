@@ -242,6 +242,32 @@ const TESTS = {
     await tab.run("sessionStorage.clear(); ['labby_api_url', 'labby_api_model'].forEach(k => localStorage.removeItem(k))");
   },
 
+  "a connected model gets the open lesson and what the site says": async (tab) => {
+    await tab.open(LESSON);
+    await tab.run("sessionStorage.setItem('labby_api_key', 'test'); window.sent = []; window.fetch = (url, o) => { sent.push(JSON.parse(o.body).messages);" +
+      "return Promise.resolve(new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Reply ' + sent.length + ' [Recursion](courses/algorithms-problem-solving/course.html)' } }] }) + '\\n\\ndata: [DONE]\\n')); };" +
+      "document.getElementById('chat-buddy-toggle').click()");
+    const ask = async (q, n) => {
+      await tab.run("document.getElementById('chat-buddy-input').value = " + JSON.stringify(q) + "; document.getElementById('chat-buddy-send').click()");
+      await tab.until("[...document.querySelectorAll('#chat-buddy-messages .msg.bot')].slice(-1)[0].innerText.trim() === 'Reply " + n + " Recursion'");
+      return tab.run("sent[" + (n - 1) + "]");
+    };
+    const first = await ask("What is recursion?", 1);
+    assert.deepStrictEqual(first.map((m) => m.role), ["system", "user"]);
+    const title = await tab.run("document.querySelector('h1').textContent.trim()");
+    assert(first[0].content.split("THE LESSON THE USER HAS OPEN:")[1].includes(title), "the open lesson is not sent");
+    assert.match(first[0].content, /FOUND ON THE SITE[\s\S]*Glossary, Recursion: A function that solves/);
+    assert(!first[0].content.includes("file://"), "the learner's folder path is sent");
+    assert.strictEqual(await tab.run("[...document.querySelectorAll('#chat-buddy-messages .course-link')].pop().href"),
+      pathToFileURL(path.join(ROOT, "courses/algorithms-problem-solving/course.html")).href);
+    const quiz = await tab.run("[...document.querySelectorAll('.tq')].map(q => q.textContent.trim().slice(0, 60)).filter(Boolean)");
+    assert(quiz.length && quiz.every((q) => !first[0].content.includes(q)), "quiz text is sent");
+    const second = await ask("why is that?", 2);
+    assert.deepStrictEqual(second.map((m) => m.role), ["system", "user", "assistant", "user"]);
+    assert.match(second[0].content, /FOUND ON THE SITE[\s\S]*[Rr]ecurs/, "a follow-up loses the topic");
+    await tab.run("sessionStorage.clear()");
+  },
+
   "a new learner is led to a finished course, and can skip": async (tab) => {
     await tab.open("index.html");
     await tab.run("localStorage.clear()");

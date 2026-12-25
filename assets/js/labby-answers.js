@@ -255,7 +255,8 @@
    * Answer a question.
    * options.previous: the answer before this one, for "and why is that?"
    * options.course:   the open course, preferred when entries fit equally well
-   * Returns { kind: compare | term | passage | close | none, terms, passage, pages, words, corrected, shown }.
+   * Returns { kind: compare | term | passage | close | none, terms, passage, related, pages, words, corrected, shown }.
+   * related: the passages that fit best, for an AI model to read.
    */
   function answer(question, options) {
     if (!DOCS) build();
@@ -265,7 +266,7 @@
     var refersBack = /\b(it|its|that|this|they|them|these|those)\b/i.test(question);
     var context = { course: options.course, words: previous && refersBack ? previous.words : [] };
     var shown = [];
-    var result = { kind: "none", terms: [], passage: null, pages: [], words: words, corrected: corrected, shown: shown };
+    var result = { kind: "none", terms: [], passage: null, related: [], pages: [], words: words, corrected: corrected, shown: shown };
 
     var compared = comparison(question, context, corrected = []);
     var pair = compared && compared.terms.length > 0;
@@ -285,6 +286,8 @@
     if (terms.length) context.taught = terms[0].doc.course; // read on where the term is taught
     var passages = best(["Passage"], words, context).filter(function (f) { return shown.indexOf(key(f.doc)) === -1; });
     if (passages.length && passages[0].asked >= (pair ? 0.99 : 0.6) && passages[0].askedTitle >= (pair ? 0.3 : 0.55)) result.passage = passages[0].doc;
+    result.related = passages.filter(function (f) { return f.asked >= 0.45 && f.askedTitle >= 0.3; })
+      .slice(0, 5).map(function (f) { return f.doc; });
     if (terms.length) result.terms = [terms[0].doc];
 
     var pages = best(["Course", "Lesson"], words, context).filter(function (f, i, all) {
