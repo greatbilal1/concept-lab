@@ -191,6 +191,18 @@ const TESTS = {
     assert.strictEqual(await tab.run(steps + ".length"), 5);
   },
 
+  "fill in the blanks explains every answer": async (tab) => {
+    await tab.open("courses/rag/lessons/0001-why-llms-need-external-knowledge.html");
+    const names = await tab.run("[...document.querySelectorAll('#fill1 input')].map(i => i.getAttribute('aria-label'))");
+    assert.deepStrictEqual(names, ["Blank 1", "Blank 2", "Blank 3", "Blank 4"]);
+    await tab.run("document.querySelector('#fill1 input').value = 'memory'");
+    for (let press = 0; press < 2; press++) await tab.run("document.querySelector('#fill1 button').click()");
+    const whys = await tab.run("[...document.querySelectorAll('#fill1 .f-whys li')].map(n => n.textContent)");
+    assert.strictEqual(whys.length, 4);
+    assert.match(whys[0], /^Correct\. \S/);
+    assert.match(whys[1], /^Not quite\. \S/);
+  },
+
   "a finished lesson is remembered and shown on My progress": async (tab) => {
     await tab.open(LESSON);
     await tab.run("document.getElementById('markDone').click()");

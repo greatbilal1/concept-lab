@@ -119,6 +119,7 @@
           inp.spellcheck = false;
           inp.dataset.blank = String(idx);
           inputs.push(inp);
+          inp.setAttribute("aria-label", "Blank " + inputs.length);
           frag.appendChild(inp);
         } else if (p) {
           frag.appendChild(document.createTextNode(p));
@@ -137,10 +138,15 @@
     var score = el("span", "f-score", "");
     actions.appendChild(btn);
     actions.appendChild(score);
+    score.setAttribute("role", "status");
     h.appendChild(actions);
+    var whys = el("ol", "f-whys");
+    whys.setAttribute("aria-live", "polite");
+    h.appendChild(whys);
 
     btn.addEventListener("click", function () {
       var right = 0;
+      whys.innerHTML = "";
       inputs.forEach(function (inp) {
         var blank = cfg.blanks[parseInt(inp.dataset.blank, 10)];
         if (!blank) return;
@@ -149,6 +155,7 @@
         });
         inp.classList.toggle("right", ok);
         inp.classList.toggle("wrong", !ok);
+        whys.appendChild(el("li", ok ? "ok" : "no", (ok ? "Correct. " : "Not quite. ") + (blank.why || "")));
         if (ok) right++;
       });
       score.textContent = right + " / " + inputs.length + " correct";
