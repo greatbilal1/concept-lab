@@ -324,6 +324,26 @@ const TESTS = {
     await tab.run("sessionStorage.clear()");
   },
 
+  "Labby says what went wrong when the AI provider fails": async (tab) => {
+    await tab.open("index.html");
+    await tab.run("sessionStorage.setItem('labby_api_key', 'test'); document.getElementById('chat-buddy-toggle').click();" +
+      "window.piece = (o) => 'data: ' + JSON.stringify(o) + '\\n\\n'; window.hello = piece({ choices: [{ delta: { content: 'Half an' } }] })");
+    const fails = async (reply, expected) => {
+      await tab.run("window.fetch = async () => " + reply + "; document.getElementById('chat-buddy-input').value = 'What is recursion?'; document.getElementById('chat-buddy-send').click()");
+      const last = "[...document.querySelectorAll('#chat-buddy-messages .msg.bot')].slice(-1)[0]";
+      await tab.until(expected + ".test(" + last + ".innerText)");
+      assert.strictEqual(await tab.run("!!" + last + ".querySelector('.cb-cursor, .cb-typing, b')"), false, "it still looks busy, or shows the error as HTML");
+    };
+    await fails("new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(hello)); setTimeout(() => c.error(new Error('lost')), 100); } }))",
+      "/^Half an\\s+The connection was lost/");
+    await fails("new Response(piece({ error: { message: 'quota <b>exceeded</b>' } }))", "/problem: quota <b>exceeded<\\/b>/");
+    await fails("new Response('<html>Bad gateway</html>', { status: 502 })", "/problem: status 502/");
+    await fails("new Response(JSON.stringify({ error: { message: 'wrong key' } }), { status: 401 })", "/problem: wrong key/");
+    await fails("new Response('')", "/problem: the answer was empty/");
+    await fails("Promise.reject(new TypeError('offline'))", "/Network error/");
+    await tab.run("sessionStorage.clear()");
+  },
+
   "a new learner is led to a finished course, and can skip": async (tab) => {
     await tab.open("index.html");
     await tab.run("localStorage.clear()");

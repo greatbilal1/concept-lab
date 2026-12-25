@@ -474,6 +474,14 @@
       }
       messagesEl.appendChild(msg);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      return msg;
+    }
+
+    /** An error to show to the learner: the provider's own words when it sent some. */
+    function providerError(error, otherwise) {
+      var e = new Error((error && error.message) || (typeof error === "string" && error) || otherwise);
+      e.fromProvider = true;
+      return e;
     }
 
     toggleEl.addEventListener("click", function() {
@@ -578,8 +586,8 @@
 
       chatHistory.push({ role: "user", content: text });
 
-      var loadingId = "msg-" + Date.now();
-      addMessage(null, "bot", "<div id='" + loadingId + "' class='cb-typing'><span></span><span></span><span></span></div>");
+      var bubble = addMessage(null, "bot", "<div class='cb-typing'><span></span><span></span><span></span></div>");
+      var botReply = "";
 
       try {
         // Looked up again for each question, so the conversation doesn't fill up with old lesson text.
@@ -598,21 +606,13 @@
           })
         });
 
-        var loadEl = document.getElementById(loadingId);
-        var msgContainer = loadEl ? loadEl.parentNode : null;
-
         if (!response.ok) {
-          var errData = await response.json();
-          if (msgContainer) msgContainer.textContent = "Oops! API Error: " + (errData.error ? errData.error.message : response.statusText);
-          chatHistory.pop();
-          return;
+          var errData = await response.json().catch(function () { return null; }); // some send a web page
+          throw providerError(errData && errData.error, "status " + response.status);
         }
 
-        if (msgContainer) msgContainer.innerHTML = "";
-        
         var reader = response.body.getReader();
         var decoder = new TextDecoder("utf-8");
-        var botReply = "";
         var pending = ""; // a network chunk can end mid-line; keep the tail
 
         while (true) {
@@ -623,29 +623,31 @@
           for (var i = 0; i < lines.length; i++) {
             var line = lines[i].trim();
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
-              try {
-                var parsed = JSON.parse(line.substring(6));
-                if (parsed.choices && parsed.choices[0].delta && parsed.choices[0].delta.content) {
-                  botReply += parsed.choices[0].delta.content;
-                  if (msgContainer) {
-                    msgContainer.innerHTML = formatReply(botReply) + '<span class="cb-cursor">|</span>';
-                    messagesEl.scrollTop = messagesEl.scrollHeight;
-                  }
-                }
-              } catch (e) {}
+              var parsed = null;
+              try { parsed = JSON.parse(line.substring(6)); } catch (e) { /* not a piece of the reply */ }
+              if (parsed && parsed.error) throw providerError(parsed.error, "unknown error");
+              var choice = parsed && parsed.choices && parsed.choices[0];
+              if (choice && choice.delta && choice.delta.content) {
+                botReply += choice.delta.content;
+                bubble.innerHTML = formatReply(botReply) + '<span class="cb-cursor">|</span>';
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+              }
             }
           }
           if (done) break;
         }
 
+        if (!botReply) throw providerError(null, "the answer was empty");
+
         // Finalize (remove cursor and save to history)
-        if (msgContainer) {
-          msgContainer.innerHTML = formatReply(botReply);
-        }
+        bubble.innerHTML = formatReply(botReply);
         chatHistory.push({ role: "assistant", content: botReply });
       } catch (err) {
-        var loadEl2 = document.getElementById(loadingId);
-        if (loadEl2) loadEl2.parentNode.innerHTML = "Oops! Network error connecting to the API. Are you offline or is the provider URL wrong?";
+        var problem = err.fromProvider ? "Oops! The AI provider reported a problem: " + err.message
+          : botReply ? "The connection was lost before the answer was finished. Please ask again."
+          : "Oops! Network error connecting to the API. Are you offline or is the provider URL wrong?";
+        bubble.innerHTML = (botReply ? formatReply(botReply) + "<br><br>" : "") + esc(problem);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
         chatHistory.pop();
       }
     });
