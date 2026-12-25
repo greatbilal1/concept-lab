@@ -125,13 +125,14 @@
     return c.status === "live" && c.draft ? "draft" : (c.status || "planned");
   }
 
+  var STATUS_LABEL = { live: "Ready", draft: "Being rebuilt", "in-progress": "In progress", planned: "Planned" };
+
   /* Status indicator: live / draft / in-progress / planned. */
   function statusBadge(c) {
     var s = shownStatus(c);
-    var label = { live: "Ready", draft: "Draft", "in-progress": "In progress" }[s] || "Planned";
     var icon = { live: "play", draft: "clock", "in-progress": "clock" }[s] || "lock";
     return '<span class="status status-' + esc(s) + '">' +
-      Icons.svg(icon, "ic") + esc(label) + "</span>";
+      Icons.svg(icon, "ic") + STATUS_LABEL[s] + "</span>";
   }
 
   function courseCard(c) {
@@ -198,8 +199,8 @@
         "python-fundamentals",
         "data-structures",
         "oop",
-        "rest-apis-json",
-        "how-the-internet-works",
+        "css-layout",
+        "what-is-ai",
         "sql-relational-databases",
         "git-version-control"
       ];
@@ -247,7 +248,7 @@
       ? group("Status", "status", ["live", "draft", "in-progress", "planned"].filter(function (s) {
           return statusCounts[s];
         }).map(function (s) {
-          return '<button class="chip" data-status="' + esc(s) + '">' + esc(s) +
+          return '<button class="chip" data-status="' + esc(s) + '">' + STATUS_LABEL[s] +
             ' <span class="c">' + statusCounts[s] + "</span></button>";
         }))
       : "";
@@ -325,7 +326,7 @@
         var inner = '<span class="n">' + (i + 1) + "</span>" +
           (c ? courseIcon(c) : "") +
           "<span>" + esc(label) + "</span>" +
-          (live && c.draft ? '<span class="draft-tag">Draft</span>' : "");
+          (live && c.draft ? '<span class="draft-tag">Being rebuilt</span>' : "");
         return live
           ? '<li><a href="' + esc(hrefOf(c)) + '">' + inner + "</a></li>"
           : '<li class="soon">' + inner + "</li>";
@@ -347,7 +348,7 @@
         "<p>" + esc(p.desc) + "</p>" +
         "<ol>" + steps + "</ol>" +
         '<div class="path-foot">' + liveCount + " of " + p.steps.length + " available" +
-          (draftCount ? " · " + draftCount + (draftCount === 1 ? " draft" : " drafts") : "") + "</div>" +
+          (draftCount ? " · " + draftCount + " being rebuilt" : "") + "</div>" +
       "</div>";
     }).join("");
   }

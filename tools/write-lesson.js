@@ -228,7 +228,7 @@ function finish(course) {
   write("data/courses.js", data);
 
   const page = `courses/${course}/course.html`;
-  write(page, read(page).replace(/ *<div class="note warn">\s*<span class="note-label">Draft<\/span>[\s\S]*?<\/div>\n/, ""));
+  write(page, read(page).replace(/ *<div class="note warn">\s*<span class="note-label">Being rebuilt<\/span>[\s\S]*?<\/div>\n/, ""));
 
   write("data/glossary.js", require("./build-glossary.js").build());
   console.log(`${course}: draft mark removed, site glossary rebuilt`);

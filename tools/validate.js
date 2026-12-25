@@ -14,7 +14,7 @@
      - course `num` values are unique and contiguous from 1
      - status is one of live | in-progress | planned (or legacy soon)
      - the lesson count in `meta` matches the lesson list
-     - the `draft` flag matches the Draft notice on the course page
+     - the `draft` flag matches the "Being rebuilt" notice on the course page
      - stageArt / stage names are known variants
      - prereq / related / paths references resolve
      - path steps resolve to real course ids
@@ -121,9 +121,9 @@ COURSES.forEach((c, i) => {
   /* the catalogue flag and the notice on the course page must agree */
   const hubPath = path.join(ROOT, "courses", c.id, "course.html");
   if (fs.existsSync(hubPath)) {
-    const hasNotice = fs.readFileSync(hubPath, "utf8").includes('<span class="note-label">Draft</span>');
+    const hasNotice = fs.readFileSync(hubPath, "utf8").includes('<span class="note-label">Being rebuilt</span>');
     if (hasNotice !== Boolean(c.draft)) {
-      fail(where + ": `draft` flag and the Draft notice on course.html do not match");
+      fail(where + ": `draft` flag and the \"Being rebuilt\" notice on course.html do not match");
     }
   }
 
@@ -357,7 +357,7 @@ function checkTraces(where, html) {
   }
 }
 
-/* Phrases left by the old course generator. Allowed only in drafts. */
+/* Phrases left by the old course generator. */
 const FILLER = [
   "def execute_flow",
   "Industry standards and best practices for",
@@ -366,20 +366,14 @@ const FILLER = [
   "Document team architectural conventions",
   "across modern software engineering"
 ];
-let draftFiller = 0;
-let unlinked = 0;
 const oldCourses = { any: 0, longest: 0, labs: 0, plain: 0, filler: 0 };
 
-function checkFiller(where, html, draft) {
+function checkFiller(where, html) {
   const found = FILLER.filter((p) => html.includes(p));
   const source = (html.match(/Primary source<\/span>([\s\S]*?)<\/div>/) || [])[1];
-  if (draft) {
-    if (found.length) draftFiller++;
-    return;
-  }
-  found.forEach((p) => fail(where + ": template filler \"" + p + "\" in a finished course"));
+  found.forEach((p) => fail(where + ": template filler \"" + p + "\""));
   if (!source || !source.trim()) fail(where + ": no primary source");
-  else if (!/href="https?:/.test(source)) { unlinked++; fail(where + ": no source link"); }
+  else if (!/href="https?:/.test(source)) fail(where + ": no source link");
 }
 
 COURSES.filter((c) => c.status === "live").forEach((c) => {
@@ -404,7 +398,7 @@ COURSES.filter((c) => c.status === "live").forEach((c) => {
 
     /* widget mount points */
     checkWidgetMounts(where, html);
-    checkFiller(where, html, c.draft);
+    checkFiller(where, html);
 
     checkInlineScripts(where, html);
     checkTraces(where, html);
@@ -470,8 +464,7 @@ const summary = [
   "courses:  " + COURSES.length,
   "paths:    " + PATHS.length,
   "glossary: " + GLOSSARY.length,
-  "to do:    " + draftFiller + " draft lessons with template filler, " +
-    unlinked + " finished lessons without a source link",
+  "to do:    " + COURSES.filter((c) => c.draft).length + " courses marked as being rebuilt",
   "          " + oldCourses.any + " courses not rebuilt yet break a quality rule: " +
     oldCourses.longest + " longest answer gives it away, " + oldCourses.labs + " too few labs, " +
     oldCourses.plain + " only plain multiple choice, " + oldCourses.filler + " filler phrases",

@@ -479,12 +479,16 @@ const TESTS = {
       await tab.run("for (const v of ['" + goal + "', '" + level + "']) document.querySelector('#startForm [value=\"' + v + '\"]').click();" +
         "document.querySelector('#startForm [type=submit]').click()");
       await tab.until("!document.getElementById('startResult').hidden");
-      const href = await tab.run("document.querySelector('#startResult a').getAttribute('href')");
+      const href = await tab.run("document.querySelector('#startResult .pg-next').getAttribute('href')");
       assert.match(href, /^courses\/[^/]+\/lessons\/0001-/, goal + ", " + level);
       assert(fs.existsSync(path.join(ROOT, href)), href + " does not exist");
       assert.strictEqual(await tab.run("COURSES.some(c => c.id === '" + href.split("/")[1] + "' && c.status === 'live' && !c.draft)"), true, href + " is a draft");
+      /* a course that is being rebuilt is not suggested, but the learner hears that the first course needs it */
+      const needed = await tab.run("(() => COURSES.filter(c => c.draft && COURSES.find(x => x.id === '" + href.split("/")[1] + "').prereq.includes(c.id)).map(c => c.href))()");
+      for (const link of needed) assert(await tab.run("!!document.querySelector('#startResult p a[href=\"" + link + "\"]')"), goal + ": does not mention " + link);
       await tab.run("document.querySelector('#startResult button').click()");
     }
+    assert.strictEqual(await tab.run("document.querySelectorAll('#courseGrid .status-draft').length"), 0, "a featured course is being rebuilt");
     await tab.run("document.getElementById('startSkip').click()");
     await tab.open("index.html");
     assert.deepStrictEqual(await tab.run("[document.getElementById('startForm').hidden, Progress.hasSaved(), !!window.LESSONS]"), [true, false, false]);

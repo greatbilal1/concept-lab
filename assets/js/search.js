@@ -54,7 +54,7 @@
       addEntry(
         "Course",
         c.title,
-        (c.tag || "") + (c.level ? " · " + c.level : "") + (c.draft ? " · Draft" : ""),
+        (c.tag || "") + (c.level ? " · " + c.level : "") + (c.draft ? " · Being rebuilt" : ""),
         href,
         [c.desc, (c.chips || []).join(" "), (c.tags || []).join(" "), c.category].join(" ")
       );
@@ -66,7 +66,7 @@
         addEntry(
           "Lesson",
           l[2],
-          c.title + " · Lesson " + l[0] + (c.draft ? " · Draft" : ""),
+          c.title + " · Lesson " + l[0] + (c.draft ? " · Being rebuilt" : ""),
           global.Urls.lesson(c.id, l[1])
         );
       });
