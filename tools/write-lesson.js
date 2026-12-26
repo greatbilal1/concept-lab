@@ -39,6 +39,17 @@ function python(code, files = {}) {
   }
 }
 
+/* Run SQL on the labs' sample shop, with the labs' own code. Returns the printed text and tables in order. */
+function sql(code) {
+  const shop = new Function(/var SHOP_TABLES[\s\S]*?var SHOP_ROWS[\s\S]*?\.join\("\\n"\);/.exec(read("assets/js/teach/widgets.js"))[0] + 'return SHOP_TABLES + "\\n" + SHOP_ROWS;')();
+  const driver = new Function("return " + /var DRIVER = (\[[\s\S]*?\]\.join\("\\n"\));/.exec(read("assets/js/teach/python-runner.js"))[1])();
+  return JSON.parse(python(driver + `
+parts = []
+with open("job.json") as f: job = json.load(f)
+error = _run_sql(_open_db(job["db"]), job["sql"], parts.append, lambda t: parts.append(json.loads(t)))[0]
+print(json.dumps({"parts": parts, "error": error}))`, { "job.json": JSON.stringify({ db: shop, sql: code }) }));
+}
+
 /* One step per line that changed a watched variable. */
 const TRACER = `import sys, json, io, contextlib
 source, watch = open("traced.py").read(), json.load(open("watch.json"))
@@ -108,16 +119,21 @@ async function checkLinks(html) {
   }
 }
 
+function resultTable({ columns, rows }) {
+  const row = (cells, tag) => "<tr>" + cells.map((v) => v === null ? `<${tag} class="l-null">NULL</${tag}>` : `<${tag}>${esc(v)}</${tag}>`).join("") + "</tr>";
+  return `  <div class="l-table"><table>\n    <thead>${row(columns, "th")}</thead>\n    <tbody>${rows.map((r) => row(r, "td")).join("")}</tbody>\n  </table>` +
+    `<span class="l-status">${rows.length} row${rows.length === 1 ? "" : "s"}</span></div>`;
+}
+
 function render(c) {
   const widgets = [];
   const codeBlock = (lang, code) => `  <pre><code data-lang="${lang}">${esc(code.replace(/\n+$/, ""))}</code></pre>`;
-  const widget = ({ widget: type, ...opts }) => {
-    const id = `${type}${widgets.length + 1}`;
-    if (type === "trace") {
+  const widget = ({ widget: type, id = `${type}${widgets.length + 1}`, ...opts }) => { /* saved lab code is found by id: keep the old one */
+    if (type === "trace" && !opts.steps) {
       const steps = traceSteps(opts);
       opts = { label: opts.label, code: opts.code.replace(/\n+$/, "").split("\n"), steps };
     }
-    if (type === "lab" && !opts.web) checkLab(opts); /* web labs need a browser: browser-test.js checks them */
+    if (type === "lab" && !opts.web && !opts.sql) checkLab(opts); /* browser-test.js checks web and SQL labs */
     widgets.push(`  TeachWidgets.${type}("#${id}", ${JSON.stringify(opts, null, 2)});`);
     return `  <div id="${id}"></div>`;
   };
@@ -127,6 +143,15 @@ function render(c) {
     if (b.py) {
       const out = python(b.py, b.files).replace(/\n+$/, "");
       return codeBlock("python", b.py) + (out ? "\n" + codeBlock("text", out) : "");
+    }
+    if (b.sql) {
+      const { parts, error } = sql(b.sql);
+      if (Boolean(error) !== Boolean(b.error)) fail((error || "this should fail, but works") + ": " + b.sql);
+      const out = [];
+      parts.concat(error || []).forEach((p) => p.rows ? out.push(resultTable(p)) : typeof out.at(-1) === "object" ? out.at(-1).push(p.trim()) : out.push([p.trim()]));
+      const result = out.map((p) => Array.isArray(p) ? codeBlock("text", p.join("\n")) : p).join("\n");
+      return codeBlock("sql", b.sql).replace("<code ", '<code data-run="shop" ') + "\n" +
+        (b.hide ? `  <details><summary>Show the result</summary>\n${result}\n  </details>` : result);
     }
     if (b.code) return codeBlock(b.lang || "text", b.code);
     fail("unknown block: " + JSON.stringify(b).slice(0, 80));

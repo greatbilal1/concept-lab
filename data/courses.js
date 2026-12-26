@@ -629,7 +629,7 @@ window.COURSES = [
     tag: "DATABASES", category: "databases", level: "beginner", tier: 4,
     desc: "Tables, rows, keys and queries — storing data so it stays correct and stays findable.",
     chips: ["SELECT", "Keys", "Queries"], stageArt: "layers",
-    status: "live", href: "courses/sql-relational-databases/course.html",
+    status: "live", rebuilt: true, href: "courses/sql-relational-databases/course.html",
     lessons: { href: "courses/sql-relational-databases/course.html", label: "Guided lessons" },
     glossary: "courses/sql-relational-databases/reference/sql-relational-databases-glossary.html",
     meta: "8 lessons · interactive quizzes · worked examples",

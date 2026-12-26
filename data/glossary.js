@@ -7365,8 +7365,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "RDBMS",
-    "def": "Relational Database Management System: software managing structured data organized into relations (tables).",
+    "term": "Relational model",
+    "def": "The idea of keeping data in tables that store each fact once and point to each other with keys. Software built on it is called a relational database, or RDBMS.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7375,7 +7375,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Table",
-    "def": "A structured two-dimensional relation comprising columns with defined datatypes and rows of data.",
+    "def": "A set of rows about one kind of thing, such as users. Every row has the same columns.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7384,7 +7384,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Primary key",
-    "def": "A column (or set of columns) that uniquely identifies each individual row in a table.",
+    "def": "The column that says which row you mean. No two rows have the same value in it. It can also be several columns together.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7392,17 +7392,35 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Foreign key",
-    "def": "A column referencing a primary key or unique column, usually in another table, enforcing referential integrity.",
+    "term": "Query planner",
+    "def": "The part of a database that chooses how to find the rows a query asks for.",
+    "course": "sql-relational-databases",
+    "section": "aggregations",
+    "tags": [
+      "engine"
+    ]
+  },
+  {
+    "term": "Constraint",
+    "def": "A rule in the table that the database checks on every write, such as NOT NULL or UNIQUE.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
-      "keys"
+      "constraints"
+    ]
+  },
+  {
+    "term": "CHECK constraint",
+    "def": "A rule that refuses a value for which its test is false. It lets NULL through.",
+    "course": "sql-relational-databases",
+    "section": "dml-mutations",
+    "tags": [
+      "constraints"
     ]
   },
   {
     "term": "SQL",
-    "def": "Structured Query Language: a standardized declarative language for querying and mutating relational data.",
+    "def": "The language for asking questions of a relational database and changing its data.",
     "course": "sql-relational-databases",
     "section": "sql-queries",
     "tags": [
@@ -7411,7 +7429,7 @@ window.GLOSSARY = [
   },
   {
     "term": "WHERE clause",
-    "def": "A filter predicate specifying Boolean conditions that rows must satisfy to be returned by a query.",
+    "def": "The part of a query that keeps only the rows for which a condition is true.",
     "course": "sql-relational-databases",
     "section": "sql-queries",
     "tags": [
@@ -7420,7 +7438,7 @@ window.GLOSSARY = [
   },
   {
     "term": "NULL",
-    "def": "A special SQL marker indicating the absence of any value or an unknown data state.",
+    "def": "The sign that no value is known. It is not zero and not an empty text.",
     "course": "sql-relational-databases",
     "section": "sql-queries",
     "tags": [
@@ -7429,7 +7447,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Three-valued logic",
-    "def": "The SQL logic system where Boolean expressions evaluate to TRUE, FALSE, or UNKNOWN (due to NULLs).",
+    "def": "The logic SQL uses: a test is true, false or unknown. Comparing with NULL gives unknown.",
     "course": "sql-relational-databases",
     "section": "sql-queries",
     "tags": [
@@ -7437,26 +7455,35 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "DML",
-    "def": "Data Manipulation Language: SQL commands (INSERT, UPDATE, DELETE) modifying row data inside tables.",
+    "term": "RETURNING",
+    "def": "The end of an INSERT, UPDATE or DELETE that shows the rows it touched. It is an extension in SQLite and PostgreSQL.",
     "course": "sql-relational-databases",
-    "section": "dml-mutations",
+    "section": "relational-foundations",
     "tags": [
       "dml"
     ]
   },
   {
-    "term": "CHECK constraint",
-    "def": "A database rule restricting the allowed values in a column using a Boolean expression.",
+    "term": "Transaction",
+    "def": "A group of changes that you keep together with COMMIT or undo together with ROLLBACK.",
     "course": "sql-relational-databases",
-    "section": "dml-mutations",
+    "section": "relational-foundations",
     "tags": [
-      "constraints"
+      "dml"
     ]
   },
   {
-    "term": "Cascade delete",
-    "def": "A foreign key rule automatically deleting child rows when the referenced parent row is deleted.",
+    "term": "Foreign key",
+    "def": "A column that holds a key of another table. The database refuses a value that does not exist there.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "keys"
+    ]
+  },
+  {
+    "term": "Referential integrity",
+    "def": "The promise that every foreign key points to a row that exists.",
     "course": "sql-relational-databases",
     "section": "dml-mutations",
     "tags": [
@@ -7464,8 +7491,8 @@ window.GLOSSARY = [
     ]
   },
   {
-    "term": "Referential integrity",
-    "def": "The guarantee that every foreign key reference points to an existing, valid parent row.",
+    "term": "Cascade delete",
+    "def": "A rule on a foreign key: when a row is deleted, the rows that point to it are deleted too.",
     "course": "sql-relational-databases",
     "section": "dml-mutations",
     "tags": [
@@ -7474,7 +7501,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Aggregate function",
-    "def": "A function (like COUNT, SUM, AVG, MAX, MIN) computing a single summary value from multiple rows.",
+    "def": "A function that takes many rows and returns one value, such as COUNT, SUM or AVG.",
     "course": "sql-relational-databases",
     "section": "aggregations",
     "tags": [
@@ -7483,7 +7510,7 @@ window.GLOSSARY = [
   },
   {
     "term": "GROUP BY",
-    "def": "A clause grouping rows sharing identical values in specified columns into summary rows.",
+    "def": "The part of a query that puts rows with the same value in one group. The result has one row for each group.",
     "course": "sql-relational-databases",
     "section": "aggregations",
     "tags": [
@@ -7492,20 +7519,11 @@ window.GLOSSARY = [
   },
   {
     "term": "HAVING clause",
-    "def": "A filter predicate applied to aggregated groups after the GROUP BY calculation is performed.",
+    "def": "The part of a query that keeps only the groups for which a condition is true.",
     "course": "sql-relational-databases",
     "section": "aggregations",
     "tags": [
       "sql"
-    ]
-  },
-  {
-    "term": "Query planner",
-    "def": "The internal database engine component choosing an execution plan for a declarative SQL query.",
-    "course": "sql-relational-databases",
-    "section": "aggregations",
-    "tags": [
-      "engine"
     ]
   },
   {

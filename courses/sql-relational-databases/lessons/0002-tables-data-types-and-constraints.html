@@ -23,70 +23,103 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 02</span> · The Relational Model & Tables</span>
+  <span class="lesson-kicker"><span class="n">Lesson 02</span> · The Relational Model &amp; Tables</span>
 
   <h1 class="lesson-title">Tables, data types, and constraints</h1>
-  <p class="lesson-lede">
-    Garbage in, garbage out. Learn how strict column datatypes and database constraints (PRIMARY KEY, NOT NULL, UNIQUE, CHECK) protect data integrity at the lowest level.
-  </p>
+  <p class="lesson-lede">The shop starts selling gift cards. On the first day someone saves a card with a balance of -20, and someone else saves one with no balance at all. The app was supposed to check that. The table could have refused both.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Design robust relational tables using appropriate data types and column constraints</span>
-    <span><b>Mission link</b> Prevents corrupted, inconsistent data from entering database storage</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Write a table that refuses rows that are missing, repeated or out of range</span>
+    <span><b>Mission link</b> Apps and scripts come and go. The rules in the table hold for all of them</span>
   </div>
 
-  <h2><span class="n">1</span>Guarding data at the gate</h2>
-  <p>Application validation code can have bugs, but the database can check the rules itself. <b>Constraints</b> are rules enforced by the database engine on every single write operation: <code>NOT NULL</code> forbids missing values, <code>UNIQUE</code> prevents duplicates, and <code>CHECK</code> enforces domain limits (e.g. <code>price >= 0</code>).</p><p>Every table should have a <b>Primary Key</b>: a non-null, unique column (such as an auto-incrementing integer or UUID) that permanently identifies each row for references.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Database constraints enforce business rules on every write. A CHECK passes when its result is NULL, so add NOT NULL where a value is required.
+  <h2><span class="n">1</span>A type says what kind of value</h2>
+<p>Each column has a <b>type</b>. The names differ a little between databases, but these are common:</p>
+<table>
+    <tr><th>Type</th><th>Holds</th><th>In the shop</th></tr>
+    <tr><td><code>INTEGER</code></td><td>whole numbers</td><td><code>price</code>, <code>quantity</code></td></tr>
+    <tr><td><code>TEXT</code></td><td>text of any length</td><td><code>name</code>, <code>email</code></td></tr>
+    <tr><td><code>REAL</code></td><td>decimals, rounded in binary</td><td>nothing, see below</td></tr>
+  </table>
+<p>Do not store money as <code>REAL</code>. This runs in SQLite, where a decimal is always a <code>REAL</code>:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT 0.1 + 0.2 AS total, 0.1 + 0.2 = 0.3 AS equal;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>total</th><th>equal</th></tr></thead>
+    <tbody><tr><td>0.30000000000000004</td><td>0</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<p>SQLite shows false as 0, so the two are not equal. Store cents as an <code>INTEGER</code>: 19.99 becomes 1999. PostgreSQL also has <code>NUMERIC</code>, which keeps decimals exact.</p>
+<div class="note">
+    <span class="note-label">Watch out</span>
+    SQLite is relaxed about types. It saves the text 'sixty' in an INTEGER column unless you end the table with <code>STRICT</code>. PostgreSQL always refuses it.
   </div>
 
+  <h2><span class="n">2</span>Constraints: rules the table checks</h2>
+<p>A <b>constraint</b> is a rule in the table itself. The database checks it on every write, whichever app or person sends it.</p>
+<table>
+    <tr><th>Constraint</th><th>What it does</th></tr>
+    <tr><td><code>NOT NULL</code></td><td>refuses a missing value</td></tr>
+    <tr><td><code>UNIQUE</code></td><td>refuses a value that another row has</td></tr>
+    <tr><td><code>CHECK (…)</code></td><td>refuses a value that makes the test false</td></tr>
+    <tr><td><code>PRIMARY KEY</code></td><td>makes the column the row's key, so no two are the same</td></tr>
+    <tr><td><code>DEFAULT …</code></td><td>refuses nothing. It fills in a column that the insert leaves out</td></tr>
+  </table>
+<p>Here is a first try at the gift cards. The second insert is the card with -20:</p>
+  <pre><code data-run="shop" data-lang="sql">CREATE TABLE gift_cards (
+  id INTEGER PRIMARY KEY,
+  balance INTEGER CHECK (balance &gt;= 0)
+);
+INSERT INTO gift_cards (balance) VALUES (50);
+INSERT INTO gift_cards (balance) VALUES (-20);</code></pre>
+  <pre><code data-lang="text">1 row changed
+CHECK constraint failed: balance &gt;= 0</code></pre>
+<p>The first card is saved. The second is refused, and the error names the rule.</p>
+
+  <h2><span class="n">3</span>The gap in CHECK</h2>
   <div id="predict1"></div>
+  <pre><code data-run="shop" data-lang="sql">CREATE TABLE gift_cards (
+  id INTEGER PRIMARY KEY,
+  balance INTEGER CHECK (balance &gt;= 0)
+);
+INSERT INTO gift_cards (balance) VALUES (NULL);
+SELECT * FROM gift_cards;</code></pre>
+  <details><summary>Show the result</summary>
+  <pre><code data-lang="text">1 row changed</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>id</th><th>balance</th></tr></thead>
+    <tbody><tr><td>1</td><td class="l-null">NULL</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+  </details>
+<p>So a value that must be there needs both: <code>balance INTEGER NOT NULL CHECK (balance >= 0)</code>. With that line, four cards arrive:</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">2</span>The core constraint family</h2>
-  <p>Understand the four primary column constraints that protect data integrity.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tracing DDL table creation</h2>
-  <p>Trace how a table creation statement defines types and constraints simultaneously.</p>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of SQL data types and constraints.</p>
-
-  <div id="fill1"></div>
-
-  <p>This table accepts anything, even a booking without a code. Give it rules.</p>
-
-  <div id="lab1"></div>
+  <h2><span class="n">4</span>Let the table refuse bad rows</h2>
+<p>The shop also wants discount coupons. This table accepts anything, even a coupon without a code.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can write robust Data Definition Language (DDL) schemas that eliminate invalid data through constraints.</p>
+    <p>You can pick a type for a column and add the constraints that keep bad rows out.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Create a table in PostgreSQL or SQLite with PRIMARY KEY, NOT NULL, and UNIQUE constraints.</li>
-    <li>Add a CHECK constraint to ensure an end date is after a start date.</li>
-    <li>Attempt to insert a duplicate value into a UNIQUE column to verify the error.</li>
+    <li>In the code box, add <code>CHECK (ends > starts)</code> as a last line inside a table with those two columns, and try to save a sale that ends before it starts.</li>
+    <li>Go on to <a href="0003-querying-data-with-select-and-where.html">Lesson 03</a>: ask for only the rows you need.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Constraints</a> (PostgreSQL documentation). It covers CHECK, NOT NULL, UNIQUE, primary keys and foreign keys.
+    <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Constraints</a> (PostgreSQL documentation). It says that a CHECK lets null through. For SQLite's types, see <a href="https://www.sqlite.org/stricttables.html">STRICT Tables</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "When should the app check a rule, and when the table?", "What happens to old rows when I add a constraint?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,172 +137,181 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What happens if an application tries to INSERT a negative number into a column with 'CHECK (amount >= 0)'?",
-    a: ["The database engine rejects the INSERT immediately with a constraint violation error","The database changes the number to 0 silently and inserts it","The database deletes the table","The query executes normally without checking"],
-    c: 0,
-    why: "CHECK constraints are strictly enforced by the RDBMS engine; invalid data is rejected with an error."
-  });
+  "q": "What does this table do with a card whose balance is NULL?",
+  "a": [
+    "It refuses the card, because NULL is not 0 or more",
+    "It saves the card",
+    "It saves the card with a balance of 0"
+  ],
+  "c": 1,
+  "why": "NULL >= 0 is neither true nor false, and CHECK refuses only what is false."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "PRIMARY KEY",
-            "lines": [
-                  "unique row identifier",
-                  "NOT NULL + UNIQUE automatically",
-                  "creates a unique index"
-            ]
-      },
-      {
-            "title": "NOT NULL & UNIQUE",
-            "lines": [
-                  "NOT NULL: value must exist",
-                  "UNIQUE: no two rows can match"
-            ]
-      },
-      {
-            "title": "CHECK & FOREIGN KEY",
-            "lines": [
-                  "CHECK (age >= 18): custom rules",
-                  "FOREIGN KEY: references valid parent"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "Which cards get in?",
+  "code": [
+    "INSERT INTO gift_cards (balance) VALUES (50);",
+    "INSERT INTO gift_cards (balance) VALUES (-20);",
+    "INSERT INTO gift_cards (balance) VALUES (NULL);",
+    "INSERT INTO gift_cards (balance) VALUES (0);"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "NOT NULL": "ok",
+        "CHECK": "50 >= 0 is true",
+        "cards saved": "1"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "CREATE TABLE accounts (  -- PostgreSQL syntax",
-      "    id SERIAL PRIMARY KEY,",
-      "    email VARCHAR(255) NOT NULL UNIQUE,",
-      "    balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0)",
-      ");"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "pk": "auto-incrementing integer primary key defined"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "email_rules": "mandatory string, duplicate emails rejected"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "balance_rules": "integer cents, defaults to 0, negative values blocked"
-            }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "NOT NULL": "ok",
+        "CHECK": "-20 >= 0 is false: refused",
+        "cards saved": "1"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The constraint guaranteeing unique row identity is PRIMARY <0>.",
-      "The constraint preventing empty missing values in a column is NOT <1>.",
-      "The constraint enforcing custom validation expressions is a <2> constraint."
-],
-    blanks: [
-      {
-            "a": [
-                  "KEY"
-            ],
-            "why": "PRIMARY KEY identifies each row uniquely."
-      },
-      {
-            "a": [
-                  "NULL"
-            ],
-            "why": "NOT NULL forbids missing data."
-      },
-      {
-            "a": [
-                  "CHECK"
-            ],
-            "why": "CHECK enforces arbitrary boolean expressions."
+    },
+    {
+      "line": 2,
+      "vars": {
+        "NOT NULL": "refused",
+        "cards saved": "1"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "NOT NULL": "ok",
+        "CHECK": "0 >= 0 is true",
+        "cards saved": "2"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.lab("#lab1", {
-    sql: true,
-    db: "-- the bookings lab starts empty",
-    label: "Run it — let the table refuse bad rows",
-    task: "Add constraints to the bookings table so that: every booking has a code, and no two bookings share one; the number of guests is always given and is at least 1; the status is 'new' when nobody gives one. The checks try good and bad rows on your table.",
-    starter: [
-      "-- Start clean, so you can run this again",
-      "DROP TABLE IF EXISTS bookings;",
-      "",
-      "CREATE TABLE bookings (",
-      "  id INTEGER PRIMARY KEY,",
-      "  code TEXT,",
-      "  guests INTEGER,",
-      "  status TEXT",
-      ");",
-      "",
-      "INSERT INTO bookings (code, guests) VALUES ('A1', 2);",
-      "SELECT * FROM bookings;"
-    ].join("\n"),
-    tests: [
-      { code: "assert not refused(\"INSERT INTO bookings (code, guests) VALUES ('T1', 1)\")", message: "A good booking for 1 guest is accepted" },
-      { code: "assert refused(\"INSERT INTO bookings (guests) VALUES (1)\")", message: "A booking without a code is refused" },
-      { code: "assert refused(\"INSERT INTO bookings (code, guests) VALUES ('T2', 1), ('T2', 1)\")", message: "A second booking with the same code is refused" },
-      { code: "assert refused(\"INSERT INTO bookings (code, guests) VALUES ('T3', 0)\")", message: "A booking for 0 guests is refused" },
-      { code: "assert refused(\"INSERT INTO bookings (code) VALUES ('T4')\")", message: "A booking without a number of guests is refused" },
-      { code: "assert query(\"INSERT INTO bookings (code, guests) VALUES ('T5', 1) RETURNING status\") == [('new',)]", message: "The status is 'new' when nobody gives one" }
-    ],
-    hints: [
-      "Constraints go after the type, on the same line as the column. One column can have several.",
-      "NOT NULL refuses a missing value and UNIQUE refuses a second copy.",
-      "CHECK (guests >= 1) lets NULL through, so that column needs one more constraint. DEFAULT fills in a value that was not given."
-    ],
-    solution: [
-      "-- Start clean, so you can run this again",
-      "DROP TABLE IF EXISTS bookings;",
-      "",
-      "CREATE TABLE bookings (",
-      "  id INTEGER PRIMARY KEY,",
-      "  code TEXT NOT NULL UNIQUE,",
-      "  guests INTEGER NOT NULL CHECK (guests >= 1),",
-      "  status TEXT NOT NULL DEFAULT 'new'",
-      ");",
-      "",
-      "INSERT INTO bookings (code, guests) VALUES ('A1', 2);",
-      "SELECT * FROM bookings;"
-    ].join("\n")
-  });
+  TeachWidgets.lab("#lab3", {
+  "sql": true,
+  "label": "Run it — coupons with rules",
+  "task": "Add constraints to the coupons table so that: every coupon has a code, and no two coupons share one; the percent is always given and is at least 1; the status is 'new' when nobody gives one. The checks try good and bad rows on your table.",
+  "starter": "-- Start clean, so you can run this again\nDROP TABLE IF EXISTS coupons;\n\nCREATE TABLE coupons (\n  id INTEGER PRIMARY KEY,\n  code TEXT,\n  percent INTEGER,\n  status TEXT\n);\n\nINSERT INTO coupons (code, percent) VALUES ('SPRING', 10);\nSELECT * FROM coupons;",
+  "solution": "-- Start clean, so you can run this again\nDROP TABLE IF EXISTS coupons;\n\nCREATE TABLE coupons (\n  id INTEGER PRIMARY KEY,\n  code TEXT NOT NULL UNIQUE,\n  percent INTEGER NOT NULL CHECK (percent >= 1),\n  status TEXT NOT NULL DEFAULT 'new'\n);\n\nINSERT INTO coupons (code, percent) VALUES ('SPRING', 10);\nSELECT * FROM coupons;",
+  "tests": [
+    {
+      "code": "assert not refused(\"INSERT INTO coupons (code, percent) VALUES ('T1', 1)\")",
+      "message": "A good coupon for 1 percent is accepted"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO coupons (percent) VALUES (1)\")",
+      "message": "A coupon without a code is refused"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T2', 1), ('T2', 1)\")",
+      "message": "A second coupon with the same code is refused"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T3', 0)\")",
+      "message": "A coupon for 0 percent is refused"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO coupons (code) VALUES ('T4')\")",
+      "message": "A coupon without a percent is refused"
+    },
+    {
+      "code": "assert query(\"INSERT INTO coupons (code, percent) VALUES ('T5', 1) RETURNING status\") == [('new',)]",
+      "message": "The status is 'new' when nobody gives one"
+    }
+  ],
+  "hints": [
+    "Constraints go after the type, on the same line as the column. One column can have several.",
+    {
+      "test": 4,
+      "text": "The percent needs two rules, like the balance of a gift card: CHECK alone lets NULL in."
+    },
+    {
+      "test": 5,
+      "text": "DEFAULT 'new' fills in a status that was not given."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why is storing monetary currency as a floating-point number (FLOAT/REAL) considered dangerous?",
-      a: ["Binary floating-point math causes rounding precision errors (e.g. 0.1 + 0.2 != 0.3); store as INTEGER cents or NUMERIC/DECIMAL instead","Floating-point numbers use too much hard drive space","SQL databases forbid floats in financial tables","Floating point numbers can only store negative numbers"],
-      c: 0,
-      why: "Binary floating point cannot accurately represent base-10 fractions; use DECIMAL or integer cents."
-    },
-    {
-      q: "What is the difference between VARCHAR(255) and TEXT in modern PostgreSQL?",
-      a: ["In PostgreSQL, both use the exact same underlying storage and performance; VARCHAR(255) merely enforces a length limit","TEXT is fifty times slower than VARCHAR","VARCHAR can only store English letters","TEXT cannot be indexed by B-trees"],
-      c: 0,
-      why: "Modern Postgres stores both identically; VARCHAR simply checks maximum character bounds."
-    },
-    {
-      q: "Can a table have multiple PRIMARY KEY constraints?",
-      a: ["No, a table can have only ONE primary key (though it can be a composite key of multiple columns)","Yes, a table can have up to ten primary keys","Only on Tuesdays","Yes, if the table has no foreign keys"],
-      c: 0,
-      why: "A table has exactly one primary key; multiple unique columns are configured via UNIQUE constraints."
-    },
-    {
-      q: "What does the 'DEFAULT' clause do in a column definition?",
-      a: ["Specifies a fallback value to insert if the INSERT statement does not provide a value for that column","Forces all rows to have the same value permanently","Deletes the column if it is empty","Sets the text color to black"],
-      c: 0,
-      why: "DEFAULT supplies values automatically (e.g. DEFAULT NOW() or DEFAULT 0)."
-    }
-  ]);
+  {
+    "type": "bug",
+    "q": "This table should refuse a gift card without a balance, but it saves one. Which line has the bug?",
+    "a": [
+      "CREATE TABLE gift_cards (",
+      "  id INTEGER PRIMARY KEY,",
+      "  code TEXT NOT NULL UNIQUE,",
+      "  balance INTEGER CHECK (balance >= 0)",
+      ");"
+    ],
+    "c": 3,
+    "reasons": [
+      "This only names the table.",
+      "The id is not what is missing. SQLite fills it in.",
+      "This line is about the code, and it does refuse a missing one.",
+      "",
+      "This only closes the list of columns."
+    ],
+    "why": "A CHECK lets NULL through. The line needs NOT NULL as well."
+  },
+  {
+    "q": "The column email is TEXT UNIQUE. Which change does the table refuse?",
+    "a": [
+      "A user without an email",
+      "An email without an @ in it",
+      "A second user with Ada's email",
+      "A new email for Ada that nobody has"
+    ],
+    "c": 2,
+    "reasons": [
+      "UNIQUE lets NULL in. NOT NULL would refuse it.",
+      "UNIQUE compares rows. It does not look at what the text says; a CHECK could.",
+      "",
+      "A value can change, as long as no other row has the new one."
+    ],
+    "why": "UNIQUE refuses a value that another row already has."
+  },
+  {
+    "q": "status is TEXT DEFAULT 'new'. What is the status of this coupon?",
+    "code": [
+      "INSERT INTO coupons (code, status)",
+      "VALUES ('SUMMER', NULL);"
+    ],
+    "a": [
+      "new",
+      "NULL",
+      "an empty text",
+      "none: the row is refused"
+    ],
+    "c": 1,
+    "reasons": [
+      "DEFAULT is used only when the insert leaves the column out. This one gives NULL.",
+      "",
+      "An empty text is a value, ''. NULL is no value.",
+      "Only NOT NULL refuses it, and this column does not have that."
+    ],
+    "why": "The insert mentions status, so DEFAULT is not used."
+  },
+  {
+    "q": "Prices such as 19.99 must add up exactly in SQLite. How do you store them?",
+    "a": [
+      "REAL, holding 19.99",
+      "REAL, rounded to 2 decimals",
+      "TEXT, holding '19.99'",
+      "INTEGER, holding 1999"
+    ],
+    "c": 3,
+    "reasons": [
+      "19.99 has no exact binary form, so sums drift.",
+      "The rounded number still has no exact binary form.",
+      "SQLite turns the text into a REAL as soon as you add it up.",
+      ""
+    ],
+    "why": "Whole cents are exact. Divide by 100 only when you show the price."
+  }
+]);
 </script>
 </body>
 </html>

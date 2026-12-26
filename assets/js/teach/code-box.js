@@ -6,7 +6,8 @@
    mastery. lesson-engine.js loads this file; it adds:
      - a "Code" button that stays on screen
      - a button under "Do this next"
-     - "Try it" on Python samples (the SQL ones are PostgreSQL, and CSS needs a page)
+     - "Try it" on Python samples, and on SQL ones marked data-run="shop"
+       (other SQL samples are PostgreSQL, and CSS needs a page)
    Each lesson keeps its own code, like its labs do.
    ============================================================ */
 (function (global) {
@@ -94,8 +95,10 @@
         box.value = box.sample = code;
         box.rows = Math.min(24, code.split("\n").length + 1);
         box.dispatchEvent(new Event("input")); // saves it
-      }
+      } else code = null;
     }
+    /* a sample's result is for the untouched shop */
+    if (code != null && kind === "shop" && global.PythonRunner) global.PythonRunner.resetDatabase(labs.shop.labConfig.db);
     panel.scrollTop = 0;
     box.focus({ preventScroll: true });
   }
@@ -123,9 +126,10 @@
 
   document.querySelectorAll(".lesson-wrap pre code").forEach(function (code) {
     var text = code.textContent;
-    if ((code.dataset.lang || global.CodeHighlight.detect(text)) !== "python") return;
+    var kind = code.dataset.run || (code.dataset.lang || global.CodeHighlight.detect(text));
+    if (kind !== "python" && kind !== "shop") return;
     if (code.closest(".lab, .tq, .fill, .predict, .trace")) return;
     var b = code.parentNode.appendChild(el("button", "copy-btn try-btn", "Try it"));
-    b.addEventListener("click", function () { open(b, "python", text); });
+    b.addEventListener("click", function () { open(b, kind, text); });
   });
 })(window);

@@ -69,8 +69,9 @@ module.exports = {
     { title: "Score, sort, keep the best", body: [
       "<p>Raw HTML prose.</p>",
       { py: `print("run by the script; its output is pasted below")\n` },          // files: {"a.py": "..."}
+      { sql: `SELECT name FROM products;` },   // runs on the sample shop; its result is pasted below. error: true if it must fail, hide: true after a `predict`
       { code: `# Needs: pip install x\n`, lang: "python" },                         // shown, never run
-      { widget: "trace", label: "Follow it", code: `total = 0\nfor x in [1, 2]:\n    total += x\n`, watch: ["x", "total"] },
+      { widget: "trace", label: "Follow it", code: `total = 0\nfor x in [1, 2]:\n    total += x\n`, watch: ["x", "total"] }, // for SQL, give `steps` yourself
       { widget: "predict", q: "...", a: ["..", "..", ".."], c: 1, why: "..." },
       { widget: "fill", label: "...", lines: ["Text <0>"], blanks: [{ a: ["answer"], why: "..." }] },
       { widget: "diagram", boxes: [{ title: "1. Load", lines: ["short", "short"] }] },  // 3-4 boxes, ~20 chars a line

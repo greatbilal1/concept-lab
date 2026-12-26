@@ -2,7 +2,7 @@
 
 ## Why this course exists
 
-Structured Query Language (SQL) and relational databases (RDBMS) have powered the world's financial, commercial, and operational infrastructure for fifty years. While trendy storage formats come and go, relational tables with strict schemas and mathematical set theory remain the gold standard for data durability. This course builds a rigorous mental model of tables, datatypes, primary keys, foreign key constraints, and declarative query execution.
+Most apps keep their data in a relational database, and SQL is how you ask it questions. This course teaches both on one small shop: how its tables are made, how to read them, how to change them safely, and how to turn many rows into an answer.
 
 ## What the learner can do at the end
 
@@ -19,4 +19,4 @@ Structured Query Language (SQL) and relational databases (RDBMS) have powered th
 
 ## Success looks like
 
-When handed a raw dataset, the learner designs a normalized schema with constraints and writes precise, declarative SQL queries to answer complex business questions in under five minutes.
+Given a small database they have not seen before, the learner can make a table that refuses bad rows, and write a query that answers a question about it, without losing rows to NULL or mixing up WHERE and HAVING.

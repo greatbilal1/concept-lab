@@ -801,6 +801,19 @@ const TESTS = {
     await tab.run("document.querySelector('.code-launch').click()");
     assert.match(await tab.run(shown + ".querySelector('textarea').value"), /FROM orders/, "the code was not kept");
 
+    /* a SQL sample opens on the untouched shop and gives the result that the lesson shows, whatever an earlier one changed */
+    await tab.open("courses/sql-relational-databases/lessons/0005-inserting-updating-and-deleting-records.html");
+    await tab.until("document.querySelectorAll('.try-btn').length === 4");
+    const sample = async (n, cell) => {
+      await tab.run("document.querySelectorAll('.try-btn')[" + n + "].click(); " + button("Run") + ".click()");
+      await tab.until("!!" + button("Run") + " && [..." + shown + ".querySelectorAll('td')].some(c => c.textContent === '" + cell + "')", 30000);
+      return tab.run("[" + shown + ", document.querySelectorAll('.lesson-wrap > .l-table')[" + n + "]].map(t => [...t.querySelectorAll('td')].map(c => c.textContent).join(' '))");
+    };
+    for (const [n, cell] of [[0, "Candle"], [1, "40"]]) {
+      const [box, page] = await sample(n, cell);
+      assert.strictEqual(box, page);
+    }
+
     /* "Try it" brings a sample along, and asks before it replaces the learner's own code */
     await tab.open("courses/web-security/lessons/0002-injection-attacks-sqli-parameterized-queries.html");
     await tab.until("!!document.querySelector('.try-btn')");

@@ -23,70 +23,93 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 07</span> · Aggregations & Analytics</span>
+  <span class="lesson-kicker"><span class="n">Lesson 07</span> · Aggregations &amp; Analytics</span>
 
   <h1 class="lesson-title">Aggregations: COUNT, SUM, and GROUP BY</h1>
-  <p class="lesson-lede">
-    Turn millions of rows into actionable business metrics. Master aggregate functions (COUNT, SUM, AVG, MIN, MAX) and the power of GROUP BY.
-  </p>
+  <p class="lesson-lede">Who is the shop's best customer? Ada has ordered five times, more than anyone else. Chen has ordered only twice, and has spent more than Ada. To see both numbers you need one row for each customer, not one for each order.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Summarize relational datasets using aggregate functions and GROUP BY clauses</span>
-    <span><b>Mission link</b> The foundation of all business intelligence, metrics, and reporting queries</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Turn many rows into one row per group, with counts and totals</span>
+    <span><b>Mission link</b> Almost every report is a count or a total for each something</span>
   </div>
 
-  <h2><span class="n">1</span>Collapsing rows into summaries</h2>
-  <p>Relational databases do more than store individual records: they can also summarise them. <b>Aggregate functions</b> collapse multiple rows into a single summary scalar: <code>COUNT(*)</code>, <code>SUM()</code>, <code>AVG()</code>, <code>MIN()</code>, and <code>MAX()</code>.</p><p>When combined with <code>GROUP BY</code>, the database partitions rows into distinct buckets based on matching values (e.g. group orders by <code>user_id</code> or <code>country</code>) and calculates the aggregate separately for each bucket.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    GROUP BY partitions rows into category buckets; aggregate functions compute metrics per bucket.
+  <h2><span class="n">1</span>Many rows in, one row out</h2>
+<p>An <b>aggregate function</b> takes many rows and returns one value. Here are all 12 orders in one row:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT COUNT(*) AS orders, SUM(amount) AS total,
+       AVG(amount) AS average, MAX(amount) AS biggest
+FROM orders;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>orders</th><th>total</th><th>average</th><th>biggest</th></tr></thead>
+    <tbody><tr><td>12</td><td>1350</td><td>112.5</td><td>400</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<p><code>COUNT(DISTINCT user_id)</code> counts each value once. The 12 orders come from 4 different customers:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT COUNT(user_id) AS orders, COUNT(DISTINCT user_id) AS customers
+FROM orders;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>orders</th><th>customers</th></tr></thead>
+    <tbody><tr><td>12</td><td>4</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<div class="note">
+    <span class="note-label">Watch out</span>
+    With no rows, <code>COUNT</code> gives 0 but <code>SUM</code> gives NULL. Eli has no orders, so a sum of Eli's orders is NULL. Write <code>COALESCE(SUM(amount), 0)</code> if you want 0.
   </div>
 
+  <h2><span class="n">2</span>One row for each group</h2>
+<p><code>GROUP BY</code> puts rows with the same value in one group, and the functions then work on each group. Which product sells most?</p>
   <div id="predict1"></div>
+  <pre><code data-run="shop" data-lang="sql">SELECT product_id, COUNT(*) AS orders, SUM(quantity) AS sold
+FROM orders
+GROUP BY product_id
+ORDER BY sold DESC;</code></pre>
+  <details><summary>Show the result</summary>
+  <div class="l-table"><table>
+    <thead><tr><th>product_id</th><th>orders</th><th>sold</th></tr></thead>
+    <tbody><tr><td>5</td><td>2</td><td>20</td></tr><tr><td>4</td><td>2</td><td>6</td></tr><tr><td>3</td><td>3</td><td>5</td></tr><tr><td>2</td><td>3</td><td>4</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></tbody>
+  </table><span class="l-status">5 rows</span></div>
+  </details>
+<p>Product 5, the Pen, sold 20 pieces in only 2 orders. A count of rows and a sum of a column answer different questions.</p>
+<p>To see the groups form, take the six users and count them by country:</p>
+  <div id="trace2"></div>
 
-  <h2><span class="n">2</span>The aggregation pipeline</h2>
-  <p>Visualise how GROUP BY partitions rows into buckets before calculating summary functions.</p>
+  <h2><span class="n">3</span>What may stand in SELECT</h2>
+<p>Each group becomes one row, so each column needs one value for the whole group. A column in <code>GROUP BY</code> has that, and so does an aggregate. But Ada has five order dates. Which one should this show?</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT user_id, order_date, COUNT(*) AS orders
+FROM orders
+GROUP BY user_id;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>user_id</th><th>order_date</th><th>orders</th></tr></thead>
+    <tbody><tr><td>1</td><td>2025-11-03</td><td>5</td></tr><tr><td>2</td><td>2025-12-15</td><td>4</td></tr><tr><td>3</td><td>2026-01-20</td><td>2</td></tr><tr><td>4</td><td>2026-02-14</td><td>1</td></tr></tbody>
+  </table><span class="l-status">4 rows</span></div>
+<p>SQLite picks a date from any row of the group and does not tell you. PostgreSQL stops: <i>column "orders.order_date" must appear in the GROUP BY clause or be used in an aggregate function</i>. Say which date you mean, for example <code>MAX(order_date)</code> for the latest.</p>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tracing GROUP BY execution</h2>
-  <p>Trace how a sales query groups 10,000 orders into total revenue per country.</p>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of SQL aggregate functions.</p>
-
-  <div id="fill1"></div>
-
-  <p>Now turn the shop's 12 orders into one summary row per customer.</p>
-
+  <h2><span class="n">4</span>Find the best customer</h2>
   <div id="lab1"></div>
+<p>Chen is user 3. By money, Chen comes first; by number of orders, Ada does.</p>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can write analytical SQL queries that calculate summary statistics, totals, and averages across categories.</p>
+    <p>You can count, add up and average rows, for the whole table or for each group.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Calculate the total number of orders and total spend per customer.</li>
-    <li>Find the minimum and maximum prices in a product catalog using MIN() and MAX().</li>
-    <li>Count unique active users using COUNT(DISTINCT user_id).</li>
+    <li>In the code box, show each user's latest order date with <code>MAX(order_date)</code>.</li>
+    <li>Go on to <a href="0008-filtering-groups-with-having.html">Lesson 08</a>: keep only the groups that matter.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/tutorial-agg.html">Aggregate Functions (tutorial)</a> (PostgreSQL documentation). It works through aggregates with GROUP BY. For NULL handling, see <a href="https://www.postgresql.org/docs/current/functions-aggregate.html">the list of aggregate functions</a>.
+    <a href="https://www.postgresql.org/docs/current/functions-aggregate.html">Aggregate Functions</a> (PostgreSQL documentation), on what happens with no rows. For the column that SQLite picks, see <a href="https://www.sqlite.org/lang_select.html#bareagg">Bare columns in an aggregate query</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "How do I show the product name instead of its id?", "Can I group by two columns?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,154 +127,199 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "In 'SELECT department, AVG(salary) FROM employees GROUP BY department', what does each output row represent?",
-    a: ["One department and the average salary calculated across all employees in that department","Every individual employee row with their salary doubled","The highest paid employee across the entire company","The total number of departments"],
-    c: 0,
-    why: "GROUP BY collapses all employees in each department into a single aggregated summary row."
-  });
+  "q": "The shop has 6 products. The query groups the orders by product_id. How many rows will it return?",
+  "a": [
+    "6, one for each product",
+    "12, one for each order",
+    "5, one for each product that was ordered"
+  ],
+  "c": 2,
+  "why": "A group exists only if there is a row to put in it. Nobody has ordered the Candle, product 6."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "Raw Rows",
-            "lines": [
-                  "Dept A: $50k, $70k",
-                  "Dept B: $60k, $80k, $100k"
-            ]
-      },
-      {
-            "title": "GROUP BY department",
-            "lines": [
-                  "Bucket 1: Dept A",
-                  "Bucket 2: Dept B"
-            ]
-      },
-      {
-            "title": "Aggregate Outputs",
-            "lines": [
-                  "Dept A: AVG = $60k, COUNT = 2",
-                  "Dept B: AVG = $80k, COUNT = 3"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "SELECT country, COUNT(*) FROM users GROUP BY country",
+  "code": [
+    "Ada   UK",
+    "Bob   US",
+    "Chen  US",
+    "Dina  DE",
+    "Eli   UK",
+    "Fay   DE",
+    "one row for each group"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "UK": "Ada"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "SELECT country, COUNT(*) AS orders_count, SUM(amount) AS total_revenue",
-      "FROM sales",
-      "GROUP BY country",
-      "ORDER BY total_revenue DESC;"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "source": "accesses sales relation (10,000 rows)"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "partition": "partitions rows into distinct country buckets (US, UK, DE...)"
-            }
-      },
-      {
-            "line": 0,
-            "vars": {
-                  "calculation": "computes COUNT and SUM for each country bucket"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "sort": "orders countries from highest total revenue to lowest"
-            }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "UK": "Ada",
+        "US": "Bob"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The clause that partitions rows into category buckets is <0> BY.",
-      "The aggregate function that calculates arithmetic mean is <1>().",
-      "To count only unique non-duplicate values, write COUNT(<2> column)."
-],
-    blanks: [
-      {
-            "a": [
-                  "GROUP"
-            ],
-            "why": "GROUP BY partitions rows into summary buckets."
-      },
-      {
-            "a": [
-                  "AVG"
-            ],
-            "why": "AVG() calculates the average value."
-      },
-      {
-            "a": [
-                  "DISTINCT"
-            ],
-            "why": "COUNT(DISTINCT col) counts unique values."
+    },
+    {
+      "line": 2,
+      "vars": {
+        "UK": "Ada",
+        "US": "Bob, Chen"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "UK": "Ada",
+        "US": "Bob, Chen",
+        "DE": "Dina"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "UK": "Ada, Eli",
+        "US": "Bob, Chen",
+        "DE": "Dina"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "UK": "Ada, Eli",
+        "US": "Bob, Chen",
+        "DE": "Dina, Fay"
+      }
+    },
+    {
+      "line": 6,
+      "vars": {
+        "UK": "2",
+        "US": "2",
+        "DE": "2"
+      }
+    }
+  ]
+});
 
   TeachWidgets.lab("#lab1", {
-    sql: true,
-    label: "Run it — one row per customer",
-    task: "For each user_id in orders, show the user_id, the number of orders and the total amount, with the highest total first. Take care: SQLite also accepts a column that is neither grouped nor summarised and picks a value from some row. PostgreSQL stops with an error.",
-    starter: [
-      "SELECT user_id, amount",
-      "FROM orders;"
-    ].join("\n"),
-    tests: [
-      { code: "assert len(rows) == 4", message: "There is one row for each of the 4 customers who ordered" },
-      { code: "assert same(rows, [(1, 5, 390), (2, 4, 400), (3, 2, 440), (4, 1, 120)])", message: "Each row has the user_id, the number of orders and the total amount" },
-      { code: "assert rows and [r[-1] for r in rows] == sorted([r[-1] for r in rows], reverse=True) and len(rows) == 4", message: "The highest total comes first" }
-    ],
-    hints: [
-      "GROUP BY user_id makes one group per customer.",
-      "COUNT(*) counts the rows in a group and SUM(amount) adds them up.",
-      "Give the sum a name with AS, then use that name in ORDER BY."
-    ],
-    solution: [
-      "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total",
-      "FROM orders",
-      "GROUP BY user_id",
-      "ORDER BY total DESC;"
-    ].join("\n")
-  });
+  "sql": true,
+  "label": "Run it — one row per customer",
+  "task": "For each user_id in orders, show the user_id, the number of orders and the total amount, with the highest total first.",
+  "starter": "SELECT user_id, amount\nFROM orders;",
+  "solution": "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total\nFROM orders\nGROUP BY user_id\nORDER BY total DESC;",
+  "tests": [
+    {
+      "code": "assert len(rows) == 4",
+      "message": "There is one row for each of the 4 customers who ordered"
+    },
+    {
+      "code": "assert same(rows, [(1, 5, 390), (2, 4, 400), (3, 2, 440), (4, 1, 120)])",
+      "message": "Each row has the user_id, the number of orders and the total amount"
+    },
+    {
+      "code": "assert rows and [r[-1] for r in rows] == sorted([r[-1] for r in rows], reverse=True) and len(rows) == 4",
+      "message": "The highest total comes first"
+    }
+  ],
+  "hints": [
+    {
+      "test": 0,
+      "text": "GROUP BY user_id makes one group per customer."
+    },
+    {
+      "test": 1,
+      "text": "COUNT(*) counts the rows in a group and SUM(amount) adds them up."
+    },
+    {
+      "test": 2,
+      "text": "Give the sum a name with AS, then use that name in ORDER BY."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What rule governs which non-aggregated columns can appear in a SELECT clause with GROUP BY?",
-      a: ["Any column in the SELECT list that is not wrapped in an aggregate function MUST be in GROUP BY (PostgreSQL also allows columns determined by a grouped primary key)","You can select any random column without including it in GROUP BY","Non-aggregated columns are strictly forbidden in all SQL queries","Columns can only be selected if they contain numbers"],
-      c: 0,
-      why: "If a column isn't aggregated, the engine must know which value to represent the collapsed bucket."
-    },
-    {
-      q: "What does COUNT(DISTINCT country) calculate?",
-      a: ["The count of unique, non-duplicate country values, ignoring repetitions","The total number of rows in the table","The alphabetized list of country names","The total population of all countries"],
-      c: 0,
-      why: "DISTINCT filters out repeated values before the aggregate function counts."
-    },
-    {
-      q: "How does the AVG() function handle NULL values in its calculation?",
-      a: ["It ignores NULL rows completely, calculating the average based only on rows that contain numbers","It treats NULL as zero, dragging down the average","It returns NULL if any single row contains a NULL","It throws an unhandled mathematical exception"],
-      c: 0,
-      why: "AVG, SUM, MIN, MAX and COUNT(column) skip NULL values; COUNT(*) counts every row."
-    },
-    {
-      q: "What is the difference between MAX(date) and MIN(date)?",
-      a: ["MAX returns the most recent (latest) date; MIN returns the earliest (oldest) date","MAX only works on numbers; MIN only works on dates","MAX deletes old dates from the table","There is no difference between them"],
-      c: 0,
-      why: "Chronologically, later dates are greater than earlier dates."
-    }
-  ]);
+  {
+    "q": "Eli is user 5 and has no orders. What does this return?",
+    "code": [
+      "SELECT SUM(amount) FROM orders",
+      "WHERE user_id = 5;"
+    ],
+    "a": [
+      "0",
+      "NULL",
+      "no rows at all",
+      "an error"
+    ],
+    "c": 1,
+    "reasons": [
+      "That is what COUNT gives. SUM has nothing to add.",
+      "",
+      "Without GROUP BY, an aggregate always gives one row.",
+      "Nothing is wrong with the query."
+    ],
+    "why": "Of the functions here, only COUNT turns no rows into 0."
+  },
+  {
+    "q": "Which one gives the number of different customers in orders?",
+    "a": [
+      "COUNT(*)",
+      "COUNT(user_id)",
+      "DISTINCT COUNT(user_id)",
+      "COUNT(DISTINCT user_id)"
+    ],
+    "c": 3,
+    "reasons": [
+      "That counts the orders.",
+      "That counts the orders that have a user_id, so Ada counts five times.",
+      "The repeats must go before the counting, so DISTINCT belongs inside.",
+      ""
+    ],
+    "why": "DISTINCT inside the brackets drops the repeats, and then COUNT counts."
+  },
+  {
+    "type": "bug",
+    "q": "This should give the total amount for each product. PostgreSQL gives an error. Which line has the bug?",
+    "a": [
+      "SELECT product_id, user_id, SUM(amount)",
+      "FROM orders",
+      "GROUP BY product_id",
+      "ORDER BY product_id;"
+    ],
+    "c": 0,
+    "reasons": [
+      "",
+      "The table is right.",
+      "One group for each product is what the question asks for.",
+      "You can sort by a column you group by."
+    ],
+    "why": "One product can have several users, so user_id has no single value for the group."
+  },
+  {
+    "q": "Six users: 2 in the UK, 2 in the US, 2 in Germany. How many rows does this return?",
+    "code": [
+      "SELECT country, COUNT(*)",
+      "FROM users",
+      "GROUP BY country;"
+    ],
+    "a": [
+      "1",
+      "2",
+      "3",
+      "6"
+    ],
+    "c": 2,
+    "reasons": [
+      "That is without GROUP BY.",
+      "That is the number in each row, not the number of rows.",
+      "",
+      "That is one for each user. Grouping puts them together."
+    ],
+    "why": "One row for each country."
+  }
+]);
 </script>
 </body>
 </html>

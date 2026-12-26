@@ -28,70 +28,94 @@
   <span class="lesson-kicker">Reference · Cheat sheet</span>
   <h1 class="lesson-title">SQL & Relational Databases — Cheat Sheet</h1>
   <p class="lesson-lede">
-    The whole course on one page. Every snippet links back to the lesson that
-    teaches it.
+    The whole course on one page, on the same shop as the lessons. Every snippet
+    runs in the code box with the sample shop.
   </p>
 
   <div class="ref-toc">
-    <a href="#sec-1">Table Creation & Constraints</a>
-    <a href="#sec-2">Declarative Queries</a>
-    <a href="#sec-3">Data Manipulation (DML)</a>
-    <a href="#sec-4">Aggregations & Grouping</a>
+    <a href="#sec-1">Make a table</a>
+    <a href="#sec-2">Ask for rows</a>
+    <a href="#sec-3">Missing values</a>
+    <a href="#sec-4">Change rows</a>
+    <a href="#sec-5">Link tables</a>
+    <a href="#sec-6">Count and add up</a>
   </div>
 
-  <h2 id="sec-1"><span class="n">1</span>Table Creation & Constraints</h2>
+  <h2 id="sec-1"><span class="n">1</span>Make a table</h2>
   <div class="snippet">
-    <div class="lbl">Schema definition DDL (PostgreSQL)</div>
-    <pre><code>CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE orders (
-  id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  total_cents INTEGER NOT NULL CHECK (total_cents &gt;= 0)
+    <div class="lbl">A table that refuses bad rows</div>
+    <pre><code data-lang="sql">CREATE TABLE coupons (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  percent INTEGER NOT NULL CHECK (percent &gt;= 1),  -- CHECK alone lets NULL in
+  status TEXT NOT NULL DEFAULT 'new'
 );</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0002-tables-data-types-and-constraints.html">Lesson 02 — Tables, data types, and constraints</a>.</p>
+  <p class="see">See <a href="../lessons/0002-tables-data-types-and-constraints.html">Lesson 02</a>.</p>
 
-  <h2 id="sec-2"><span class="n">2</span>Declarative Queries</h2>
+  <h2 id="sec-2"><span class="n">2</span>Ask for rows</h2>
   <div class="snippet">
-    <div class="lbl">SELECT, WHERE, and sorting</div>
-    <pre><code>SELECT id, email, created_at
+    <div class="lbl">Worked out as: FROM, WHERE, SELECT, ORDER BY, LIMIT</div>
+    <pre><code data-lang="sql">SELECT name, price
+FROM products
+WHERE (category = 'lighting' OR category = 'stationery')  -- brackets: AND goes first
+  AND price BETWEEN 5 AND 40                              -- both ends count
+ORDER BY price DESC
+LIMIT 2;</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0003-querying-data-with-select-and-where.html">Lesson 03</a>.</p>
+
+  <h2 id="sec-3"><span class="n">3</span>Missing values</h2>
+  <div class="snippet">
+    <div class="lbl">= NULL is never true</div>
+    <pre><code data-lang="sql">SELECT name, COALESCE(email, 'no email') AS email
 FROM users
-WHERE email LIKE '%@gmail.com'
-  AND created_at &gt;= '2026-01-01'
-ORDER BY created_at DESC
-LIMIT 10 OFFSET 0;</code></pre>
+WHERE email != 'ada@example.com'
+   OR email IS NULL;</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0003-querying-data-with-select-and-where.html">Lesson 03 — Querying data with SELECT and WHERE</a>.</p>
+  <p class="see">See <a href="../lessons/0004-the-mystery-of-null-and-three-valued-logic.html">Lesson 04</a>.</p>
 
-  <h2 id="sec-3"><span class="n">3</span>Data Manipulation (DML)</h2>
+  <h2 id="sec-4"><span class="n">4</span>Change rows</h2>
   <div class="snippet">
-    <div class="lbl">Insert, update, delete</div>
-    <pre><code>-- Insert single or multiple rows
-INSERT INTO users (email) VALUES ('ada@example.com') RETURNING id;
+    <div class="lbl">Look first, then use the same WHERE</div>
+    <pre><code data-lang="sql">SELECT * FROM products WHERE name = 'Lamp';
 
--- Safe update with WHERE filter
-UPDATE users SET email = 'new@example.com' WHERE id = 42;
+BEGIN;
+UPDATE products SET price = 45 WHERE name = 'Lamp' RETURNING *;
+COMMIT;  -- or ROLLBACK to undo
 
--- Delete record
-DELETE FROM users WHERE id = 42;</code></pre>
+INSERT INTO products (name, category, price)
+VALUES ('Rug', 'decor', 60);
+
+DELETE FROM products WHERE name = 'Rug';</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0005-inserting-updating-and-deleting-records.html">Lesson 05 — Inserting, updating, and deleting records</a>.</p>
+  <p class="see">See <a href="../lessons/0005-inserting-updating-and-deleting-records.html">Lesson 05</a>.</p>
 
-  <h2 id="sec-4"><span class="n">4</span>Aggregations & Grouping</h2>
+  <h2 id="sec-5"><span class="n">5</span>Link tables</h2>
   <div class="snippet">
-    <div class="lbl">GROUP BY and HAVING</div>
-    <pre><code>SELECT user_id, COUNT(*) AS order_count, SUM(total_cents) AS total_spent
+    <div class="lbl">What happens when the other row is deleted</div>
+    <pre><code data-lang="sql">CREATE TABLE reviews (
+  id INTEGER PRIMARY KEY,
+  -- nothing after REFERENCES: the delete is refused
+  product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,  -- the review goes too
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL        -- the review stays
+);
+
+PRAGMA foreign_keys = ON;  -- SQLite only, each time you connect</code></pre>
+  </div>
+  <p class="see">See <a href="../lessons/0006-foreign-keys-and-referential-integrity.html">Lesson 06</a>.</p>
+
+  <h2 id="sec-6"><span class="n">6</span>Count and add up</h2>
+  <div class="snippet">
+    <div class="lbl">WHERE drops rows before grouping, HAVING drops groups after it</div>
+    <pre><code data-lang="sql">SELECT user_id, COUNT(*) AS orders, SUM(amount) AS total
 FROM orders
+WHERE order_date &gt;= '2026-01-01'
 GROUP BY user_id
-HAVING COUNT(*) &gt; 5
-ORDER BY total_spent DESC;</code></pre>
+HAVING COUNT(*) &gt;= 3
+ORDER BY total DESC;</code></pre>
   </div>
-  <p class="see">See <a href="../lessons/0007-aggregations-count-sum-and-group-by.html">Lesson 07 — Aggregations: COUNT, SUM, and GROUP BY</a>.</p>
+  <p class="see">See <a href="../lessons/0008-filtering-groups-with-having.html">Lessons 07 and 08</a>.</p>
 
   <div class="lesson-foot">
     <div class="links">
