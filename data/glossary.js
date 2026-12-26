@@ -7366,7 +7366,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Relational model",
-    "def": "The idea of keeping data in tables that store each fact once and point to each other with keys. Software built on it is called a relational database, or RDBMS.",
+    "def": "The idea of keeping data in tables that store each fact once and point to each other with keys. The software that does this is called an RDBMS, a relational database management system.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7383,12 +7383,48 @@ window.GLOSSARY = [
     ]
   },
   {
+    "term": "Row",
+    "def": "One of the things a table holds, such as one user or one order.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "database"
+    ]
+  },
+  {
+    "term": "Column",
+    "def": "One fact that a table keeps about each of its rows, such as the country of a user.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "database"
+    ]
+  },
+  {
     "term": "Primary key",
     "def": "The column that says which row you mean. No two rows have the same value in it. It can also be several columns together.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
       "keys"
+    ]
+  },
+  {
+    "term": "Query",
+    "def": "A question you ask a database, written in SQL.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "sql"
+    ]
+  },
+  {
+    "term": "Declarative",
+    "def": "Saying what result you want, and leaving the steps to the computer. SQL works this way.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "sql"
     ]
   },
   {
@@ -7455,6 +7491,15 @@ window.GLOSSARY = [
     ]
   },
   {
+    "term": "COALESCE",
+    "def": "A function that returns the first of its values that is not NULL.",
+    "course": "sql-relational-databases",
+    "section": "sql-queries",
+    "tags": [
+      "data"
+    ]
+  },
+  {
     "term": "RETURNING",
     "def": "The end of an INSERT, UPDATE or DELETE that shows the rows it touched. It is an extension in SQLite and PostgreSQL.",
     "course": "sql-relational-databases",
@@ -7474,7 +7519,7 @@ window.GLOSSARY = [
   },
   {
     "term": "Foreign key",
-    "def": "A column that holds a key of another table. The database refuses a value that does not exist there.",
+    "def": "A column that holds a key of another table, or of its own table. The database refuses a value that does not exist there.",
     "course": "sql-relational-databases",
     "section": "relational-foundations",
     "tags": [
@@ -7483,11 +7528,29 @@ window.GLOSSARY = [
   },
   {
     "term": "Referential integrity",
-    "def": "The promise that every foreign key points to a row that exists.",
+    "def": "The promise that every foreign key points to a row that exists, or is NULL.",
     "course": "sql-relational-databases",
     "section": "dml-mutations",
     "tags": [
       "integrity"
+    ]
+  },
+  {
+    "term": "Orphan",
+    "def": "A row that points to a row that does not exist.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "integrity"
+    ]
+  },
+  {
+    "term": "Index",
+    "def": "A sorted list that lets a database find rows quickly, without reading the whole table.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "engine"
     ]
   },
   {

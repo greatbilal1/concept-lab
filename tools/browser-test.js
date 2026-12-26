@@ -803,7 +803,7 @@ const TESTS = {
 
     /* a SQL sample opens on the untouched shop and gives the result that the lesson shows, whatever an earlier one changed */
     await tab.open("courses/sql-relational-databases/lessons/0005-inserting-updating-and-deleting-records.html");
-    await tab.until("document.querySelectorAll('.try-btn').length === 4");
+    await tab.until("document.querySelectorAll('.try-btn').length === 5");
     const sample = async (n, cell) => {
       await tab.run("document.querySelectorAll('.try-btn')[" + n + "].click(); " + button("Run") + ".click()");
       await tab.until("!!" + button("Run") + " && [..." + shown + ".querySelectorAll('td')].some(c => c.textContent === '" + cell + "')", 30000);

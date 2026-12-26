@@ -25,9 +25,13 @@ window.TeachGlossary = [
   {
     id: "relational-foundations", title: "The Relational Model & Tables",
     terms: [
-      { term: "Relational model", def: "The idea of keeping data in tables that store each fact once and point to each other with keys. Software built on it is called a relational database, or RDBMS.", lesson: 1, tags: ["rdbms"] },
+      { term: "Relational model", def: "The idea of keeping data in tables that store each fact once and point to each other with keys. The software that does this is called an RDBMS, a relational database management system.", lesson: 1, tags: ["rdbms"] },
       { term: "Table", def: "A set of rows about one kind of thing, such as users. Every row has the same columns.", lesson: 1, tags: ["database"] },
+      { term: "Row", def: "One of the things a table holds, such as one user or one order.", lesson: 1, tags: ["database"] },
+      { term: "Column", def: "One fact that a table keeps about each of its rows, such as the country of a user.", lesson: 1, tags: ["database"] },
       { term: "Primary key", def: "The column that says which row you mean. No two rows have the same value in it. It can also be several columns together.", lesson: 1, tags: ["keys"] },
+      { term: "Query", def: "A question you ask a database, written in SQL.", lesson: 1, tags: ["sql"] },
+      { term: "Declarative", def: "Saying what result you want, and leaving the steps to the computer. SQL works this way.", lesson: 1, tags: ["sql"] },
       { term: "Query planner", def: "The part of a database that chooses how to find the rows a query asks for.", lesson: 1, tags: ["engine"] },
       { term: "Constraint", def: "A rule in the table that the database checks on every write, such as NOT NULL or UNIQUE.", lesson: 2, tags: ["constraints"] },
       { term: "CHECK constraint", def: "A rule that refuses a value for which its test is false. It lets NULL through.", as: ["CHECK"], lesson: 2, tags: ["constraints"] }
@@ -39,7 +43,8 @@ window.TeachGlossary = [
       { term: "SQL", def: "The language for asking questions of a relational database and changing its data.", lesson: 1, tags: ["sql"] },
       { term: "WHERE clause", def: "The part of a query that keeps only the rows for which a condition is true.", as: ["WHERE"], lesson: 3, tags: ["sql"] },
       { term: "NULL", def: "The sign that no value is known. It is not zero and not an empty text.", lesson: 4, tags: ["data"] },
-      { term: "Three-valued logic", def: "The logic SQL uses: a test is true, false or unknown. Comparing with NULL gives unknown.", lesson: 4, tags: ["logic"] }
+      { term: "Three-valued logic", def: "The logic SQL uses: a test is true, false or unknown. Comparing with NULL gives unknown.", lesson: 4, tags: ["logic"] },
+      { term: "COALESCE", def: "A function that returns the first of its values that is not NULL.", lesson: 4, tags: ["data"] }
     ]
   },
   {
@@ -47,8 +52,10 @@ window.TeachGlossary = [
     terms: [
       { term: "RETURNING", def: "The end of an INSERT, UPDATE or DELETE that shows the rows it touched. It is an extension in SQLite and PostgreSQL.", lesson: 5, tags: ["dml"] },
       { term: "Transaction", def: "A group of changes that you keep together with COMMIT or undo together with ROLLBACK.", lesson: 5, tags: ["dml"] },
-      { term: "Foreign key", def: "A column that holds a key of another table. The database refuses a value that does not exist there.", lesson: 6, tags: ["keys"] },
-      { term: "Referential integrity", def: "The promise that every foreign key points to a row that exists.", lesson: 6, tags: ["integrity"] },
+      { term: "Foreign key", def: "A column that holds a key of another table, or of its own table. The database refuses a value that does not exist there.", lesson: 6, tags: ["keys"] },
+      { term: "Referential integrity", def: "The promise that every foreign key points to a row that exists, or is NULL.", lesson: 6, tags: ["integrity"] },
+      { term: "Orphan", def: "A row that points to a row that does not exist.", lesson: 6, tags: ["integrity"] },
+      { term: "Index", def: "A sorted list that lets a database find rows quickly, without reading the whole table.", lesson: 6, tags: ["engine"] },
       { term: "Cascade delete", def: "A rule on a foreign key: when a row is deleted, the rows that point to it are deleted too.", as: ["CASCADE"], lesson: 6, tags: ["integrity"] }
     ]
   },

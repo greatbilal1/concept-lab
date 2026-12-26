@@ -41,17 +41,18 @@
     <tr><td><code>INTEGER</code></td><td>whole numbers</td><td><code>price</code>, <code>quantity</code></td></tr>
     <tr><td><code>TEXT</code></td><td>text of any length</td><td><code>name</code>, <code>email</code></td></tr>
     <tr><td><code>REAL</code></td><td>decimals, rounded in binary</td><td>nothing, see below</td></tr>
+    <tr><td><code>DATE</code></td><td>dates, in PostgreSQL</td><td>SQLite has no date type: <code>order_date</code> is TEXT such as '2026-01-08'</td></tr>
   </table>
-<p>Do not store money as <code>REAL</code>. This runs in SQLite, where a decimal is always a <code>REAL</code>:</p>
+<p>Do not store money as <code>REAL</code>. This runs in SQLite, where a decimal is always a <code>REAL</code>. <code>AS total</code> only names the column in the result:</p>
   <pre><code data-run="shop" data-lang="sql">SELECT 0.1 + 0.2 AS total, 0.1 + 0.2 = 0.3 AS equal;</code></pre>
   <div class="l-table"><table>
     <thead><tr><th>total</th><th>equal</th></tr></thead>
     <tbody><tr><td>0.30000000000000004</td><td>0</td></tr></tbody>
   </table><span class="l-status">1 row</span></div>
-<p>SQLite shows false as 0, so the two are not equal. Store cents as an <code>INTEGER</code>: 19.99 becomes 1999. PostgreSQL also has <code>NUMERIC</code>, which keeps decimals exact.</p>
+<p>SQLite shows false as 0, so the two are not equal. Store cents as an <code>INTEGER</code>: 19.99 becomes 1999. PostgreSQL also has <code>NUMERIC</code>, which keeps decimals exact. (This shop has only whole prices: 200 is 200, not 2.00.)</p>
 <div class="note">
     <span class="note-label">Watch out</span>
-    SQLite is relaxed about types. It saves the text 'sixty' in an INTEGER column unless you end the table with <code>STRICT</code>. PostgreSQL always refuses it.
+    SQLite is relaxed about types. It saves the text 'sixty' in an INTEGER column unless you end the table with <code>STRICT</code> (SQLite 3.37, November 2021, or later). PostgreSQL always refuses it.
   </div>
 
   <h2><span class="n">2</span>Constraints: rules the table checks</h2>
@@ -206,12 +207,16 @@ SELECT * FROM gift_cards;</code></pre>
       "message": "A coupon without a code is refused"
     },
     {
-      "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T2', 1), ('T2', 1)\")",
+      "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T2', 1), ('T2', 2)\")",
       "message": "A second coupon with the same code is refused"
     },
     {
       "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T3', 0)\")",
       "message": "A coupon for 0 percent is refused"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO coupons (code, percent) VALUES ('T6', -5)\")",
+      "message": "A coupon for -5 percent is refused"
     },
     {
       "code": "assert refused(\"INSERT INTO coupons (code) VALUES ('T4')\")",
@@ -225,11 +230,11 @@ SELECT * FROM gift_cards;</code></pre>
   "hints": [
     "Constraints go after the type, on the same line as the column. One column can have several.",
     {
-      "test": 4,
+      "test": 5,
       "text": "The percent needs two rules, like the balance of a gift card: CHECK alone lets NULL in."
     },
     {
-      "test": 5,
+      "test": 6,
       "text": "DEFAULT 'new' fills in a status that was not given."
     }
   ]
