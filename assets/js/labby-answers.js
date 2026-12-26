@@ -291,7 +291,7 @@
     if (terms.length) result.terms = [terms[0].doc];
 
     var pages = best(["Course", "Lesson"], words, context).filter(function (f, i, all) {
-      return f.asked >= 0.45 && f.askedTitle >= 0.3 && f.score >= all[0].score * 0.6;
+      return f.asked >= 0.45 && f.askedTitle >= 0.3 && f.score >= all[0].score * 0.62;
     });
     // "What is Docker?" names a whole course: its description is the answer.
     var course = pages.filter(function (f) { return f.doc.kind === "Course" && f.askedTitle > 0.99; })[0];
