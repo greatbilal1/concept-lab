@@ -7536,6 +7536,24 @@ window.GLOSSARY = [
     ]
   },
   {
+    "term": "Parent row",
+    "def": "The row that a foreign key points to, such as the user of an order.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "keys"
+    ]
+  },
+  {
+    "term": "Child row",
+    "def": "A row whose foreign key points to another row, such as an order that points to its user.",
+    "course": "sql-relational-databases",
+    "section": "relational-foundations",
+    "tags": [
+      "keys"
+    ]
+  },
+  {
     "term": "Orphan",
     "def": "A row that points to a row that does not exist.",
     "course": "sql-relational-databases",

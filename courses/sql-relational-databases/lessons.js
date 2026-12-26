@@ -54,6 +54,8 @@ window.TeachGlossary = [
       { term: "Transaction", def: "A group of changes that you keep together with COMMIT or undo together with ROLLBACK.", lesson: 5, tags: ["dml"] },
       { term: "Foreign key", def: "A column that holds a key of another table, or of its own table. The database refuses a value that does not exist there.", lesson: 6, tags: ["keys"] },
       { term: "Referential integrity", def: "The promise that every foreign key points to a row that exists, or is NULL.", lesson: 6, tags: ["integrity"] },
+      { term: "Parent row", def: "The row that a foreign key points to, such as the user of an order.", as: ["parent"], lesson: 6, tags: ["keys"] },
+      { term: "Child row", def: "A row whose foreign key points to another row, such as an order that points to its user.", as: ["children"], lesson: 6, tags: ["keys"] },
       { term: "Orphan", def: "A row that points to a row that does not exist.", lesson: 6, tags: ["integrity"] },
       { term: "Index", def: "A sorted list that lets a database find rows quickly, without reading the whole table.", lesson: 6, tags: ["engine"] },
       { term: "Cascade delete", def: "A rule on a foreign key: when a row is deleted, the rows that point to it are deleted too.", as: ["CASCADE"], lesson: 6, tags: ["integrity"] }
