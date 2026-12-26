@@ -61,6 +61,10 @@
 
   <div id="fill1"></div>
 
+  <p>Run this first: the Logo task still points to a project that is gone, and Photos to a person who is gone. Add the foreign keys that prevent it.</p>
+
+  <div id="lab1"></div>
+
   <div class="win">
     <h3>✓ Your win for today</h3>
     <p>You can design relational models with explicit foreign key constraints so the database rejects orphan records.</p>
@@ -194,6 +198,70 @@
             "why": "CASCADE propagates deletions down to child rows."
       }
 ]
+  });
+
+  TeachWidgets.lab("#lab1", {
+    sql: true,
+    db: "-- the tasks lab starts empty",
+    label: "Run it — no more orphans",
+    task: "Add two foreign keys to the tasks table. A task can only point to a project and a person that exist. Deleting a project deletes its tasks. Deleting a person keeps their tasks, with nobody assigned.",
+    starter: [
+      "-- Start clean, so you can run this again",
+      "DROP TABLE IF EXISTS tasks;",
+      "DROP TABLE IF EXISTS people;",
+      "DROP TABLE IF EXISTS projects;",
+      "",
+      "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);",
+      "CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);",
+      "CREATE TABLE tasks (",
+      "  id INTEGER PRIMARY KEY,",
+      "  title TEXT,",
+      "  project_id INTEGER,",
+      "  person_id INTEGER",
+      ");",
+      "",
+      "INSERT INTO projects VALUES (1, 'Website'), (2, 'Shop');",
+      "INSERT INTO people VALUES (1, 'Ana'), (2, 'Ben');",
+      "INSERT INTO tasks VALUES (1, 'Logo', 1, 1), (2, 'Prices', 2, 1), (3, 'Photos', 2, 2);",
+      "",
+      "DELETE FROM projects WHERE id = 1;",
+      "DELETE FROM people WHERE id = 2;",
+      "SELECT * FROM tasks;"
+    ].join("\n"),
+    tests: [
+      { code: "query(\"INSERT INTO people (id, name) VALUES (901, 'Test')\")\nassert refused(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (901, 'Test', 999, 901)\")", message: "A task for a project that does not exist is refused" },
+      { code: "query(\"INSERT INTO projects (id, name) VALUES (902, 'Test')\")\nassert refused(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (902, 'Test', 902, 999)\")", message: "A task for a person who does not exist is refused" },
+      { code: "query(\"INSERT INTO projects (id, name) VALUES (903, 'Test')\")\nquery(\"INSERT INTO people (id, name) VALUES (903, 'Test')\")\nquery(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (903, 'Test', 903, 903)\")\nquery(\"DELETE FROM projects WHERE id = 903\")\nassert query(\"SELECT id FROM tasks WHERE id = 903\") == []", message: "Deleting a project deletes its tasks" },
+      { code: "query(\"INSERT INTO projects (id, name) VALUES (904, 'Test')\")\nquery(\"INSERT INTO people (id, name) VALUES (904, 'Test')\")\nquery(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (904, 'Test', 904, 904)\")\nquery(\"DELETE FROM people WHERE id = 904\")\nassert query(\"SELECT project_id, person_id FROM tasks WHERE id = 904\") == [(904, None)]", message: "Deleting a person keeps their tasks, with nobody assigned" }
+    ],
+    hints: [
+      "Write REFERENCES projects(id) after the type of project_id. The other column needs the same for people.",
+      "With only REFERENCES, the database refuses to delete a project that has tasks. ON DELETE, right after it, says what to do instead.",
+      "The two columns need different rules: ON DELETE CASCADE deletes the child rows, ON DELETE SET NULL empties the column."
+    ],
+    solution: [
+      "-- Start clean, so you can run this again",
+      "DROP TABLE IF EXISTS tasks;",
+      "DROP TABLE IF EXISTS people;",
+      "DROP TABLE IF EXISTS projects;",
+      "",
+      "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);",
+      "CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);",
+      "CREATE TABLE tasks (",
+      "  id INTEGER PRIMARY KEY,",
+      "  title TEXT,",
+      "  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,",
+      "  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL",
+      ");",
+      "",
+      "INSERT INTO projects VALUES (1, 'Website'), (2, 'Shop');",
+      "INSERT INTO people VALUES (1, 'Ana'), (2, 'Ben');",
+      "INSERT INTO tasks VALUES (1, 'Logo', 1, 1), (2, 'Prices', 2, 1), (3, 'Photos', 2, 2);",
+      "",
+      "DELETE FROM projects WHERE id = 1;",
+      "DELETE FROM people WHERE id = 2;",
+      "SELECT * FROM tasks;"
+    ].join("\n")
   });
 
   TeachQuiz.mount("#quiz", [

@@ -753,7 +753,7 @@ const TESTS = {
     await tab.run(button("Reset") + ".click()");
   },
 
-  "the code box runs Python, SQL and web code beside a lesson without a lab": async (tab) => {
+  "the code box runs Python, SQL and web code beside a lesson, apart from its own lab": async (tab) => {
     const page = "courses/sql-relational-databases/lessons/0006-foreign-keys-and-referential-integrity.html";
     const shown = "document.querySelector('.code-box .lab:not([hidden])')";
     const button = (name) => "[..." + shown + ".querySelectorAll('button')].find(b => b.textContent === '" + name + "')";
@@ -795,7 +795,7 @@ const TESTS = {
     /* Escape closes it; the code is kept; nothing counts towards mastery */
     await tab.run("document.querySelector('.code-box textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     assert.strictEqual(await tab.run("document.querySelector('.code-box').hidden && document.activeElement === document.querySelector('.cb-tasks button')"), true);
-    assert.strictEqual(await tab.run("localStorage.getItem('teachlab:sql-relational-databases:mastery')"), '{"6":{}}');
+    assert.strictEqual(await tab.run("localStorage.getItem('teachlab:sql-relational-databases:mastery')"), '{"6":{"lab":0}}');
     await tab.open(page);
     await started();
     await tab.run("document.querySelector('.code-launch').click()");
