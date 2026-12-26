@@ -663,8 +663,9 @@
   if (engineScript) {
     rootPath = engineScript.src.split('assets/js/teach/lesson-engine.js')[0];
   }
-  ["nav.js", "highlight.js", "chat-buddy.js"].forEach(function (file) {
+  ["nav.js", "highlight.js", "chat-buddy.js", "teach/code-box.js"].forEach(function (file) {
     var s = document.createElement("script");
+    s.async = false; // in this order: the code box uses the highlighter
     s.src = rootPath + "assets/js/" + file;
     document.head.appendChild(s);
   });

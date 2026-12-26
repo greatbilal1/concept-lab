@@ -15,7 +15,7 @@
 
    SQL labs use the SQLite that comes with Python. With `db` (the SQL that
    builds a sample database) in the job, `code` is SQL. Changes stay in that
-   database until resetDatabase(), a stop or a reload. Tests are still Python,
+   database until resetDatabase(db), a stop or a reload. Tests are still Python,
    but look at a second run on a fresh copy, so earlier changes never matter.
    A result set goes to onTable({ columns, rows, more }).
 
@@ -93,13 +93,18 @@
     "        pass",
     "    except BaseException as e:",
     "        tb = e.__traceback__.tb_next",
-    "        return [''.join(traceback.format_exception(type(e), e, tb)), []]",
+    "        text = ''.join(traceback.format_exception(type(e), e, tb))",
+    "        if isinstance(e, ModuleNotFoundError) and not files:",
+    "            text += '\\nOnly the modules that come with Python work here. Run this one on your own computer.'",
+    "        elif 'support processes' in str(e) or 'start new thread' in str(e):",
+    "            text += '\\nA browser cannot start other programs or threads. Run this one on your own computer.'",
+    "        return [text, []]",
     "    finally:",
     "        out.flush()",
     "    main.output, main.source = out.all, source",
     "    return ['', _check(tests, main.__dict__)]",
     "",
-    "_db = None",
+    "_dbs = {}  # one for each setup, so labs with another setup do not share changes",
     "",
     "def _open_db(setup):",
     "    db = sqlite3.connect(':memory:', isolation_level=None)",
@@ -144,13 +149,14 @@
     "    return error, columns, rows",
     "",
     "def _lab_sql(source, setup, reset, tests, send, send_table):",
-    "    global _db",
-    "    if reset or _db is None:",
-    "        _db = _open_db(setup)",
-    "    error = _run_sql(_db, source, send, send_table)[0]",
+    "    if reset or setup not in _dbs:",
+    "        _dbs[setup] = _open_db(setup)",
+    "    error = _run_sql(_dbs[setup], source, send, send_table)[0]",
     "    fresh = _open_db(setup)",
     "    skip = lambda _: None",
     "    fresh_error, columns, rows = _run_sql(fresh, source, skip, skip)",
+    "    if fresh_error and not tests:",
+    "        return [error, []]",
     "    if fresh_error:",
     "        return [error or 'This only works because of changes you made earlier. On a fresh database: ' + fresh_error, []]",
     "    if error:",
@@ -209,7 +215,7 @@
   var worker = null;
   var ready = false;
   var finish = null; // ends the run in progress
-  var reset = false; // start the next SQL run with a new database
+  var reset = {};    // databases that the next run on them starts anew
 
   function drop() {
     if (worker) worker.terminate();
@@ -249,10 +255,10 @@
           code: job.code,
           files: job.files || {},
           db: job.db,
-          reset: reset,
+          reset: Boolean(reset[job.db]),
           tests: (job.tests || []).map(function (t) { return [t.code, t.message]; })
         });
-        if (job.db) reset = false;
+        delete reset[job.db];
       }
 
       if (!worker) {
@@ -293,5 +299,5 @@
     });
   }
 
-  global.PythonRunner = { run: run, stop: stop, resetDatabase: function () { reset = true; } };
+  global.PythonRunner = { run: run, stop: stop, resetDatabase: function (db) { reset[db] = true; } };
 })(window);

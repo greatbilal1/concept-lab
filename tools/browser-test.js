@@ -89,7 +89,12 @@ async function openBrowser() {
     };
     /** Wait until `js` is true in the page. */
     tab.until = async (js, ms = 5000) => {
-      for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await tab.run(js)) return;
+      for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) {
+        const yes = await tab.run(js).catch((e) => {
+          if (!/navigated or closed|context/.test(e.message)) throw e; /* the page is just changing: ask again */
+        });
+        if (yes) return;
+      }
       throw new Error("Timed out waiting for: " + js);
     };
     tab.open = async (file) => {
@@ -111,7 +116,7 @@ async function openBrowser() {
     newTab,
     close: async () => {
       const gone = new Promise((r) => { proc.removeAllListeners("exit"); proc.on("exit", r); });
-      await send("Browser.close").catch(() => {});
+      send("Browser.close").catch(() => {}); /* Chrome can be gone before it answers, so wait for its exit instead */
       await gone;
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
@@ -171,6 +176,7 @@ const TESTS = {
     assert.strictEqual(await tab.run("document.querySelectorAll('.tq-why').length > 0"), true);
     await tab.run("document.querySelector('.tq-again').click()");
     assert.match(await tab.run("document.querySelector('.tq-score').textContent"), /^0 \//);
+    await tab.run("localStorage.clear()"); /* lucky answers master the lesson, which later tests start without */
   },
 
   "find the bug, predict the output and put in order can be answered and scored": async (tab) => {
@@ -747,6 +753,67 @@ const TESTS = {
     await tab.run(button("Reset") + ".click()");
   },
 
+  "the code box runs Python, SQL and web code beside a lesson without a lab": async (tab) => {
+    const page = "courses/sql-relational-databases/lessons/0006-foreign-keys-and-referential-integrity.html";
+    const shown = "document.querySelector('.code-box .lab:not([hidden])')";
+    const button = (name) => "[..." + shown + ".querySelectorAll('button')].find(b => b.textContent === '" + name + "')";
+    const run = async (code) => {
+      await tab.run("(t => { t.value = " + JSON.stringify(code) + "; t.dispatchEvent(new Event('input')); })(" + shown + ".querySelector('textarea')); " + button("Run") + ".click()");
+      await tab.until("!!" + button("Run"), 30000);
+      return tab.run(shown + ".querySelector('.l-out').innerText");
+    };
+    const choose = (kind) => tab.run("(s => { s.value = '" + kind + "'; s.dispatchEvent(new Event('change')); })(document.querySelector('.code-box select'))");
+    const started = () => tab.until("!!document.querySelector('.cb-tasks button')");
+
+    /* the tasks of this lesson, on an empty database */
+    await tab.open(page);
+    await tab.run("localStorage.clear()");
+    await tab.open(page);
+    await started();
+    await tab.run("document.querySelector('.cb-tasks button').click()");
+    assert.strictEqual(await tab.run("document.querySelector('.code-box select').value + document.activeElement.tagName"), "sqlTEXTAREA");
+    await run("CREATE TABLE users (id INTEGER PRIMARY KEY);\nCREATE TABLE orders (id INTEGER, user_id INTEGER REFERENCES users(id));\nINSERT INTO users VALUES (1);");
+    assert.match(await run("INSERT INTO orders VALUES (1, 1);"), /1 row changed/, "tables made in an earlier run are gone");
+    assert.match(await run("INSERT INTO orders VALUES (2, 99);"), /FOREIGN KEY constraint failed/);
+
+    /* the sample shop is another database, and resetting it leaves the first one alone */
+    await choose("shop");
+    assert.match(await run("SELECT name FROM products;"), /Desk/);
+    await run("DELETE FROM orders; DELETE FROM products;");
+    await tab.run(button("Reset database") + ".click()");
+    assert.match(await run("SELECT count(*) AS n FROM products;"), /6/);
+    await choose("sql");
+    assert.match(await run("SELECT count(*) AS n FROM orders;"), /n\s+1\s+1 row/);
+
+    await choose("python");
+    assert.match(await run("print(6 * 7)"), /42/);
+    assert.match(await run("import anthropic"), /Only the modules that come with Python work here/);
+    await choose("web");
+    await tab.run(button("Run") + ".click()");
+    await tab.until("!!" + button("Run") + " && !!" + shown + ".querySelector('iframe')", 15000);
+
+    /* Escape closes it; the code is kept; nothing counts towards mastery */
+    await tab.run("document.querySelector('.code-box textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    assert.strictEqual(await tab.run("document.querySelector('.code-box').hidden && document.activeElement === document.querySelector('.cb-tasks button')"), true);
+    assert.strictEqual(await tab.run("localStorage.getItem('teachlab:sql-relational-databases:mastery')"), '{"6":{}}');
+    await tab.open(page);
+    await started();
+    await tab.run("document.querySelector('.code-launch').click()");
+    assert.match(await tab.run(shown + ".querySelector('textarea').value"), /FROM orders/, "the code was not kept");
+
+    /* "Try it" brings a sample along, and asks before it replaces the learner's own code */
+    await tab.open("courses/web-security/lessons/0002-injection-attacks-sqli-parameterized-queries.html");
+    await tab.until("!!document.querySelector('.try-btn')");
+    await tab.run("var asked = 0; window.confirm = () => { asked++; return false; }; document.querySelector('.try-btn').click()");
+    assert.match(await tab.run(shown + ".querySelector('textarea').value"), /^import sqlite3/);
+    await tab.run("document.querySelectorAll('.try-btn')[1].click()");
+    assert.strictEqual(await tab.run("asked"), 0, "it asked before replacing an unchanged sample");
+    await run("print('mine')");
+    await tab.run("document.querySelector('.try-btn').click()");
+    assert.strictEqual(await tab.run("asked + " + shown + ".querySelector('textarea').value"), "1print('mine')");
+    await tab.run("localStorage.clear()");
+  },
+
   "a SQL lab shows rows, keeps changes until reset and checks a fresh copy": async (tab) => {
     const button = (name) => "[...document.querySelectorAll('#lab1 button')].find(b => b.textContent === '" + name + "')";
     const run = async (sql) => {
@@ -798,7 +865,7 @@ async function main() {
     await tab.until("!!window.PythonRunner && !!window.WebRunner");
     const web = (job) => tab.run("document.querySelector('#labHost') || document.body.append(Object.assign(document.createElement('div'), { id: 'labHost' }));" +
       "window.webLab = window.webLab || WebRunner.mount(document.querySelector('#labHost')); webLab.run(" + JSON.stringify(job) + ", { onOutput() {} })");
-    const run = (job) => job.web ? web({ ...job, code: { ...job.starter, ...job.code } }) : tab.run("PythonRunner.resetDatabase(); PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {}, onTable() {} })");
+    const run = (job) => job.web ? web({ ...job, code: { ...job.starter, ...job.code } }) : tab.run("PythonRunner.resetDatabase(" + JSON.stringify(job.db) + "); PythonRunner.run(" + JSON.stringify(job) + ", { onStatus() {}, onOutput() {}, onTable() {} })");
     for (const { file, cfg } of labs) {
       const start = await run({ ...cfg, code: cfg.starter });
       if (start.error) failures.push(file + "\n      the lab's starting code fails: " + start.error);
@@ -867,5 +934,7 @@ async function main() {
   process.exitCode = failures.length ? 1 : 0;
 }
 
+/* Stopping before the end is a failure, until main() says otherwise. */
+process.exitCode = 1;
 /* Exit explicitly: Node can keep waiting on the closed browser connections. */
 main().then(() => process.exit(), (e) => { console.error(e); process.exit(1); });
