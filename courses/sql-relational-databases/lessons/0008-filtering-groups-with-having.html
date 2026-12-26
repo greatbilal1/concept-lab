@@ -23,70 +23,103 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 08</span> · Aggregations & Analytics</span>
+  <span class="lesson-kicker"><span class="n">Lesson 08</span> · Aggregations &amp; Analytics</span>
 
   <h1 class="lesson-title">Filtering groups with HAVING</h1>
-  <p class="lesson-lede">
-    Why can't you use 'WHERE COUNT(*) > 5'? Learn the crucial difference between WHERE (filtering rows before grouping) and HAVING (filtering groups after aggregation).
-  </p>
+  <p class="lesson-lede">Which products do people order again and again? You want those with at least 3 orders, so you write <code>WHERE COUNT(*) >= 3</code>. The database refuses, and the reason explains how the whole query works.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Filter aggregated datasets using HAVING clauses and optimize analytical queries</span>
-    <span><b>Mission link</b> Completes the logical SQL execution pipeline for advanced data analysis</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Filter rows with WHERE and groups with HAVING, and know which one your question needs</span>
+    <span><b>Mission link</b> It is the last part of the basic query, and the one that people mix up most</span>
   </div>
 
-  <h2><span class="n">1</span>WHERE filters rows; HAVING filters groups</h2>
-  <p>A common beginner mistake is writing <code>WHERE COUNT(*) > 5</code>. PostgreSQL rejects it with an error: <i>'aggregate functions are not allowed in WHERE'</i>.</p><p>Why? Because the <code>WHERE</code> clause runs <b>before</b> rows are grouped! To filter aggregated buckets, SQL provides the <b>HAVING</b> clause. <code>WHERE</code> filters individual rows <i>before</i> grouping; <code>HAVING</code> filters summary groups <i>after</i> grouping.</p>
+  <h2><span class="n">1</span>The count does not exist yet</h2>
+  <pre><code data-run="shop" data-lang="sql">SELECT product_id, COUNT(*) AS orders
+FROM orders
+WHERE COUNT(*) &gt;= 3
+GROUP BY product_id;</code></pre>
+  <pre><code data-lang="text">misuse of aggregate: COUNT()</code></pre>
+<p>PostgreSQL says it more clearly: <i>aggregate functions are not allowed in WHERE</i>. <code>WHERE</code> looks at one order at a time, before there are any groups. At that moment there is nothing to count.</p>
+<p><code>HAVING</code> is the filter that runs after the groups are made:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT product_id, COUNT(*) AS orders
+FROM orders
+GROUP BY product_id
+HAVING COUNT(*) &gt;= 3;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>product_id</th><th>orders</th></tr></thead>
+    <tbody><tr><td>2</td><td>3</td></tr><tr><td>3</td><td>3</td></tr></tbody>
+  </table><span class="l-status">2 rows</span></div>
+<p>The Chair (2) and the Lamp (3).</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    WHERE filters raw rows before grouping; HAVING filters aggregated groups after grouping.
-  </div>
-
-  <div id="predict1"></div>
-
-  <h2><span class="n">2</span>The complete 6-clause pipeline</h2>
-  <p>Review the full logical execution order of an advanced SQL query.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tracing WHERE and HAVING together</h2>
-  <p>Trace how a query filters recent orders first with WHERE, then filters high-volume buyers with HAVING.</p>
-
+  <h2><span class="n">2</span>Two filters in one query</h2>
+<p>Now a question that needs both: which products sold at least 3 pieces <i>in 2026</i>? The date belongs to one order, so it goes in <code>WHERE</code>. The sum belongs to a group, so it goes in <code>HAVING</code>.</p>
   <div id="trace1"></div>
+  <pre><code data-run="shop" data-lang="sql">SELECT product_id, SUM(quantity) AS sold
+FROM orders
+WHERE order_date &gt;= '2026-01-01'
+GROUP BY product_id
+HAVING SUM(quantity) &gt;= 3
+ORDER BY sold DESC;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>product_id</th><th>sold</th></tr></thead>
+    <tbody><tr><td>5</td><td>10</td></tr><tr><td>4</td><td>6</td></tr><tr><td>3</td><td>5</td></tr></tbody>
+  </table><span class="l-status">3 rows</span></div>
+<div class="note">
+    <span class="note-label">Key idea</span>
+    FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. WHERE drops rows before grouping; HAVING drops groups after it.
+  </div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of WHERE versus HAVING.</p>
+  <h2><span class="n">3</span>The same number, another question</h2>
+<p>Often both filters run without an error, and only one answers your question. You want the customers who have spent at least 300.</p>
+  <div id="predict2"></div>
+  <pre><code data-run="shop" data-lang="sql">SELECT user_id, SUM(amount) AS total
+FROM orders
+WHERE amount &gt;= 300
+GROUP BY user_id;</code></pre>
+  <details><summary>Show the result</summary>
+  <div class="l-table"><table>
+    <thead><tr><th>user_id</th><th>total</th></tr></thead>
+    <tbody><tr><td>3</td><td>400</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+  </details>
+  <pre><code data-run="shop" data-lang="sql">SELECT user_id, SUM(amount) AS total
+FROM orders
+GROUP BY user_id
+HAVING SUM(amount) &gt;= 300;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>user_id</th><th>total</th></tr></thead>
+    <tbody><tr><td>1</td><td>390</td></tr><tr><td>2</td><td>400</td></tr><tr><td>3</td><td>440</td></tr></tbody>
+  </table><span class="l-status">3 rows</span></div>
+<p>The first finds customers with one <i>order</i> of 300 or more. The second finds customers whose orders <i>add up</i> to 300 or more. Say the question out loud before you choose: is it about one row, or about the group?</p>
+<p>A test on the column you group by, such as <code>user_id != 4</code>, works in both places. Put it in <code>WHERE</code>: the database then has fewer rows to group.</p>
 
-  <div id="fill1"></div>
-
-  <p>Use both filters in one query on the shop database.</p>
-
+  <h2><span class="n">4</span>Use both filters</h2>
   <div id="lab1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can combine WHERE and HAVING clauses to author sophisticated analytical reporting queries without syntax errors.</p>
+    <p>You can use WHERE and HAVING in one query, each for its own job.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Write a query finding departments with more than 5 employees using HAVING COUNT(*) > 5.</li>
-    <li>Combine WHERE (filter active accounts) with HAVING (filter high balances) in a single query.</li>
-    <li>Observe the error thrown when attempting to place an aggregate function in a WHERE clause.</li>
+    <li>Change your lab query so that it finds the customers with exactly one order, in any year.</li>
+    <li>The results here show ids where you want names. Joining tables fixes that: go on to <a href="../../sql-joins/course.html">SQL Joins</a>.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/tutorial-agg.html">Aggregate Functions (tutorial)</a> (PostgreSQL documentation). It explains the difference between WHERE and HAVING.
+    <a href="https://www.postgresql.org/docs/current/tutorial-agg.html">Aggregate Functions</a> (PostgreSQL tutorial). It explains the difference between WHERE and HAVING, and why WHERE is better for a test that works in both.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Can I use HAVING without GROUP BY?", "Can HAVING use a name I made up in SELECT?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,158 +136,171 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "Which clause filters out customers who have spent less than $1,000 total across all their orders?",
-    a: ["HAVING SUM(orders.total) >= 1000","WHERE SUM(orders.total) >= 1000","ORDER BY SUM(orders.total) >= 1000","GROUP BY total >= 1000"],
-    c: 0,
-    why: "Total spend is an aggregate calculation (SUM); filtering aggregates requires the HAVING clause."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. FROM -> 2. WHERE",
-            "lines": [
-                  "gather source tables",
-                  "filter raw rows (active = true)"
-            ]
-      },
-      {
-            "title": "3. GROUP BY -> 4. HAVING",
-            "lines": [
-                  "partition into buckets (by user_id)",
-                  "filter aggregate buckets (COUNT(*) > 5)"
-            ]
-      },
-      {
-            "title": "5. SELECT -> 6. ORDER BY",
-            "lines": [
-                  "project columns and expressions",
-                  "sort final result set (LIMIT n)"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "SELECT customer_id, COUNT(*) AS recent_orders",
-      "FROM orders",
-      "WHERE order_date >= '2026-01-01'  -- 1. Filter raw rows first",
-      "GROUP BY customer_id              -- 2. Group by customer",
-      "HAVING COUNT(*) >= 3              -- 3. Filter groups with >= 3 orders",
-      "ORDER BY recent_orders DESC;"
-],
-    steps: [
-      {
-            "line": 2,
-            "vars": {
-                  "where": "discards orders before 2026"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "group": "groups remaining 2026 orders by customer_id"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "having": "keeps only customers who placed at least 3 orders"
-            }
-      },
-      {
-            "line": 5,
-            "vars": {
-                  "sort": "presents top repeat customers in 2026"
-            }
+  "label": "From 12 orders to 3 products",
+  "code": [
+    "SELECT product_id, SUM(quantity) AS sold",
+    "FROM orders",
+    "WHERE order_date >= '2026-01-01'",
+    "GROUP BY product_id",
+    "HAVING SUM(quantity) >= 3",
+    "ORDER BY sold DESC;"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "rows": "12 orders"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "rows": "9 orders from 2026"
+      }
+    },
+    {
+      "line": 3,
+      "vars": {
+        "groups": "Desk 2, Chair 2, Lamp 5, Notebook 6, Pen 10"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "groups": "Lamp 5, Notebook 6, Pen 10"
+      }
+    },
+    {
+      "line": 0,
+      "vars": {
+        "rows": "3 rows: product_id and sold"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "rows": "Pen 10, Notebook 6, Lamp 5"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To filter individual rows before grouping, use the <0> clause.",
-      "To filter aggregated summary groups after grouping, use the <1> clause.",
-      "Aggregate functions like COUNT and SUM are forbidden inside the <2> clause."
-],
-    blanks: [
-      {
-            "a": [
-                  "WHERE"
-            ],
-            "why": "WHERE operates on raw un-grouped rows."
-      },
-      {
-            "a": [
-                  "HAVING"
-            ],
-            "why": "HAVING operates on aggregated groups."
-      },
-      {
-            "a": [
-                  "WHERE"
-            ],
-            "why": "WHERE cannot evaluate aggregate functions."
-      }
-]
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Ada's five orders are 200, 20, 40, 10 and 120. Does WHERE amount >= 300 keep any of them?",
+  "a": [
+    "No",
+    "Yes, because together they are 390",
+    "Yes, the biggest one"
+  ],
+  "c": 0,
+  "why": "WHERE looks at each order alone, and none of them is 300 or more."
+});
 
   TeachWidgets.lab("#lab1", {
-    sql: true,
-    label: "Run it — WHERE and HAVING together",
-    task: "Find the customers with 3 or more orders in 2026. Show the user_id, the number of orders and the total amount, counting only orders from 2026. The rows can be in any order. If you put COUNT(*) in WHERE, SQLite words the error differently from PostgreSQL: it says 'misuse of aggregate'.",
-    starter: [
-      "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total",
-      "FROM orders",
-      "GROUP BY user_id;"
-    ].join("\n"),
-    tests: [
-      { code: "assert [r[0] for r in rows] and set(r[0] for r in rows) == {1, 2}", message: "Only customers 1 and 2 are listed" },
-      { code: "assert same(rows, [(1, 3, 170), (2, 3, 160)])", message: "The counts and totals include only orders from 2026" }
-    ],
-    hints: [
-      "Dates here are text such as '2026-01-08', so order_date >= '2026-01-01' works.",
-      "Which filter must run before the groups are made, and which one needs the finished count?",
-      "WHERE goes before GROUP BY. HAVING goes after it."
-    ],
-    solution: [
-      "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total",
+  "sql": true,
+  "label": "Run it — WHERE and HAVING together",
+  "task": "Find the customers with 3 or more orders in 2026. Show the user_id, the number of orders and the total amount, counting only orders from 2026. The rows can be in any order.",
+  "starter": "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total\nFROM orders\nGROUP BY user_id;",
+  "solution": "SELECT user_id, COUNT(*) AS orders_count, SUM(amount) AS total\nFROM orders\nWHERE order_date >= '2026-01-01'\nGROUP BY user_id\nHAVING COUNT(*) >= 3;",
+  "tests": [
+    {
+      "code": "assert [r[0] for r in rows] and set(r[0] for r in rows) == {1, 2}",
+      "message": "Only customers 1 and 2 are listed"
+    },
+    {
+      "code": "assert same(rows, [(1, 3, 170), (2, 3, 160)])",
+      "message": "The counts and totals include only orders from 2026"
+    }
+  ],
+  "hints": [
+    "Dates here are text such as '2026-01-08', so order_date >= '2026-01-01' works.",
+    {
+      "test": 1,
+      "text": "Which filter must run before the groups are made, and which one needs the finished count?"
+    },
+    {
+      "test": 0,
+      "text": "WHERE goes before GROUP BY. HAVING goes after it."
+    }
+  ]
+});
+
+  TeachQuiz.mount("#quiz", [
+  {
+    "type": "order",
+    "q": "Put the parts in the order in which you should think of them being worked out.",
+    "a": [
       "FROM orders",
       "WHERE order_date >= '2026-01-01'",
       "GROUP BY user_id",
-      "HAVING COUNT(*) >= 3;"
-    ].join("\n")
-  });
-
-  TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the primary difference between WHERE and HAVING in SQL?",
-      a: ["WHERE filters individual rows before grouping; HAVING filters aggregated groups after grouping","WHERE is for numbers; HAVING is for text strings","WHERE runs after SELECT; HAVING runs before FROM","There is no difference between them"],
-      c: 0,
-      why: "WHERE evaluates row-by-row before grouping; HAVING evaluates summary groups."
-    },
-    {
-      q: "Why can't you write 'WHERE COUNT(*) > 10'?",
-      a: ["Because the WHERE clause executes before rows are grouped, so the count does not exist yet","Because COUNT is not supported on modern databases","Because 10 is too large a number for SQL","Because WHERE can only be used with primary keys"],
-      c: 0,
-      why: "Aggregates are calculated after WHERE finishes; filtering aggregates must happen in HAVING."
-    },
-    {
-      q: "Can you use a non-aggregated column in a HAVING clause?",
-      a: ["Only if that column is included in the GROUP BY clause (otherwise filter it in WHERE instead)","Yes, any column from any table can be used in HAVING","No, HAVING can only contain numbers","Only on SQLite databases"],
-      c: 0,
-      why: "Raw row filters belong in WHERE; HAVING should only reference grouped columns or aggregates."
-    },
-    {
-      q: "Why is filtering rows with WHERE before grouping more efficient than filtering in HAVING?",
-      a: ["WHERE reduces the number of rows before grouping and aggregating, saving CPU and memory","WHERE automatically bypasses disk reads","HAVING causes database queries to time out","There is no performance difference"],
-      c: 0,
-      why: "Filtering early with WHERE reduces the volume of data that the engine must sort and aggregate."
-    }
-  ]);
+      "HAVING COUNT(*) >= 3",
+      "SELECT user_id, COUNT(*)",
+      "ORDER BY user_id"
+    ],
+    "why": "Take the rows, drop some, make groups, drop some groups, pick the columns, and sort last."
+  },
+  {
+    "q": "You want the products that earned more than 300 in total. Which filter do you need?",
+    "a": [
+      "WHERE SUM(amount) > 300",
+      "HAVING SUM(amount) > 300",
+      "WHERE amount > 300",
+      "HAVING amount > 300"
+    ],
+    "c": 1,
+    "reasons": [
+      "The sum does not exist yet when WHERE runs, so this is an error.",
+      "",
+      "This looks at one order at a time, not at the total.",
+      "One group has many amounts. PostgreSQL refuses this, and SQLite picks one of them."
+    ],
+    "why": "The total belongs to a group, so the test goes in HAVING, on the sum."
+  },
+  {
+    "q": "Which users does this return?",
+    "code": [
+      "-- amounts: user 1: 200, 20, 40, 10, 120",
+      "-- user 2: 240, 20, 120, 20",
+      "-- user 3: 400, 40    user 4: 120",
+      "SELECT user_id FROM orders",
+      "WHERE amount >= 100",
+      "GROUP BY user_id",
+      "HAVING COUNT(*) >= 2;"
+    ],
+    "a": [
+      "1, 2 and 3",
+      "1, 2, 3 and 4",
+      "1 and 2",
+      "none"
+    ],
+    "c": 2,
+    "reasons": [
+      "User 3 has two orders, but only one is still there after WHERE.",
+      "All four have an order of 100 or more, but HAVING wants two.",
+      "",
+      "That is HAVING COUNT(*) > 2. With >=, two orders are enough."
+    ],
+    "why": "After WHERE, users 1 and 2 have two orders each, and users 3 and 4 have one."
+  },
+  {
+    "q": "You count the orders of each user, but only orders from 2026 should count. Where does the date test go?",
+    "a": [
+      "In WHERE, before the groups are made",
+      "In HAVING, after the groups are made",
+      "In SELECT, as an extra column",
+      "In GROUP BY, next to the user_id"
+    ],
+    "c": 0,
+    "reasons": [
+      "",
+      "By then the older orders are already in the count.",
+      "A test in SELECT adds a column. It drops no rows.",
+      "That splits each user into more groups. It drops no rows."
+    ],
+    "why": "The date is a fact about one order, so WHERE can drop the old ones before they are counted."
+  }
+]);
 </script>
 </body>
 </html>

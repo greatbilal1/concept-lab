@@ -23,70 +23,92 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 03</span> · Declarative Querying & Filtering</span>
+  <span class="lesson-kicker"><span class="n">Lesson 03</span> · Declarative Querying &amp; Filtering</span>
 
   <h1 class="lesson-title">Querying data with SELECT and WHERE</h1>
-  <p class="lesson-lede">
-    How do you ask the database for exactly what you need? Master the SELECT projection, filtering with WHERE, sorting with ORDER BY, and pagination with LIMIT/OFFSET.
-  </p>
+  <p class="lesson-lede">A customer wants something under 50 that is not stationery, cheapest first. The shop has six products, so you could simply look. With sixty thousand you have to ask, and a small slip in the question gives a wrong answer that looks fine.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Write expressive declarative SQL queries with precise filtering and sorting</span>
-    <span><b>Mission link</b> The primary daily tool for extracting business data from relational databases</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Get exactly the rows you mean with WHERE, and the top few with ORDER BY and LIMIT</span>
+    <span><b>Mission link</b> Reading is most of what people do with a database</span>
   </div>
 
-  <h2><span class="n">1</span>The clauses of a query</h2>
-  <p>A basic SQL query uses four clauses: <code>SELECT</code> (which columns to return), <code>FROM</code> (which table to read), <code>WHERE</code> (which rows to include), and <code>ORDER BY</code> (how to sort them).</p><p>A critical insight: <b>Clauses are not processed in the order you write them!</b> Although you write SELECT first, the logical order is <code>FROM</code> first, then <code>WHERE</code>, then aggregates, then <code>SELECT</code>, and finally <code>ORDER BY</code> and <code>LIMIT</code>.</p>
+  <h2><span class="n">1</span>Keep only the rows you want</h2>
+<p>The customer's question, as a query:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT name, price
+FROM products
+WHERE price &lt; 50 AND category != 'stationery'
+ORDER BY price;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th><th>price</th></tr></thead>
+    <tbody><tr><td>Candle</td><td>10</td></tr><tr><td>Lamp</td><td>40</td></tr></tbody>
+  </table><span class="l-status">2 rows</span></div>
+<p><code>WHERE</code> looks at one row at a time and keeps the rows for which the condition is true. Text goes in single quotes. A few more conditions, each on the same six products:</p>
+<table>
+    <tr><th>Condition</th><th>Keeps</th><th>Note</th></tr>
+    <tr><td><code>price BETWEEN 5 AND 40</code></td><td>Lamp, Notebook, Candle</td><td>both ends count</td></tr>
+    <tr><td><code>category IN ('lighting', 'decor')</code></td><td>Lamp, Candle</td><td>any value in the list</td></tr>
+    <tr><td><code>name LIKE 'C%'</code></td><td>Chair, Candle</td><td><code>%</code> is any text, also none</td></tr>
+  </table>
+<p>For English letters, <code>LIKE</code> ignores capitals in SQLite. In PostgreSQL it does not; there you write <code>ILIKE</code>.</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    SQL is written SELECT -> FROM -> WHERE, but logically processed FROM -> WHERE -> SELECT -> ORDER BY.
-  </div>
-
+  <h2><span class="n">2</span>AND goes before OR</h2>
   <div id="predict1"></div>
+  <pre><code data-run="shop" data-lang="sql">SELECT name, price
+FROM products
+WHERE category = 'lighting' OR category = 'stationery' AND price &lt; 10;</code></pre>
+  <details><summary>Show the result</summary>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th><th>price</th></tr></thead>
+    <tbody><tr><td>Lamp</td><td>40</td></tr><tr><td>Notebook</td><td>5</td></tr><tr><td>Pen</td><td>2</td></tr><tr><td>Candle</td><td>10</td></tr></tbody>
+  </table><span class="l-status">4 rows</span></div>
+  </details>
+<p>Brackets say what you mean:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT name, price
+FROM products
+WHERE (category = 'lighting' OR category = 'stationery') AND price &lt; 10;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th><th>price</th></tr></thead>
+    <tbody><tr><td>Notebook</td><td>5</td></tr><tr><td>Pen</td><td>2</td></tr></tbody>
+  </table><span class="l-status">2 rows</span></div>
+<p>There was no error the first time, only two wrong rows. When you mix <code>AND</code> and <code>OR</code>, always add the brackets.</p>
 
-  <h2><span class="n">2</span>SQL execution order versus written order</h2>
-  <p>Memorise the logical order in which query clauses are processed (the engine may optimise the physical steps).</p>
+  <h2><span class="n">3</span>What happens to the rows</h2>
+<p>You write <code>SELECT</code> first, but it helps to think of the query in another order. <code>ORDER BY</code> sorts from low to high, and <code>DESC</code> turns that around. <code>LIMIT 2</code> keeps the first two rows. Step through the two most expensive products under 200:</p>
+  <div id="trace2"></div>
+<p>The database may take a faster route, but the result is as if it had worked in this order. It explains two things. <code>LIMIT</code> without <code>ORDER BY</code> gives you any two rows. And in PostgreSQL, <code>WHERE</code> cannot use a name that you make up in <code>SELECT</code>, because <code>SELECT</code> comes later. SQLite allows it.</p>
+<div class="note">
+    <span class="note-label">Key idea</span>
+    Think FROM, WHERE, SELECT, ORDER BY, LIMIT. Take the rows, drop some, pick the columns, sort, cut.
+  </div>
 
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tracing query execution</h2>
-  <p>Suppose a users table has 10,000 rows. Trace how a filtered, sorted query narrows them down to the top 3 active accounts.</p>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of SQL query clauses.</p>
-
-  <div id="fill1"></div>
-
-  <p>Now query a real database: a small shop, running in your browser.</p>
-
-  <div id="lab1"></div>
+  <h2><span class="n">4</span>Filter and sort</h2>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can write SQL queries with exact filtering, pattern matching, and deterministic sorting.</p>
+    <p>You can filter with one condition or several, sort, and take the first few rows.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Write a query using LIKE '%term%' to search for strings.</li>
-    <li>Sort results by multiple columns (e.g. ORDER BY status ASC, created_at DESC).</li>
-    <li>In PostgreSQL, use a SELECT alias inside WHERE and read the error. (SQLite allows it.)</li>
+    <li>In the code box, run <code>SELECT category, name, price FROM products ORDER BY category, price DESC;</code> Which column counts first?</li>
+    <li>Go on to <a href="0004-the-mystery-of-null-and-three-valued-logic.html">Lesson 04</a>: a query that looks right leaves people out.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/sql-select.html">SELECT</a> (PostgreSQL documentation). It describes how each clause is processed and where output column names can be used.
+    <a href="https://www.postgresql.org/docs/current/sql-select.html">SELECT</a> (PostgreSQL documentation). Its Description lists the steps in order. For AND before OR, see <a href="https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE">Operator Precedence</a>.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Why is SELECT written first if it is not worked out first?", "How do I get rows 11 to 20 of a long list?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,167 +126,169 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "In PostgreSQL, why can't you use a column alias declared in SELECT (e.g. 'SELECT price * 2 AS double_price') inside the WHERE clause?",
-    a: ["Because the WHERE clause executes BEFORE the SELECT projection calculates the alias","Because aliases are only permitted in the ORDER BY clause","Because double quotes are required around all numbers","Because SQL engines do not support multiplication"],
-    c: 0,
-    why: "Query execution order: FROM -> WHERE -> SELECT. Aliases don't exist yet during WHERE filtering."
-  });
+  "q": "You want lighting or stationery that costs less than 10, and write: WHERE category = 'lighting' OR category = 'stationery' AND price < 10. Is the Lamp, which costs 40, in the result?",
+  "a": [
+    "No, it costs too much",
+    "Yes",
+    "No, the query is an error"
+  ],
+  "c": 1,
+  "why": "AND is worked out first, so the price test belongs only to stationery. Any lighting gets in."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "1. FROM & JOIN",
-            "lines": [
-                  "identifies source tables",
-                  "gathers raw row sets"
-            ]
-      },
-      {
-            "title": "2. WHERE",
-            "lines": [
-                  "filters individual rows",
-                  "discards non-matching rows"
-            ]
-      },
-      {
-            "title": "3. SELECT",
-            "lines": [
-                  "computes expressions & aliases",
-                  "projects required columns"
-            ]
-      },
-      {
-            "title": "4. ORDER BY & LIMIT",
-            "lines": [
-                  "sorts the final result set",
-                  "slices pagination window"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "From six rows to two",
+  "code": [
+    "SELECT name, price",
+    "FROM products",
+    "WHERE price < 200",
+    "ORDER BY price DESC",
+    "LIMIT 2;"
+  ],
+  "steps": [
+    {
+      "line": 1,
+      "vars": {
+        "rows": "Desk 200, Chair 120, Lamp 40, Notebook 5, Pen 2, Candle 10"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "SELECT id, name, score",
-      "FROM users",
-      "WHERE active = true AND score >= 100",
-      "ORDER BY score DESC",
-      "LIMIT 3;"
-],
-    steps: [
-      {
-            "line": 1,
-            "vars": {
-                  "from": "accesses 10,000 rows in users table"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "where": "filters to 450 active users with score >= 100"
-            }
-      },
-      {
-            "line": 0,
-            "vars": {
-                  "select": "extracts id, name, score attributes"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "order_by": "sorts 450 candidates from highest to lowest score"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "limit": "delivers exactly the top 3 rows"
-            }
+    },
+    {
+      "line": 2,
+      "vars": {
+        "rows": "Chair 120, Lamp 40, Notebook 5, Pen 2, Candle 10"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "The clause specifying which table to query is <0>.",
-      "The clause specifying row filtering criteria is <1>.",
-      "The clause controlling row output sort sequence is <2> BY."
-],
-    blanks: [
-      {
-            "a": [
-                  "FROM"
-            ],
-            "why": "FROM identifies the source relation."
-      },
-      {
-            "a": [
-                  "WHERE"
-            ],
-            "why": "WHERE filters rows before projection."
-      },
-      {
-            "a": [
-                  "ORDER"
-            ],
-            "why": "ORDER BY sorts the returned result set."
+    },
+    {
+      "line": 0,
+      "vars": {
+        "rows": "the same five, now only name and price"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "rows": "Chair 120, Lamp 40, Candle 10, Notebook 5, Pen 2"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "rows": "Chair 120, Lamp 40"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.lab("#lab1", {
-    sql: true,
-    label: "Run it — filter and sort",
-    task: "List the name and price of every product that costs more than 10, with the most expensive first.",
-    starter: [
-      "SELECT name, price",
-      "FROM products;"
-    ].join("\n"),
-    tests: [
-      { code: "assert columns == ['name', 'price']", message: "The columns are name and price" },
-      { code: "assert same(rows, [('Desk', 200), ('Chair', 120), ('Lamp', 40)])", message: "Only products that cost more than 10 are listed" },
-      { code: "assert rows and [r[-1] for r in rows] == sorted([r[-1] for r in rows], reverse=True)", message: "The most expensive product comes first" }
-    ],
-    hints: [
-      "Put a WHERE line after FROM. A product that costs exactly 10 should not be listed.",
-      "Finish with ORDER BY price. Add the word that sorts from high to low."
-    ],
-    solution: [
-      "SELECT name, price",
-      "FROM products",
-      "WHERE price > 10",
-      "ORDER BY price DESC;"
-    ].join("\n")
-  });
+  TeachWidgets.lab("#lab3", {
+  "sql": true,
+  "label": "Run it — filter, sort and cut",
+  "task": "List the name and price of the two most expensive products that are not furniture, with the more expensive one first.",
+  "starter": "SELECT name, price\nFROM products;",
+  "solution": "SELECT name, price\nFROM products\nWHERE category != 'furniture'\nORDER BY price DESC\nLIMIT 2;",
+  "tests": [
+    {
+      "code": "assert columns == ['name', 'price']",
+      "message": "The columns are name and price"
+    },
+    {
+      "code": "assert rows and not {v for r in rows for v in r} & {'Desk', 'Chair'}",
+      "message": "No furniture is listed"
+    },
+    {
+      "code": "assert len(rows) == 2",
+      "message": "There are two products"
+    },
+    {
+      "code": "assert rows == [('Lamp', 40), ('Candle', 10)]",
+      "message": "They are the two most expensive ones, the higher price first"
+    }
+  ],
+  "hints": [
+    {
+      "test": 1,
+      "text": "Put a WHERE line after FROM. You can filter on category without showing it."
+    },
+    {
+      "test": 2,
+      "text": "Keep only two rows with LIMIT 2. It goes last, after ORDER BY."
+    },
+    {
+      "test": 3,
+      "text": "Sort by price from high to low with ORDER BY price DESC."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is the true logical execution order of an SQL query?",
-      a: ["FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY -> LIMIT","SELECT -> FROM -> WHERE -> ORDER BY -> LIMIT","LIMIT -> ORDER BY -> SELECT -> FROM -> WHERE","WHERE -> FROM -> SELECT -> ORDER BY"],
-      c: 0,
-      why: "Logical query processing gathers tables (FROM), filters rows (WHERE), projects columns (SELECT), and sorts (ORDER BY)."
-    },
-    {
-      q: "What does the SQL operator 'IN' do in a WHERE clause (e.g. WHERE status IN ('active', 'pending'))?",
-      a: ["Checks if the column value matches ANY item in the specified list of values","Checks if the column value matches ALL items in the list simultaneously","Translates the column text into Spanish","Calculates the logarithm of the numbers"],
-      c: 0,
-      why: "IN is shorthand for multiple OR equality checks: (status = 'active' OR status = 'pending')."
-    },
-    {
-      q: "What does 'SELECT *' do, and why is it discouraged in production application code?",
-      a: ["Returns every column in the table, wasting network bandwidth and breaking code if table schemas change","Deletes all rows from the table","Multiplies all numbers by two","SELECT * is actually recommended everywhere in production"],
-      c: 0,
-      why: "Explicit column projection (SELECT id, name) avoids transferring unnecessary columns and protects contracts."
-    },
-    {
-      q: "How does the 'LIKE' operator with the '%' wildcard behave in SQL?",
-      a: ["The '%' wildcard matches any sequence of zero or more characters (e.g. '%@gmail.com')","The '%' wildcard calculates a percentage discount","The '%' wildcard matches exactly one character only","The '%' wildcard reverses the text"],
-      c: 0,
-      why: "'%' matches arbitrary character sequences; '_' matches a single character."
-    }
-  ]);
+  {
+    "q": "Which products does this query return?",
+    "code": [
+      "SELECT name FROM products",
+      "WHERE category = 'furniture'",
+      "   OR category = 'lighting' AND price < 50;"
+    ],
+    "a": [
+      "Lamp, Candle",
+      "Desk, Chair",
+      "Desk, Chair, Lamp, Candle",
+      "None of them"
+    ],
+    "c": 2,
+    "reasons": [
+      "That is with brackets around the OR. Without them, the price test counts only for lighting.",
+      "The part after OR adds rows as well.",
+      "",
+      "A row needs to pass one side of the OR, not both."
+    ],
+    "why": "AND is worked out first: all furniture, plus any lighting under 50."
+  },
+  {
+    "q": "How many products match WHERE price BETWEEN 10 AND 120? The prices are 200, 120, 40, 10, 5 and 2.",
+    "a": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "c": 2,
+    "reasons": [
+      "That leaves out both 10 and 120. BETWEEN includes them.",
+      "That leaves out one end, as a range does in some languages. BETWEEN includes both.",
+      "",
+      "That counts everything from 10 up. 200 is above the second number."
+    ],
+    "why": "120, 40 and 10: both ends count."
+  },
+  {
+    "type": "order",
+    "q": "Put the parts in the order in which you should think of them being worked out.",
+    "a": [
+      "FROM products",
+      "WHERE price < 200",
+      "SELECT name, price",
+      "ORDER BY price DESC",
+      "LIMIT 2"
+    ],
+    "why": "Take the rows, drop some, pick the columns, sort, and cut last. If LIMIT came before the sort, you would get any two rows."
+  },
+  {
+    "q": "Which condition finds every product with 'book' anywhere in its name?",
+    "a": [
+      "name = '%book%'",
+      "name LIKE 'book%'",
+      "name LIKE '*book*'",
+      "name LIKE '%book%'"
+    ],
+    "c": 3,
+    "reasons": [
+      "= compares the whole text, so it looks for a name with real % signs in it.",
+      "That finds only names that start with book.",
+      "* is the sign for this in file names. In LIKE it is %.",
+      ""
+    ],
+    "why": "% stands for any text, so it goes on both sides."
+  }
+]);
 </script>
 </body>
 </html>

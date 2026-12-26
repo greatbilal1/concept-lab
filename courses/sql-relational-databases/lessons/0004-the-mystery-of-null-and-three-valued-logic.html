@@ -23,70 +23,93 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 04</span> · Declarative Querying & Filtering</span>
+  <span class="lesson-kicker"><span class="n">Lesson 04</span> · Declarative Querying &amp; Filtering</span>
 
   <h1 class="lesson-title">The mystery of NULL and three-valued logic</h1>
-  <p class="lesson-lede">
-    Why does 'val = NULL' never evaluate to true? Master SQL's three-valued logic (TRUE, FALSE, UNKNOWN), IS NULL, and the COALESCE function.
-  </p>
+  <p class="lesson-lede">The shop has 6 users. One query finds Ada by her email. Another finds everyone whose email is not Ada's. Together they should give 6 names. They do not, and there is no error.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Handle missing values correctly using IS NULL, IS NOT NULL, and COALESCE</span>
-    <span><b>Mission link</b> Prevents subtle query bugs where missing data causes records to vanish from results</span>
+    <span><b>Time</b> ~13 min</span>
+    <span><b>Win</b> Write filters that do not lose the rows with missing values</span>
+    <span><b>Mission link</b> Real tables have gaps, and the queries that ignore them give wrong totals without a word</span>
   </div>
 
-  <h2><span class="n">1</span>NULL is not a value; it is an unknown</h2>
-  <p>In SQL, <code>NULL</code> does not mean zero, false, or an empty string. <b>NULL represents the complete absence of data, or an unknown value</b>.</p><p>Because NULL is unknown, you cannot compare it with equality: <code>NULL = NULL</code> does NOT return true — it returns <b>UNKNOWN</b>! Because WHERE clauses only keep rows that evaluate strictly to TRUE, writing <code>WHERE status = NULL</code> returns zero rows forever. You must use <code>IS NULL</code>.</p>
-
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    NULL means unknown; always compare with IS NULL or IS NOT NULL, never equality (=).
-  </div>
-
+  <h2><span class="n">1</span>A query and its opposite</h2>
+  <pre><code data-run="shop" data-lang="sql">SELECT name FROM users WHERE email = 'ada@example.com';</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th></tr></thead>
+    <tbody><tr><td>Ada</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
   <div id="predict1"></div>
+  <pre><code data-run="shop" data-lang="sql">SELECT name FROM users WHERE email != 'ada@example.com';</code></pre>
+  <details><summary>Show the result</summary>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th></tr></thead>
+    <tbody><tr><td>Bob</td></tr><tr><td>Dina</td></tr><tr><td>Eli</td></tr></tbody>
+  </table><span class="l-status">3 rows</span></div>
+  </details>
+<p>Chen and Fay have <code>NULL</code> in the column <code>email</code>. If this query chose who gets the newsletter, those two would never get it, and nothing would tell you.</p>
 
-  <h2><span class="n">2</span>Three-valued logic</h2>
-  <p>Understand how SQL's three-valued logic treats comparisons with NULL.</p>
+  <h2><span class="n">2</span>NULL means unknown</h2>
+<p><code>NULL</code> is not zero and not an empty text. It says that no value is known. Is an unknown email different from Ada's? SQL answers <b>unknown</b>, a third answer next to true and false. This is <b>three-valued logic</b>.</p>
+<p><code>WHERE</code> keeps a row only when the answer is true. False and unknown both drop it. <code>NOT</code> does not help: it turns true into false, but unknown stays unknown.</p>
+  <div id="trace2"></div>
+<p>Even <code>NULL = NULL</code> is unknown: two unknown emails may or may not be the same. To ask whether a value is missing, use <code>IS NULL</code>, which always answers true or false. SQLite shows true as 1 and unknown as NULL:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT NULL = NULL AS equals, NULL IS NULL AS is_null, 10 + NULL AS plus;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>equals</th><th>is_null</th><th>plus</th></tr></thead>
+    <tbody><tr><td class="l-null">NULL</td><td>1</td><td class="l-null">NULL</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<div class="note">
+    <span class="note-label">Key idea</span>
+    <code>= NULL</code> and <code>!= NULL</code> are never true. Write <code>IS NULL</code> or <code>IS NOT NULL</code>.
+  </div>
+<p>The last column shows that <code>+</code> has the same problem: 10 plus an unknown number is unknown. <code>SUM</code>, in Lesson 7, is different: it skips the gaps.</p>
 
-  <div id="diagram1"></div>
+  <h2><span class="n">3</span>Fill the gap, or count it</h2>
+<p><code>COALESCE</code> returns the first of its values that is not NULL, so you can put something in the gap:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT name, COALESCE(email, 'ask by phone') AS contact
+FROM users
+WHERE country = 'US';</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>name</th><th>contact</th></tr></thead>
+    <tbody><tr><td>Bob</td><td>bob@example.com</td></tr><tr><td>Chen</td><td>ask by phone</td></tr></tbody>
+  </table><span class="l-status">2 rows</span></div>
+<p>The table does not change; only the result does. Counting shows you how big the gap is. <code>COUNT(*)</code> counts rows, and <code>COUNT(email)</code> counts only the rows that have an email:</p>
+  <pre><code data-run="shop" data-lang="sql">SELECT COUNT(*) AS users, COUNT(email) AS with_email
+FROM users;</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>users</th><th>with_email</th></tr></thead>
+    <tbody><tr><td>6</td><td>4</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<p>Run a pair like this before you filter on a column that can be empty.</p>
 
-  <h2><span class="n">3</span>Tracing COALESCE default value substitution</h2>
-  <p>Trace how COALESCE provides safe fallbacks for missing data in calculations.</p>
-
-  <div id="trace1"></div>
-
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of NULL behavior.</p>
-
-  <div id="fill1"></div>
-
-  <p>The query below looks right and gives no error, but it silently drops two people.</p>
-
+  <h2><span class="n">4</span>Find the rows that went missing</h2>
   <div id="lab1"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can navigate three-valued logic and write queries that handle missing data without silent row-omission bugs.</p>
+    <p>You can say why a row with NULL drops out of a filter, and get it back with IS NULL or COALESCE.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Run SELECT NULL = NULL in your database and observe that it does not return true.</li>
-    <li>Use COALESCE to provide a default string when querying an optional column.</li>
-    <li>Check how COUNT(*) counts rows while COUNT(column) ignores NULL rows.</li>
+    <li>In the code box, run <code>SELECT name FROM users WHERE email NOT IN ('ada@example.com', NULL);</code> It returns nobody. Can you say why?</li>
+    <li>Go on to <a href="0005-inserting-updating-and-deleting-records.html">Lesson 05</a>: change the data without changing too much.</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/functions-comparison.html">Comparison Functions and Operators</a> (PostgreSQL documentation). It explains why comparing with NULL yields unknown, and IS NULL.
+    <a href="https://www.postgresql.org/docs/current/functions-comparison.html">Comparison Functions and Operators</a> (PostgreSQL documentation). It says not to write <code>= NULL</code>, and why.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Should a missing email be NULL or an empty text?", "Why does NULL = NULL not give true?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -104,150 +127,182 @@
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
   TeachWidgets.predict("#predict1", {
-    q: "What does 'SELECT * FROM users WHERE middle_name != 'Smith'' return for a user whose middle_name is NULL?",
-    a: ["The row is NOT returned, because comparing NULL with anything returns UNKNOWN, which WHERE treats as false","The row is returned because NULL is not 'Smith'","An error is thrown","The middle_name is converted to 'Smith'"],
-    c: 0,
-    why: "Any comparison with NULL yields UNKNOWN; WHERE only accepts expressions that evaluate to TRUE."
-  });
+  "q": "Now the opposite: WHERE email != 'ada@example.com'. How many of the 6 users come back?",
+  "a": [
+    "5",
+    "3",
+    "6"
+  ],
+  "c": 1,
+  "why": "Bob, Dina and Eli. Chen and Fay have no email, and they are in neither result."
+});
 
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "NULL = NULL",
-            "lines": [
-                  "evaluates to UNKNOWN",
-                  "never true, never false!"
-            ]
-      },
-      {
-            "title": "IS NULL / IS NOT NULL",
-            "lines": [
-                  "evaluates strictly to TRUE or FALSE",
-                  "the only safe check for absence"
-            ]
-      },
-      {
-            "title": "COALESCE(val, fallback)",
-            "lines": [
-                  "returns first non-NULL value",
-                  "COALESCE(middle_name, '')"
-            ]
+  TeachWidgets.trace("#trace2", {
+  "label": "WHERE email != 'ada@example.com', row by row",
+  "code": [
+    "Ada    ada@example.com",
+    "Bob    bob@example.com",
+    "Chen   NULL",
+    "Dina   dina@example.com",
+    "Eli    eli@example.com",
+    "Fay    NULL"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "is it different?": "false",
+        "kept": "none"
       }
-]
-  });
-
-  TeachWidgets.trace("#trace1", {
-    code: [
-      "-- Table: users (id=1, salary=50000, bonus=NULL), (id=2, salary=50000, bonus=500)",
-      "-- Query: SELECT id, salary + bonus AS total FROM users;",
-      "-- Problem: 50000 + NULL = NULL, so user 1 gets no total",
-      "-- Solution: SELECT id, salary + COALESCE(bonus, 0) AS total FROM users;",
-      "-- Result: User 1 total = 50,000; User 2 total = 50,500"
-],
-    steps: [
-      {
-            "line": 2,
-            "vars": {
-                  "arithmetic_trap": "any math operation with NULL produces NULL"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "fix": "COALESCE replaces NULL bonus with 0"
-            }
-      },
-      {
-            "line": 4,
-            "vars": {
-                  "outcome": "salaries calculated accurately for all employees"
-            }
+    },
+    {
+      "line": 1,
+      "vars": {
+        "is it different?": "true",
+        "kept": "Bob"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "To test if a column has an absent value, use the operator IS <0>.",
-      "SQL logic has three states: TRUE, FALSE, and <1>.",
-      "The function returning the first non-null argument is <2>()."
-],
-    blanks: [
-      {
-            "a": [
-                  "NULL"
-            ],
-            "why": "IS NULL checks for missing values."
-      },
-      {
-            "a": [
-                  "UNKNOWN"
-            ],
-            "why": "Three-valued logic includes UNKNOWN."
-      },
-      {
-            "a": [
-                  "COALESCE"
-            ],
-            "why": "COALESCE(a, b, c) returns the first non-null expression."
+    },
+    {
+      "line": 2,
+      "vars": {
+        "is it different?": "unknown",
+        "kept": "Bob"
       }
-]
-  });
+    },
+    {
+      "line": 3,
+      "vars": {
+        "is it different?": "true",
+        "kept": "Bob, Dina"
+      }
+    },
+    {
+      "line": 4,
+      "vars": {
+        "is it different?": "true",
+        "kept": "Bob, Dina, Eli"
+      }
+    },
+    {
+      "line": 5,
+      "vars": {
+        "is it different?": "unknown",
+        "kept": "Bob, Dina, Eli"
+      }
+    }
+  ]
+});
 
   TeachWidgets.lab("#lab1", {
-    sql: true,
-    label: "Run it — find the rows that went missing",
-    task: "The shop has 6 users, and Ada's email is ada@example.com. List the name and email of every user whose email is not Ada's, including the users who have no email. Show 'no email' where the email is missing.",
-    starter: [
-      "SELECT name, email",
-      "FROM users",
-      "WHERE email != 'ada@example.com';"
-    ].join("\n"),
-    tests: [
-      { code: "assert {'Chen', 'Fay'} <= {r[0] for r in rows}", message: "Chen and Fay, who have no email, are listed" },
-      { code: "assert sorted(r[0] for r in rows) == ['Bob', 'Chen', 'Dina', 'Eli', 'Fay']", message: "Everyone except Ada is listed once" },
-      { code: "assert same(rows, [('Bob', 'bob@example.com'), ('Chen', 'no email'), ('Dina', 'dina@example.com'), ('Eli', 'eli@example.com'), ('Fay', 'no email')])", message: "Each email is right, with 'no email' where it is missing" }
-    ],
-    hints: [
-      "For Chen and Fay the comparison gives UNKNOWN, and WHERE keeps only rows that are TRUE.",
-      "Add a second condition with OR that is TRUE when the email is missing. Remember that = NULL never works.",
-      "COALESCE(email, 'no email') in the SELECT line gives the text when the email is missing."
-    ],
-    solution: [
-      "SELECT name, COALESCE(email, 'no email') AS email",
-      "FROM users",
-      "WHERE email != 'ada@example.com'",
-      "   OR email IS NULL;"
-    ].join("\n")
-  });
+  "sql": true,
+  "label": "Run it — everyone except Ada",
+  "task": "List the name and email of every user whose email is not ada@example.com, including the users who have no email. Show 'no email' where the email is missing.",
+  "starter": "SELECT name, email\nFROM users\nWHERE email != 'ada@example.com';",
+  "solution": "SELECT name, COALESCE(email, 'no email') AS email\nFROM users\nWHERE email != 'ada@example.com'\n   OR email IS NULL;",
+  "tests": [
+    {
+      "code": "assert {'Chen', 'Fay'} <= {r[0] for r in rows}",
+      "message": "Chen and Fay, who have no email, are listed"
+    },
+    {
+      "code": "assert sorted(r[0] for r in rows) == ['Bob', 'Chen', 'Dina', 'Eli', 'Fay']",
+      "message": "Everyone except Ada is listed once"
+    },
+    {
+      "code": "assert same(rows, [('Bob', 'bob@example.com'), ('Chen', 'no email'), ('Dina', 'dina@example.com'), ('Eli', 'eli@example.com'), ('Fay', 'no email')])",
+      "message": "Each email is right, with 'no email' where it is missing"
+    }
+  ],
+  "hints": [
+    {
+      "test": 0,
+      "text": "For Chen and Fay the comparison is unknown. Add a second condition with OR that is true when the email is missing."
+    },
+    {
+      "test": 2,
+      "text": "COALESCE in the SELECT line puts a text in the gap."
+    }
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "Why does 'WHERE column = NULL' always return zero rows in SQL?",
-      a: ["Because equality comparison with NULL evaluates to UNKNOWN, and WHERE clauses only retain rows evaluating to TRUE","Because NULL deletes records from the query result set","Because SQL requires column names to be enclosed in brackets","Because the equals sign is reserved only for mathematical calculations"],
-      c: 0,
-      why: "In three-valued logic, any comparison with NULL yields UNKNOWN, which fails the WHERE filter."
-    },
-    {
-      q: "What does the function 'COALESCE(a, b, c)' do?",
-      a: ["Evaluates arguments from left to right and returns the first argument that is not NULL","Concatenates the three values into a single text string","Sorts the three values from lowest to highest","Calculates the average of the three numbers"],
-      c: 0,
-      why: "COALESCE returns the first non-null parameter, providing clean fallback values."
-    },
-    {
-      q: "What is the difference between COUNT(*) and COUNT(email)?",
-      a: ["COUNT(*) counts all rows including those with NULLs; COUNT(email) counts only rows where email IS NOT NULL","COUNT(*) only works on numbers; COUNT(email) works on text","COUNT(email) runs twice as fast as COUNT(*)","There is no difference between them"],
-      c: 0,
-      why: "COUNT(column) ignores NULL values in that specific column; COUNT(*) counts total rows."
-    },
-    {
-      q: "What does the expression '10 + NULL' evaluate to in SQL arithmetic?",
-      a: ["NULL","10","0","An error is thrown"],
-      c: 0,
-      why: "Any mathematical operation with an unknown value produces an unknown value (NULL)."
-    }
-  ]);
+  {
+    "q": "Chen's email is NULL. Which of these is true for Chen?",
+    "a": [
+      "email = NULL",
+      "email = ''",
+      "email IS NULL",
+      "email != 'ada@example.com'"
+    ],
+    "c": 2,
+    "reasons": [
+      "Comparing with NULL is always unknown, even when the value is NULL.",
+      "An empty text is a value. Chen has no value at all.",
+      "",
+      "An unknown email may be anything, so the answer is unknown."
+    ],
+    "why": "IS NULL is the test that answers true or false about a missing value."
+  },
+  {
+    "q": "Of the 6 users, 4 have an email. How many rows does this return?",
+    "code": [
+      "SELECT name FROM users",
+      "WHERE NOT (email = 'bob@example.com');"
+    ],
+    "a": [
+      "5",
+      "4",
+      "1",
+      "3"
+    ],
+    "c": 3,
+    "reasons": [
+      "That is everyone but Bob. For the two without an email, NOT unknown is still unknown.",
+      "That counts Bob, but the query leaves him out.",
+      "That is the query without NOT.",
+      ""
+    ],
+    "why": "Ada, Dina and Eli. Turning unknown around gives unknown, so the two users without an email stay out."
+  },
+  {
+    "type": "bug",
+    "q": "This should list the users without an email, but it returns no rows. Which line has the bug?",
+    "a": [
+      "SELECT name",
+      "FROM users",
+      "WHERE email = NULL",
+      "ORDER BY name;"
+    ],
+    "c": 2,
+    "reasons": [
+      "You can filter on a column that you do not show.",
+      "This is the right table.",
+      "",
+      "Sorting changes the order. It never drops a row."
+    ],
+    "why": "= NULL is never true. The line should be WHERE email IS NULL."
+  },
+  {
+    "q": "What does this return?",
+    "code": [
+      "SELECT COALESCE(NULL, 0, 5);"
+    ],
+    "a": [
+      "0",
+      "5",
+      "NULL",
+      "0 and 5"
+    ],
+    "c": 0,
+    "reasons": [
+      "",
+      "0 is a value. COALESCE skips only NULL.",
+      "It returns NULL only when all the values are NULL.",
+      "It returns one value, not every value that is known."
+    ],
+    "why": "It is the first value that is not NULL."
+  }
+]);
 </script>
 </body>
 </html>

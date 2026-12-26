@@ -23,70 +23,89 @@
     </span>
   </div>
 
-  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Data Manipulation & Constraints</span>
+  <span class="lesson-kicker"><span class="n">Lesson 06</span> · Data Manipulation &amp; Constraints</span>
 
   <h1 class="lesson-title">Foreign keys and referential integrity</h1>
-  <p class="lesson-lede">
-    How do tables link together without creating orphan records? Master foreign keys, referential integrity, and CASCADE versus RESTRICT deletion behaviors.
-  </p>
+  <p class="lesson-lede">The shop stops selling the Desk, so you delete it from <code>products</code>. Two orders still say <code>product_id</code> 1. What did those customers buy? If the database had let you, nobody could say.</p>
 
   <div class="lesson-meta">
-    <span><b>Time</b> ~10 min</span>
-    <span><b>Win</b> Enforce referential integrity using foreign keys and configure cascade deletion rules</span>
-    <span><b>Mission link</b> Prevents orphaned records and keeps relational models consistent across deletions</span>
+    <span><b>Time</b> ~14 min</span>
+    <span><b>Win</b> Link tables so that no row points to something that is gone</span>
+    <span><b>Mission link</b> Three tables are only useful if the links between them can be trusted</span>
   </div>
 
-  <h2><span class="n">1</span>The relational glue: Foreign Keys</h2>
-  <p>A database is not just independent tables: it is a web of relationships. A <b>Foreign Key</b> is a column in a child table that stores the Primary Key value of a parent table (e.g. <code>orders.user_id</code> references <code>users.id</code>).</p><p>The database enforces <b>Referential Integrity</b>: you cannot insert an order for a <code>user_id</code> that does not exist, and you cannot delete a user if they have orders, unless you specify an automated rule like <code>ON DELETE CASCADE</code>.</p>
+  <h2><span class="n">1</span>The shop says no</h2>
+  <pre><code data-run="shop" data-lang="sql">DELETE FROM products WHERE name = 'Desk';</code></pre>
+  <pre><code data-lang="text">FOREIGN KEY constraint failed</code></pre>
+<p>The reason is in the way <code>orders</code> was made. Its column says <code>product_id INTEGER NOT NULL REFERENCES products(id)</code>. That makes it a <b>foreign key</b>: a column that holds a key of another table. The database then keeps a promise called <b>referential integrity</b>: every order points to a product that exists.</p>
+<p>The promise works from the other side too. There is no user 99:</p>
+  <pre><code data-run="shop" data-lang="sql">INSERT INTO orders (user_id, product_id, quantity, amount, order_date)
+VALUES (99, 1, 1, 200, '2026-04-01');</code></pre>
+  <pre><code data-lang="text">FOREIGN KEY constraint failed</code></pre>
+<p>A row that points to a row that does not exist is called an <b>orphan</b>. The foreign key goes on the side that has many: one user has many orders, so each order holds a <code>user_id</code>. The row that is pointed to is the <b>parent</b> (the user), and the rows that point to it are its <b>children</b> (the orders).</p>
 
-  <div class="note">
-    <span class="note-label">Key idea</span>
-    Foreign keys enforce referential integrity, preventing invalid references and orphan records.
-  </div>
+  <h2><span class="n">2</span>Choose what a delete does</h2>
+<p>Refusing is the default. After <code>REFERENCES</code> you can ask for something else:</p>
+<table>
+    <tr><th>You write</th><th>When the parent is deleted</th><th>Fits</th></tr>
+    <tr><td>nothing</td><td>the delete is refused</td><td>orders: you must keep them</td></tr>
+    <tr><td><code>ON DELETE CASCADE</code></td><td>the child rows are deleted too</td><td>a shopping cart: useless without its user</td></tr>
+    <tr><td><code>ON DELETE SET NULL</code></td><td>the child rows stay, with NULL in the column</td><td>a link that may be empty</td></tr>
+  </table>
+<p>Here is that shopping cart. Eli, who has never ordered, has two things in it and then closes the account:</p>
+  <pre><code data-run="shop" data-lang="sql">CREATE TABLE cart_items (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id)
+);
+INSERT INTO cart_items (user_id, product_id) VALUES (5, 3), (5, 6);
 
-  <div id="predict1"></div>
+DELETE FROM users WHERE name = 'Eli';
 
-  <h2><span class="n">2</span>ON DELETE actions compared</h2>
-  <p>Understand the main options for handling child records when a parent record is deleted.</p>
-
-  <div id="diagram1"></div>
-
-  <h2><span class="n">3</span>Tracing foreign key validation</h2>
-  <p>Trace how the database validates foreign key references before accepting an INSERT.</p>
-
+SELECT COUNT(*) AS items_left FROM cart_items;</code></pre>
+  <pre><code data-lang="text">2 rows changed
+1 row changed</code></pre>
+  <div class="l-table"><table>
+    <thead><tr><th>items_left</th></tr></thead>
+    <tbody><tr><td>0</td></tr></tbody>
+  </table><span class="l-status">1 row</span></div>
+<p>Look at the second message: <code>1 row changed</code>. It counts the user and says nothing about the two cart rows. One <code>CASCADE</code> can delete far more than you see, so use it only for rows that mean nothing alone.</p>
   <div id="trace1"></div>
 
-  <h2><span class="n">4</span>Practice</h2>
-  <p>Test your memory of foreign key rules.</p>
+  <h2><span class="n">3</span>Two things to check in your own database</h2>
+<ul>
+    <li><b>SQLite</b> does not check foreign keys unless you ask (true in December 2026; its makers may change it). Run <code>PRAGMA foreign_keys = ON;</code> each time you connect. The labs and the code box here do it for you. PostgreSQL always checks.</li>
+    <li><b>An index</b> is a sorted list that lets the database find rows quickly. One on a foreign key column makes deletes faster: before it deletes a user, the database looks for orders with that <code>user_id</code>. PostgreSQL and SQLite do not make this index for you.</li>
+  </ul>
+  <div id="predict2"></div>
 
-  <div id="fill1"></div>
-
-  <p>Run this first: the Logo task still points to a project that is gone, and Photos to a person who is gone. Add the foreign keys that prevent it.</p>
-
-  <div id="lab1"></div>
+  <h2><span class="n">4</span>No more orphans</h2>
+<p>The shop adds reviews. Run this first: the review of the Rug still points to a product that is gone, and Gus's review to a user who is gone.</p>
+  <div id="lab3"></div>
 
   <div class="win">
     <h3>✓ Your win for today</h3>
-    <p>You can design relational models with explicit foreign key constraints so the database rejects orphan records.</p>
+    <p>You can add a foreign key and choose what happens to the rows that point to a deleted one.</p>
   </div>
 
-  <h2><span class="n">5</span>Do this next</h2>
+  <h2><span class="n">5</span>Check yourself</h2>
+  <p>Answer from memory, without scrolling back up.</p>
+  <div id="quiz"></div>
+
+  <h2><span class="n">6</span>Do this next</h2>
   <ol>
-    <li>Create a foreign key linking an orders table to a users table in SQL.</li>
-    <li>Configure ON DELETE CASCADE on a comments table linked to an articles table.</li>
-    <li>Insert a row with a parent ID that does not exist and read the error. In SQLite, run PRAGMA foreign_keys = ON; first.</li>
+    <li>Press Try it on the shopping cart, and delete the Candle from <code>products</code> instead of Eli. Why is that refused? (If you ran it before, press Reset database first.)</li>
+    <li>Go on to <a href="0007-aggregations-count-sum-and-group-by.html">Lesson 07</a>: who is the shop's best customer?</li>
   </ol>
 
   <div class="note">
     <span class="note-label">Primary source</span>
-    <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">Foreign Keys</a> (PostgreSQL documentation). It covers every ON DELETE action and indexing the referencing columns. For SQLite, see <a href="https://www.sqlite.org/foreignkeys.html">SQLite Foreign Key Support</a>: enforcement is off by default.
+    <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK">Foreign Keys</a> (PostgreSQL documentation), on ON DELETE and indexes. For SQLite, see <a href="https://www.sqlite.org/foreignkeys.html">SQLite Foreign Key Support</a>, sections 2 and 3.
   </div>
 
   <div class="ask-teacher">
-    <b>Stuck, or curious?</b> Ask Labby — there are no bad questions here.
+    <b>Stuck, or curious?</b> Ask Labby anything: "Can a foreign key point to its own table?", "Should I ever leave foreign keys out?". There are no bad questions here.
   </div>
-
-  <div id="quiz"></div>
 
   <div id="lessonNav"></div>
 
@@ -103,193 +122,160 @@
 <script src="../../../assets/js/teach/quiz.js"></script>
 <script src="../../../assets/js/teach/widgets.js"></script>
 <script>
-  TeachWidgets.predict("#predict1", {
-    q: "What happens by default if you attempt to DELETE a parent user who has existing child orders?",
-    a: ["The database rejects the delete with a foreign key constraint violation error","The database silently deletes the user and all orders without warning","The orders are converted into user records","The database crashes"],
-    c: 0,
-    why: "The default, NO ACTION, prevents parent deletion to protect child rows from becoming orphans."
-  });
-
-  TeachWidgets.diagram("#diagram1", {
-    boxes: [
-      {
-            "title": "RESTRICT / NO ACTION",
-            "lines": [
-                  "NO ACTION is the default",
-                  "rejects delete if child records exist"
-            ]
-      },
-      {
-            "title": "CASCADE",
-            "lines": [
-                  "automatically deletes child records",
-                  "danger: deleting 1 parent might erase 10,000 rows!"
-            ]
-      },
-      {
-            "title": "SET NULL",
-            "lines": [
-                  "sets child foreign key column to NULL",
-                  "disowns record without deleting it"
-            ]
-      }
-]
-  });
-
   TeachWidgets.trace("#trace1", {
-    code: [
-      "-- Table: users (id=1, id=2)",
-      "-- Command: INSERT INTO orders (user_id, total) VALUES (99, 500);",
-      "-- Engine checks users table for id = 99 -> NOT FOUND!",
-      "-- Error: insert or update on table \"orders\" violates foreign key constraint \"orders_user_id_fkey\""
-],
-    steps: [
-      {
-            "line": 0,
-            "vars": {
-                  "existing_users": "[id: 1, id: 2]"
-            }
-      },
-      {
-            "line": 1,
-            "vars": {
-                  "attempted_insert": "order referencing non-existent user_id: 99"
-            }
-      },
-      {
-            "line": 2,
-            "vars": {
-                  "integrity_check": "database checks parent table via index"
-            }
-      },
-      {
-            "line": 3,
-            "vars": {
-                  "rejected": "statement rejected; orphan order prevented"
-            }
+  "label": "Three deletes, three answers",
+  "code": [
+    "DELETE FROM users WHERE name = 'Eli';   -- 2 cart rows, 0 orders",
+    "DELETE FROM users WHERE name = 'Fay';   -- 0 cart rows, 0 orders",
+    "DELETE FROM users WHERE name = 'Ada';   -- 0 cart rows, 5 orders"
+  ],
+  "steps": [
+    {
+      "line": 0,
+      "vars": {
+        "cart_items": "CASCADE: 2 rows deleted",
+        "orders": "nothing points to Eli",
+        "users": "5 left"
       }
-]
-  });
-
-  TeachWidgets.fill("#fill1", {
-    label: "From memory — fill in the core terms",
-    lines: [
-      "A column referencing another table's primary key is a <0> key.",
-      "The rule that references must point to existing rows is referential <1>.",
-      "The action that automatically deletes child rows with parents is ON DELETE <2>."
-],
-    blanks: [
-      {
-            "a": [
-                  "foreign"
-            ],
-            "why": "Foreign keys bind child rows to parent rows."
-      },
-      {
-            "a": [
-                  "integrity"
-            ],
-            "why": "Referential integrity guarantees reference validity."
-      },
-      {
-            "a": [
-                  "CASCADE"
-            ],
-            "why": "CASCADE propagates deletions down to child rows."
+    },
+    {
+      "line": 1,
+      "vars": {
+        "cart_items": "nothing points to Fay",
+        "orders": "nothing points to Fay",
+        "users": "4 left"
       }
-]
-  });
+    },
+    {
+      "line": 2,
+      "vars": {
+        "orders": "5 rows point to Ada: refused",
+        "users": "4 left"
+      }
+    }
+  ]
+});
 
-  TeachWidgets.lab("#lab1", {
-    sql: true,
-    db: "-- the tasks lab starts empty",
-    label: "Run it — no more orphans",
-    task: "Add two foreign keys to the tasks table. A task can only point to a project and a person that exist. Deleting a project deletes its tasks. Deleting a person keeps their tasks, with nobody assigned.",
-    starter: [
-      "-- Start clean, so you can run this again",
-      "DROP TABLE IF EXISTS tasks;",
-      "DROP TABLE IF EXISTS people;",
-      "DROP TABLE IF EXISTS projects;",
-      "",
-      "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);",
-      "CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);",
-      "CREATE TABLE tasks (",
-      "  id INTEGER PRIMARY KEY,",
-      "  title TEXT,",
-      "  project_id INTEGER,",
-      "  person_id INTEGER",
-      ");",
-      "",
-      "INSERT INTO projects VALUES (1, 'Website'), (2, 'Shop');",
-      "INSERT INTO people VALUES (1, 'Ana'), (2, 'Ben');",
-      "INSERT INTO tasks VALUES (1, 'Logo', 1, 1), (2, 'Prices', 2, 1), (3, 'Photos', 2, 2);",
-      "",
-      "DELETE FROM projects WHERE id = 1;",
-      "DELETE FROM people WHERE id = 2;",
-      "SELECT * FROM tasks;"
-    ].join("\n"),
-    tests: [
-      { code: "query(\"INSERT INTO people (id, name) VALUES (901, 'Test')\")\nassert refused(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (901, 'Test', 999, 901)\")", message: "A task for a project that does not exist is refused" },
-      { code: "query(\"INSERT INTO projects (id, name) VALUES (902, 'Test')\")\nassert refused(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (902, 'Test', 902, 999)\")", message: "A task for a person who does not exist is refused" },
-      { code: "query(\"INSERT INTO projects (id, name) VALUES (903, 'Test')\")\nquery(\"INSERT INTO people (id, name) VALUES (903, 'Test')\")\nquery(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (903, 'Test', 903, 903)\")\nquery(\"DELETE FROM projects WHERE id = 903\")\nassert query(\"SELECT id FROM tasks WHERE id = 903\") == []", message: "Deleting a project deletes its tasks" },
-      { code: "query(\"INSERT INTO projects (id, name) VALUES (904, 'Test')\")\nquery(\"INSERT INTO people (id, name) VALUES (904, 'Test')\")\nquery(\"INSERT INTO tasks (id, title, project_id, person_id) VALUES (904, 'Test', 904, 904)\")\nquery(\"DELETE FROM people WHERE id = 904\")\nassert query(\"SELECT project_id, person_id FROM tasks WHERE id = 904\") == [(904, None)]", message: "Deleting a person keeps their tasks, with nobody assigned" }
-    ],
-    hints: [
-      "Write REFERENCES projects(id) after the type of project_id. The other column needs the same for people.",
-      "With only REFERENCES, the database refuses to delete a project that has tasks. ON DELETE, right after it, says what to do instead.",
-      "The two columns need different rules: ON DELETE CASCADE deletes the child rows, ON DELETE SET NULL empties the column."
-    ],
-    solution: [
-      "-- Start clean, so you can run this again",
-      "DROP TABLE IF EXISTS tasks;",
-      "DROP TABLE IF EXISTS people;",
-      "DROP TABLE IF EXISTS projects;",
-      "",
-      "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);",
-      "CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);",
-      "CREATE TABLE tasks (",
-      "  id INTEGER PRIMARY KEY,",
-      "  title TEXT,",
-      "  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,",
-      "  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL",
-      ");",
-      "",
-      "INSERT INTO projects VALUES (1, 'Website'), (2, 'Shop');",
-      "INSERT INTO people VALUES (1, 'Ana'), (2, 'Ben');",
-      "INSERT INTO tasks VALUES (1, 'Logo', 1, 1), (2, 'Prices', 2, 1), (3, 'Photos', 2, 2);",
-      "",
-      "DELETE FROM projects WHERE id = 1;",
-      "DELETE FROM people WHERE id = 2;",
-      "SELECT * FROM tasks;"
-    ].join("\n")
-  });
+  TeachWidgets.predict("#predict2", {
+  "q": "Reviews have user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE SET NULL. What happens when you delete a user who wrote a review?",
+  "a": [
+    "The delete is refused",
+    "The review stays, without a user",
+    "The review is deleted too"
+  ],
+  "c": 0,
+  "why": "SET NULL tries to empty the column, and NOT NULL forbids it. The two rules contradict each other."
+});
+
+  TeachWidgets.lab("#lab3", {
+  "sql": true,
+  "label": "Run it — reviews without orphans",
+  "task": "Add two foreign keys to the reviews table. A review can only point to a product and a user that exist. Deleting a product deletes its reviews. Deleting a user keeps their reviews, with nobody as the author.",
+  "starter": "-- Start clean, so you can run this again\nDROP TABLE IF EXISTS reviews;\nDELETE FROM products WHERE id = 7;\nDELETE FROM users WHERE id = 7;\n\nINSERT INTO products VALUES (7, 'Rug', 'decor', 60);\nINSERT INTO users VALUES (7, 'Gus', NULL, 'US');\n\nCREATE TABLE reviews (\n  id INTEGER PRIMARY KEY,\n  product_id INTEGER,\n  user_id INTEGER,\n  stars INTEGER\n);\nINSERT INTO reviews VALUES (1, 7, 1, 5), (2, 3, 7, 4);\n\nDELETE FROM products WHERE name = 'Rug';\nDELETE FROM users WHERE name = 'Gus';\nSELECT * FROM reviews;",
+  "solution": "-- Start clean, so you can run this again\nDROP TABLE IF EXISTS reviews;\nDELETE FROM products WHERE id = 7;\nDELETE FROM users WHERE id = 7;\n\nINSERT INTO products VALUES (7, 'Rug', 'decor', 60);\nINSERT INTO users VALUES (7, 'Gus', NULL, 'US');\n\nCREATE TABLE reviews (\n  id INTEGER PRIMARY KEY,\n  product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,\n  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n  stars INTEGER\n);\nINSERT INTO reviews VALUES (1, 7, 1, 5), (2, 3, 7, 4);\n\nDELETE FROM products WHERE name = 'Rug';\nDELETE FROM users WHERE name = 'Gus';\nSELECT * FROM reviews;",
+  "tests": [
+    {
+      "code": "assert refused(\"INSERT INTO reviews (id, product_id, user_id, stars) VALUES (901, 999, 1, 5)\")",
+      "message": "A review of a product that does not exist is refused"
+    },
+    {
+      "code": "assert refused(\"INSERT INTO reviews (id, product_id, user_id, stars) VALUES (902, 1, 999, 5)\")",
+      "message": "A review by a user who does not exist is refused"
+    },
+    {
+      "code": "query(\"INSERT INTO products VALUES (903, 'Test', 'decor', 1)\")\nquery(\"INSERT INTO reviews (id, product_id, user_id, stars) VALUES (903, 903, 1, 5)\")\nquery(\"DELETE FROM products WHERE id = 903\")\nassert query(\"SELECT id FROM reviews WHERE id = 903\") == []",
+      "message": "Deleting a product deletes its reviews"
+    },
+    {
+      "code": "query(\"INSERT INTO users VALUES (904, 'Test', NULL, 'US')\")\nquery(\"INSERT INTO reviews (id, product_id, user_id, stars) VALUES (904, 1, 904, 5)\")\nquery(\"DELETE FROM users WHERE id = 904\")\nassert query(\"SELECT product_id, user_id FROM reviews WHERE id = 904\") == [(1, None)]",
+      "message": "Deleting a user keeps their reviews, with nobody as the author"
+    }
+  ],
+  "hints": [
+    "Write REFERENCES products(id) after the type of product_id. The other column needs the same for users.",
+    "With only REFERENCES, the script stops at the first DELETE: the Rug has a review. ON DELETE, right after REFERENCES, says what to do instead.",
+    "The two columns need different rules. Look at the table in section 2."
+  ]
+});
 
   TeachQuiz.mount("#quiz", [
-    {
-      q: "What is an 'orphan record' in database terminology?",
-      a: ["A child row whose foreign key references a parent row that no longer exists in the database","A record that has never been queried by a user","A record that contains negative numbers","A database table with zero columns"],
-      c: 0,
-      why: "Orphans occur when parents are deleted without cleaning up referencing child rows."
-    },
-    {
-      q: "What does 'ON DELETE CASCADE' do on a foreign key definition?",
-      a: ["Automatically deletes all child rows when their referenced parent row is deleted","Prevents the parent row from being deleted forever","Backs up child rows to an external cloud archive","Converts the foreign key column into a primary key"],
-      c: 0,
-      why: "CASCADE propagates parent deletions automatically to all dependent child rows."
-    },
-    {
-      q: "When is 'ON DELETE SET NULL' an appropriate foreign key strategy?",
-      a: ["When child records should be preserved even if the parent is removed (e.g. keeping audit logs when an admin user is deleted)","When the foreign key column has a NOT NULL constraint","When the database runs low on disk storage space","Only on mobile SQLite databases"],
-      c: 0,
-      why: "SET NULL disassociates the child from the deleted parent while preserving the child record."
-    },
-    {
-      q: "Should foreign key columns typically have an index created on them?",
-      a: ["Yes, indexing foreign keys speeds up joins and prevents slow table scans during parent deletes","No, indexing foreign keys is illegal in SQL standards","Only if the column contains text characters","No, foreign keys are automatically indexed in all databases"],
-      c: 0,
-      why: "PostgreSQL does not auto-index foreign key columns; indexing them is essential for JOIN performance."
-    }
-  ]);
+  {
+    "q": "orders.user_id is INTEGER NOT NULL REFERENCES users(id). Ada has 5 orders. What does deleting Ada do?",
+    "a": [
+      "Ada and the 5 orders are deleted",
+      "The delete is refused",
+      "Ada is deleted, the orders still say 1",
+      "Ada is deleted, the orders say NULL"
+    ],
+    "c": 1,
+    "reasons": [
+      "That is ON DELETE CASCADE.",
+      "",
+      "That is what happens without a foreign key.",
+      "That is ON DELETE SET NULL, on a column that allows NULL."
+    ],
+    "why": "Without ON DELETE, the database refuses to leave the orders without a user."
+  },
+  {
+    "type": "bug",
+    "q": "When a user is deleted, their reviews should stay. Instead they are deleted. Which line has the bug?",
+    "a": [
+      "CREATE TABLE reviews (",
+      "  id INTEGER PRIMARY KEY,",
+      "  product_id INTEGER REFERENCES products(id),",
+      "  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE",
+      ");"
+    ],
+    "c": 3,
+    "reasons": [
+      "This only names the table.",
+      "This is the key of the review itself.",
+      "This is about deleted products, not users.",
+      "",
+      "This only closes the list of columns."
+    ],
+    "why": "CASCADE deletes the child rows. ON DELETE SET NULL keeps them and empties the column."
+  },
+  {
+    "q": "One user can have many orders. Where does the foreign key go?",
+    "a": [
+      "users.order_id",
+      "users.id",
+      "orders.id",
+      "orders.user_id"
+    ],
+    "c": 3,
+    "reasons": [
+      "That column could hold only one order for each user.",
+      "That is the key that the orders point to.",
+      "That is the key of the order itself.",
+      ""
+    ],
+    "why": "Each order has one user, so each order can hold one user_id."
+  },
+  {
+    "q": "How many rows are left in cart_items? The user_id has ON DELETE CASCADE, and user 5 has never ordered.",
+    "code": [
+      "INSERT INTO cart_items (user_id, product_id)",
+      "VALUES (5, 3), (5, 6), (6, 3);",
+      "DELETE FROM users WHERE id = 5;"
+    ],
+    "a": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "c": 1,
+    "reasons": [
+      "CASCADE deletes only the rows that point to user 5.",
+      "",
+      "All the rows of user 5 go, not just the first.",
+      "CASCADE deletes the cart rows as well as the user."
+    ],
+    "why": "Both rows of user 5 go, and the row of user 6 stays."
+  }
+]);
 </script>
 </body>
 </html>

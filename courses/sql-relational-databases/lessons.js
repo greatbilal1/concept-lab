@@ -25,37 +25,48 @@ window.TeachGlossary = [
   {
     id: "relational-foundations", title: "The Relational Model & Tables",
     terms: [
-      { term: "RDBMS", def: "Relational Database Management System: software managing structured data organized into relations (tables).", lesson: 1, tags: ["rdbms"] },
-      { term: "Table", def: "A structured two-dimensional relation comprising columns with defined datatypes and rows of data.", lesson: 1, tags: ["database"] },
-      { term: "Primary key", def: "A column (or set of columns) that uniquely identifies each individual row in a table.", lesson: 2, tags: ["keys"] },
-      { term: "Foreign key", def: "A column referencing a primary key or unique column, usually in another table, enforcing referential integrity.", lesson: 2, tags: ["keys"] }
+      { term: "Relational model", def: "The idea of keeping data in tables that store each fact once and point to each other with keys. The software that does this is called an RDBMS, a relational database management system.", lesson: 1, tags: ["rdbms"] },
+      { term: "Table", def: "A set of rows about one kind of thing, such as users. Every row has the same columns.", lesson: 1, tags: ["database"] },
+      { term: "Row", def: "One of the things a table holds, such as one user or one order.", lesson: 1, tags: ["database"] },
+      { term: "Column", def: "One fact that a table keeps about each of its rows, such as the country of a user.", lesson: 1, tags: ["database"] },
+      { term: "Primary key", def: "The column that says which row you mean. No two rows have the same value in it. It can also be several columns together.", lesson: 1, tags: ["keys"] },
+      { term: "Query", def: "A question you ask a database, written in SQL.", lesson: 1, tags: ["sql"] },
+      { term: "Declarative", def: "Saying what result you want, and leaving the steps to the computer. SQL works this way.", lesson: 1, tags: ["sql"] },
+      { term: "Query planner", def: "The part of a database that chooses how to find the rows a query asks for.", lesson: 1, tags: ["engine"] },
+      { term: "Constraint", def: "A rule in the table that the database checks on every write, such as NOT NULL or UNIQUE.", lesson: 2, tags: ["constraints"] },
+      { term: "CHECK constraint", def: "A rule that refuses a value for which its test is false. It lets NULL through.", as: ["CHECK"], lesson: 2, tags: ["constraints"] }
     ]
   },
   {
     id: "sql-queries", title: "Declarative Querying & Filtering",
     terms: [
-      { term: "SQL", def: "Structured Query Language: a standardized declarative language for querying and mutating relational data.", lesson: 3, tags: ["sql"] },
-      { term: "WHERE clause", def: "A filter predicate specifying Boolean conditions that rows must satisfy to be returned by a query.", lesson: 3, tags: ["sql"] },
-      { term: "NULL", def: "A special SQL marker indicating the absence of any value or an unknown data state.", lesson: 4, tags: ["data"] },
-      { term: "Three-valued logic", def: "The SQL logic system where Boolean expressions evaluate to TRUE, FALSE, or UNKNOWN (due to NULLs).", lesson: 4, tags: ["logic"] }
+      { term: "SQL", def: "The language for asking questions of a relational database and changing its data.", lesson: 1, tags: ["sql"] },
+      { term: "WHERE clause", def: "The part of a query that keeps only the rows for which a condition is true.", as: ["WHERE"], lesson: 3, tags: ["sql"] },
+      { term: "NULL", def: "The sign that no value is known. It is not zero and not an empty text.", lesson: 4, tags: ["data"] },
+      { term: "Three-valued logic", def: "The logic SQL uses: a test is true, false or unknown. Comparing with NULL gives unknown.", lesson: 4, tags: ["logic"] },
+      { term: "COALESCE", def: "A function that returns the first of its values that is not NULL.", lesson: 4, tags: ["data"] }
     ]
   },
   {
     id: "dml-mutations", title: "Data Manipulation & Constraints",
     terms: [
-      { term: "DML", def: "Data Manipulation Language: SQL commands (INSERT, UPDATE, DELETE) modifying row data inside tables.", lesson: 5, tags: ["dml"] },
-      { term: "CHECK constraint", def: "A database rule restricting the allowed values in a column using a Boolean expression.", lesson: 5, tags: ["constraints"] },
-      { term: "Cascade delete", def: "A foreign key rule automatically deleting child rows when the referenced parent row is deleted.", as: ["cascade"], lesson: 6, tags: ["integrity"] },
-      { term: "Referential integrity", def: "The guarantee that every foreign key reference points to an existing, valid parent row.", lesson: 6, tags: ["integrity"] }
+      { term: "RETURNING", def: "The end of an INSERT, UPDATE or DELETE that shows the rows it touched. It is an extension in SQLite and PostgreSQL.", lesson: 5, tags: ["dml"] },
+      { term: "Transaction", def: "A group of changes that you keep together with COMMIT or undo together with ROLLBACK.", lesson: 5, tags: ["dml"] },
+      { term: "Foreign key", def: "A column that holds a key of another table, or of its own table. The database refuses a value that does not exist there.", lesson: 6, tags: ["keys"] },
+      { term: "Referential integrity", def: "The promise that every foreign key points to a row that exists, or is NULL.", lesson: 6, tags: ["integrity"] },
+      { term: "Parent row", def: "The row that a foreign key points to, such as the user of an order.", as: ["parent"], lesson: 6, tags: ["keys"] },
+      { term: "Child row", def: "A row whose foreign key points to another row, such as an order that points to its user.", as: ["children"], lesson: 6, tags: ["keys"] },
+      { term: "Orphan", def: "A row that points to a row that does not exist.", lesson: 6, tags: ["integrity"] },
+      { term: "Index", def: "A sorted list that lets a database find rows quickly, without reading the whole table.", lesson: 6, tags: ["engine"] },
+      { term: "Cascade delete", def: "A rule on a foreign key: when a row is deleted, the rows that point to it are deleted too.", as: ["CASCADE"], lesson: 6, tags: ["integrity"] }
     ]
   },
   {
     id: "aggregations", title: "Aggregations & Analytics",
     terms: [
-      { term: "Aggregate function", def: "A function (like COUNT, SUM, AVG, MAX, MIN) computing a single summary value from multiple rows.", lesson: 7, tags: ["aggregations"] },
-      { term: "GROUP BY", def: "A clause grouping rows sharing identical values in specified columns into summary rows.", lesson: 7, tags: ["sql"] },
-      { term: "HAVING clause", def: "A filter predicate applied to aggregated groups after the GROUP BY calculation is performed.", lesson: 8, tags: ["sql"] },
-      { term: "Query planner", def: "The internal database engine component choosing an execution plan for a declarative SQL query.", lesson: 8, tags: ["engine"] }
+      { term: "Aggregate function", def: "A function that takes many rows and returns one value, such as COUNT, SUM or AVG.", lesson: 7, tags: ["aggregations"] },
+      { term: "GROUP BY", def: "The part of a query that puts rows with the same value in one group. The result has one row for each group.", lesson: 7, tags: ["sql"] },
+      { term: "HAVING clause", def: "The part of a query that keeps only the groups for which a condition is true.", as: ["HAVING"], lesson: 8, tags: ["sql"] }
     ]
   }
 ];
