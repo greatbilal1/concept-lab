@@ -33,6 +33,7 @@
        tests: [{ code: "assert same(rows, [('Ada', 5)])", message: "…" }]
      `rows` and `columns` are the last result, same() ignores the row order,
      query("SELECT …") reads the database after the learner's changes.
+     refused("INSERT …") is true when a constraint stops the statement, and undoes it.
      With `db` (the SQL that builds it) the lab gets a database of its own.
 
      For a web page with a live preview, add web: true. `starter` and `solution`
