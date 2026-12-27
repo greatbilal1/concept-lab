@@ -751,7 +751,7 @@
         title: "full_name",
         tag: "parameter",
         color: T.warn,
-        rows: ['"Bilal"'],
+        rows: ['"Alex"'],
         style: { left: 60, top: 130, width: 220, transform: "translateY(" + b + "px)" },
       }),
       el("plabel", { left: 60, top: 250, width: 220, textAlign: "center", fontSize: 14, color: T.muted }, { text: "a local name, gone after __init__" }),
@@ -767,7 +767,7 @@
         title: "self",
         tag: "object",
         color: T.accent,
-        rows: ["user_name = 'Bilal'"],
+        rows: ["user_name = 'Alex'"],
         style: { left: 420, top: 130, width: 240, transform: "translateY(" + b + "px)" },
       }),
       el("alabel", { left: 420, top: 250, width: 240, textAlign: "center", fontSize: 14, color: T.muted }, { text: "an attribute, lives with the object" }),
@@ -801,7 +801,7 @@
         title: "BankAccount",
         tag: "object",
         color: T.accent,
-        rows: ["owner = 'Bilal'", "balance = 1000"],
+        rows: ["owner = 'Alex'", "balance = 1000"],
         style: { left: 470, top: 130, width: 250, opacity: 0.25 + fill * 0.75 },
       }),
       caption(t, "<b>__init__</b> runs automatically and fills in the object's state"),
@@ -990,7 +990,7 @@
         title: "Customer",
         tag: "object",
         color: T.accent,
-        rows: ["name = 'Bilal'", "address →"],
+        rows: ["name = 'Alex'", "address →"],
         style: { left: 70, top: 130, width: 250, transform: "translateY(" + b + "px)" },
       }),
       el("wire", { left: 320, top: 178, width: 130, height: 2, background: T.border }),
@@ -1030,7 +1030,7 @@
       dot("pkt", { size: 16, color: T.accent, style: { left: 193, top: 290 + fill * 60, opacity: 0.4 + fill * 0.6 } }),
       el("flabel", { left: 216, top: 310, fontSize: 13, fontWeight: 700, color: T.muted }, { text: "Python calls __str__" }),
 
-      message("out", showStr ? "<b>Customer: Bilal</b>" : "…", {
+      message("out", showStr ? "<b>Customer: Alex</b>" : "…", {
         tone: showStr ? "ok" : "info",
         icon: showStr ? "circle-check" : "clock",
         style: { left: 430, top: 300, width: 380, fontFamily: "monospace" },
@@ -1212,8 +1212,8 @@
         dot("bub" + i, { size: 10, color: T.accent, style: { left: 140 + i * 55, bottom: 20 + ((run * 100 * (1 + i * 0.4)) % 60) + "%", opacity: bubbling ? 0.9 : 0.2 } })
       ),
       el("flabel", { left: 110, top: 336, fontSize: 16, color: T.muted }, { text: "🧪 change one thing" }),
-      codePanel("code", t, ["class Customer:", '    name = "Bilal"', "", "print(customer.name)"], { highlight: bubbling ? 3 : 1, style: { right: 90, top: 130 } }),
-      el("out", { right: 90, top: 300, width: 300, padding: "14px 18px", borderRadius: 12, border: "1px solid " + T.border, background: T.code, fontFamily: "monospace", fontSize: 18, color: bubbling ? T.good : T.muted }, { text: bubbling ? "Bilal" : "…" }),
+      codePanel("code", t, ["class Customer:", '    name = "Alex"', "", "print(customer.name)"], { highlight: bubbling ? 3 : 1, style: { right: 90, top: 130 } }),
+      el("out", { right: 90, top: 300, width: 300, padding: "14px 18px", borderRadius: 12, border: "1px solid " + T.border, background: T.code, fontFamily: "monospace", fontSize: 18, color: bubbling ? T.good : T.muted }, { text: bubbling ? "Alex" : "…" }),
       caption(t, "Run a tiny example, watch what happens, then change one thing"),
     ];
   }
@@ -1487,7 +1487,7 @@
       el("lbl1", { left: 240, top: 150, background: T.good, color: "#000", padding: "8px 24px", borderRadius: 8, fontSize: 24, fontWeight: 700 }, { text: "user" }),
       el("lbl2", { left: 240, top: 250, background: T.good, color: "#000", padding: "8px 24px", borderRadius: 8, fontSize: 24, fontWeight: 700, opacity: link }, { text: "active" }),
       
-      node("obj", { title: "{ name: 'Bilal' }", tag: "dict", color: T.accent, rows: [], style: { left: 520, top: 180, width: 220 } }),
+      node("obj", { title: "{ name: 'Alex' }", tag: "dict", color: T.accent, rows: [], style: { left: 520, top: 180, width: 220 } }),
       
       el("arr1", { left: 340, top: 165, width: 180, height: 4, background: T.good }),
       el("arr2", { left: 340, top: 265, width: 180, height: 4, background: T.good, transformOrigin: "0 0", transform: "rotate(-25deg)", opacity: link }),
@@ -1862,7 +1862,7 @@
 
       el("arr", { left: 420, top: 200, width: 100, height: 4, background: T.accent, opacity: snap }),
       
-      node("cmt", { icon: "camera", title: "Commit a4b9c", tag: "Snapshot", color: T.good, rows: ["Author: Bilal", "Message: Add styles"], style: { left: 540, top: 150, width: 240, opacity: snap, transform: "scale(" + (0.8 + snap*0.2) + ")" } }),
+      node("cmt", { icon: "camera", title: "Commit a4b9c", tag: "Snapshot", color: T.good, rows: ["Author: Alex", "Message: Add styles"], style: { left: 540, top: 150, width: 240, opacity: snap, transform: "scale(" + (0.8 + snap*0.2) + ")" } }),
 
       caption(t, "A commit is not a diff. It is a <b>complete snapshot</b> of your project at a point in time.")
     ];
@@ -1965,7 +1965,7 @@
     return [
       el("outer", { left: 160, top: 120, width: 640, height: 300, border: "2px solid " + T.muted, borderRadius: 16, background: T.bg }),
       el("olbl", { left: 180, top: 140, color: T.muted, fontSize: 20, fontWeight: 700 }, { text: "Global Scope (window)" }),
-      el("ovar", { left: 180, top: 180, color: T.accent, fontSize: 24 }, { text: "let user = 'Bilal'" }),
+      el("ovar", { left: 180, top: 180, color: T.accent, fontSize: 24 }, { text: "let user = 'Alex'" }),
 
       el("inner", { left: 400, top: 180, width: 360, height: 200, border: "2px solid " + T.good, borderRadius: 16, background: T.panel, boxShadow: "0 10px 30px #000a", transform: "scale(" + (1 + focus*0.05) + ")" }),
       el("ilbl", { left: 420, top: 200, color: T.good, fontSize: 20, fontWeight: 700 }, { text: "Function Scope" }),
